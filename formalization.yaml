@@ -119,7 +119,7 @@ related_formalizations:
   - id: "https://github.com/leanprover-community/mathlib4"
     relationship: "builds-on"
     note: >-
-      Built directly on Mathlib4 v4.36.0 (ConvexBody, gauge, Hahn-Banach,
+      Built directly on Mathlib4 (ConvexBody, gauge, Hahn-Banach,
       Haar measure, HaarToSphere, ProbabilityTheory.stdGaussian,
       InnerProductSpace, Helly/Caratheodory primitives).
   - id: "https://github.com/TauCetiProject/TauCeti"
@@ -352,6 +352,6 @@ alignment:
       status: "proved"
 
 acknowledgements: >-
-  Built on Lean 4 and Mathlib4 (v4.36.0). Thanks to the Lean FRO and
+  Built on Lean 4 and Mathlib4. Thanks to the Lean FRO and
   Mathlib Initiative for lake comparator, bundled independent kernels,
   and the formalization.yaml standard.

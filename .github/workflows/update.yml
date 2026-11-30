@@ -18,8 +18,12 @@ jobs:
       - name: Check for Mathlib updates
         id: check-for-updates
         uses: leanprover-community/mathlib-update-action@d2813fb906f1f47c9e3bee0345f199fd404fefdf # v1
-        # START CONFIGURATION BLOCK 1
-        # END CONFIGURATION BLOCK 1
+        with:
+          # START CONFIGURATION BLOCK 1
+          # Only stable Lean/Mathlib releases: no release candidates and no Mathlib
+          # `master` (the default `all` opens one PR per release plus one for `master`).
+          intermediate_releases: stable
+          # END CONFIGURATION BLOCK 1
 
   do-update:
     runs-on: ubuntu-latest

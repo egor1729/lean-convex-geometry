@@ -4,7 +4,7 @@
 [![API Docs](https://github.com/egor1729/lean-convex-geometry/actions/workflows/docs.yml/badge.svg)](https://egor1729.github.io/lean-convex-geometry/docs/)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
-A Lean 4 + Mathlib (`v4.36.0`) library for metric, polyhedral, volumetric, spherical, and asymptotic convex geometry in finite-dimensional real inner product spaces and $\mathbb{R}^n$.
+A Lean 4 + Mathlib library for metric, polyhedral, volumetric, spherical, and asymptotic convex geometry in finite-dimensional real inner product spaces and $\mathbb{R}^n$.
 
 ## Highlights
 
@@ -28,13 +28,13 @@ lake build
 
 ### Use as a Dependency
 
-Add to `lakefile.toml` (matching `lean-toolchain`; pin a release tag such as `v4.36.0` or a commit SHA for reproducibility, or use `rev = "main"` to track development):
+Add to `lakefile.toml` (release tags are named after the Lean version in [`lean-toolchain`](lean-toolchain); pick the [release](https://github.com/egor1729/lean-convex-geometry/releases) matching your toolchain, or pin a commit SHA, for reproducibility):
 
 ```toml
 [[require]]
 name = "lean-convex-geometry"
 git = "https://github.com/egor1729/lean-convex-geometry.git"
-rev = "v4.36.0"
+rev = "main"  # or a release tag / commit SHA
 ```
 
 ```lean
