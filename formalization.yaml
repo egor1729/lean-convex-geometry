@@ -8,23 +8,7 @@ project:
   description: >-
     A Lean 4 and Mathlib library for metric, polyhedral, volumetric, spherical,
     and asymptotic convex geometry in finite-dimensional real inner product
-    spaces. Across four layers (Metric, Polytope, Volume, Asymptotic), 29
-    headline statements are independently checked against a Mathlib-only
-    Challenge.lean via lake comparator: Blaschke Selection, Bipolar, Supporting
-    Hyperplane, d-simplex volume, Helly (wrapping Mathlib's
-    Convex.helly_theorem), Minkowski-Caratheodory, Jung, Weyl-Minkowski V->H
-    duality, Prekopa-Leindler, Brunn-Minkowski, Isodiametric, Rogers-Shephard,
-    Euclidean Isoperimetric, Fritz John sandwich theorems (general and
-    origin-symmetric), Loomis-Whitney, rank-1 geometric Brascamp-Lieb and
-    Barthe's reverse Brascamp-Lieb, Ball's volume ratio and reverse
-    isoperimetric inequalities (symmetric and general), Gaussian and spherical
-    Lipschitz concentration, Dvoretzky's theorem, Blaschke-Santalo (general and
-    symmetric), Dual Urysohn, and Urysohn's inequality. Additional library
-    results outside Challenge.lean include John ellipsoid uniqueness and full
-    iff contact-point characterization, origin-symmetric Loewner minimal
-    enclosing ellipsoids, Dvoretzky-Rogers, Banach-Mazur compacta, and
-    positive-volume convex-body equality cases for Brunn-Minkowski and
-    Euclidean isoperimetry (adapted from Tau Ceti).
+    spaces.
   authors:
     - "Yegor Gorodzha"
   responsible_maintainers:
@@ -138,18 +122,8 @@ related_formalizations:
 
 status:
   scope: >-
-    Independent Mathlib-only formalization of four convex geometry layers
-    (Metric, Polytope, Volume, Asymptotic; 37 modules under ConvexGeom/: 33
-    leaf modules and 4 layer barrels) with zero sorry and zero custom axioms.
-    29 classical headline statements are independently stated in Mathlib-only
-    terms in Challenge.lean (whose 29 sorry placeholders are deliberate
-    Comparator holes) and verified in Solution.lean via lake comparator.
-    Known scope limits (origin-symmetric Loewner scope, reverse Brascamp-Lieb
-    regularity hypotheses, Blaschke-Santalo equality, and Hausdorff measure
-    bridges) and open directions (mixed volumes / Aleksandrov-Fenchel,
-    non-symmetric Loewner, Borell-Brascamp-Lieb, Bourgain-Milman reverse
-    Santalo, Milman's M-ellipsoid / QS theorem, Sudakov minoration, Grunbaum's
-    inequality) are documented in docs/CONVENTIONS.md and docs/ROADMAP.md.
+    Challenge.lean states 29 classical theorems in Mathlib-only terms.
+    Its deliberate Comparator holes are filled by Solution.lean.
   sorry_count: 0
   sorry_in_definitions: 0
   axioms:
@@ -230,77 +204,26 @@ automation:
       tool_setup: >-
         Used for independent code, mathematical statement, and verification
         review only (not proof generation).
+    - method: "agent"
+      models:
+        - "GPT-6"
+      framework: "Codex"
+      tool_setup: >-
+        Used for groundwork lemmas, module organization, and documentation updates.
   spend_usd: "Pro subscription"
-  notes: >-
-    Formalization and proof engineering are carried out with Gemini 4 Neon in
-    Antigravity under the responsible maintainer's direction across several
-    sessions (~1 week of work so far), with Claude Opus 5.5 in Claude Code used
-    exclusively for independent review. All claims are machine-checked by Lean
-    4.36.0, leanchecker, leanprover-community/axiom-audit, and sandboxed lake
-    comparator with bundled independent external kernels.
 
 fidelity:
   divergences: >-
-    Conventions, scope limits, and proof-route adaptations are recorded in
-    detail in docs/CONVENTIONS.md. Key points:
-    (1) ConvexBody E follows Mathlib and includes empty-interior compact convex
-    sets, so theorems requiring nonempty interior or 0 in interior K state that
-    hypothesis explicitly.
-    (2) minkowskiSurfaceArea is defined as the lower outer Minkowski content
-    liminf_{t -> 0+} (vol(K + t B_1) - vol(K)) / t rather than geometric
-    measure theory perimeter or hausdorffMeasure; its equality with (d-1)-dim
-    Hausdorff measure on full-dimensional convex bodies is not formalized, and
-    it differs by a factor of 2 on (d-1)-dimensional degenerate convex bodies.
-    (3) meanWidth K = integral_{S^{d-1}} h_K(u) d sigma(u) is half the
-    classical mean breadth (so meanWidth(B(c, r)) = r). Uniqueness of
-    sphereProb under O(E) and equality with normalized Hausdorff surface
-    measure are not formalized.
-    (4) Brascamp-Lieb and reverse Brascamp-Lieb are formalized in the rank-1
-    geometric (John decomposition) form via Barthe's 1D monotone Gaussian
-    transport. Forward brascamp_lieb_rankOne holds for arbitrary measurable
-    ENNReal functions, while reverse_brascamp_lieb_rankOne requires each f i to
-    be continuous, strictly positive, and integrable on a nonempty open
-    interval I i.
-    (5) Fritz John's theorem formalizes existence, uniqueness, and full iff
-    contact-point characterization (isJohnPosition_iff_john_decomposition,
-    unique_max_det_inscribed_ellipsoid). Loewner minimality and uniqueness
-    (isLoewnerPosition_of_polar_isJohnPosition,
-    eq_closedBall_of_isLoewnerPosition_of_det_eq_one,
-    loewner_theorem_symmetric) are proved only for origin-symmetric convex
-    bodies, and eq_closedBall_of_isLoewnerPosition_of_det_eq_one additionally
-    assumes that polarBody K is in John position; non-symmetric Loewner and the
-    symmetric converse IsLoewnerPosition K -> IsJohnPosition (polarBody K) are
-    not yet formalized.
-    (6) Gaussian concentration uses Mathlib's ProbabilityTheory.stdGaussian
-    directly; Gaussian and spherical Lipschitz concentration are derived from
-    Prekopa-Leindler and radial Gaussian-to-sphere projection rather than
-    Gaussian/Levy isoperimetry, yielding explicit non-optimal constants
-    (e.g. 576 in spherical concentration and 8192 * k * log(48/eps) <=
-    eps^2 * log d in Dvoretzky's theorem).
-    (7) Blaschke-Santalo is proved via Meyer-Pajor (1990) slice symmetrization
-    and strict decrease of the second moment under directional Steiner
-    symmetrization, with Urysohn's inequality derived as a corollary;
-    ellipsoid equality characterization for Blaschke-Santalo is not yet
-    formalized.
-    (8) Equality characterizations for Brunn-Minkowski (homothety) and
-    positive-volume convex-body Euclidean isoperimetry (closed balls) are
-    formalized in ConvexGeom.Volume.BrunnMinkowskiEquality (adapted from
-    Tau Ceti v4.36.0).
+    See docs/CONVENTIONS.md for definitions, normalizations, hypotheses,
+    and proof routes.
 
 review:
   status: "agent-reviewed"
   reviewers:
     - "Claude Opus 5.5 (Claude Code, review only)"
   notes: >-
-    Automated CI runs leanprover/lean-action (lake build --wfail with
-    weak.linter.mathlibStandardSet = true, lake test on ConvexGeomTest, lake
-    lint via Batteries runLinter, mk_all --check,
-    leanprover-community/axiom-audit, and leanchecker), schema validation of
-    formalization.yaml and CITATION.cff, and sandboxed lake comparator
-    statement matching against Mathlib-only Challenge.lean with bundled
-    independent kernels (nanoda_bin, con-ron, and optional --paranoid
-    all-5-kernel replay). Independent statement and code review is performed
-    using Claude Opus 5.5 in Claude Code under maintainer Yegor Gorodzha.
+    The listed reviewer is from the initial formalization. CI checks the
+    library and the Comparator statements.
 
 alignment:
   namespace: "ConvexGeom"
@@ -346,7 +269,7 @@ alignment:
       lean: "ConvexGeom.brunn_minkowski_compact"
       module: "ConvexGeom.Volume.BrunnMinkowski"
       status: "proved"
-      note: "Homothety equality for positive-volume compact convex sets proved in ConvexGeom.Volume.BrunnMinkowskiEquality (volume_real_smul_add_smul_rpow_eq_iff, adapted from Tau Ceti v4.36.0)."
+      note: "Homothety equality for positive-volume compact convex sets proved in ConvexGeom.Volume.BrunnMinkowskiEquality (volume_real_smul_add_smul_rpow_eq_iff)."
     - source: "Isodiametric Inequality (Ball Lec. 1)"
       lean: "ConvexGeom.isodiametric_inequality"
       module: "ConvexGeom.Volume.BrunnMinkowski"
@@ -359,61 +282,57 @@ alignment:
       lean: "ConvexGeom.isoperimetric_inequality"
       module: "ConvexGeom.Volume.Isoperimetric"
       status: "proved"
-      note: "Stated for lower outer Minkowski content; ball equality for positive-volume convex bodies proved in ConvexGeom.Volume.BrunnMinkowskiEquality (minkowskiSurfaceArea_eq_isoperimetric_iff_exists_eq_closedBall, adapted from Tau Ceti v4.36.0)."
+      note: "Stated for lower outer Minkowski content; ball equality for positive-volume convex bodies proved in ConvexGeom.Volume.BrunnMinkowskiEquality (minkowskiSurfaceArea_eq_isoperimetric_iff_exists_eq_closedBall)."
     - source: "Fritz John's Theorem & Origin-Symmetric Loewner Ellipsoid (Ball Lec. 3)"
       lean: "ConvexGeom.john_theorem"
-      module: "ConvexGeom.Asymptotic.JohnEllipsoid"
+      module: "ConvexGeom.Affine.JohnEllipsoid"
       status: "proved"
       note: "John existence, uniqueness (unique_max_det_inscribed_ellipsoid), and full iff contact-point characterization (isJohnPosition_iff_john_decomposition) proved in general; Loewner minimality and uniqueness (loewner_theorem_symmetric) proved for origin-symmetric bodies only, with eq_closedBall_of_isLoewnerPosition_of_det_eq_one assuming polarBody K is in John position."
     - source: "Dvoretzky-Rogers Lemma & Banach-Mazur Compactum (Ball Lec. 4)"
       lean: "ConvexGeom.dvoretzky_rogers_lemma"
-      module: "ConvexGeom.Asymptotic.JohnEllipsoid"
+      module: "ConvexGeom.Affine.JohnEllipsoid"
       status: "proved"
-      note: "Linear and affine Banach-Mazur distance bounds, attainment, and compactness proved in ConvexGeom.Asymptotic.BanachMazurCompactum."
+      note: "Linear and affine Banach-Mazur distance bounds, attainment, and compactness proved in ConvexGeom.BanachSpace.BanachMazurCompactum."
     - source: "Loomis-Whitney Inequality (Ball Lec. 6)"
       lean: "ConvexGeom.loomis_whitney"
-      module: "ConvexGeom.Asymptotic.BrascampLieb"
+      module: "ConvexGeom.IntegralInequalities.BrascampLieb"
       status: "proved"
     - source: "Rank-1 Geometric Brascamp-Lieb Inequality (Ball Lec. 6; Barthe 1998)"
       lean: "ConvexGeom.brascamp_lieb_rankOne"
-      module: "ConvexGeom.Asymptotic.BrascampLieb"
+      module: "ConvexGeom.IntegralInequalities.BrascampLieb"
       status: "proved"
     - source: "Reverse Brascamp-Lieb Inequality (Barthe 1998)"
       lean: "ConvexGeom.reverse_brascamp_lieb_rankOne"
-      module: "ConvexGeom.Asymptotic.BrascampLieb"
+      module: "ConvexGeom.IntegralInequalities.BrascampLieb"
       status: "partial"
       note: "Rank-1 geometric form for continuous, strictly positive, integrable functions on nonempty open intervals."
     - source: "Ball's Volume Ratio & Reverse Isoperimetric Inequalities (Ball Lec. 6)"
       lean: "ConvexGeom.ball_reverse_isoperimetric"
-      module: "ConvexGeom.Asymptotic.ReverseIsoperimetric"
+      module: "ConvexGeom.Volume.ReverseIsoperimetric"
       status: "proved"
     - source: "Gaussian Width Proportionality & Concentration (Ball Lec. 7-8)"
       lean: "ConvexGeom.gaussian_lipschitz_concentration_mean"
-      module: "ConvexGeom.Asymptotic.GaussianConcentration"
+      module: "ConvexGeom.Probability.GaussianConcentration"
       status: "proved"
     - source: "Spherical Concentration for Lipschitz Functions (Ball Lec. 7-8)"
       lean: "ConvexGeom.spherical_lipschitz_concentration_median"
-      module: "ConvexGeom.Asymptotic.GaussianConcentration"
+      module: "ConvexGeom.Spherical.Concentration"
       status: "proved"
     - source: "Dvoretzky's Theorem (Ball Lec. 9)"
       lean: "ConvexGeom.dvoretzky_theorem"
-      module: "ConvexGeom.Asymptotic.Dvoretzky"
+      module: "ConvexGeom.BanachSpace.Dvoretzky"
       status: "proved"
     - source: "Blaschke-Santalo Inequality (Meyer-Pajor 1990; AGM Ch. 1)"
       lean: "ConvexGeom.blaschke_santalo"
-      module: "ConvexGeom.Asymptotic.BlaschkeSantalo"
+      module: "ConvexGeom.Affine.BlaschkeSantalo"
       status: "proved"
       note: "Inequality only; ellipsoid equality case not yet formalized."
     - source: "Dual Urysohn & Urysohn Inequalities (AGM Ch. 1)"
       lean: "ConvexGeom.urysohn_inequality"
-      module: "ConvexGeom.Asymptotic.BlaschkeSantalo"
+      module: "ConvexGeom.Affine.BlaschkeSantalo"
       status: "proved"
 
 acknowledgements: >-
-  Built on Lean 4 and Mathlib4 (v4.36.0). Gratefully acknowledges the Mathlib
-  community for convex analysis, inner product spaces, Haar/spherical measure,
-  and Bochner integration infrastructure; the Tau Ceti contributors for the
-  Apache-2.0 Brunn-Minkowski equality and parallel-volume ball-rigidity proofs
-  adapted in ConvexGeom.Volume.BrunnMinkowskiEquality; and the Lean FRO and
-  Mathlib Initiative for lake comparator, bundled independent kernels, and the
-  formalization.yaml standard.
+  Built on Lean 4 and Mathlib4 (v4.36.0). Thanks to the Lean FRO and
+  Mathlib Initiative for lake comparator, bundled independent kernels,
+  and the formalization.yaml standard.
