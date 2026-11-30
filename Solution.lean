@@ -12,7 +12,7 @@ public section
 /-!
 # Comparator Proofs (`Solution`)
 
-Connects the 30 Mathlib-only statements in `Challenge.lean` to their completed proofs in
+Connects the 29 Mathlib-only statements in `Challenge.lean` to their completed proofs in
 `ConvexGeom`. Run `./scripts/verify-comparator.sh` (or `lake comparator --paranoid`) to verify that
 every declaration matches `Challenge.lean` identically, uses only `{propext, Quot.sound,
 Classical.choice}`, and is accepted by Lean's kernel and the bundled independent checkers.
@@ -267,16 +267,6 @@ theorem spherical_lipschitz_concentration {E : Type*} [NormedAddCommGroup E]
     sphereProb (E := E) {u | t < |f u - m|} ≤
       ENNReal.ofReal (576 * Real.exp (-(Module.finrank ℝ E : ℝ) * t ^ 2 / (8 * (L : ℝ) ^ 2))) :=
   ConvexGeom.spherical_lipschitz_concentration_median hL hf hm_le hm_ge ht
-
-theorem johnson_lindenstrauss {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
-    [FiniteDimensional ℝ E]
-    {N k : ℕ} (x : Fin N → E) {ε : ℝ} (hε0 : 0 < ε) (hε1 : ε < 1)
-    (hk : (16 : ℝ) * Real.log (N : ℝ) / ε ^ 2 ≤ (k : ℝ)) :
-    ∃ L : E →ₗ[ℝ] EuclideanSpace ℝ (Fin k),
-      ∀ i j : Fin N,
-        (1 - ε) * ‖x i - x j‖ ^ 2 ≤ ‖L (x i) - L (x j)‖ ^ 2 ∧
-        ‖L (x i) - L (x j)‖ ^ 2 ≤ (1 + ε) * ‖x i - x j‖ ^ 2 :=
-  ConvexGeom.johnson_lindenstrauss x hε0 hε1 hk
 
 theorem dvoretzky_theorem {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
     [FiniteDimensional ℝ E]

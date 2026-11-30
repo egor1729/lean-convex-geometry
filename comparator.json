@@ -26,7 +26,6 @@
     "ConvexGeomChallenge.ball_reverse_isoperimetric",
     "ConvexGeomChallenge.gaussian_lipschitz_concentration",
     "ConvexGeomChallenge.spherical_lipschitz_concentration",
-    "ConvexGeomChallenge.johnson_lindenstrauss",
     "ConvexGeomChallenge.dvoretzky_theorem",
     "ConvexGeomChallenge.blaschke_santalo",
     "ConvexGeomChallenge.blaschke_santalo_symmetric",

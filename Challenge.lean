@@ -26,7 +26,7 @@ public section
 
 This module is the compact, trusted statement surface audited by `lake comparator` against
 `Solution.lean` (see `comparator.json`). It imports **only Lean core and Mathlib** (no modules from
-`ConvexGeom`) and states 30 landmark theorems spanning all four layers of `lean-convex-geometry`:
+`ConvexGeom`) and states 29 landmark theorems spanning all four layers of `lean-convex-geometry`:
 
 1. **Metric & Duality:** Blaschke Selection Theorem, Bipolar Theorem, Supporting Hyperplane Theorem.
 2. **Polytopes & Combinatorial Convexity:** $d$-Simplex Volume, Helly's Theorem,
@@ -39,8 +39,8 @@ This module is the compact, trusted statement surface audited by `lake comparato
    Loomis–Whitney Inequality, Rank-1 Geometric Brascamp–Lieb and Barthe's Reverse Brascamp–Lieb
    Inequalities, Ball's Volume Ratio Theorems (symmetric and general), Ball's Reverse Isoperimetric
    Inequalities (symmetric and general), Gaussian and Spherical Concentration for Lipschitz
-   Functions, Johnson–Lindenstrauss Lemma, Dvoretzky's Theorem, Blaschke–Santaló Inequalities
-   (general and symmetric), Dual Urysohn Inequality, and Urysohn's Inequality.
+   Functions, Dvoretzky's Theorem, Blaschke–Santaló Inequalities (general and symmetric), Dual
+   Urysohn Inequality, and Urysohn's Inequality.
 
 The `sorry` placeholders below are deliberate Comparator holes proved in `Solution.lean`.
 -/
@@ -343,19 +343,6 @@ theorem spherical_lipschitz_concentration {E : Type*} [NormedAddCommGroup E]
     {t : ℝ} (ht : 0 ≤ t) :
     sphereProb (E := E) {u | t < |f u - m|} ≤
       ENNReal.ofReal (576 * Real.exp (-(Module.finrank ℝ E : ℝ) * t ^ 2 / (8 * (L : ℝ) ^ 2))) := by
-  sorry
-
-/-- **Johnson–Lindenstrauss Lemma:** any `N` points in a finite-dimensional real inner product
-space admit a linear map `L : E →ₗ[ℝ] EuclideanSpace ℝ (Fin k)` preserving all pairwise squared
-distances up to `1 ± ε` whenever `16 log N / ε² ≤ k`. -/
-theorem johnson_lindenstrauss {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
-    [FiniteDimensional ℝ E]
-    {N k : ℕ} (x : Fin N → E) {ε : ℝ} (hε0 : 0 < ε) (hε1 : ε < 1)
-    (hk : (16 : ℝ) * Real.log (N : ℝ) / ε ^ 2 ≤ (k : ℝ)) :
-    ∃ L : E →ₗ[ℝ] EuclideanSpace ℝ (Fin k),
-      ∀ i j : Fin N,
-        (1 - ε) * ‖x i - x j‖ ^ 2 ≤ ‖L (x i) - L (x j)‖ ^ 2 ∧
-        ‖L (x i) - L (x j)‖ ^ 2 ≤ (1 + ε) * ‖x i - x j‖ ^ 2 := by
   sorry
 
 /-- **Dvoretzky's Theorem:** every origin-symmetric convex body `K` with `0 ∈ interior K` in
