@@ -28,12 +28,16 @@ public import ConvexGeom.Polytope.Combinatorial
 public import ConvexGeom.Polytope.Faces
 public import ConvexGeom.Polytope.GeneralPosition
 public import ConvexGeom.Polytope.SimplexVolume
+public import ConvexGeom.ThreeDimensional
+public import ConvexGeom.ThreeDimensional.Tetrahedron
 public import ConvexGeom.Volume
 public import ConvexGeom.Volume.BrunnConcavity
 public import ConvexGeom.Volume.BrunnMinkowski
 public import ConvexGeom.Volume.BrunnMinkowskiEquality
+public import ConvexGeom.Volume.Centroid
 public import ConvexGeom.Volume.Continuity
 public import ConvexGeom.Volume.CoveringNumbers
+public import ConvexGeom.Volume.FractionalCovering
 public import ConvexGeom.Volume.Isoperimetric
 public import ConvexGeom.Volume.MonotoneTransport
 public import ConvexGeom.Volume.Symmetrization

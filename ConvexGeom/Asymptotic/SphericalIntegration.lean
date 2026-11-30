@@ -9,6 +9,7 @@ public import ConvexGeom.Metric.Polarity
 public import ConvexGeom.Volume.Symmetrization
 public import Mathlib.MeasureTheory.Constructions.HaarToSphere
 
+import Mathlib.Algebra.Order.Field.Pointwise
 import Mathlib.Analysis.Convex.Integral
 import Mathlib.Analysis.Convex.Mul
 import Mathlib.Analysis.Convex.SpecificFunctions.Pow
@@ -38,6 +39,8 @@ integration layer underlying high-dimensional convex geometry.
   `ConvexGeom.measurePreserving_sphereMap_sphereProb`,
   `ConvexGeom.measurePreserving_sphereNeg_sphereProb`: Haar-normalization independence and
   invariance under antipodal negation and measure-preserving linear isometries.
+* `ConvexGeom.addHaar_sphericalSector`: the volume of a sector is the volume of its enclosing
+  ball times the spherical probability of its directions.
 * `ConvexGeom.addHaar_real_eq_integral_gauge_inv_pow`,
   `ConvexGeom.addHaar_real_polarBody_eq_integral_supportFn_inv_pow`: polar-coordinate volume
   formulas via `gauge` and `supportFn`.
@@ -129,6 +132,30 @@ instance instIsProbabilityMeasure_sphereProb [Nontrivial E]
         (isOpen_ball.measure_pos μ ⟨0, mem_ball_self zero_lt_one⟩).ne'
     rw [sphereProb, smul_apply, smul_eq_mul,
       ENNReal.inv_mul_cancel hne0 (measure_ne_top μ.toSphere Set.univ)]
+
+/-- The volume of a spherical sector of radius `r` is the volume of the ball times the
+spherical probability of its directions. -/
+theorem addHaar_sphericalSector [Nontrivial E] (μ : Measure E) [μ.IsAddHaarMeasure]
+    {s : Set (sphere (0 : E) 1)} (hs : MeasurableSet s) {r : ℝ} (hr : 0 < r) :
+    μ (Ioo (0 : ℝ) r • (Subtype.val '' s)) = μ (ball (0 : E) r) * sphereProb μ s := by
+  have hd : (Module.finrank ℝ E : ℝ≥0∞) ≠ 0 :=
+    Nat.cast_ne_zero.mpr Module.finrank_pos.ne'
+  have hB : μ (ball (0 : E) 1) ≠ 0 :=
+    (isOpen_ball.measure_pos μ ⟨0, mem_ball_self zero_lt_one⟩).ne'
+  have hunit : μ (ball (0 : E) 1) * sphereProb μ s =
+      μ (Ioo (0 : ℝ) 1 • (Subtype.val '' s)) := by
+    rw [sphereProb, smul_apply, smul_eq_mul, Measure.toSphere_apply_univ, μ.toSphere_apply' hs,
+      ENNReal.mul_inv (Or.inl hd) (Or.inl (ENNReal.natCast_ne_top _))]
+    calc
+      _ = ((μ (ball (0 : E) 1))⁻¹ * μ (ball (0 : E) 1)) *
+          ((Module.finrank ℝ E : ℝ≥0∞)⁻¹ * Module.finrank ℝ E) *
+          μ (Ioo (0 : ℝ) 1 • (Subtype.val '' s)) := by ac_rfl
+      _ = _ := by rw [ENNReal.inv_mul_cancel hB measure_ball_lt_top.ne,
+        ENNReal.inv_mul_cancel hd (ENNReal.natCast_ne_top _), one_mul, one_mul]
+  have hI : Ioo (0 : ℝ) r = r • Ioo (0 : ℝ) 1 := by
+    rw [LinearOrderedField.smul_Ioo hr, mul_zero, mul_one]
+  rw [hI, smul_assoc, μ.addHaar_smul_of_nonneg hr.le, ← hunit, μ.addHaar_ball_of_pos 0 hr,
+    mul_assoc]
 
 omit [FiniteDimensional ℝ E] in
 /-- Scaling the ambient measure scales `Measure.toSphere` by the same factor. -/
