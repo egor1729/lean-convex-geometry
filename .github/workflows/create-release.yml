@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - lean-toolchain
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -15,8 +16,37 @@ jobs:
     name: Add Lean release tag
     runs-on: ubuntu-latest
     steps:
-      - name: lean-release-tag action
+      - name: lean-release-tag action (on lean-toolchain push)
+        if: github.event_name == 'push'
         uses: leanprover-community/lean-release-tag@9ca7ed09e240259871327bfc3a3a8d8c4bcb41aa # v1
         with:
           do-release: true
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Checkout repository (manual dispatch)
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Tag and release current lean-toolchain version (manual dispatch)
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TOOLCHAIN=$(tr -d '[:space:]' < lean-toolchain)
+          TAG="${TOOLCHAIN##*:}"
+          echo "Resolved toolchain tag: ${TAG}"
+          if ! git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git tag -a "${TAG}" -m "Release ${TAG} (${TOOLCHAIN})"
+            git push origin "refs/tags/${TAG}"
+          fi
+          if ! gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release create "${TAG}" \
+              --title "${TAG}" \
+              --notes "Release for Lean toolchain \`${TOOLCHAIN}\`." \
+              --verify-tag
+          fi
