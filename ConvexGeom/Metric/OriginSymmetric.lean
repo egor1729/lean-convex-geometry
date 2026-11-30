@@ -57,6 +57,13 @@ lemma isOriginSymmetric_add {S T : Set E} (hS : IsOriginSymmetric S) (hT : IsOri
   rintro _ ⟨x, hx, y, hy, rfl⟩
   exact ⟨-x, hS x hx, -y, hT y hy, (neg_add x y).symm⟩
 
+lemma isOriginSymmetric_linearMap_image {F : Type*} [NormedSpace ℝ E]
+    [NormedAddCommGroup F] [NormedSpace ℝ F]
+    (f : E →ₗ[ℝ] F) {S : Set E} (hS : IsOriginSymmetric S) :
+    IsOriginSymmetric (f '' S) := by
+  rintro _ ⟨x, hx, rfl⟩
+  exact ⟨-x, hS x hx, map_neg f x⟩
+
 end OriginSymmetricBasic
 
 section OriginSymmetric
@@ -94,12 +101,6 @@ lemma isOriginSymmetric_polarBody {S : Set E} (hS : IsOriginSymmetric S) :
   intro x hx
   have h1 := hy (-x) (hS x hx)
   simpa [inner_neg_left, inner_neg_right] using h1
-
-lemma isOriginSymmetric_linearMap_image {F : Type*} [NormedAddCommGroup F] [InnerProductSpace ℝ F]
-    (f : E →ₗ[ℝ] F) {S : Set E} (hS : IsOriginSymmetric S) :
-    IsOriginSymmetric (f '' S) := by
-  rintro _ ⟨x, hx, rfl⟩
-  exact ⟨-x, hS x hx, map_neg f x⟩
 
 lemma isOriginSymmetric_smul (c : ℝ) {S : Set E} (hS : IsOriginSymmetric S) :
     IsOriginSymmetric (c • S) := by

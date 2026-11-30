@@ -224,6 +224,27 @@ theorem affineBanachMazurDist_le_finrank_sq [FiniteDimensional ℝ E] [Nontrivia
           (Nat.cast_nonneg d)
     _ = (d : ℝ) ^ 2 := (sq _).symm
 
+/-- John's bound improves to `d * √d` when one body is origin-symmetric. -/
+theorem affineBanachMazurDist_le_finrank_mul_sqrt_of_isOriginSymmetric
+    [FiniteDimensional ℝ E] [Nontrivial E] (K L : ConvexBody E)
+    (hK : (interior (K : Set E)).Nonempty)
+    (hLsym : IsOriginSymmetric (L : Set E)) (hL : (0 : E) ∈ interior (L : Set E)) :
+    affineBanachMazurDist (K : Set E) (L : Set E) ≤
+      (Module.finrank ℝ E : ℝ) * Real.sqrt (Module.finrank ℝ E : ℝ) := by
+  let B := closedBall (0 : E) 1
+  have hB : (0 : E) ∈ interior B :=
+    mem_interior.mpr ⟨ball 0 1, ball_subset_closedBall, isOpen_ball, mem_ball_self zero_lt_one⟩
+  have hKB := affineBanachMazurSet_nonempty hK K.isBounded ⟨0, hB⟩ isBounded_closedBall
+  have hBL := affineBanachMazurSet_nonempty ⟨0, hB⟩ isBounded_closedBall ⟨0, hL⟩ L.isBounded
+  have h₁ := affineBanachMazurDist_closedBall_le_finrank K hK
+  have h₂ : affineBanachMazurDist B (L : Set E) ≤ Real.sqrt (Module.finrank ℝ E : ℝ) := by
+    rw [affineBanachMazurDist_symm B]
+    exact (affineBanachMazurDist_le_banachMazurDist
+      (banachMazurSet_nonempty hL L.isBounded hB isBounded_closedBall)).trans
+      (banachMazurDist_closedBall_le_sqrt_finrank L hLsym hL)
+  exact (affineBanachMazurDist_mul_triangle hKB hBL).trans
+    (mul_le_mul h₁ h₂ (zero_le_one.trans (one_le_affineBanachMazurDist hBL)) (Nat.cast_nonneg _))
+
 /-- **Attainment of Linear Banach–Mazur Distance:**
 if `K, L : ConvexBody E` contain `0` in their interiors, then `banachMazurDist K L` is attained
 by an actual linear equivalence `T : E ≃ₗ[ℝ] E`. -/

@@ -9,6 +9,7 @@ public import Mathlib.MeasureTheory.Measure.Lebesgue.EqHaar
 public import Mathlib.Topology.MetricSpace.CoveringNumbers
 
 import Mathlib.Order.Zorn
+import Mathlib.MeasureTheory.Measure.Real
 
 /-!
 # Volumetric Bounds for Covering and Packing Numbers
@@ -355,6 +356,132 @@ theorem coveringNumber_closedBall_le
   refine le_trans ?_ (packingNumber_closedBall_le μ hε)
   exact_mod_cast Metric.coveringNumber_le_packingNumber ε _
 
+/-- A subset of the closed unit ball has an internal finite `ε`-net of cardinality at most
+`(2 / ε + 1)^d`. -/
+theorem exists_finset_isCover_of_subset_closedBall (μ : Measure E) [μ.IsAddHaarMeasure]
+    {A : Set E} (hA : A ⊆ closedBall (0 : E) 1) {ε : ℝ≥0} (hε : 0 < ε) :
+    ∃ C : Finset E, (C : Set E) ⊆ A ∧ Metric.IsCover ε A C ∧
+      (C.card : ℝ) ≤ (2 / (ε : ℝ) + 1) ^ Module.finrank ℝ E := by
+  have hmono : Metric.packingNumber ε A ≤ Metric.packingNumber ε (closedBall (0 : E) 1) :=
+    iSup₂_le fun S hS => iSup_le fun hsep => hsep.encard_le_packingNumber (hS.trans hA)
+  have hbound : (Metric.coveringNumber ε A : ℝ≥0∞) ≤
+      ENNReal.ofReal ((2 / (ε : ℝ) + 1) ^ Module.finrank ℝ E) :=
+    (by exact_mod_cast (Metric.coveringNumber_le_packingNumber ε A).trans hmono :
+      (Metric.coveringNumber ε A : ℝ≥0∞) ≤
+        (Metric.packingNumber ε (closedBall (0 : E) 1) : ℝ≥0∞)).trans
+      (packingNumber_closedBall_le μ hε)
+  have hfinite : Metric.coveringNumber ε A ≠ ⊤ := by
+    intro heq
+    simp [heq] at hbound
+  obtain ⟨S, hS, hSfinite, hcover, hcard⟩ := Metric.exists_set_encard_eq_coveringNumber hfinite
+  refine ⟨hSfinite.toFinset, by simpa, by simpa, ?_⟩
+  rw [← hcard, hSfinite.encard_eq_coe_toFinset_card] at hbound
+  exact (ENNReal.ofReal_le_ofReal_iff (by positivity)).mp (by simpa using hbound)
+
+/-- An internal `ε`-net of the unit sphere can be bounded by the ratio of the annulus volume
+to the volume of a packing ball of radius `ε / 2`. -/
+theorem exists_finset_isCover_sphere_zero_le_annulus (μ : Measure E) [μ.IsAddHaarMeasure]
+    {ε : ℝ≥0} (hε : 0 < ε) (hε₁ : ε ≤ 1) :
+    ∃ C : Finset E, (C : Set E) ⊆ sphere (0 : E) 1 ∧
+      Metric.IsCover ε (sphere (0 : E) 1) C ∧
+      let d := Module.finrank ℝ E
+      let r := (ε : ℝ) / 2
+      (C.card : ℝ) ≤ ((1 + r) ^ d - (1 - r) ^ d) / r ^ d := by
+  let d := Module.finrank ℝ E
+  let S := sphere (0 : E) 1
+  let C := Metric.maximalSeparatedSet ε S
+  let r := (ε : ℝ) / 2
+  have hr : 0 < r := div_pos hε zero_lt_two
+  have hr₁ : r ≤ 1 / 2 := div_le_div_of_nonneg_right hε₁ (by norm_num)
+  have hmono : Metric.packingNumber ε S ≤ Metric.packingNumber ε (closedBall (0 : E) 1) :=
+    iSup₂_le fun D hD => iSup_le fun hsep =>
+      hsep.encard_le_packingNumber (hD.trans sphere_subset_closedBall)
+  have hpack : Metric.packingNumber ε S ≠ ⊤ := by
+    have hle := packingNumber_closedBall_le μ hε
+    intro h
+    rw [h, top_le_iff] at hmono
+    simp [hmono] at hle
+  have hC : (C : Set E) ⊆ S := Metric.maximalSeparatedSet_subset
+  have hfin : C.Finite :=
+    Set.encard_ne_top_iff.mp ((Metric.encard_maximalSeparatedSet hpack).trans_ne hpack)
+  have hcov : Metric.IsCover ε S C := Metric.isCover_maximalSeparatedSet hpack
+  let outer := ball (0 : E) (1 + r)
+  let inner := ball (0 : E) (1 - r)
+  have hsub : S + ball (0 : E) r ⊆ outer \ inner := by
+    rintro z ⟨x, hx, y, hy, rfl⟩
+    have hx' : ‖x‖ = 1 := mem_sphere_zero_iff_norm.mp hx
+    have hy' : ‖y‖ < r := mem_ball_zero_iff.mp hy
+    refine ⟨mem_ball_zero_iff.mpr ((norm_add_le x y).trans_lt (by linarith)), ?_⟩
+    intro h
+    have hlo := norm_sub_norm_le x (-y)
+    rw [norm_neg, sub_neg_eq_add, hx'] at hlo
+    have h' : ‖x + y‖ < 1 - r := mem_ball_zero_iff.mp h
+    linarith
+  have h₁ := (encard_mul_ball_le_measure_add_ball_of_isSeparated μ hC
+    Metric.isSeparated_maximalSeparatedSet).trans (measure_mono hsub)
+  rw [hfin.encard_eq_coe_toFinset_card] at h₁
+  have houter : μ outer ≠ ⊤ := ((measure_mono ball_subset_closedBall).trans_lt
+    (isCompact_closedBall (0 : E) (1 + r)).measure_lt_top).ne
+  have hreal := ENNReal.toReal_mono ((ne_top_of_le_ne_top houter (measure_mono sdiff_subset))) h₁
+  rw [ENNReal.toReal_mul, ENat.toENNReal_coe, ENNReal.toReal_natCast] at hreal
+  change (hfin.toFinset.card : ℝ) * μ.real (ball (0 : E) r) ≤ μ.real (outer \ inner) at hreal
+  have hscale (t : ℝ) (ht : 0 < t) : μ.real (ball (0 : E) t) =
+      t ^ d * μ.real (ball (0 : E) 1) := by
+    rw [Measure.real, show μ (ball (0 : E) t) =
+      ENNReal.ofReal (t ^ d) * μ (ball (0 : E) 1) by
+        simpa [abs_of_pos ht, d] using Measure.addHaar_ball_mul_of_pos μ (0 : E) ht 1,
+      ENNReal.toReal_mul, ENNReal.toReal_ofReal (by positivity), Measure.real]
+  have hunit : 0 < μ.real (ball (0 : E) 1) := ENNReal.toReal_pos
+    (measure_ball_pos μ (0 : E) zero_lt_one).ne'
+    ((measure_mono ball_subset_closedBall).trans_lt
+      (isCompact_closedBall (0 : E) 1).measure_lt_top).ne
+  have hinn : inner ⊆ outer := ball_subset_ball (by linarith)
+  rw [measureReal_sdiff hinn measurableSet_ball houter, hscale r hr,
+    show μ.real outer = (1 + r) ^ d * μ.real (ball (0 : E) 1) by exact hscale _ (by positivity),
+    show μ.real inner = (1 - r) ^ d * μ.real (ball (0 : E) 1) by exact hscale _ (by linarith),
+    ← sub_mul, ← mul_assoc, mul_le_mul_iff_left₀ hunit] at hreal
+  exact ⟨hfin.toFinset, by simpa using hC, by simpa using hcov,
+    (le_div_iff₀ (pow_pos hr d)).mpr hreal⟩
+
+/-- The unit sphere in a `d`-dimensional normed space has an internal `ε`-net of cardinality
+at most `2 * d * (2 / ε + 1)^(d - 1)` for `0 < ε ≤ 1`. The packing balls lie in an annulus. -/
+theorem exists_finset_isCover_sphere_zero (μ : Measure E) [μ.IsAddHaarMeasure]
+    [Nontrivial E] {ε : ℝ≥0} (hε : 0 < ε) (hε₁ : ε ≤ 1) :
+    ∃ C : Finset E, (C : Set E) ⊆ sphere (0 : E) 1 ∧
+      Metric.IsCover ε (sphere (0 : E) 1) C ∧
+      (C.card : ℝ) ≤ 2 * (Module.finrank ℝ E : ℝ) *
+        (2 / (ε : ℝ) + 1) ^ (Module.finrank ℝ E - 1) := by
+  let d := Module.finrank ℝ E
+  let r := (ε : ℝ) / 2
+  have hr : 0 < r := div_pos hε zero_lt_two
+  have hr₁ : r ≤ 1 / 2 := div_le_div_of_nonneg_right hε₁ (by norm_num)
+  have hd : 0 < d := Module.finrank_pos
+  obtain ⟨C, hC, hcov, hcard⟩ := exists_finset_isCover_sphere_zero_le_annulus μ hε hε₁
+  change (C.card : ℝ) ≤ ((1 + r) ^ d - (1 - r) ^ d) / r ^ d at hcard
+  have hreal := (le_div_iff₀ (pow_pos hr d)).mp hcard
+  have hpow := abs_pow_sub_pow_le (a := 1 + r) (b := 1 - r) (n := d)
+  rw [abs_of_nonneg (show 0 ≤ (1 + r) ^ d - (1 - r) ^ d by
+      exact sub_nonneg.mpr (pow_le_pow_left₀ (by linarith) (by linarith) _)),
+    abs_of_nonneg (show 0 ≤ (1 + r) - (1 - r) by linarith),
+    abs_of_pos (show 0 < 1 + r by positivity), abs_of_nonneg (show 0 ≤ 1 - r by linarith),
+    max_eq_left (by linarith : 1 - r ≤ 1 + r), show (1 + r) - (1 - r) = 2 * r by ring] at hpow
+  have hbound : (C.card : ℝ) ≤ 2 * (d : ℝ) * ((1 + r) / r) ^ (d - 1) := by
+    have hle := hreal.trans hpow
+    apply (mul_le_mul_iff_left₀ (show 0 < r ^ d by positivity)).mp
+    calc
+      (C.card : ℝ) * r ^ d ≤ 2 * r * d * (1 + r) ^ (d - 1) := hle
+      _ = 2 * d * ((1 + r) / r) ^ (d - 1) * r ^ d := by
+        have heq : r ^ d = r ^ (d - 1) * r := by
+          conv_lhs => rw [show d = d - 1 + 1 by omega, pow_succ]
+        rw [div_pow, heq]
+        field_simp [hr.ne']
+  have hrad : (1 + r) / r = 2 / (ε : ℝ) + 1 := by
+    dsimp only [r]
+    have hε₀ : (ε : ℝ) ≠ 0 := (show 0 < (ε : ℝ) from hε).ne'
+    field_simp [hε₀]
+  rw [hrad] at hbound
+  exact ⟨C, hC, hcov, hbound⟩
+
 /-- **Vershynin's Classic `(3 / ε)^d` Covering Bound for the Unit Ball:**
 For `0 < ε ≤ 1` and any norm on a `d`-dimensional real space `E`,
 `coveringNumber ε (closedBall 0 1) ≤ (3 / ε)^d`. -/
@@ -534,6 +661,23 @@ lemma translativeCoveringNumber_smul {c : ℝ} (hc : c ≠ 0) (A T : Set V) :
   have h := translativeCoveringNumber_smul_le (inv_ne_zero hc) (c • A) (c • T)
   simpa [smul_smul, inv_mul_cancel₀ hc] using h
 
+/-- One translate of an expanded homothet covers a convex set. -/
+theorem translativeCoveringNumber_convex_smul_le_one_of_one_le {K : Set V} (hK : Convex ℝ K)
+    {t : ℝ} (ht : 1 ≤ t) : translativeCoveringNumber K (t • K) ≤ 1 := by
+  rcases K.eq_empty_or_nonempty with h | ⟨z, hz⟩
+  · simp [h]
+  have ht₀ := zero_lt_one.trans_le ht
+  have hcov : IsTranslativeCover K (t • K) {((1 - t) : ℝ) • z} := by
+    intro x hx
+    let y := (1 - t⁻¹) • z + t⁻¹ • x
+    have hy : y ∈ K := hK hz hx (sub_nonneg.mpr (inv_le_one_of_one_le₀ ht)) (inv_nonneg.mpr ht₀.le)
+      (by ring)
+    refine ⟨(1 - t) • z, by simp, t • y, Set.smul_mem_smul_set hy, ?_⟩
+    dsimp only [y]
+    rw [smul_add, smul_smul, smul_smul, mul_sub, mul_one, mul_inv_cancel₀ ht₀.ne']
+    module
+  simpa using translativeCoveringNumber_le_encard hcov
+
 end TranslativeScaling
 
 /-! ### 5. Volumetric Bounds for Translative Covering Numbers -/
@@ -655,6 +799,78 @@ theorem translativeCoveringNumber_sub_mul_le (μ : Measure E) [μ.IsAddHaarMeasu
   exact (mul_le_mul_left (by exact_mod_cast translativeCoveringNumber_le_encard hcov) (μ B)).trans
     hC_bound
 
+/-- If the difference body lies in `a • K`, a packing by translates of `(t / a) • K`
+bounds the number of copies of `t • K` required to cover `K`. -/
+theorem translativeCoveringNumber_convex_smul_le_of_sub_subset_smul
+    (μ : Measure E) [μ.IsAddHaarMeasure] {K : Set E} (hKconv : Convex ℝ K)
+    (hKm : MeasurableSet K) (hK0 : μ K ≠ 0) (hKtop : μ K ≠ ⊤)
+    {a t : ℝ} (ha : 0 < a) (hsub : K - K ⊆ a • K) (ht : 0 < t) :
+    (translativeCoveringNumber K (t • K) : ℝ≥0∞) ≤
+      ENNReal.ofReal ((a / t + 1) ^ Module.finrank ℝ E) := by
+  set d := Module.finrank ℝ E
+  have hKne : K.Nonempty := by
+    by_contra hemp
+    rw [Set.not_nonempty_iff_eq_empty] at hemp
+    exact hK0 (by simp [hemp])
+  let r := t / a
+  have hr : 0 < r := div_pos ht ha
+  let B : Set E := r • K
+  have hBne : B.Nonempty := hKne.smul_set
+  have hBm : MeasurableSet B := by
+    have hpre : B = (fun y : E => r⁻¹ • y) ⁻¹' K := by
+      ext y; simp only [B, Set.mem_smul_set, mem_preimage]
+      exact ⟨fun ⟨x, hx, h⟩ => by
+          rw [← h, smul_smul, inv_mul_cancel₀ hr.ne', one_smul]
+          exact hx,
+        fun hy =>
+          ⟨r⁻¹ • y, hy, by rw [smul_smul, mul_inv_cancel₀ hr.ne', one_smul]⟩⟩
+    rw [hpre]
+    exact (measurable_const.smul measurable_id) hKm
+  have hdiff_sub : B - B ⊆ t • K := by
+    rintro z ⟨_, ⟨x, hx, rfl⟩, _, ⟨y, hy, rfl⟩, rfl⟩
+    obtain ⟨w, hw, hEq⟩ := hsub (show x - y ∈ K - K from ⟨x, hx, y, hy, rfl⟩)
+    refine ⟨w, hw, ?_⟩
+    change t • w = r • x - r • y
+    rw [← smul_sub, ← hEq, smul_smul, div_mul_cancel₀ t ha.ne']
+  have hadd_sub : K + B ⊆ (1 + r) • K := by
+    rintro z ⟨x, hx, _, ⟨y, hy, rfl⟩, rfl⟩
+    have hc : 0 < 1 + r := by linarith
+    refine ⟨(1 / (1 + r)) • x + ((r) / (1 + r)) • y,
+      hKconv hx hy (by positivity) (by positivity) (by field_simp [hc.ne']), ?_⟩
+    dsimp only
+    rw [smul_add, smul_smul, smul_smul]
+    congr 1
+    · rw [mul_one_div_cancel hc.ne', one_smul]
+    · congr 1; field_simp [hc.ne']
+  have hpack := translativeCoveringNumber_sub_mul_le μ K hBne hBm
+  have h1 : (translativeCoveringNumber K (t • K) : ℝ≥0∞) * μ B ≤ μ ((1 + r) • K) := by
+    calc
+      (translativeCoveringNumber K (t • K) : ℝ≥0∞) * μ B
+        ≤ (translativeCoveringNumber K (B - B) : ℝ≥0∞) * μ B := by
+          gcongr
+          exact translativeCoveringNumber_antitone_right hdiff_sub
+      _ ≤ μ (K + B) := hpack
+      _ ≤ μ ((1 + r) • K) := measure_mono hadd_sub
+  have hBvol : μ B = ENNReal.ofReal ((r) ^ d) * μ K := by
+    rw [Measure.addHaar_smul, abs_of_nonneg (pow_nonneg hr.le _)]
+  have haddvol : μ ((1 + r) • K) =
+      ENNReal.ofReal ((a / t + 1) ^ d) * μ B := by
+    have hfac : (1 + r) ^ d = (a / t + 1) ^ d * (r) ^ d := by
+      rw [← mul_pow]
+      congr 1
+      dsimp only [r]
+      field_simp [ha.ne', ht.ne']
+    rw [Measure.addHaar_smul, abs_of_nonneg (pow_nonneg (by positivity : (0 : ℝ) ≤ 1 + r) _),
+      hfac, ENNReal.ofReal_mul (by positivity), mul_assoc, ← hBvol]
+  rw [haddvol] at h1
+  have hB0 : μ B ≠ 0 := by
+    rw [hBvol]
+    exact mul_ne_zero (ENNReal.ofReal_pos.mpr (pow_pos hr d)).ne' hK0
+  have hBtop : μ B ≠ ⊤ := by
+    rw [hBvol]
+    exact ENNReal.mul_ne_top ENNReal.ofReal_ne_top hKtop
+  exact (ENNReal.mul_le_mul_iff_left hB0 hBtop).mp h1
+
 /-- **Homothet Covering Bound for Origin-Symmetric Convex Sets:**
 for a measurable convex origin-symmetric set `K ⊆ E` with `0 < μ K < ∞` and any `t > 0`,
 `N(K, t • K) ≤ (2 / t + 1) ^ finrank ℝ E`. -/
@@ -663,66 +879,12 @@ theorem translativeCoveringNumber_symm_smul_le (μ : Measure E) [μ.IsAddHaarMea
     (hKm : MeasurableSet K) (hK0 : μ K ≠ 0) (hKtop : μ K ≠ ⊤) {t : ℝ} (ht : 0 < t) :
     (translativeCoveringNumber K (t • K) : ℝ≥0∞) ≤
       ENNReal.ofReal ((2 / t + 1) ^ Module.finrank ℝ E) := by
-  set d := Module.finrank ℝ E
-  have hKne : K.Nonempty := by
-    by_contra hemp
-    rw [Set.not_nonempty_iff_eq_empty] at hemp
-    exact hK0 (by simp [hemp])
-  have hhalf_pos : 0 < t / 2 := half_pos ht
-  let B : Set E := (t / 2 : ℝ) • K
-  have hBne : B.Nonempty := hKne.smul_set
-  have hBm : MeasurableSet B := by
-    have hpre : B = (fun y : E => (t / 2 : ℝ)⁻¹ • y) ⁻¹' K := by
-      ext y; simp only [B, Set.mem_smul_set, mem_preimage]
-      exact ⟨fun ⟨x, hx, h⟩ => by
-          rw [← h, smul_smul, inv_mul_cancel₀ hhalf_pos.ne', one_smul]
-          exact hx,
-        fun hy =>
-          ⟨(t / 2 : ℝ)⁻¹ • y, hy, by rw [smul_smul, mul_inv_cancel₀ hhalf_pos.ne', one_smul]⟩⟩
-    rw [hpre]
-    exact (measurable_const.smul measurable_id) hKm
-  have hdiff_sub : B - B ⊆ t • K := by
-    rintro z ⟨_, ⟨x, hx, rfl⟩, _, ⟨y, hy, rfl⟩, rfl⟩
-    refine ⟨(1 / 2 : ℝ) • x + (1 / 2 : ℝ) • (-y),
-      hKconv hx (hKsymm y hy) (by norm_num) (by norm_num) (by norm_num), ?_⟩
-    dsimp only
-    rw [smul_add, smul_smul, smul_smul, smul_neg, sub_eq_add_neg]
-    ring_nf
-  have hadd_sub : K + B ⊆ (1 + t / 2) • K := by
-    rintro z ⟨x, hx, _, ⟨y, hy, rfl⟩, rfl⟩
-    have hc : 0 < 1 + t / 2 := by linarith
-    refine ⟨(1 / (1 + t / 2)) • x + ((t / 2) / (1 + t / 2)) • y,
-      hKconv hx hy (by positivity) (by positivity) (by field_simp [hc.ne']), ?_⟩
-    dsimp only
-    rw [smul_add, smul_smul, smul_smul]
-    congr 1
-    · rw [mul_one_div_cancel hc.ne', one_smul]
-    · congr 1; field_simp [hc.ne']
-  have hpack := translativeCoveringNumber_sub_mul_le μ K hBne hBm
-  have h1 : (translativeCoveringNumber K (t • K) : ℝ≥0∞) * μ B ≤ μ ((1 + t / 2) • K) := by
-    calc
-      (translativeCoveringNumber K (t • K) : ℝ≥0∞) * μ B
-        ≤ (translativeCoveringNumber K (B - B) : ℝ≥0∞) * μ B := by
-          gcongr
-          exact translativeCoveringNumber_antitone_right hdiff_sub
-      _ ≤ μ (K + B) := hpack
-      _ ≤ μ ((1 + t / 2) • K) := measure_mono hadd_sub
-  have hBvol : μ B = ENNReal.ofReal ((t / 2) ^ d) * μ K := by
-    rw [Measure.addHaar_smul, abs_of_nonneg (pow_nonneg hhalf_pos.le _)]
-  have haddvol : μ ((1 + t / 2) • K) =
-      ENNReal.ofReal ((2 / t + 1) ^ d) * μ B := by
-    have hfac : (1 + t / 2) ^ d = (2 / t + 1) ^ d * (t / 2) ^ d := by
-      rw [← mul_pow]; congr 1; field_simp [ht.ne']
-    rw [Measure.addHaar_smul, abs_of_nonneg (pow_nonneg (by positivity : (0 : ℝ) ≤ 1 + t / 2) _),
-      hfac, ENNReal.ofReal_mul (by positivity), mul_assoc, ← hBvol]
-  rw [haddvol] at h1
-  have hB0 : μ B ≠ 0 := by
-    rw [hBvol]
-    exact mul_ne_zero (ENNReal.ofReal_pos.mpr (pow_pos hhalf_pos d)).ne' hK0
-  have hBtop : μ B ≠ ⊤ := by
-    rw [hBvol]
-    exact ENNReal.mul_ne_top ENNReal.ofReal_ne_top hKtop
-  exact (ENNReal.mul_le_mul_iff_left hB0 hBtop).mp h1
+  apply translativeCoveringNumber_convex_smul_le_of_sub_subset_smul μ hKconv hKm hK0 hKtop
+    (by norm_num) _ ht
+  rintro _ ⟨x, hx, y, hy, rfl⟩
+  refine ⟨(1 / 2 : ℝ) • x + (1 / 2 : ℝ) • (-y),
+    hKconv hx (hKsymm y hy) (by norm_num) (by norm_num) (by norm_num), ?_⟩
+  module
 
 end
 

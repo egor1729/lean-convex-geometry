@@ -27,6 +27,7 @@
     "ConvexGeomChallenge.gaussian_lipschitz_concentration",
     "ConvexGeomChallenge.spherical_lipschitz_concentration",
     "ConvexGeomChallenge.dvoretzky_theorem",
+    "ConvexGeomChallenge.dvoretzky_theorem_polynomial",
     "ConvexGeomChallenge.blaschke_santalo",
     "ConvexGeomChallenge.blaschke_santalo_symmetric",
     "ConvexGeomChallenge.dual_urysohn_inequality",

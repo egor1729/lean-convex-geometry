@@ -843,6 +843,53 @@ theorem exists_reflectedCovariogram_ge (μ : Measure E) [μ.IsAddHaarMeasure]
   rw [hKK_vol] at hKK0
   exact mul_ne_zero h2d_ne0 hK0 hKK0
 
+/-- A reflected intersection gives a shape-dependent volumetric bound on translative coverings.
+Only the half-scale intersection enters the volume of the packing region. -/
+theorem translativeCoveringNumber_mul_reflectedCovariogram_le
+    (μ : Measure E) [μ.IsAddHaarMeasure] (A : Set E) {T : Set E}
+    (hTconv : Convex ℝ T) (hTm : MeasurableSet T) (z : E) :
+    (translativeCoveringNumber A T : ℝ≥0∞) * reflectedCovariogram μ T z ≤
+      (2 : ℝ≥0∞) ^ Module.finrank ℝ E * μ (A + (1 / 2 : ℝ) • {y : E | y ∈ T ∧ z - y ∈ T}) := by
+  let d := Module.finrank ℝ E
+  let S : Set E := {y : E | y ∈ T ∧ z - y ∈ T}
+  let B : Set E := (1 / 2 : ℝ) • S
+  change (translativeCoveringNumber A T : ℝ≥0∞) * μ S ≤ (2 : ℝ≥0∞) ^ d * μ (A + B)
+  by_cases hSne : S.Nonempty
+  · have hSm : MeasurableSet S := hTm.inter ((measurable_const.sub measurable_id) hTm)
+    have hBm : MeasurableSet B := by
+      have hpre : B = (fun y : E => (2 : ℝ) • y) ⁻¹' S := by
+        ext y
+        simp only [B, Set.mem_smul_set, mem_preimage]
+        exact ⟨fun ⟨x, hx, h⟩ => by rw [← h, smul_smul]; norm_num; exact hx,
+          fun hy => ⟨(2 : ℝ) • y, hy, by rw [smul_smul]; norm_num⟩⟩
+      rw [hpre]
+      exact hSm.preimage (measurable_const.smul measurable_id)
+    have hBvol : (2 : ℝ≥0∞) ^ d * μ B = μ S := by
+      rw [μ.addHaar_smul_of_nonneg (by norm_num : (0 : ℝ) ≤ 1 / 2),
+        ENNReal.ofReal_pow (by norm_num : (0 : ℝ) ≤ 1 / 2), ← mul_assoc, ← mul_pow]
+      have h : (2 : ℝ≥0∞) * ENNReal.ofReal (1 / 2) = 1 := by
+        rw [← ENNReal.ofReal_ofNat (n := 2), ← ENNReal.ofReal_mul (by norm_num)]
+        norm_num
+      rw [h, one_pow, one_mul]
+    have hdiff : B - B ⊆ (-(1 / 2 : ℝ) • z) +ᵥ T := by
+      rintro _ ⟨_, ⟨x, hx, rfl⟩, _, ⟨y, hy, rfl⟩, rfl⟩
+      refine ⟨(1 / 2 : ℝ) • x + (1 / 2 : ℝ) • (z - y),
+        hTconv hx.1 hy.2 (by norm_num) (by norm_num) (by norm_num), ?_⟩
+      change -(1 / 2 : ℝ) • z + ((1 / 2 : ℝ) • x + (1 / 2 : ℝ) • (z - y)) =
+        (1 / 2 : ℝ) • x - (1 / 2 : ℝ) • y
+      module
+    calc
+      _ = (2 : ℝ≥0∞) ^ d * ((translativeCoveringNumber A T : ℝ≥0∞) * μ B) := by
+        rw [← hBvol]
+        ac_rfl
+      _ ≤ (2 : ℝ≥0∞) ^ d * ((translativeCoveringNumber A (B - B) : ℝ≥0∞) * μ B) := by
+        rw [← translativeCoveringNumber_vadd_right (-(1 / 2 : ℝ) • z) A T]
+        gcongr
+        exact translativeCoveringNumber_antitone_right hdiff
+      _ ≤ _ := mul_le_mul_right (translativeCoveringNumber_sub_mul_le μ A hSne.smul_set hBm) _
+  · rw [Set.not_nonempty_iff_eq_empty.mp hSne, measure_empty, mul_zero]
+    exact zero_le
+
 /-- **Asymmetric Volumetric Covering Bound (Milman / Rogers–Zong):**
 for any set `A ⊆ E` and any measurable convex set `T ⊆ E` with finite Haar measure in dimension
 `d = finrank ℝ E`:
@@ -851,62 +898,20 @@ theorem translativeCoveringNumber_mul_volume_le_four_pow (μ : Measure E) [μ.Is
     (A : Set E) {T : Set E} (hTconv : Convex ℝ T) (hTm : MeasurableSet T) (hTfin : μ T ≠ ⊤) :
     (translativeCoveringNumber A T : ℝ≥0∞) * μ T ≤
       (4 : ℝ≥0∞) ^ Module.finrank ℝ E * μ (A + (1 / 2 : ℝ) • T) := by
-  set d := Module.finrank ℝ E
-  by_cases hT0 : μ T = 0
-  · simp [hT0]
+  let d := Module.finrank ℝ E
   obtain ⟨z, hz⟩ := exists_reflectedCovariogram_ge μ hTconv hTm hTfin
-  let B₀ : Set E := {y : E | y ∈ T ∧ z - y ∈ T}
-  let B : Set E := (1 / 2 : ℝ) • B₀
-  have hB₀m : MeasurableSet B₀ := hTm.inter ((measurable_const.sub measurable_id) hTm)
-  have hBm : MeasurableSet B := by
-    have hpre : B = (fun y : E => (2 : ℝ) • y) ⁻¹' B₀ := by
-      ext y; simp only [B, Set.mem_smul_set, mem_preimage]
-      exact ⟨fun ⟨x, hx, h⟩ => by rw [← h, smul_smul]; norm_num; exact hx,
-        fun hy => ⟨(2 : ℝ) • y, hy, by rw [smul_smul]; norm_num⟩⟩
-    rw [hpre]
-    exact (measurable_const.smul measurable_id) hB₀m
-  have h4B : μ T ≤ (4 : ℝ≥0∞) ^ d * μ B := by
-    have hBvol : μ B = ENNReal.ofReal ((1 / 2 : ℝ) ^ d) * μ B₀ := by
-      rw [Measure.addHaar_smul, abs_of_nonneg (pow_nonneg (by norm_num : (0 : ℝ) ≤ 1 / 2) _)]
-    have h4mul : (4 : ℝ≥0∞) ^ d * ENNReal.ofReal ((1 / 2 : ℝ) ^ d) = (2 : ℝ≥0∞) ^ d := by
-      have h4of : (4 : ℝ≥0∞) ^ d = ENNReal.ofReal ((4 : ℝ) ^ d) := by
-        rw [ENNReal.ofReal_pow (by norm_num : (0 : ℝ) ≤ 4)]; simp
-      have h2of : (2 : ℝ≥0∞) ^ d = ENNReal.ofReal ((2 : ℝ) ^ d) := by
-        rw [ENNReal.ofReal_pow (by norm_num : (0 : ℝ) ≤ 2)]; simp
-      rw [h4of, h2of, ← ENNReal.ofReal_mul (by positivity), ← mul_pow]
-      norm_num
-    calc
-      μ T ≤ (2 : ℝ≥0∞) ^ d * μ B₀ := hz
-      _ = (4 : ℝ≥0∞) ^ d * (ENNReal.ofReal ((1 / 2 : ℝ) ^ d) * μ B₀) := by
-            rw [← mul_assoc, h4mul]
-      _ = (4 : ℝ≥0∞) ^ d * μ B := by rw [← hBvol]
-  have hBne : B.Nonempty := by
-    by_contra hemp
-    rw [Set.not_nonempty_iff_eq_empty] at hemp
-    rw [hemp, measure_empty, mul_zero] at h4B
-    exact hT0 (le_antisymm h4B zero_le)
-  have hB_sub : B ⊆ (1 / 2 : ℝ) • T := Set.smul_set_mono fun _ hy => hy.1
-  have hdiff_sub : B - B ⊆ (-(1 / 2 : ℝ) • z) +ᵥ T := by
-    rintro _ ⟨_, ⟨x, hx, rfl⟩, _, ⟨y, hy, rfl⟩, rfl⟩
-    refine ⟨(1 / 2 : ℝ) • x + (1 / 2 : ℝ) • (z - y),
-      hTconv hx.1 hy.2 (by norm_num) (by norm_num) (by norm_num), ?_⟩
-    change -(1 / 2 : ℝ) • z + ((1 / 2 : ℝ) • x + (1 / 2 : ℝ) • (z - y)) =
-      (1 / 2 : ℝ) • x - (1 / 2 : ℝ) • y
-    module
+  let B := (1 / 2 : ℝ) • {y : E | y ∈ T ∧ z - y ∈ T}
+  have hB : B ⊆ (1 / 2 : ℝ) • T := Set.smul_set_mono fun _ hy => hy.1
   calc
-    (translativeCoveringNumber A T : ℝ≥0∞) * μ T
-      ≤ (translativeCoveringNumber A T : ℝ≥0∞) * ((4 : ℝ≥0∞) ^ d * μ B) := by gcongr
-    _ = (4 : ℝ≥0∞) ^ d * ((translativeCoveringNumber A T : ℝ≥0∞) * μ B) := by ring
-    _ = (4 : ℝ≥0∞) ^ d *
-          ((translativeCoveringNumber A ((-(1 / 2 : ℝ) • z) +ᵥ T) : ℝ≥0∞) * μ B) := by
-          rw [translativeCoveringNumber_vadd_right]
-    _ ≤ (4 : ℝ≥0∞) ^ d * ((translativeCoveringNumber A (B - B) : ℝ≥0∞) * μ B) := by
-          gcongr
-          exact translativeCoveringNumber_antitone_right hdiff_sub
-    _ ≤ (4 : ℝ≥0∞) ^ d * μ (A + B) := by
-          gcongr
-          exact translativeCoveringNumber_sub_mul_le μ A hBne hBm
-    _ ≤ (4 : ℝ≥0∞) ^ d * μ (A + (1 / 2 : ℝ) • T) := by gcongr
+    _ ≤ (2 : ℝ≥0∞) ^ d * ((translativeCoveringNumber A T : ℝ≥0∞) *
+        reflectedCovariogram μ T z) := by
+      rw [← mul_left_comm]
+      exact mul_le_mul_right hz _
+    _ ≤ (2 : ℝ≥0∞) ^ d * ((2 : ℝ≥0∞) ^ d * μ (A + B)) :=
+      mul_le_mul_right (translativeCoveringNumber_mul_reflectedCovariogram_le μ A hTconv hTm z) _
+    _ = (4 : ℝ≥0∞) ^ d * μ (A + B) := by
+      rw [← mul_assoc, ← mul_pow, show (2 : ℝ≥0∞) * 2 = 4 by norm_num]
+    _ ≤ _ := by gcongr
 
 /-- **Asymmetric Homothet Covering Bound:**
 for any measurable convex set `K ⊆ E` with `0 < μ K < ∞` (without symmetry assumptions) and any

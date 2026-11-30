@@ -7,12 +7,15 @@ module
 
 public import ConvexGeom.Probability.GaussianMeasure
 public import ConvexGeom.Volume.BrunnMinkowski
+public import Mathlib.Probability.Moments.SubGaussian
 
+import ConvexGeom.Probability.Concentration
 import Mathlib.Analysis.Convex.Integral
 import Mathlib.Analysis.Convex.SpecificFunctions.Basic
 import Mathlib.MeasureTheory.Integral.Bochner.Basic
 import Mathlib.MeasureTheory.Integral.Prod
 import Mathlib.MeasureTheory.Measure.Prod
+import Mathlib.Probability.Moments.MGFAnalytic
 
 /-!
 # Gaussian Concentration of Measure
@@ -49,6 +52,33 @@ section GaussianConcentration
 variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
   [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E]
 
+omit [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E] in
+private lemma stdGaussianDensity_rpow_mul (x y : E) {a : ℝ} (ha : 0 ≤ a) (ha₁ : a ≤ 1) :
+    stdGaussianDensity x ^ a * stdGaussianDensity y ^ (1 - a) =
+      stdGaussianDensity (a • x + (1 - a) • y) * Real.exp (-(a * (1 - a) * ‖x - y‖ ^ 2 / 2)) := by
+  let c := (2 * Real.pi) ^ (-(Module.finrank ℝ E : ℝ) / 2)
+  have hc : 0 < c := by dsimp only [c]; positivity
+  have ha' : 0 ≤ 1 - a := sub_nonneg.mpr ha₁
+  have hnorm : ‖a • x + (1 - a) • y‖ ^ 2 + a * (1 - a) * ‖x - y‖ ^ 2 =
+      a * ‖x‖ ^ 2 + (1 - a) * ‖y‖ ^ 2 := by
+    rw [norm_add_sq_real, norm_sub_sq_real, inner_smul_left, inner_smul_right,
+      RCLike.conj_to_real, norm_smul, norm_smul, Real.norm_of_nonneg ha, Real.norm_of_nonneg ha']
+    ring
+  change (c * Real.exp (-(‖x‖ ^ 2) / 2)) ^ a * (c * Real.exp (-(‖y‖ ^ 2) / 2)) ^ (1 - a) =
+    (c * Real.exp (-(‖a • x + (1 - a) • y‖ ^ 2) / 2)) *
+      Real.exp (-(a * (1 - a) * ‖x - y‖ ^ 2 / 2))
+  rw [Real.mul_rpow hc.le (Real.exp_pos _).le, Real.mul_rpow hc.le (Real.exp_pos _).le,
+    ← Real.exp_mul, ← Real.exp_mul]
+  have hcoef : c ^ a * c ^ (1 - a) = c := by
+    rw [← Real.rpow_add hc, add_sub_cancel, Real.rpow_one]
+  calc
+    _ = (c ^ a * c ^ (1 - a)) *
+        (Real.exp (-(‖x‖ ^ 2) / 2 * a) * Real.exp (-(‖y‖ ^ 2) / 2 * (1 - a))) := by ring
+    _ = _ := by
+      rw [hcoef, mul_assoc, ← Real.exp_add, ← Real.exp_add]
+      congr 2
+      linarith
+
 /-- **Gaussian Enlargement Inequality (Two-Set Form, Maurey / Ball Lecture 7):**
 if measurable sets `A, B ⊆ E` satisfy `t ≤ ‖x - y‖` for all `x ∈ A` and `y ∈ B` (with `t ≥ 0`),
 then
@@ -79,46 +109,13 @@ theorem gaussian_enlargement_two_sets {A B : Set E} (hAm : MeasurableSet A) (hBm
           ENNReal.ofReal_rpow_of_nonneg (stdGaussianDensity_nonneg y) (by norm_num),
           ← ENNReal.ofReal_mul (Real.rpow_nonneg (stdGaussianDensity_nonneg x) _)]
         apply ENNReal.ofReal_le_ofReal
-        have hpara : ‖x‖ ^ 2 + ‖y‖ ^ 2 =
-            2 * ‖(1 / 2 : ℝ) • x + (1 / 2 : ℝ) • y‖ ^ 2 + ‖x - y‖ ^ 2 / 2 := by
-          have h1 := parallelogram_law_with_norm ℝ x y
-          have hmid : x + y = (2 : ℝ) • ((1 / 2 : ℝ) • x + (1 / 2 : ℝ) • y) := by
-            rw [smul_add, smul_smul, smul_smul]; norm_num
-          rw [hmid, norm_smul, Real.norm_eq_abs, abs_of_pos (by norm_num : (0 : ℝ) < 2)] at h1
-          nlinarith
-        have htsq : t ^ 2 ≤ ‖x - y‖ ^ 2 :=
-          pow_le_pow_left₀ ht (hdist x hx y hy) 2
-        have h2pi_pos : (0 : ℝ) < 2 * Real.pi := by positivity
-        unfold stdGaussianDensity
-        rw [Real.mul_rpow (by positivity) (Real.exp_pos _).le,
-          Real.mul_rpow (by positivity) (Real.exp_pos _).le,
-          ← Real.rpow_mul h2pi_pos.le,
-          ← Real.exp_mul, ← Real.exp_mul]
-        have hcoef : (2 * Real.pi) ^ ((-(Module.finrank ℝ E : ℝ) / 2) * (1 / 2)) *
-            (2 * Real.pi) ^ ((-(Module.finrank ℝ E : ℝ) / 2) * (1 / 2)) =
-            (2 * Real.pi) ^ (-(Module.finrank ℝ E : ℝ) / 2) := by
-          rw [← Real.rpow_add h2pi_pos]; congr 1; ring
-        have hexp_le : Real.exp (-(‖x‖ ^ 2) / 2 * (1 / 2)) * Real.exp (-(‖y‖ ^ 2) / 2 * (1 / 2)) ≤
-            Real.exp (-(t ^ 2) / 8) *
-              Real.exp (-(‖(1 / 2 : ℝ) • x + (1 / 2 : ℝ) • y‖ ^ 2) / 2) := by
-          rw [← Real.exp_add, ← Real.exp_add]
-          apply Real.exp_le_exp.mpr
-          linarith
-        calc
-          ((2 * Real.pi) ^ ((-(Module.finrank ℝ E : ℝ) / 2) * (1 / 2)) *
-              Real.exp (-(‖x‖ ^ 2) / 2 * (1 / 2))) *
-            ((2 * Real.pi) ^ ((-(Module.finrank ℝ E : ℝ) / 2) * (1 / 2)) *
-              Real.exp (-(‖y‖ ^ 2) / 2 * (1 / 2)))
-            = (2 * Real.pi) ^ (-(Module.finrank ℝ E : ℝ) / 2) *
-                (Real.exp (-(‖x‖ ^ 2) / 2 * (1 / 2)) * Real.exp (-(‖y‖ ^ 2) / 2 * (1 / 2))) := by
-              rw [← hcoef]; ring
-          _ ≤ (2 * Real.pi) ^ (-(Module.finrank ℝ E : ℝ) / 2) *
-                (Real.exp (-(t ^ 2) / 8) *
-                  Real.exp (-(‖(1 / 2 : ℝ) • x + (1 / 2 : ℝ) • y‖ ^ 2) / 2)) := by
-              gcongr
-          _ = Real.exp (-(t ^ 2) / 8) *
-                ((2 * Real.pi) ^ (-(Module.finrank ℝ E : ℝ) / 2) *
-                  Real.exp (-(‖(1 / 2 : ℝ) • x + (1 / 2 : ℝ) • y‖ ^ 2) / 2)) := by ring
+        have htsq : t ^ 2 ≤ ‖x - y‖ ^ 2 := pow_le_pow_left₀ ht (hdist x hx y hy) 2
+        have h := stdGaussianDensity_rpow_mul x y (a := 1 / 2) (by norm_num) (by norm_num)
+        rw [hhalf, show -((1 / 2 : ℝ) * (1 / 2) * ‖x - y‖ ^ 2 / 2) = -(‖x - y‖ ^ 2) / 8
+          by ring] at h
+        rw [h, mul_comm (Real.exp (-(t ^ 2) / 8))]
+        exact mul_le_mul_of_nonneg_left (Real.exp_le_exp.mpr (by linarith))
+          (stdGaussianDensity_nonneg _)
       · simp [g, indicator_of_notMem hy]
     · simp [f, indicator_of_notMem hx]
   have hpl := prekopa_leindler (t := (1 / 2 : ℝ)) (by norm_num) (by norm_num) hf hg hh hcond
@@ -226,217 +223,154 @@ lemma integrable_lipschitz_stdGaussian {L : ℝ≥0} {f : E → ℝ} (hf : Lipsc
     simpa [dist_eq_norm, Real.dist_eq] using hf.dist_le_mul x 0
   linarith [abs_sub_abs_le_abs_sub (f x) (f 0)]
 
-/-- **Gaussian Sub-Gaussian MGF Bound (Maurey / Bobkov–Ledoux via Prékopa–Leindler):**
+private lemma gaussian_lipschitz_cgf_le_scaled {L : ℝ≥0} {f : E → ℝ}
+    (hf : LipschitzWith L f) (s : ℝ) {a : ℝ} (ha : 0 < a) (ha₁ : a < 1) :
+    a * cgf f (stdGaussian E) s ≤
+      cgf f (stdGaussian E) (a * s) + a * (1 - a) * s ^ 2 * (L : ℝ) ^ 2 / 2 := by
+  let c := a * (1 - a) * s ^ 2 * (L : ℝ) ^ 2 / 2
+  let W (b t : ℝ) (x : E) := ENNReal.ofReal (stdGaussianDensity x * Real.exp (t * f x + b))
+  have hWm (b t : ℝ) : Measurable (W b t) := by
+    have h : Continuous (fun x => Real.exp (t * f x + b)) :=
+      Real.continuous_exp.comp ((continuous_const.mul hf.continuous).add continuous_const)
+    exact ENNReal.measurable_ofReal.comp (continuous_stdGaussianDensity.mul h).measurable
+  have hW (b t : ℝ) :
+      ∫⁻ x, W b t x = ENNReal.ofReal (Real.exp b * mgf f (stdGaussian E) t) := by
+    rw [mgf, integral_stdGaussian, ← integral_const_mul,
+      ofReal_integral_eq_lintegral_ofReal
+        ((integrable_stdGaussian_iff.mp (integrable_exp_lipschitz_stdGaussian hf t)).const_mul _)
+        (ae_of_all _ fun x => mul_nonneg (Real.exp_pos _).le
+          (smul_nonneg (stdGaussianDensity_nonneg x) (Real.exp_pos _).le))]
+    refine lintegral_congr fun x => ?_
+    dsimp only [W]
+    rw [Real.exp_add, smul_eq_mul]
+    congr 1
+    ring
+  have hcond (x y : E) :
+      W 0 s x ^ a * W 0 0 y ^ (1 - a) ≤ W c (a * s) (a • x + (1 - a) • y) := by
+    let z := a • x + (1 - a) • y
+    have hz : x - z = (1 - a) • (x - y) := by dsimp only [z]; module
+    have hlip : |f x - f z| ≤ (L : ℝ) * ((1 - a) * ‖x - y‖) := by
+      have h := hf.dist_le_mul x z
+      rwa [Real.dist_eq, dist_eq_norm, hz, norm_smul,
+        Real.norm_of_nonneg (sub_nonneg.mpr ha₁.le)] at h
+    have hbound : s * (f x - f z) ≤ |s| * (L : ℝ) * ((1 - a) * ‖x - y‖) := by
+      calc
+        _ ≤ |s * (f x - f z)| := le_abs_self _
+        _ = |s| * |f x - f z| := abs_mul _ _
+        _ ≤ _ := by rw [mul_assoc]; gcongr
+    have hquad : |s| * (L : ℝ) * ‖x - y‖ - ‖x - y‖ ^ 2 / 2 ≤ s ^ 2 * (L : ℝ) ^ 2 / 2 := by
+      nlinarith [sq_nonneg (‖x - y‖ - |s| * (L : ℝ)),
+        show (|s| * (L : ℝ)) ^ 2 = s ^ 2 * (L : ℝ) ^ 2 by rw [mul_pow, sq_abs]]
+    have hcomp : a * (s * f x) - a * (1 - a) * ‖x - y‖ ^ 2 / 2 ≤ a * s * f z + c := by
+      have h₁ := mul_le_mul_of_nonneg_left hbound ha.le
+      have h₂ := mul_le_mul_of_nonneg_left hquad (mul_nonneg ha.le (sub_nonneg.mpr ha₁.le))
+      dsimp only [c]
+      linarith only [h₁, h₂]
+    simp only [W, add_zero, zero_mul, Real.exp_zero, mul_one]
+    have hx : 0 ≤ stdGaussianDensity x * Real.exp (s * f x) :=
+      mul_nonneg (stdGaussianDensity_nonneg x) (Real.exp_pos _).le
+    rw [ENNReal.ofReal_rpow_of_nonneg hx ha.le,
+      ENNReal.ofReal_rpow_of_nonneg (stdGaussianDensity_nonneg y) (sub_nonneg.mpr ha₁.le),
+      ← ENNReal.ofReal_mul (Real.rpow_nonneg hx _)]
+    apply ENNReal.ofReal_le_ofReal
+    rw [Real.mul_rpow (stdGaussianDensity_nonneg x) (Real.exp_pos _).le, ← Real.exp_mul,
+      mul_right_comm, stdGaussianDensity_rpow_mul x y ha.le ha₁.le, mul_assoc, ← Real.exp_add]
+    exact mul_le_mul_of_nonneg_left (Real.exp_le_exp.mpr (by linarith))
+      (stdGaussianDensity_nonneg z)
+  have hcancel : (1 : ℝ) - (1 - a) = a := by ring
+  have hPL := prekopa_leindler (t := 1 - a) (sub_pos.mpr ha₁) (by linarith)
+    (hWm 0 s) (hWm 0 0) (hWm c (a * s)) (by simpa only [hcancel] using hcond)
+  have hspos := mgf_pos (integrable_exp_lipschitz_stdGaussian hf s)
+  have haspos := mgf_pos (integrable_exp_lipschitz_stdGaussian hf (a * s))
+  rw [hcancel, hW, hW, hW, mgf_zero, Real.exp_zero, one_mul, one_mul, ENNReal.ofReal_one,
+    ENNReal.one_rpow, mul_one, ENNReal.ofReal_rpow_of_nonneg hspos.le ha.le] at hPL
+  have hle := (ENNReal.ofReal_le_ofReal_iff (mul_pos (Real.exp_pos c) haspos).le).mp hPL
+  have hlog := Real.log_le_log (Real.rpow_pos_of_pos hspos _) hle
+  rw [Real.log_rpow hspos, Real.log_mul (Real.exp_pos _).ne' haspos.ne', Real.log_exp] at hlog
+  simpa only [cgf, c, add_comm] using hlog
+
+/-- **Gaussian Sub-Gaussian MGF Bound:**
 for any `L`-Lipschitz `f : E → ℝ` and any `s : ℝ`,
-$$\int_E e^{s (f(x) - \mathbb{E}[f])}\,d\gamma_d(x) \le e^{s^2 L^2}.$$ -/
+$$\int_E e^{s (f(x) - \mathbb{E}[f])}\,d\gamma_d(x) \le e^{s^2 L^2 / 2}.$$ -/
 theorem gaussian_lipschitz_mgf_le {L : ℝ≥0} {f : E → ℝ} (hf : LipschitzWith L f) (s : ℝ) :
     ∫ x : E, Real.exp (s * (f x - ∫ y : E, f y ∂stdGaussian E)) ∂stdGaussian E ≤
-      Real.exp (s ^ 2 * (L : ℝ) ^ 2) := by
-  let F : E → ℝ≥0∞ := fun x => ENNReal.ofReal (Real.exp (s * f x) * stdGaussianDensity x)
-  let G : E → ℝ≥0∞ := fun y => ENNReal.ofReal (Real.exp (-s * f y) * stdGaussianDensity y)
-  let H : E → ℝ≥0∞ := fun z =>
-    ENNReal.ofReal (Real.exp (s ^ 2 * (L : ℝ) ^ 2 / 2) * stdGaussianDensity z)
-  have hF : Measurable F := ENNReal.measurable_ofReal.comp
-    ((Real.continuous_exp.comp
-      (continuous_const.mul hf.continuous)).mul continuous_stdGaussianDensity).measurable
-  have hG : Measurable G := ENNReal.measurable_ofReal.comp
-    ((Real.continuous_exp.comp
-      (continuous_const.mul hf.continuous)).mul continuous_stdGaussianDensity).measurable
-  have hH : Measurable H := ENNReal.measurable_ofReal.comp
-    (continuous_const.mul continuous_stdGaussianDensity).measurable
-  have hcond : ∀ x y : E,
-      F x ^ (1 - (1 / 2 : ℝ)) * G y ^ (1 / 2 : ℝ) ≤
-        H ((1 - (1 / 2 : ℝ)) • x + (1 / 2 : ℝ) • y) := by
-    intro x y
-    have hhalf : (1 : ℝ) - 1 / 2 = 1 / 2 := by norm_num
-    rw [hhalf]
-    dsimp only [F, G, H]
-    rw [ENNReal.ofReal_rpow_of_nonneg
-        (mul_nonneg (Real.exp_pos _).le (stdGaussianDensity_nonneg x)) (by norm_num),
-      ENNReal.ofReal_rpow_of_nonneg
-        (mul_nonneg (Real.exp_pos _).le (stdGaussianDensity_nonneg y)) (by norm_num),
-      ← ENNReal.ofReal_mul
-        (Real.rpow_nonneg (mul_nonneg (Real.exp_pos _).le (stdGaussianDensity_nonneg x)) _)]
-    apply ENNReal.ofReal_le_ofReal
-    have hpara : ‖x‖ ^ 2 + ‖y‖ ^ 2 =
-        2 * ‖(1 / 2 : ℝ) • x + (1 / 2 : ℝ) • y‖ ^ 2 + ‖x - y‖ ^ 2 / 2 := by
-      have h1 := parallelogram_law_with_norm ℝ x y
-      have hmid : x + y = (2 : ℝ) • ((1 / 2 : ℝ) • x + (1 / 2 : ℝ) • y) := by
-        rw [smul_add, smul_smul, smul_smul]; norm_num
-      rw [hmid, norm_smul, Real.norm_eq_abs, abs_of_pos (by norm_num : (0 : ℝ) < 2)] at h1
-      nlinarith
-    have hlip : s * (f x - f y) ≤ |s| * (L : ℝ) * ‖x - y‖ := by
-      have h1 : |f x - f y| ≤ (L : ℝ) * ‖x - y‖ := by
-        simpa [dist_eq_norm, Real.dist_eq] using hf.dist_le_mul x y
-      calc
-        s * (f x - f y) ≤ |s * (f x - f y)| := le_abs_self _
-        _ = |s| * |f x - f y| := abs_mul _ _
-        _ ≤ |s| * ((L : ℝ) * ‖x - y‖) := mul_le_mul_of_nonneg_left h1 (abs_nonneg s)
-        _ = |s| * (L : ℝ) * ‖x - y‖ := by ring
-    have hcomp_sq : |s| * (L : ℝ) * ‖x - y‖ / 2 - ‖x - y‖ ^ 2 / 8 ≤ s ^ 2 * (L : ℝ) ^ 2 / 2 := by
-      have hsq : 0 ≤ (‖x - y‖ - 2 * |s| * (L : ℝ)) ^ 2 := sq_nonneg _
-      nlinarith [sq_abs s]
-    have h2pi_pos : (0 : ℝ) < 2 * Real.pi := by positivity
-    unfold stdGaussianDensity
-    rw [Real.mul_rpow (Real.exp_pos _).le (by positivity),
-      Real.mul_rpow (Real.exp_pos _).le (by positivity),
-      Real.mul_rpow (by positivity) (Real.exp_pos _).le,
-      Real.mul_rpow (by positivity) (Real.exp_pos _).le,
-      ← Real.rpow_mul h2pi_pos.le,
-      ← Real.exp_mul, ← Real.exp_mul, ← Real.exp_mul, ← Real.exp_mul]
-    have hcoef : (2 * Real.pi) ^ ((-(Module.finrank ℝ E : ℝ) / 2) * (1 / 2)) *
-        (2 * Real.pi) ^ ((-(Module.finrank ℝ E : ℝ) / 2) * (1 / 2)) =
-        (2 * Real.pi) ^ (-(Module.finrank ℝ E : ℝ) / 2) := by
-      rw [← Real.rpow_add h2pi_pos]; congr 1; ring
-    have hrearr :
-        (Real.exp (s * f x * (1 / 2)) *
-            ((2 * Real.pi) ^ ((-(Module.finrank ℝ E : ℝ) / 2) * (1 / 2)) *
-              Real.exp (-(‖x‖ ^ 2) / 2 * (1 / 2)))) *
-          (Real.exp (-s * f y * (1 / 2)) *
-            ((2 * Real.pi) ^ ((-(Module.finrank ℝ E : ℝ) / 2) * (1 / 2)) *
-              Real.exp (-(‖y‖ ^ 2) / 2 * (1 / 2)))) =
-        (2 * Real.pi) ^ (-(Module.finrank ℝ E : ℝ) / 2) *
-          Real.exp (s * (f x - f y) / 2 - (‖x‖ ^ 2 + ‖y‖ ^ 2) / 4) := by
-      rw [← hcoef]
-      have hexp : Real.exp (s * f x * (1 / 2)) * Real.exp (-(‖x‖ ^ 2) / 2 * (1 / 2)) *
-          (Real.exp (-s * f y * (1 / 2)) * Real.exp (-(‖y‖ ^ 2) / 2 * (1 / 2))) =
-          Real.exp (s * (f x - f y) / 2 - (‖x‖ ^ 2 + ‖y‖ ^ 2) / 4) := by
-        rw [← Real.exp_add, ← Real.exp_add, ← Real.exp_add]
-        congr 1; ring
-      rw [← hexp]; ring
-    rw [hrearr]
-    have hrhs : Real.exp (s ^ 2 * (L : ℝ) ^ 2 / 2) *
-        ((2 * Real.pi) ^ (-(Module.finrank ℝ E : ℝ) / 2) *
-          Real.exp (-(‖(1 / 2 : ℝ) • x + (1 / 2 : ℝ) • y‖ ^ 2) / 2)) =
-        (2 * Real.pi) ^ (-(Module.finrank ℝ E : ℝ) / 2) *
-          Real.exp (s ^ 2 * (L : ℝ) ^ 2 / 2 - ‖(1 / 2 : ℝ) • x + (1 / 2 : ℝ) • y‖ ^ 2 / 2) := by
-      rw [← mul_left_comm, ← Real.exp_add]; congr 2; ring
-    rw [hrhs]
-    exact mul_le_mul_of_nonneg_left (Real.exp_le_exp.mpr (by linarith)) (by positivity)
-  have hpl := prekopa_leindler (t := (1 / 2 : ℝ)) (by norm_num) (by norm_num) hF hG hH hcond
-  have hhalf : (1 : ℝ) - 1 / 2 = 1 / 2 := by norm_num
-  rw [hhalf] at hpl
-  have hsq := ENNReal.rpow_le_rpow hpl (by norm_num : (0 : ℝ) ≤ 2)
-  rw [ENNReal.mul_rpow_of_nonneg _ _ (by norm_num : (0 : ℝ) ≤ 2),
-    ← ENNReal.rpow_mul, ← ENNReal.rpow_mul,
-    show (1 / 2 : ℝ) * 2 = 1 by norm_num, ENNReal.rpow_one, ENNReal.rpow_one] at hsq
-  have hIF : ∫⁻ x, F x = ENNReal.ofReal (∫ x, Real.exp (s * f x) ∂stdGaussian E) := by
-    rw [integral_stdGaussian]
-    have hint := integrable_stdGaussian_iff.mp (integrable_exp_lipschitz_stdGaussian hf s)
-    rw [ofReal_integral_eq_lintegral_ofReal hint
-      (ae_of_all _ fun x => mul_nonneg (stdGaussianDensity_nonneg x) (Real.exp_pos _).le)]
-    refine lintegral_congr fun x => by simp [F, smul_eq_mul, mul_comm]
-  have hIG : ∫⁻ y, G y = ENNReal.ofReal (∫ y, Real.exp (-s * f y) ∂stdGaussian E) := by
-    rw [integral_stdGaussian]
-    have hint := integrable_stdGaussian_iff.mp (integrable_exp_lipschitz_stdGaussian hf (-s))
-    rw [ofReal_integral_eq_lintegral_ofReal hint
-      (ae_of_all _ fun y => mul_nonneg (stdGaussianDensity_nonneg y) (Real.exp_pos _).le)]
-    refine lintegral_congr fun y => by simp [G, smul_eq_mul, mul_comm]
-  have hIH : (∫⁻ z, H z) ^ (2 : ℝ) = ENNReal.ofReal (Real.exp (s ^ 2 * (L : ℝ) ^ 2)) := by
-    have hfun : H = fun z => ENNReal.ofReal (Real.exp (s ^ 2 * (L : ℝ) ^ 2 / 2)) *
-        ENNReal.ofReal (stdGaussianDensity z) := by
-      ext z; dsimp only [H]; rw [ENNReal.ofReal_mul (Real.exp_pos _).le]
-    have hm : Measurable (fun z : E => ENNReal.ofReal (stdGaussianDensity z)) :=
-      ENNReal.measurable_ofReal.comp measurable_stdGaussianDensity
-    rw [hfun]
-    dsimp only
-    rw [lintegral_const_mul _ hm, lintegral_stdGaussianDensity_eq_one, mul_one,
-      ENNReal.ofReal_rpow_of_nonneg (Real.exp_pos _).le (by norm_num : (0 : ℝ) ≤ 2),
-      ← Real.exp_mul]
-    congr 2; ring
-  rw [hIF, hIG, hIH, ← ENNReal.ofReal_mul (integral_nonneg fun _ => (Real.exp_pos _).le)] at hsq
-  have hprod : (∫ x, Real.exp (s * f x) ∂stdGaussian E) *
-      (∫ y, Real.exp (-s * f y) ∂stdGaussian E) ≤ Real.exp (s ^ 2 * (L : ℝ) ^ 2) :=
-    (ENNReal.ofReal_le_ofReal_iff (Real.exp_pos _).le).mp hsq
-  -- Apply Jensen's inequality to `-s * f`: `exp (-s * E[f]) ≤ ∫ exp (-s * f)`.
-  have hjensen : Real.exp (-s * ∫ y : E, f y ∂stdGaussian E) ≤
-      ∫ y : E, Real.exp (-s * f y) ∂stdGaussian E := by
-    have h1 := convexOn_exp.map_integral_le Real.continuous_exp.continuousOn isClosed_univ
-      (ae_of_all _ fun _ => mem_univ _)
-      ((integrable_lipschitz_stdGaussian hf).const_mul (-s))
-      (show Integrable (Real.exp ∘ fun x : E => (-s) * f x) (stdGaussian E) from
-        integrable_exp_lipschitz_stdGaussian hf (-s))
-    rw [integral_const_mul] at h1
-    simpa [Function.comp_def] using h1
-  have hshift : ∫ x : E, Real.exp (s * (f x - ∫ y : E, f y ∂stdGaussian E)) ∂stdGaussian E =
-      (∫ x : E, Real.exp (s * f x) ∂stdGaussian E) *
-        Real.exp (-s * ∫ y : E, f y ∂stdGaussian E) := by
-    rw [← integral_mul_const]
-    refine integral_congr_ae (ae_of_all _ fun x => ?_)
-    dsimp only
-    rw [← Real.exp_add]; congr 1; ring
-  rw [hshift]
-  exact (mul_le_mul_of_nonneg_left hjensen
-    (integral_nonneg fun _ => (Real.exp_pos _).le)).trans hprod
+      Real.exp (s ^ 2 * (L : ℝ) ^ 2 / 2) := by
+  let K := cgf f (stdGaussian E)
+  let m := ∫ x : E, f x ∂stdGaussian E
+  let c := s ^ 2 * (L : ℝ) ^ 2 / 2
+  have hK0 : K 0 = 0 := cgf_zero
+  have hexpSet : integrableExpSet f (stdGaussian E) = univ :=
+    Set.eq_univ_of_forall (integrable_exp_lipschitz_stdGaussian hf)
+  have h0 : 0 ∈ interior (integrableExpSet f (stdGaussian E)) := by simp [hexpSet]
+  have hD : HasDerivAt K m 0 := by
+    have h := (analyticAt_cgf h0).differentiableAt.hasDerivAt
+    simpa [K, m, deriv_cgf_zero h0] using h
+  have hDs : HasDerivAt (fun a : ℝ => K (a * s)) (m * s) 0 := by
+    have h : HasDerivAt (fun a : ℝ => a * s) s 0 := by
+      simpa using (hasDerivAt_id (𝕜 := ℝ) 0).mul_const s
+    exact HasDerivAt.comp_of_eq (h₂ := K) 0 hD h (by simp)
+  have htend : Tendsto (fun a => K (a * s) / a) (𝓝[>] (0 : ℝ)) (𝓝 (m * s)) := by
+    simpa only [zero_add, zero_mul, hK0, sub_zero, smul_eq_mul, ← div_eq_inv_mul] using
+      hDs.tendsto_slope_zero_right
+  have hc : Tendsto (fun a : ℝ => (1 - a) * c) (𝓝[>] 0) (𝓝 c) := by
+    have h : Continuous (fun a : ℝ => (1 - a) * c) := by fun_prop
+    have hh := h.continuousWithinAt (s := Ioi (0 : ℝ)) (x := 0)
+    change Tendsto _ _ (𝓝 ((1 - (0 : ℝ)) * c)) at hh
+    simpa only [sub_zero, one_mul] using hh
+  have hlim : K s ≤ m * s + c := by
+    apply ge_of_tendsto (htend.add hc)
+    filter_upwards [Ioo_mem_nhdsGT (by norm_num : (0 : ℝ) < 1)] with a ha
+    have h := gaussian_lipschitz_cgf_le_scaled hf s ha.1 ha.2
+    change a * K s ≤ K (a * s) + a * (1 - a) * s ^ 2 * (L : ℝ) ^ 2 / 2 at h
+    calc
+      K s ≤ (K (a * s) + a * (1 - a) * c) / a := (le_div_iff₀' ha.1).mpr (by
+        convert h using 1
+        dsimp only [c]
+        ring)
+      _ = _ := by field_simp [ha.1.ne']
+  calc
+    _ = Real.exp (K s - s * m) := by
+      dsimp only [K]
+      rw [Real.exp_sub, cgf, Real.exp_log (mgf_pos (integrable_exp_lipschitz_stdGaussian hf s)),
+        mgf, ← integral_div]
+      refine integral_congr_ae (ae_of_all _ fun x => ?_)
+      dsimp only
+      rw [← Real.exp_sub]
+      congr 1
+      ring
+    _ ≤ _ := Real.exp_le_exp.mpr (show K s - s * m ≤ c by linarith)
+
+/-- Centering an `L`-Lipschitz function under a standard Gaussian makes it sub-Gaussian
+with variance proxy `L²`. -/
+theorem hasSubgaussianMGF_lipschitz_stdGaussian {L : ℝ≥0} {f : E → ℝ} (hf : LipschitzWith L f) :
+    HasSubgaussianMGF (fun x => f x - ∫ y, f y ∂stdGaussian E) (L ^ 2) (stdGaussian E) := by
+  let m := ∫ y, f y ∂stdGaussian E
+  refine ⟨?_, fun s => ?_⟩
+  · have hL : LipschitzWith L (fun x => f x - m) := by
+      simpa only [add_zero] using hf.sub (LipschitzWith.const m)
+    exact integrable_exp_lipschitz_stdGaussian hL
+  · rw [mgf, NNReal.coe_pow, mul_comm ((L : ℝ) ^ 2)]
+    exact gaussian_lipschitz_mgf_le hf s
 
 /-- **Gaussian Lipschitz Concentration around the Mean (One-Sided):**
 for `L`-Lipschitz `f : E → ℝ` (`L > 0`) and `t ≥ 0`,
-$$\gamma_d\bigl\{x : f(x) - \mathbb{E}[f] \ge t\bigr\} \le e^{-t^2 / (4 L^2)}.$$ -/
-theorem gaussian_lipschitz_upper_tail {L : ℝ≥0} (hL : 0 < L) {f : E → ℝ} (hf : LipschitzWith L f)
-    {t : ℝ} (ht : 0 ≤ t) :
+$$\gamma_d\bigl\{x : f(x) - \mathbb{E}[f] \ge t\bigr\} \le e^{-t^2 / (2 L^2)}.$$ -/
+theorem gaussian_lipschitz_upper_tail {L : ℝ≥0} (_hL : 0 < L) {f : E → ℝ}
+    (hf : LipschitzWith L f) {t : ℝ} (ht : 0 ≤ t) :
     stdGaussian E {x : E | t ≤ f x - ∫ y : E, f y ∂stdGaussian E} ≤
-      ENNReal.ofReal (Real.exp (-(t ^ 2) / (4 * (L : ℝ) ^ 2))) := by
-  set μf := ∫ y : E, f y ∂stdGaussian E
-  set s : ℝ := t / (2 * (L : ℝ) ^ 2)
-  have hL_pos : (0 : ℝ) < L := hL
-  have hs_nn : 0 ≤ s := by positivity
-  have hsub : {x : E | t ≤ f x - μf} ⊆
-      {x : E | ENNReal.ofReal (Real.exp (s * t)) ≤ ENNReal.ofReal (Real.exp (s * (f x - μf)))} := by
-    intro x hx
-    exact ENNReal.ofReal_le_ofReal (Real.exp_le_exp.mpr (mul_le_mul_of_nonneg_left hx hs_nn))
-  have hmarkov : ENNReal.ofReal (Real.exp (s * t)) *
-      stdGaussian E {x : E | t ≤ f x - μf} ≤
-      ∫⁻ x : E, ENNReal.ofReal (Real.exp (s * (f x - μf))) ∂stdGaussian E := by
-    calc
-      ENNReal.ofReal (Real.exp (s * t)) * stdGaussian E {x : E | t ≤ f x - μf}
-        ≤ ENNReal.ofReal (Real.exp (s * t)) *
-            stdGaussian E {x : E | ENNReal.ofReal (Real.exp (s * t)) ≤
-              ENNReal.ofReal (Real.exp (s * (f x - μf)))} := by gcongr
-      _ ≤ ∫⁻ x : E, ENNReal.ofReal (Real.exp (s * (f x - μf))) ∂stdGaussian E :=
-          mul_meas_ge_le_lintegral₀
-            (ENNReal.measurable_ofReal.comp
-              (Real.continuous_exp.comp
-                (continuous_const.mul
-                  (hf.continuous.sub continuous_const))).measurable).aemeasurable
-            _
-  have hint : Integrable (fun x : E => Real.exp (s * (f x - μf))) (stdGaussian E) := by
-    have hfun : (fun x : E => Real.exp (s * (f x - μf))) =
-        fun x => Real.exp (-s * μf) * Real.exp (s * f x) := by
-      ext x; rw [← Real.exp_add]; congr 1; ring
-    rw [hfun]
-    exact (integrable_exp_lipschitz_stdGaussian hf s).const_mul _
-  rw [← ofReal_integral_eq_lintegral_ofReal hint (ae_of_all _ fun _ =>
-    (Real.exp_pos _).le)] at hmarkov
-  have hmgf := gaussian_lipschitz_mgf_le hf s
-  have hle1 : ENNReal.ofReal (Real.exp (s * t)) * stdGaussian E {x : E | t ≤ f x - μf} ≤
-      ENNReal.ofReal (Real.exp (s ^ 2 * (L : ℝ) ^ 2)) :=
-    hmarkov.trans (ENNReal.ofReal_le_ofReal hmgf)
-  have hpos : ENNReal.ofReal (Real.exp (s * t)) ≠ 0 :=
-    (ENNReal.ofReal_pos.mpr (Real.exp_pos _)).ne'
-  have hfin : ENNReal.ofReal (Real.exp (s * t)) ≠ ⊤ := ENNReal.ofReal_ne_top
-  calc
-    stdGaussian E {x : E | t ≤ f x - μf}
-      = (ENNReal.ofReal (Real.exp (s * t)))⁻¹ *
-          (ENNReal.ofReal (Real.exp (s * t)) * stdGaussian E {x : E | t ≤ f x - μf}) := by
-        rw [← mul_assoc, ENNReal.inv_mul_cancel hpos hfin, one_mul]
-    _ ≤ (ENNReal.ofReal (Real.exp (s * t)))⁻¹ *
-          ENNReal.ofReal (Real.exp (s ^ 2 * (L : ℝ) ^ 2)) := by gcongr
-    _ = ENNReal.ofReal (Real.exp (-(s * t))) *
-          ENNReal.ofReal (Real.exp (s ^ 2 * (L : ℝ) ^ 2)) := by
-        rw [← ENNReal.ofReal_inv_of_pos (Real.exp_pos _), ← Real.exp_neg]
-    _ = ENNReal.ofReal (Real.exp (s ^ 2 * (L : ℝ) ^ 2 - s * t)) := by
-        rw [← ENNReal.ofReal_mul (Real.exp_pos _).le, ← Real.exp_add]
-        congr 2; ring
-    _ = ENNReal.ofReal (Real.exp (-(t ^ 2) / (4 * (L : ℝ) ^ 2))) := by
-        congr 2; dsimp only [s]; field_simp [hL_pos.ne']; ring
+      ENNReal.ofReal (Real.exp (-(t ^ 2) / (2 * (L : ℝ) ^ 2))) := by
+  have h := (hasSubgaussianMGF_lipschitz_stdGaussian hf).measure_ge_le ht
+  rw [Measure.real, NNReal.coe_pow] at h
+  exact (ENNReal.ofReal_toReal (measure_ne_top (stdGaussian E) _)).ge.trans
+    (ENNReal.ofReal_le_ofReal h)
 
 /-- **Gaussian Lipschitz Concentration around the Mean (Two-Sided):**
 for `L`-Lipschitz `f : E → ℝ` (`L > 0`) and `t ≥ 0`,
-$$\gamma_d\bigl\{x : |f(x) - \mathbb{E}[f]| \ge t\bigr\} \le 2 e^{-t^2 / (4 L^2)}.$$ -/
+$$\gamma_d\bigl\{x : |f(x) - \mathbb{E}[f]| \ge t\bigr\} \le 2 e^{-t^2 / (2 L^2)}.$$ -/
 theorem gaussian_lipschitz_concentration_mean {L : ℝ≥0} (hL : 0 < L) {f : E → ℝ}
     (hf : LipschitzWith L f) {t : ℝ} (ht : 0 ≤ t) :
     stdGaussian E {x : E | t ≤ |f x - ∫ y : E, f y ∂stdGaussian E|} ≤
-      ENNReal.ofReal (2 * Real.exp (-(t ^ 2) / (4 * (L : ℝ) ^ 2))) := by
+      ENNReal.ofReal (2 * Real.exp (-(t ^ 2) / (2 * (L : ℝ) ^ 2))) := by
   set μf := ∫ y : E, f y ∂stdGaussian E
   have hneg_lip : LipschitzWith L (fun x => -f x) := by
     refine LipschitzWith.of_dist_le_mul fun x y => ?_
@@ -459,105 +393,34 @@ theorem gaussian_lipschitz_concentration_mean {L : ℝ≥0} (hL : 0 < L) {f : E 
     _ ≤ stdGaussian E {x : E | t ≤ f x - μf} +
           stdGaussian E {x : E | t ≤ (-f x) - ∫ y : E, (-f y) ∂stdGaussian E} :=
         measure_union_le _ _
-    _ ≤ ENNReal.ofReal (Real.exp (-(t ^ 2) / (4 * (L : ℝ) ^ 2))) +
-          ENNReal.ofReal (Real.exp (-(t ^ 2) / (4 * (L : ℝ) ^ 2))) := add_le_add h1 h2
-    _ = ENNReal.ofReal (2 * Real.exp (-(t ^ 2) / (4 * (L : ℝ) ^ 2))) := by
-        rw [← ENNReal.ofReal_add (Real.exp_pos _).le (Real.exp_pos _).le, two_mul]
+    _ ≤ ENNReal.ofReal (Real.exp (-(t ^ 2) / (2 * (L : ℝ) ^ 2))) +
+          ENNReal.ofReal (Real.exp (-(t ^ 2) / (2 * (L : ℝ) ^ 2))) := add_le_add h1 h2
+    _ = ENNReal.ofReal (2 * Real.exp (-(t ^ 2) / (2 * (L : ℝ) ^ 2))) := by
+        rw [← ENNReal.ofReal_add (Real.exp_pos _).le (Real.exp_pos _).le]
+        congr 1
+        ring
 
 /-- **Gaussian Lipschitz Concentration around a Median:**
 if `f : E → ℝ` is `L`-Lipschitz (`L > 0`) and `m : ℝ` is a median of `f` under `stdGaussian E`
 (`γ_d {f ≤ m} ≥ 1/2` and `γ_d {m ≤ f} ≥ 1/2`), then for every `t ≥ 0`:
-$$\gamma_d\bigl\{x : |f(x) - m| > t\bigr\} \le 4 e^{-t^2 / (4 L^2)}.$$ -/
+$$\gamma_d\bigl\{x : |f(x) - m| > t\bigr\} \le (17/8) e^{-t^2 / (4 L^2)}.$$ -/
 theorem gaussian_lipschitz_concentration_median {L : ℝ≥0} (hL : 0 < L) {f : E → ℝ}
     (hf : LipschitzWith L f) {m : ℝ}
     (hm_le : ENNReal.ofReal (1 / 2 : ℝ) ≤ stdGaussian E {x : E | f x ≤ m})
     (hm_ge : ENNReal.ofReal (1 / 2 : ℝ) ≤ stdGaussian E {x : E | m ≤ f x})
     {t : ℝ} (ht : 0 ≤ t) :
     stdGaussian E {x : E | t < |f x - m|} ≤
-      ENNReal.ofReal (4 * Real.exp (-(t ^ 2) / (4 * (L : ℝ) ^ 2))) := by
-  have hL_pos : (0 : ℝ) < L := hL
-  -- Upper tail `{m + t < f x}` separated by `t / L` from `{f x ≤ m}`.
-  have hupper : stdGaussian E {x : E | m + t < f x} ≤
-      ENNReal.ofReal (2 * Real.exp (-(t ^ 2) / (4 * (L : ℝ) ^ 2))) := by
-    have hA_m : MeasurableSet {x : E | f x ≤ m} :=
-      (isClosed_le hf.continuous continuous_const).measurableSet
-    have hB_m : MeasurableSet {x : E | m + t < f x} :=
-      (isOpen_lt continuous_const hf.continuous).measurableSet
-    have hsep : ∀ x ∈ {x : E | f x ≤ m}, ∀ y ∈ {x : E | m + t < f x},
-        t / (L : ℝ) ≤ ‖x - y‖ := fun x hx y hy => by
-      have hlip : |f y - f x| ≤ (L : ℝ) * ‖x - y‖ := by
-        have h := hf.dist_le_mul y x
-        rw [Real.dist_eq, dist_eq_norm, norm_sub_rev] at h
-        exact h
-      have hgt : t < f y - f x := by linarith [mem_ofPred_eq.mp hx, mem_ofPred_eq.mp hy]
-      exact (div_le_iff₀ hL_pos).mpr (by linarith [(le_abs_self (f y - f x)).trans hlip])
-    have henl := gaussian_enlargement_two_sets hA_m hB_m (div_nonneg ht hL_pos.le) hsep
-    have hmul : ENNReal.ofReal (1 / 2 : ℝ) * stdGaussian E {x : E | m + t < f x} ≤
-        ENNReal.ofReal (Real.exp (-(t ^ 2) / (4 * (L : ℝ) ^ 2))) := by
-      calc
-        ENNReal.ofReal (1 / 2 : ℝ) * stdGaussian E {x : E | m + t < f x}
-          ≤ stdGaussian E {x : E | f x ≤ m} * stdGaussian E {x : E | m + t < f x} := by gcongr
-        _ ≤ ENNReal.ofReal (Real.exp (-((t / (L : ℝ)) ^ 2) / 4)) := henl
-        _ = ENNReal.ofReal (Real.exp (-(t ^ 2) / (4 * (L : ℝ) ^ 2))) := by
-            congr 2; rw [div_pow]; ring
-    calc
-      stdGaussian E {x : E | m + t < f x}
-        = ENNReal.ofReal 2 *
-          (ENNReal.ofReal (1 / 2 : ℝ) * stdGaussian E {x : E | m + t < f x}) := by
-          rw [← mul_assoc, ← ENNReal.ofReal_mul (by norm_num),
-            show (2 : ℝ) * (1 / 2) = 1 by norm_num,
-            ENNReal.ofReal_one, one_mul]
-      _ ≤ ENNReal.ofReal 2 * ENNReal.ofReal (Real.exp (-(t ^ 2) / (4 * (L : ℝ) ^ 2))) := by gcongr
-      _ = ENNReal.ofReal (2 * Real.exp (-(t ^ 2) / (4 * (L : ℝ) ^ 2))) :=
-          (ENNReal.ofReal_mul (by norm_num)).symm
-  -- Lower tail `{f x < m - t}` separated by `t / L` from `{m ≤ f x}`.
-  have hlower : stdGaussian E {x : E | f x < m - t} ≤
-      ENNReal.ofReal (2 * Real.exp (-(t ^ 2) / (4 * (L : ℝ) ^ 2))) := by
-    have hA_m : MeasurableSet {x : E | m ≤ f x} :=
-      (isClosed_le continuous_const hf.continuous).measurableSet
-    have hB_m : MeasurableSet {x : E | f x < m - t} :=
-      (isOpen_lt hf.continuous continuous_const).measurableSet
-    have hsep : ∀ x ∈ {x : E | m ≤ f x}, ∀ y ∈ {x : E | f x < m - t},
-        t / (L : ℝ) ≤ ‖x - y‖ := fun x hx y hy => by
-      have hlip : |f x - f y| ≤ (L : ℝ) * ‖x - y‖ := by
-        simpa [dist_eq_norm, Real.dist_eq] using hf.dist_le_mul x y
-      have hgt : t < f x - f y := by linarith [mem_ofPred_eq.mp hx, mem_ofPred_eq.mp hy]
-      exact (div_le_iff₀ hL_pos).mpr (by linarith [(le_abs_self (f x - f y)).trans hlip])
-    have henl := gaussian_enlargement_two_sets hA_m hB_m (div_nonneg ht hL_pos.le) hsep
-    have hmul : ENNReal.ofReal (1 / 2 : ℝ) * stdGaussian E {x : E | f x < m - t} ≤
-        ENNReal.ofReal (Real.exp (-(t ^ 2) / (4 * (L : ℝ) ^ 2))) := by
-      calc
-        ENNReal.ofReal (1 / 2 : ℝ) * stdGaussian E {x : E | f x < m - t}
-          ≤ stdGaussian E {x : E | m ≤ f x} * stdGaussian E {x : E | f x < m - t} := by gcongr
-        _ ≤ ENNReal.ofReal (Real.exp (-((t / (L : ℝ)) ^ 2) / 4)) := henl
-        _ = ENNReal.ofReal (Real.exp (-(t ^ 2) / (4 * (L : ℝ) ^ 2))) := by
-            congr 2; rw [div_pow]; ring
-    calc
-      stdGaussian E {x : E | f x < m - t}
-        = ENNReal.ofReal 2 *
-          (ENNReal.ofReal (1 / 2 : ℝ) * stdGaussian E {x : E | f x < m - t}) := by
-          rw [← mul_assoc, ← ENNReal.ofReal_mul (by norm_num),
-            show (2 : ℝ) * (1 / 2) = 1 by norm_num,
-            ENNReal.ofReal_one, one_mul]
-      _ ≤ ENNReal.ofReal 2 * ENNReal.ofReal (Real.exp (-(t ^ 2) / (4 * (L : ℝ) ^ 2))) := by gcongr
-      _ = ENNReal.ofReal (2 * Real.exp (-(t ^ 2) / (4 * (L : ℝ) ^ 2))) :=
-          (ENNReal.ofReal_mul (by norm_num)).symm
-  have hsub : {x : E | t < |f x - m|} ⊆ {x : E | m + t < f x} ∪ {x : E | f x < m - t} := by
-    intro x hx
-    rw [mem_ofPred_eq, lt_abs] at hx
-    rcases hx with h1 | h2
-    · exact Or.inl (show m + t < f x by linarith)
-    · exact Or.inr (show f x < m - t by linarith)
-  calc
-    stdGaussian E {x : E | t < |f x - m|}
-      ≤ stdGaussian E ({x : E | m + t < f x} ∪ {x : E | f x < m - t}) := measure_mono hsub
-    _ ≤ stdGaussian E {x : E | m + t < f x} + stdGaussian E {x : E | f x < m - t} :=
-        measure_union_le _ _
-    _ ≤ ENNReal.ofReal (2 * Real.exp (-(t ^ 2) / (4 * (L : ℝ) ^ 2))) +
-          ENNReal.ofReal (2 * Real.exp (-(t ^ 2) / (4 * (L : ℝ) ^ 2))) := add_le_add hupper hlower
-    _ = ENNReal.ofReal (4 * Real.exp (-(t ^ 2) / (4 * (L : ℝ) ^ 2))) := by
-        rw [← ENNReal.ofReal_add (by positivity) (by positivity)]
-        congr 1; ring
+      ENNReal.ofReal ((17 / 8) * Real.exp (-(t ^ 2) / (4 * (L : ℝ) ^ 2))) := by
+  have h := measure_abs_sub_median_lt_le_of_measure_mul_le_exp_sq (stdGaussian E) (a := 1 / 4)
+    (fun {_ _} hA hB {r} hr hsep => by
+      rw [show -(1 / 4 : ℝ) * r ^ 2 = -(r ^ 2) / 4 by ring]
+      exact gaussian_enlargement_two_sets hA hB hr
+        (fun x hx y hy => by simpa only [dist_eq_norm] using hsep x hx y hy))
+    hL hf hm_le hm_ge ht
+  have heq : -(1 / 4 : ℝ) * (t / (L : ℝ)) ^ 2 = -(t ^ 2) / (4 * (L : ℝ) ^ 2) := by
+    rw [div_pow]
+    ring
+  rwa [heq] at h
 
 end GaussianConcentration
 

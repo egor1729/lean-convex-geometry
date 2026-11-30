@@ -105,6 +105,16 @@ sources:
       second-moment strict decrease and John-position compactness to prove the
       Blaschke-Santalo inequality.
 
+  - title: "A polynomial bound in Dvoretzky's theorem"
+    authors:
+      - "Boaz Klartag"
+      - "Shahar Moshe"
+    id: "https://arxiv.org/abs/2610.03204"
+    type: "preprint"
+    location: "Theorem 1.1 and Section 2"
+    relationship: "formalizes"
+    author_endorsement: "not-contacted"
+
 related_formalizations:
   - id: "https://github.com/leanprover-community/mathlib4"
     relationship: "builds-on"
@@ -122,7 +132,7 @@ related_formalizations:
 
 status:
   scope: >-
-    Challenge.lean states 29 classical theorems in Mathlib-only terms.
+    Challenge.lean states 30 theorems in Mathlib-only terms.
     Its deliberate Comparator holes are filled by Solution.lean.
   sorry_count: 0
   sorry_in_definitions: 0
@@ -171,6 +181,11 @@ status:
       sorry_count: 0
       axioms: ["propext", "Classical.choice", "Quot.sound"]
       comparator_config: "comparator.json"
+    - declaration: "ConvexGeomChallenge.dvoretzky_theorem_polynomial"
+      file: "Solution.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator.json"
     - declaration: "ConvexGeomChallenge.blaschke_santalo"
       file: "Solution.lean"
       sorry_count: 0
@@ -209,7 +224,7 @@ automation:
         - "GPT-6"
       framework: "Codex"
       tool_setup: >-
-        Used for groundwork lemmas, module organization, and documentation updates.
+        Used for Dvoretzky proofs, groundwork lemmas, module organization, and documentation updates.
   spend_usd: "Pro subscription"
 
 fidelity:
@@ -318,9 +333,13 @@ alignment:
       lean: "ConvexGeom.spherical_lipschitz_concentration_median"
       module: "ConvexGeom.Spherical.Concentration"
       status: "proved"
-    - source: "Dvoretzky's Theorem (Ball Lec. 9)"
+    - source: "Dvoretzky's Theorem (Ball Lec. 9; Schechtman 1989)"
       lean: "ConvexGeom.dvoretzky_theorem"
       module: "ConvexGeom.BanachSpace.Dvoretzky"
+      status: "proved"
+    - source: "Polynomial Dvoretzky Theorem (Klartag–Moshe, Theorem 1.1)"
+      lean: "ConvexGeom.dvoretzky_theorem_polynomial"
+      module: "ConvexGeom.BanachSpace.DvoretzkyVolume"
       status: "proved"
     - source: "Blaschke-Santalo Inequality (Meyer-Pajor 1990; AGM Ch. 1)"
       lean: "ConvexGeom.blaschke_santalo"

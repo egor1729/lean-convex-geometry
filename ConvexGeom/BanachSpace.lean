@@ -8,3 +8,4 @@ module
 public import ConvexGeom.BanachSpace.BanachMazur
 public import ConvexGeom.BanachSpace.BanachMazurCompactum
 public import ConvexGeom.BanachSpace.Dvoretzky
+public import ConvexGeom.BanachSpace.DvoretzkyVolume

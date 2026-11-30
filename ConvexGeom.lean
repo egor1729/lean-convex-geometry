@@ -14,6 +14,7 @@ public import ConvexGeom.BanachSpace
 public import ConvexGeom.BanachSpace.BanachMazur
 public import ConvexGeom.BanachSpace.BanachMazurCompactum
 public import ConvexGeom.BanachSpace.Dvoretzky
+public import ConvexGeom.BanachSpace.DvoretzkyVolume
 public import ConvexGeom.IntegralInequalities
 public import ConvexGeom.IntegralInequalities.BrascampLieb
 public import ConvexGeom.Metric
@@ -30,7 +31,11 @@ public import ConvexGeom.Polytope.Faces
 public import ConvexGeom.Polytope.GeneralPosition
 public import ConvexGeom.Polytope.SimplexVolume
 public import ConvexGeom.Probability
+public import ConvexGeom.Probability.Chaining
+public import ConvexGeom.Probability.Concentration
 public import ConvexGeom.Probability.GaussianConcentration
+public import ConvexGeom.Probability.GaussianLinearCombination
+public import ConvexGeom.Probability.GaussianLinearMapConcentration
 public import ConvexGeom.Probability.GaussianMeasure
 public import ConvexGeom.Spherical
 public import ConvexGeom.Spherical.Concentration

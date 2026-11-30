@@ -26,7 +26,7 @@ public section
 
 This module is the compact, trusted statement surface audited by `lake comparator` against
 `Solution.lean` (see `comparator.json`). It imports **only Lean core and Mathlib** (no modules from
-`ConvexGeom`) and states 29 landmark theorems spanning all four layers of `lean-convex-geometry`:
+`ConvexGeom`) and states 30 theorems.
 
 1. **Metric & Duality:** Blaschke Selection Theorem, Bipolar Theorem, Supporting Hyperplane Theorem.
 2. **Polytopes & Combinatorial Convexity:** $d$-Simplex Volume, Helly's Theorem,
@@ -35,12 +35,12 @@ This module is the compact, trusted statement surface audited by `lake comparato
 3. **Volume & Isoperimetry:** Prékopa–Leindler Inequality, Brunn–Minkowski Inequality,
    Bieberbach's Isodiametric Inequality, Rogers–Shephard Inequality, Euclidean Isoperimetric
    Inequality.
-4. **Asymptotic Convex Geometry (Ball's Lectures):** Fritz John's Theorem (general and symmetric),
+4. **Asymptotic Convex Geometry:** Fritz John's Theorem (general and symmetric),
    Loomis–Whitney Inequality, Rank-1 Geometric Brascamp–Lieb and Barthe's Reverse Brascamp–Lieb
    Inequalities, Ball's Volume Ratio Theorems (symmetric and general), Ball's Reverse Isoperimetric
    Inequalities (symmetric and general), Gaussian and Spherical Concentration for Lipschitz
-   Functions, Dvoretzky's Theorem, Blaschke–Santaló Inequalities (general and symmetric), Dual
-   Urysohn Inequality, and Urysohn's Inequality.
+   Functions, the Gaussian and polynomial forms of Dvoretzky's Theorem, Blaschke–Santaló
+   Inequalities (general and symmetric), Dual Urysohn Inequality, and Urysohn's Inequality.
 
 The `sorry` placeholders below are deliberate Comparator holes proved in `Solution.lean`.
 -/
@@ -322,18 +322,18 @@ theorem ball_reverse_isoperimetric {E : Type*} [NormedAddCommGroup E] [InnerProd
 
 /-- **Gaussian Concentration for Lipschitz Functions (around the mean):** for every `L`-Lipschitz
 function `f : E → ℝ` (`L > 0`) and `t ≥ 0`,
-`γ_E {x | |f x - 𝔼[f]| ≥ t} ≤ 2 exp(-t² / (4 L²))`. -/
+`γ_E {x | |f x - 𝔼[f]| ≥ t} ≤ 2 exp(-t² / (2 L²))`. -/
 theorem gaussian_lipschitz_concentration {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
     [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E]
     {L : ℝ≥0} (hL : 0 < L) {f : E → ℝ} (hf : LipschitzWith L f) {t : ℝ} (ht : 0 ≤ t) :
     ProbabilityTheory.stdGaussian E
         {x : E | t ≤ |f x - ∫ y : E, f y ∂ProbabilityTheory.stdGaussian E|} ≤
-      ENNReal.ofReal (2 * Real.exp (-(t ^ 2) / (4 * (L : ℝ) ^ 2))) := by
+      ENNReal.ofReal (2 * Real.exp (-(t ^ 2) / (2 * (L : ℝ) ^ 2))) := by
   sorry
 
 /-- **Spherical Concentration for Lipschitz Functions (around a median):** for every `L`-Lipschitz
 function `f : S^{d-1} → ℝ` (`L > 0`) with median `m` under `sphereProb` and `t ≥ 0`,
-`σ {u | |f u - m| > t} ≤ 576 exp(-d t² / (8 L²))`. -/
+`σ {u | |f u - m| > t} ≤ (17/8) exp(-d t² / (4 L²))`. -/
 theorem spherical_lipschitz_concentration {E : Type*} [NormedAddCommGroup E]
     [InnerProductSpace ℝ E] [FiniteDimensional ℝ E] [Nontrivial E]
     [MeasurableSpace E] [BorelSpace E]
@@ -342,18 +342,19 @@ theorem spherical_lipschitz_concentration {E : Type*} [NormedAddCommGroup E]
     (hm_ge : ENNReal.ofReal (1 / 2 : ℝ) ≤ sphereProb (E := E) {u | m ≤ f u})
     {t : ℝ} (ht : 0 ≤ t) :
     sphereProb (E := E) {u | t < |f u - m|} ≤
-      ENNReal.ofReal (576 * Real.exp (-(Module.finrank ℝ E : ℝ) * t ^ 2 / (8 * (L : ℝ) ^ 2))) := by
+      ENNReal.ofReal
+        ((17 / 8) * Real.exp (-(Module.finrank ℝ E : ℝ) * t ^ 2 / (4 * (L : ℝ) ^ 2))) := by
   sorry
 
 /-- **Dvoretzky's Theorem:** every origin-symmetric convex body `K` with `0 ∈ interior K` in
-dimension `d ≥ 2` has a `k`-dimensional section `K ∩ F` within multiplicative distortion `1 + ε`
-of a Euclidean ellipsoid whenever `8192 k log(48 / ε) ≤ ε² log d`. -/
-theorem dvoretzky_theorem {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
+dimension `d` has a `k`-dimensional section `K ∩ F` within multiplicative distortion `1 + ε`
+of a Euclidean ellipsoid whenever `ε > 0` and `(45 / 4) k (2 + ε)² ≤ ε² log d`. -/
+theorem dvoretzky_theorem {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
     [FiniteDimensional ℝ E]
     (K : ConvexBody E) (hsym : ∀ x ∈ (K : Set E), -x ∈ (K : Set E))
-    (h0 : (0 : E) ∈ interior (K : Set E)) (hd2 : 2 ≤ Module.finrank ℝ E)
-    {ε : ℝ} (hε0 : 0 < ε) (hε1 : ε < 1) {k : ℕ}
-    (hk_bd : (8192 : ℝ) * (k : ℝ) * Real.log (48 / ε) ≤
+    (h0 : (0 : E) ∈ interior (K : Set E))
+    {ε : ℝ} (hε0 : 0 < ε) {k : ℕ}
+    (hk_bd : (45 / 4 : ℝ) * (k : ℝ) * (2 + ε) ^ 2 ≤
       ε ^ 2 * Real.log (Module.finrank ℝ E : ℝ)) :
     ∃ (F : Submodule ℝ E) (T : EuclideanSpace ℝ (Fin k) ≃ₗ[ℝ] F),
       Module.finrank ℝ F = k ∧
@@ -366,6 +367,19 @@ theorem dvoretzky_theorem {E : Type*} [NormedAddCommGroup E] [InnerProductSpace 
         (K : Set E) ∩ (F : Set E) ⊆
           (F.subtype.comp T.toLinearMap) ''
             Metric.closedBall (0 : EuclideanSpace ℝ (Fin k)) 1) := by
+  sorry
+
+/-- Polynomial Dvoretzky for convex bodies containing the origin in their interior. -/
+theorem dvoretzky_theorem_polynomial {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+    [FiniteDimensional ℝ E] (K : ConvexBody E) (h0 : (0 : E) ∈ interior (K : Set E))
+    {k : ℕ} (hk : 0 < k) {ε : ℝ} (hε : 0 < ε) (hε₂ : ε ≤ 1 / 2)
+    (hd : (32 / ε) ^ (((k : ℝ) + 1) / 2) * Real.log (32 / ε) ≤ (Module.finrank ℝ E : ℝ)) :
+    ∃ (F : Submodule ℝ E) (T : EuclideanSpace ℝ (Fin k) ≃ₗ[ℝ] F),
+      Module.finrank ℝ F = k ∧
+      (∀ w : EuclideanSpace ℝ (Fin k),
+        ‖w‖ / (1 + ε) ≤ gauge (K : Set E) (T w : E) ∧ gauge (K : Set E) (T w : E) ≤ ‖w‖) ∧
+      let S := (F.subtype.comp T.toLinearMap) '' Metric.closedBall (0 : EuclideanSpace ℝ (Fin k)) 1
+      S ⊆ (K : Set E) ∩ (F : Set E) ∧ (K : Set E) ∩ (F : Set E) ⊆ (1 + ε) • S := by
   sorry
 
 /-- **Blaschke–Santaló Inequality (General Convex Bodies):** for every convex body `K` with

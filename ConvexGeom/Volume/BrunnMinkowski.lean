@@ -15,6 +15,7 @@ import Mathlib.Analysis.MeanInequalities
 import Mathlib.MeasureTheory.Constructions.Pi
 import Mathlib.MeasureTheory.Integral.Layercake
 import Mathlib.MeasureTheory.Integral.Lebesgue.Add
+import Mathlib.MeasureTheory.Measure.Haar.Unique
 import Mathlib.MeasureTheory.Measure.Prod
 import Mathlib.MeasureTheory.Measure.Regular
 
@@ -626,6 +627,32 @@ theorem prekopa_leindler {E : Type*} [NormedAddCommGroup E] [InnerProductSpace �
 
 /-! ### 4. Brunn–Minkowski Inequality (Multiplicative and Additive Forms) -/
 
+/-- The multiplicative Brunn–Minkowski inequality with a measurable superset of the sum. -/
+theorem brunn_minkowski_mul_le_of_subset {E : Type*}
+    [NormedAddCommGroup E] [InnerProductSpace ℝ E]
+    [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E]
+    {A B C : Set E} (hAm : MeasurableSet A) (hBm : MeasurableSet B) (hCm : MeasurableSet C)
+    {t : ℝ} (ht0 : 0 < t) (ht1 : t < 1)
+    (hABC : (1 - t) • A + t • B ⊆ C) :
+    volume A ^ (1 - t) * volume B ^ t ≤ volume C := by
+  have h1t : 0 < 1 - t := sub_pos.mpr ht1
+  let f : E → ℝ≥0∞ := A.indicator 1
+  let g : E → ℝ≥0∞ := B.indicator 1
+  let h : E → ℝ≥0∞ := C.indicator 1
+  have hf : Measurable f := measurable_const.indicator hAm
+  have hg : Measurable g := measurable_const.indicator hBm
+  have hh : Measurable h := measurable_const.indicator hCm
+  have hpl := prekopa_leindler ht0 ht1 hf hg hh fun x y => by
+    by_cases hx : x ∈ A
+    · by_cases hy : y ∈ B
+      · have hxy : (1 - t) • x + t • y ∈ C :=
+          hABC (Set.add_mem_add (Set.smul_mem_smul_set hx) (Set.smul_mem_smul_set hy))
+        simp [f, g, h, hx, hy, hxy]
+      · simp [g, hy, ENNReal.zero_rpow_of_pos ht0]
+    · simp [f, hx, ENNReal.zero_rpow_of_pos h1t]
+  simpa [f, g, h, lintegral_indicator_one hAm, lintegral_indicator_one hBm,
+    lintegral_indicator_one hCm] using hpl
+
 /-- **Multiplicative Brunn–Minkowski Inequality (for measurable sets):**
 for measurable `A, B ⊆ E`, `t ∈ (0, 1)`, if `(1 - t) • A + t • B` is measurable, then
 `volume A ^ (1 - t) * volume B ^ t ≤ volume ((1 - t) • A + t • B)`. -/
@@ -634,24 +661,8 @@ theorem brunn_minkowski_mul {E : Type*} [NormedAddCommGroup E] [InnerProductSpac
     {A B : Set E} (hAm : MeasurableSet A) (hBm : MeasurableSet B)
     {t : ℝ} (ht0 : 0 < t) (ht1 : t < 1)
     (hABm : MeasurableSet ((1 - t) • A + t • B)) :
-    volume A ^ (1 - t) * volume B ^ t ≤ volume ((1 - t) • A + t • B) := by
-  have h1t : 0 < 1 - t := sub_pos.mpr ht1
-  let f : E → ℝ≥0∞ := A.indicator 1
-  let g : E → ℝ≥0∞ := B.indicator 1
-  let h : E → ℝ≥0∞ := ((1 - t) • A + t • B).indicator 1
-  have hf : Measurable f := measurable_const.indicator hAm
-  have hg : Measurable g := measurable_const.indicator hBm
-  have hh : Measurable h := measurable_const.indicator hABm
-  have hpl := prekopa_leindler ht0 ht1 hf hg hh fun x y => by
-    by_cases hx : x ∈ A
-    · by_cases hy : y ∈ B
-      · have hxy : (1 - t) • x + t • y ∈ (1 - t) • A + t • B :=
-          Set.add_mem_add (Set.smul_mem_smul_set hx) (Set.smul_mem_smul_set hy)
-        simp [f, g, h, hx, hy, hxy]
-      · simp [g, hy, ENNReal.zero_rpow_of_pos ht0]
-    · simp [f, hx, ENNReal.zero_rpow_of_pos h1t]
-  simpa [f, g, h, lintegral_indicator_one hAm, lintegral_indicator_one hBm,
-    lintegral_indicator_one hABm] using hpl
+    volume A ^ (1 - t) * volume B ^ t ≤ volume ((1 - t) • A + t • B) :=
+  brunn_minkowski_mul_le_of_subset hAm hBm hABm ht0 ht1 Subset.rfl
 
 /-- **Multiplicative Brunn–Minkowski Inequality (for compact sets):**
 for any compact `A, B ⊆ E` and `t ∈ (0, 1)`,
@@ -776,6 +787,62 @@ theorem brunn_minkowski_convexBody {E : Type*} [NormedAddCommGroup E] [InnerProd
       volume ((K + L : ConvexBody E) : Set E) ^ (1 / (Module.finrank ℝ E : ℝ)) := by
   rw [ConvexBody.coe_add]
   exact brunn_minkowski_compact K.isCompact K.nonempty L.isCompact L.nonempty
+
+/-- Additive Brunn–Minkowski for any additive Haar measure on a finite-dimensional normed
+space. Both sides scale by the same factor under a change of Haar measure. -/
+theorem brunn_minkowski_compact_of_isAddHaarMeasure {E : Type*}
+    [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimensional ℝ E] [Nontrivial E]
+    [MeasurableSpace E] [BorelSpace E] (μ : Measure E) [μ.IsAddHaarMeasure]
+    {A B : Set E} (hAc : IsCompact A) (hAne : A.Nonempty)
+    (hBc : IsCompact B) (hBne : B.Nonempty) :
+    μ A ^ (1 / (Module.finrank ℝ E : ℝ)) + μ B ^ (1 / (Module.finrank ℝ E : ℝ)) ≤
+      μ (A + B) ^ (1 / (Module.finrank ℝ E : ℝ)) := by
+  let X := EuclideanSpace ℝ (Fin (Module.finrank ℝ E))
+  have hd : Module.finrank ℝ X = Module.finrank ℝ E := finrank_euclideanSpace_fin
+  let e : E ≃L[ℝ] X := ContinuousLinearEquiv.ofFinrankEq hd.symm
+  have : Nontrivial X :=
+    Module.nontrivial_of_finrank_pos (R := ℝ) (by rw [hd]; exact Module.finrank_pos)
+  let ν := μ.map e
+  have : ν.IsAddHaarMeasure := e.isAddHaarMeasure_map μ
+  let c := Measure.addHaarScalarFactor ν (volume : Measure X)
+  have hν : ν = c • (volume : Measure X) := Measure.isAddLeftInvariant_eq_smul _ _
+  have hμ (S : Set E) : μ S = (c : ℝ≥0∞) * volume (e '' S) := by
+    have he := e.toHomeomorph.measurableEmbedding.map_apply μ (e '' S)
+    change ν (e '' S) = μ (e ⁻¹' (e '' S)) at he
+    rw [e.injective.preimage_image, hν, smul_apply] at he
+    exact he.symm
+  have h := brunn_minkowski_compact (hAc.image e.continuous) (hAne.image e)
+    (hBc.image e.continuous) (hBne.image e)
+  rw [hd] at h
+  have hp : 0 ≤ 1 / (Module.finrank ℝ E : ℝ) := by positivity
+  simp_rw [hμ, ENNReal.mul_rpow_of_nonneg _ _ hp, Set.image_add, ← mul_add]
+  gcongr
+
+/-- The `1/d` power of Haar measure is superadditive under finite Minkowski sums of nonempty
+compact sets. -/
+theorem brunn_minkowski_sum_compact {E ι : Type*}
+    [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimensional ℝ E] [Nontrivial E]
+    [MeasurableSpace E] [BorelSpace E]
+    (μ : Measure E) [μ.IsAddHaarMeasure] (s : Finset ι) (A : ι → Set E)
+    (hc : ∀ i ∈ s, IsCompact (A i)) (hne : ∀ i ∈ s, (A i).Nonempty) :
+    (∑ i ∈ s, μ (A i) ^ (1 / (Module.finrank ℝ E : ℝ))) ≤
+      μ (∑ i ∈ s, A i) ^ (1 / (Module.finrank ℝ E : ℝ)) := by
+  classical
+  suffices h :
+      IsCompact (∑ i ∈ s, A i) ∧ (∑ i ∈ s, A i).Nonempty ∧
+      (∑ i ∈ s, μ (A i) ^ (1 / (Module.finrank ℝ E : ℝ))) ≤
+        μ (∑ i ∈ s, A i) ^ (1 / (Module.finrank ℝ E : ℝ)) from h.2.2
+  induction s using Finset.induction_on with
+  | empty => simp
+  | insert i s hi ih =>
+    have hci := hc i (Finset.mem_insert_self i s)
+    have hnei := hne i (Finset.mem_insert_self i s)
+    obtain ⟨hcs, hnes, hsum⟩ := ih (fun j hj => hc j (Finset.mem_insert_of_mem hj))
+      (fun j hj => hne j (Finset.mem_insert_of_mem hj))
+    rw [Finset.sum_insert hi, Finset.sum_insert hi]
+    exact ⟨hci.add hcs, hnei.add hnes,
+      (add_le_add le_rfl hsum).trans
+        (brunn_minkowski_compact_of_isAddHaarMeasure μ hci hnei hcs hnes)⟩
 
 /-! ### 5. Bieberbach's Isodiametric Inequality -/
 

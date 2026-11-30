@@ -5,6 +5,7 @@ Authors: Yegor Gorodzha
 -/
 module
 
+public import ConvexGeom.Probability.GaussianLinearCombination
 public import ConvexGeom.Spherical.Integration
 public import ConvexGeom.Metric.Polarity
 public import Mathlib.Probability.Distributions.Gaussian.Multivariate
@@ -429,229 +430,6 @@ theorem measurePreserving_inner_stdGaussian {u : E} (hu : ‖u‖ = 1) :
     rw [hQinv] at h1
     rw [h1, real_inner_comm]
   rwa [hfun] at hcomp
-
-/-- **Linear Combination of i.i.d. Standard Gaussians:** for any `z : Fin k → ℝ` with
-`∑ j, (z j)^2 = 1`, the random vector `∑ j, z j • g j` (where `g : Fin k → E` is drawn from
-`Measure.pi (fun _ => stdGaussian E)`) has exact law `stdGaussian E`. -/
-theorem measurePreserving_linearComb_stdGaussian {k : ℕ} {z : Fin k → ℝ}
-    (hz : ∑ j : Fin k, z j ^ 2 = 1) :
-    MeasurePreserving (fun g : Fin k → E => ∑ j : Fin k, z j • g j)
-      (Measure.pi (fun _ : Fin k => stdGaussian E)) (stdGaussian E) := by
-  have hk_pos : 0 < k := by
-    by_contra hk0
-    push Not at hk0
-    have hk_eq : k = 0 := Nat.eq_zero_of_le_zero hk0
-    subst hk_eq
-    simp at hz
-  let i0 : Fin k := ⟨0, hk_pos⟩
-  set d := Module.finrank ℝ E
-  let b := stdOrthonormalBasis ℝ E
-  -- Build a self-adjoint orthogonal operator `Q` on `ℝ^k` sending `e_{i0}` to `z`.
-  let zLp : EuclideanSpace ℝ (Fin k) := WithLp.toLp 2 z
-  let e0 : EuclideanSpace ℝ (Fin k) := EuclideanSpace.single i0 1
-  have hzLp : ‖zLp‖ = 1 := by
-    rw [EuclideanSpace.norm_eq]
-    simp [zLp, hz]
-  have he0 : ‖e0‖ = 1 := by
-    simp [e0]
-  let Q : EuclideanSpace ℝ (Fin k) ≃ₗᵢ[ℝ] EuclideanSpace ℝ (Fin k) :=
-    (ℝ ∙ (e0 - zLp))ᗮ.reflection
-  have hQe0 : Q e0 = zLp := Submodule.reflection_sub (he0.trans hzLp.symm)
-  have hQsymm : Q.symm = Q := Submodule.reflection_symm
-  -- Lift `Q` to act column-wise on `EuclideanSpace ℝ (Fin k × Fin d)`.
-  let Qmat_fun : EuclideanSpace ℝ (Fin k × Fin d) → EuclideanSpace ℝ (Fin k × Fin d) := fun M =>
-    WithLp.toLp 2 fun p : Fin k × Fin d =>
-      WithLp.ofLp (Q (WithLp.toLp 2 fun j : Fin k => WithLp.ofLp M (j, p.2))) p.1
-  have hQmat_invol : ∀ M, Qmat_fun (Qmat_fun M) = M := fun M => by
-    apply WithLp.ofLp_injective 2
-    ext ⟨i, l⟩
-    dsimp only [Qmat_fun]
-    have hinner : (WithLp.toLp 2 fun j : Fin k =>
-        WithLp.ofLp (Q (WithLp.toLp 2 fun r : Fin k => WithLp.ofLp M (r, l))) j) =
-        Q (WithLp.toLp 2 fun r : Fin k => WithLp.ofLp M (r, l)) := by
-      apply WithLp.ofLp_injective 2; ext j; rfl
-    rw [hinner]
-    have hQ2 : Q (Q (WithLp.toLp 2 fun r : Fin k => WithLp.ofLp M (r, l))) =
-        WithLp.toLp 2 fun r : Fin k => WithLp.ofLp M (r, l) := by
-      have := Q.symm_apply_apply (WithLp.toLp 2 fun r : Fin k => WithLp.ofLp M (r, l))
-      rwa [hQsymm] at this
-    rw [hQ2]
-  let Qmat : EuclideanSpace ℝ (Fin k × Fin d) ≃ₗᵢ[ℝ] EuclideanSpace ℝ (Fin k × Fin d) :=
-    { toFun := Qmat_fun
-      invFun := Qmat_fun
-      left_inv := hQmat_invol
-      right_inv := hQmat_invol
-      map_add' := fun M N => by
-        apply WithLp.ofLp_injective 2
-        ext ⟨i, l⟩
-        dsimp only [Qmat_fun]
-        have hcol : (WithLp.toLp 2 fun j : Fin k => WithLp.ofLp (M + N) (j, l)) =
-            (WithLp.toLp 2 fun j : Fin k => WithLp.ofLp M (j, l)) +
-            (WithLp.toLp 2 fun j : Fin k => WithLp.ofLp N (j, l)) := by
-          apply WithLp.ofLp_injective 2; ext j; rfl
-        rw [hcol, map_add]; rfl
-      map_smul' := fun c M => by
-        apply WithLp.ofLp_injective 2
-        ext ⟨i, l⟩
-        dsimp only [Qmat_fun]
-        have hcol : (WithLp.toLp 2 fun j : Fin k => WithLp.ofLp (c • M) (j, l)) =
-            c • (WithLp.toLp 2 fun j : Fin k => WithLp.ofLp M (j, l)) := by
-          apply WithLp.ofLp_injective 2; ext j; rfl
-        rw [hcol, map_smul]; rfl
-      norm_map' := fun M => by
-        have hsq : ‖Qmat_fun M‖ ^ 2 = ‖M‖ ^ 2 := by
-          rw [EuclideanSpace.norm_sq_eq, EuclideanSpace.norm_sq_eq]
-          simp only [Real.norm_eq_abs, sq_abs]
-          rw [Fintype.sum_prod_type_right, Fintype.sum_prod_type_right]
-          refine Finset.sum_congr rfl fun l _ => ?_
-          have hcol := Q.norm_map (WithLp.toLp 2 fun j : Fin k => WithLp.ofLp M (j, l))
-          have hcol_sq : ‖Q (WithLp.toLp 2 fun j : Fin k => WithLp.ofLp M (j, l))‖ ^ 2 =
-              ‖WithLp.toLp 2 (fun j : Fin k => WithLp.ofLp M (j, l))‖ ^ 2 := by
-            rw [hcol]
-          rw [EuclideanSpace.norm_sq_eq, EuclideanSpace.norm_sq_eq] at hcol_sq
-          simpa [Qmat_fun, Real.norm_eq_abs, sq_abs] using hcol_sq
-        have h1 : 0 ≤ ‖Qmat_fun M‖ := norm_nonneg _
-        have h2 : 0 ≤ ‖M‖ := norm_nonneg _
-        change ‖Qmat_fun M‖ = ‖M‖
-        nlinarith }
-  -- Step 1: `(Fin k → E)` → `EuclideanSpace ℝ (Fin k × Fin d)` via `b.repr` and uncurrying.
-  let enc : (Fin k → E) → EuclideanSpace ℝ (Fin k × Fin d) :=
-    fun g => WithLp.toLp 2 fun p : Fin k × Fin d => WithLp.ofLp (b.repr (g p.1)) p.2
-  have henc_meas : Measurable enc := by
-    have hcont : Continuous enc := by
-      refine (PiLp.continuous_toLp 2 (fun _ : Fin k × Fin d => ℝ)).comp ?_
-      refine continuous_pi fun p => ?_
-      exact (continuous_apply p.2).comp
-        (((PiLp.continuous_ofLp 2 (fun _ : Fin d => ℝ)).comp b.repr.continuous).comp
-          (continuous_apply p.1))
-    exact hcont.measurable
-  -- Prove `enc` is measure-preserving from `Measure.pi (fun _ => stdGaussian E)` to
-  -- `stdGaussian (EuclideanSpace ℝ (Fin k × Fin d))` by matching both to
-  -- `Measure.pi (fun _ : Fin k × Fin d => gaussianReal 0 1)` via
-  -- `e_idx : Fin k × Fin d ≃ Fin (k * d)` .
-  let eIdx : Fin k × Fin d ≃ Fin (k * d) := finProdFinEquiv
-  have hmp_prod_std : MeasurePreserving (fun M : EuclideanSpace ℝ (Fin k × Fin d) => WithLp.ofLp M)
-      (stdGaussian (EuclideanSpace ℝ (Fin k × Fin d)))
-      (Measure.pi (fun _ : Fin k × Fin d => gaussianReal 0 1)) := by
-    let Uidx : EuclideanSpace ℝ (Fin k × Fin d) ≃ₗᵢ[ℝ] EuclideanSpace ℝ (Fin (k * d)) :=
-      LinearIsometryEquiv.piLpCongrLeft 2 ℝ ℝ eIdx
-    have h1 := measurePreserving_linearIsometryEquiv_stdGaussian Uidx
-    have h2 := measurePreserving_ofLp_stdGaussian (k * d)
-    have h3 : MeasurePreserving (MeasurableEquiv.piCongrLeft (fun _ : Fin k × Fin d => ℝ) eIdx.symm)
-        (Measure.pi (fun _ : Fin (k * d) => gaussianReal 0 1))
-        (Measure.pi (fun _ : Fin k × Fin d => gaussianReal 0 1)) := by
-      refine ⟨(MeasurableEquiv.piCongrLeft (fun _ : Fin k × Fin d => ℝ) eIdx.symm).measurable, ?_⟩
-      simpa using Measure.pi_map_piCongrLeft (μ := fun _ : Fin k × Fin d =>
-        gaussianReal 0 1) eIdx.symm
-    have hcomp := h3.comp (h2.comp h1)
-    have hfun : (⇑(MeasurableEquiv.piCongrLeft (fun _ : Fin k × Fin d => ℝ) eIdx.symm) ∘
-        WithLp.ofLp ∘ ⇑Uidx) =
-          (WithLp.ofLp : EuclideanSpace ℝ (Fin k × Fin d) → Fin k × Fin d → ℝ) := by
-      ext M ⟨i, l⟩
-      simp [Uidx, MeasurableEquiv.piCongrLeft, Equiv.piCongrLeft, LinearIsometryEquiv.piLpCongrLeft]
-    rwa [hfun] at hcomp
-  have hmp_enc : MeasurePreserving enc
-      (Measure.pi (fun _ : Fin k => stdGaussian E))
-      (stdGaussian (EuclideanSpace ℝ (Fin k × Fin d))) := by
-    refine ⟨henc_meas, ?_⟩
-    -- Push both sides along the measurable equivalence `WithLp.ofLp` to `Fin k × Fin d → ℝ`.
-    let eOfLp := (MeasurableEquiv.toLp 2 (Fin k × Fin d → ℝ)).symm
-    have h_eq_ofLp : (Measure.map enc (Measure.pi (fun _ : Fin k => stdGaussian E))).map eOfLp =
-        (stdGaussian (EuclideanSpace ℝ (Fin k × Fin d))).map eOfLp := by
-      have hrhs_eq : (stdGaussian (EuclideanSpace ℝ (Fin k × Fin d))).map eOfLp =
-          Measure.pi (fun _ : Fin k × Fin d => gaussianReal 0 1) := hmp_prod_std.map_eq
-      rw [hrhs_eq, Measure.map_map eOfLp.measurable henc_meas]
-      -- Now LHS is map along `g ↦ (fun (j, l) => (b.repr (g j)) l)`.
-      refine (Measure.pi_eq (μ := fun _ : Fin k × Fin d => gaussianReal 0 1) fun s hs => ?_).symm
-      rw [Measure.map_apply (eOfLp.measurable.comp henc_meas) (MeasurableSet.univ_pi hs)]
-      have hpre : (eOfLp ∘ enc) ⁻¹' Set.univ.pi s =
-          Set.univ.pi (fun j : Fin k =>
-            (fun x : E => WithLp.ofLp (b.repr x)) ⁻¹' Set.univ.pi (fun l : Fin d => s (j, l))) := by
-        ext g
-        simp only [mem_preimage, Function.comp_apply, Set.mem_pi, mem_univ, forall_const,
-          Prod.forall, eOfLp, enc]
-        exact ⟨fun h j l => h j l, fun h j l => h j l⟩
-      rw [hpre, Measure.pi_pi]
-      have hrow : ∀ j : Fin k,
-          stdGaussian E ((fun x : E => WithLp.ofLp (b.repr x)) ⁻¹'
-            Set.univ.pi (fun l : Fin d => s (j, l))) =
-            ∏ l : Fin d, gaussianReal 0 1 (s (j, l)) := fun j => by
-        rw [(measurePreserving_orthonormalBasis_stdGaussian b).measure_preimage
-          (MeasurableSet.univ_pi fun l => hs (j, l)).nullMeasurableSet, Measure.pi_pi]
-      simp_rw [hrow]
-      rw [Fintype.prod_prod_type]
-    have hinj : Measure.map eOfLp.symm
-        ((Measure.map enc (Measure.pi (fun _ : Fin k => stdGaussian E))).map eOfLp) =
-        Measure.map eOfLp.symm ((stdGaussian (EuclideanSpace ℝ (Fin k × Fin d))).map eOfLp) :=
-      congrArg (Measure.map eOfLp.symm) h_eq_ofLp
-    simpa [Measure.map_map eOfLp.symm.measurable eOfLp.measurable] using hinj
-  -- Step 2: `Qmat` preserves `stdGaussian (EuclideanSpace ℝ (Fin k × Fin d))`.
-  have hmp_Qmat := measurePreserving_linearIsometryEquiv_stdGaussian Qmat
-  -- Step 3: Projecting `Fin k × Fin d → ℝ` onto row `i0` preserves product Gaussian measure.
-  let rowProj : (Fin k × Fin d → ℝ) → (Fin d → ℝ) := fun f l => f (i0, l)
-  have hmp_row : MeasurePreserving rowProj
-      (Measure.pi (fun _ : Fin k × Fin d => gaussianReal 0 1))
-      (Measure.pi (fun _ : Fin d => gaussianReal 0 1)) := by
-    have hmeas_row : Measurable rowProj :=
-      (continuous_pi fun l => continuous_apply (i0, l)).measurable
-    refine ⟨hmeas_row, ?_⟩
-    refine (Measure.pi_eq (μ := fun _ : Fin d => gaussianReal 0 1) fun s hs => ?_).symm
-    rw [Measure.map_apply hmeas_row (MeasurableSet.univ_pi hs)]
-    let t : Fin k × Fin d → Set ℝ := fun p => if p.1 = i0 then s p.2 else Set.univ
-    have hpre : rowProj ⁻¹' Set.univ.pi s = Set.univ.pi t := by
-      ext f
-      simp only [mem_preimage, mem_univ_pi, rowProj, t]
-      constructor
-      · intro h ⟨j, l⟩
-        split_ifs with hj
-        · subst hj; exact h l
-        · trivial
-      · intro h l
-        simpa using h (i0, l)
-    rw [hpre, Measure.pi_pi, Fintype.prod_prod_type]
-    rw [Finset.prod_eq_single i0]
-    · simp [t]
-    · intro j _ hj
-      simp [t, hj]
-    · intro h; exact absurd (Finset.mem_univ i0) h
-  -- Step 4: Map `Fin d → ℝ` back to `E` via `b.repr.symm ∘ WithLp.toLp 2`.
-  have hmp_back : MeasurePreserving (fun v : Fin d → ℝ => b.repr.symm (WithLp.toLp 2 v))
-      (Measure.pi (fun _ : Fin d => gaussianReal 0 1)) (stdGaussian E) := by
-    have h1 := (measurePreserving_ofLp_stdGaussian d).symm
-      (MeasurableEquiv.toLp 2 (Fin d → ℝ)).symm
-    have h2 := measurePreserving_linearIsometryEquiv_stdGaussian b.repr.symm
-    exact h2.comp h1
-  -- Compose all steps and verify the resulting function equals `g ↦ ∑ j, z j • g j`.
-  have htotal := hmp_back.comp (hmp_row.comp (hmp_prod_std.comp (hmp_Qmat.comp hmp_enc)))
-  have hfun : (fun g : Fin k → E =>
-      b.repr.symm (WithLp.toLp 2 (rowProj (WithLp.ofLp (Qmat (enc g)))))) =
-      (fun g : Fin k → E => ∑ j : Fin k, z j • g j) := by
-    ext g
-    apply b.repr.injective
-    apply WithLp.ofLp_injective 2
-    ext l
-    simp only [LinearIsometryEquiv.apply_symm_apply, rowProj, Qmat, Qmat_fun, enc,
-      map_sum, map_smul, WithLp.ofLp_sum, WithLp.ofLp_smul, Finset.sum_apply, Pi.smul_apply,
-      smul_eq_mul]
-    -- The `i0`-th entry of `Q col` equals `⟪Q col, e0⟫ = ⟪col, Q e0⟫ = ⟪col, zLp⟫`.
-    let col : EuclideanSpace ℝ (Fin k) :=
-      WithLp.toLp 2 fun j : Fin k => WithLp.ofLp (b.repr (g j)) l
-    have hinner1 : WithLp.ofLp (Q col) i0 = ⟪Q col, e0⟫ := by
-      rw [EuclideanSpace.inner_single_right]
-      simp
-    have hinner2 : ⟪Q col, e0⟫ = ⟪col, zLp⟫ := by
-      have hQ2 : Q (Q col) = col := by
-        have := Q.symm_apply_apply col
-        rwa [hQsymm] at this
-      have h := Q.inner_map_map (Q col) e0
-      rw [hQ2, hQe0] at h
-      exact h.symm
-    have hinner3 : ⟪col, zLp⟫ = ∑ j : Fin k, z j * WithLp.ofLp (b.repr (g j)) l := by
-      rw [EuclideanSpace.inner_eq_star_dotProduct]
-      simp [col, zLp, dotProduct]
-    change WithLp.ofLp (Q col) i0 = ∑ j : Fin k, z j * WithLp.ofLp (b.repr (g j)) l
-    rw [hinner1, hinner2, hinner3]
-  simpa [Function.comp_def, hfun] using htotal
 
 end StdGaussian
 
@@ -1269,67 +1047,88 @@ theorem div_sqrt_le_integral_norm_stdGaussian :
     nlinarith
   exact (div_le_iff₀ hc_pos).mpr (by linarith)
 
-/-- **Paley–Zygmund Radial Lower Bound:** in dimension `d ≥ 1`,
-`stdGaussian E {x | √(d / 2) ≤ ‖x‖} ≥ 1 / 12`. -/
-theorem stdGaussian_norm_ge_sqrt_half_dim [Nontrivial E] :
-    ENNReal.ofReal (1 / 12 : ℝ) ≤
-      stdGaussian E {x : E | Real.sqrt ((Module.finrank ℝ E : ℝ) / 2) ≤ ‖x‖} := by
-  set d : ℝ := (Module.finrank ℝ E : ℝ)
-  have hd_ge1 : (1 : ℝ) ≤ d := Nat.one_le_cast.mpr Module.finrank_pos
-  set A : Set E := {x : E | Real.sqrt (d / 2) ≤ ‖x‖}
-  have hAm : MeasurableSet A := isClosed_le continuous_const continuous_norm |>.measurableSet
-  -- Step 1: `d / 2 ≤ ∫ x in A, ‖x‖² ∂stdGaussian E`.
-  have hAc_le : ∫ x in Aᶜ, ‖x‖ ^ 2 ∂stdGaussian E ≤ d / 2 := by
-    have hpt : ∀ x ∈ Aᶜ, ‖x‖ ^ 2 ≤ d / 2 := fun x hx => by
-      have hlt : ‖x‖ < Real.sqrt (d / 2) := not_le.mp hx
-      have hsq := sq_le_sq' (by linarith [norm_nonneg x, Real.sqrt_nonneg (d / 2)]) hlt.le
-      rwa [Real.sq_sqrt (by linarith)] at hsq
+/-- The lower radial tail bound from the first two moments of `‖x‖²` and Cantelli's inequality.
+In dimension `d`, the probability of `‖x‖² ≥ d - a` is at least `a² / (a² + 2d)`. -/
+theorem le_stdGaussian_norm_sq_ge_finrank_sub {a : ℝ} (ha : 0 < a) :
+    ENNReal.ofReal (a ^ 2 / (a ^ 2 + 2 * Module.finrank ℝ E)) ≤
+      stdGaussian E {x : E | (Module.finrank ℝ E : ℝ) - a ≤ ‖x‖ ^ 2} := by
+  let d : ℝ := Module.finrank ℝ E
+  let γ := stdGaussian E
+  let A := {x : E | d - a ≤ ‖x‖ ^ 2}
+  let b := 2 * d / a
+  let C := (a + b) ^ 2
+  have hb : 0 ≤ b := by dsimp only [b, d]; positivity
+  have hC : 0 < C := sq_pos_of_pos (ha.trans_le (le_add_of_nonneg_right hb))
+  have hAm : MeasurableSet A := measurableSet_le measurable_const (continuous_norm.pow 2).measurable
+  have hfun : (fun x : E => (‖x‖ ^ 2 - (d + b)) ^ 2) =
+      fun x => ‖x‖ ^ 4 + (-2 * (d + b)) * ‖x‖ ^ 2 + (d + b) ^ 2 := by ext x; ring
+  have h4 : Integrable (fun x : E => ‖x‖ ^ 4) γ := integrable_norm_pow_four_stdGaussian
+  have h2 := integrable_norm_sq_stdGaussian (E := E) |>.const_mul (-2 * (d + b))
+  have hconst : Integrable (fun _ : E => (d + b) ^ 2) γ := integrable_const _
+  have hint : Integrable (fun x : E => (‖x‖ ^ 2 - (d + b)) ^ 2) γ := by
+    rw [hfun]
+    exact (h4.add h2).add hconst
+  have hI : ∫ x : E, (‖x‖ ^ 2 - (d + b)) ^ 2 ∂γ = 2 * d + b ^ 2 := by
+    rw [hfun, integral_add (f := fun x : E => ‖x‖ ^ 4 + -2 * (d + b) * ‖x‖ ^ 2)
+      (g := fun _ => (d + b) ^ 2) (h4.add h2) hconst,
+      integral_add (f := fun x : E => ‖x‖ ^ 4) (g := fun x => -2 * (d + b) * ‖x‖ ^ 2)
+        h4 h2, integral_const_mul,
+      integral_norm_pow_four_stdGaussian, integral_norm_sq_stdGaussian, integral_const]
+    simp only [probReal_univ, one_smul]
+    change d * (d + 2) + (-2 * (d + b)) * d + (d + b) ^ 2 = 2 * d + b ^ 2
+    ring
+  have hpt (x : E) (hx : x ∈ Aᶜ) : C ≤ (‖x‖ ^ 2 - (d + b)) ^ 2 := by
+    have hx' : ‖x‖ ^ 2 < d - a := not_le.mp hx
+    dsimp only [C]
+    rw [← neg_sub, neg_sq]
+    exact pow_le_pow_left₀ (by linarith) (by linarith) _
+  have hbound : γ.real Aᶜ * C ≤ 2 * d + b ^ 2 := by
     calc
-      ∫ x in Aᶜ, ‖x‖ ^ 2 ∂stdGaussian E
-        ≤ ∫ _x in Aᶜ, (d / 2) ∂stdGaussian E :=
-          setIntegral_mono_on integrable_norm_sq_stdGaussian.integrableOn
-            (integrable_const _).integrableOn hAm.compl hpt
-      _ = (stdGaussian E).real Aᶜ * (d / 2) := by rw [setIntegral_const, smul_eq_mul]
-      _ ≤ 1 * (d / 2) := by
-          gcongr
-          rw [Measure.real]
-          exact ENNReal.toReal_le_of_le_ofReal zero_le_one (by simpa using prob_le_one)
-      _ = d / 2 := one_mul _
-  have hsplit : ∫ x in A, ‖x‖ ^ 2 ∂stdGaussian E + ∫ x in Aᶜ, ‖x‖ ^ 2 ∂stdGaussian E = d := by
-    rw [integral_add_compl hAm integrable_norm_sq_stdGaussian, integral_norm_sq_stdGaussian]
-  have hA_ge : d / 2 ≤ ∫ x in A, ‖x‖ ^ 2 ∂stdGaussian E := by linarith
-  -- Step 2: Pointwise AM-GM `2 c * 1_A * ‖x‖² ≤ c² * 1_A + ‖x‖⁴` with `c = 2 (d + 2)`.
-  set c : ℝ := 2 * (d + 2)
-  have hc_pos : 0 < c := by positivity
-  have hpt : ∀ x : E, 2 * c * A.indicator (fun y => ‖y‖ ^ 2) x ≤
-      c ^ 2 * A.indicator (fun _ => (1 : ℝ)) x + ‖x‖ ^ 4 := fun x => by
-    by_cases hx : x ∈ A
-    · simp only [indicator_of_mem hx]
-      nlinarith [sq_nonneg (c - ‖x‖ ^ 2)]
-    · simp only [indicator_of_notMem hx, mul_zero, zero_add]
-      positivity
-  have h_ind_sq : Integrable (A.indicator (fun y : E => ‖y‖ ^ 2)) (stdGaussian E) :=
-    integrable_norm_sq_stdGaussian.indicator hAm
-  have h_ind_one : Integrable (A.indicator (fun _ : E => (1 : ℝ))) (stdGaussian E) :=
-    (integrable_const (1 : ℝ)).indicator hAm
-  have hint_le := integral_mono (h_ind_sq.const_mul (2 * c))
-    ((h_ind_one.const_mul (c ^ 2)).add integrable_norm_pow_four_stdGaussian) hpt
-  rw [integral_const_mul, integral_indicator hAm,
-    integral_add' (h_ind_one.const_mul (c ^ 2)) integrable_norm_pow_four_stdGaussian,
-    integral_const_mul, integral_indicator hAm, setIntegral_const, smul_eq_mul, mul_one,
-    integral_norm_pow_four_stdGaussian] at hint_le
-  -- `2 c (d / 2) ≤ c² * γ(A) + d (d + 2)` with `c = 2 (d + 2)` gives
-  -- `γ(A) ≥ d / (4 (d + 2)) ≥ 1/12` .
-  have hreal : (1 / 12 : ℝ) ≤ (stdGaussian E).real A := by
-    have h1 : d * (d + 2) ≤ 4 * (d + 2) ^ 2 * (stdGaussian E).real A := by
-      have : c * d ≤ c ^ 2 * (stdGaussian E).real A + d * (d + 2) := by nlinarith
-      dsimp only [c] at this
-      nlinarith
-    have h2 : 4 * (d + 2) ^ 2 * (1 / 12 : ℝ) ≤ d * (d + 2) := by nlinarith
-    have hpos : 0 < 4 * (d + 2) ^ 2 := by positivity
-    nlinarith
-  rw [Measure.real] at hreal
-  exact (ENNReal.ofReal_le_ofReal hreal).trans (ENNReal.ofReal_toReal (measure_ne_top _ _)).le
+      _ = ∫ _ : E in Aᶜ, C ∂γ := by rw [setIntegral_const, smul_eq_mul]
+      _ ≤ ∫ x : E in Aᶜ, (‖x‖ ^ 2 - (d + b)) ^ 2 ∂γ :=
+        setIntegral_mono_on (integrable_const C).integrableOn hint.integrableOn hAm.compl hpt
+      _ ≤ ∫ x : E, (‖x‖ ^ 2 - (d + b)) ^ 2 ∂γ :=
+        setIntegral_le_integral hint (ae_of_all _ fun x => sq_nonneg _)
+      _ = _ := hI
+  have hden : 0 < a ^ 2 + 2 * d := add_pos_of_pos_of_nonneg (sq_pos_of_pos ha)
+    (mul_nonneg (by norm_num) (Nat.cast_nonneg _))
+  have hratio : 2 * d + b ^ 2 = (2 * d / (a ^ 2 + 2 * d)) * C := by
+    dsimp only [b, C]
+    field_simp [ha.ne', hden.ne']
+  have hcomp : γ.real Aᶜ ≤ 2 * d / (a ^ 2 + 2 * d) :=
+    (mul_le_mul_iff_left₀ hC).mp (hbound.trans_eq hratio)
+  have hsum : γ.real A + γ.real Aᶜ = 1 := by rw [measureReal_add_measureReal_compl hAm,
+    probReal_univ]
+  have hresult : a ^ 2 / (a ^ 2 + 2 * d) ≤ γ.real A := by
+    have h : a ^ 2 / (a ^ 2 + 2 * d) + 2 * d / (a ^ 2 + 2 * d) = 1 := by
+      rw [← add_div, div_self hden.ne']
+    linarith
+  exact (ENNReal.ofReal_le_ofReal hresult).trans (ENNReal.ofReal_toReal (measure_ne_top γ _)).le
+
+/-- At least `d / (d + 8)` of the Gaussian mass lies at radius `√(d / 2)` or greater. -/
+theorem stdGaussian_norm_ge_sqrt_half_dim_le [Nontrivial E] :
+    ENNReal.ofReal ((Module.finrank ℝ E : ℝ) / (Module.finrank ℝ E + 8)) ≤
+      stdGaussian E {x : E | Real.sqrt ((Module.finrank ℝ E : ℝ) / 2) ≤ ‖x‖} := by
+  let d : ℝ := Module.finrank ℝ E
+  have hd : 0 < d := Nat.cast_pos.mpr Module.finrank_pos
+  have h := le_stdGaussian_norm_sq_ge_finrank_sub (E := E) (half_pos hd)
+  change ENNReal.ofReal ((d / 2) ^ 2 / ((d / 2) ^ 2 + 2 * d)) ≤
+    stdGaussian E {x : E | d - d / 2 ≤ ‖x‖ ^ 2} at h
+  have hcoef : (d / 2) ^ 2 / ((d / 2) ^ 2 + 2 * d) = d / (d + 8) := by
+    field_simp [hd.ne', show d + 8 ≠ 0 by positivity,
+      show (d / 2) ^ 2 + 2 * d ≠ 0 by positivity]
+    ring
+  rw [hcoef, show d - d / 2 = d / 2 by ring] at h
+  simpa only [Real.sqrt_le_left (norm_nonneg _)] using h
+
+/-- In every positive dimension, the Gaussian mass at radius `√(d / 2)` or greater is at least
+`1 / 9`. -/
+theorem stdGaussian_norm_ge_sqrt_half_dim [Nontrivial E] :
+    ENNReal.ofReal (1 / 9 : ℝ) ≤
+      stdGaussian E {x : E | Real.sqrt ((Module.finrank ℝ E : ℝ) / 2) ≤ ‖x‖} := by
+  refine (ENNReal.ofReal_le_ofReal ?_).trans (stdGaussian_norm_ge_sqrt_half_dim_le (E := E))
+  have hd : (1 : ℝ) ≤ Module.finrank ℝ E := Nat.one_le_cast.mpr Module.finrank_pos
+  exact (le_div_iff₀ (by positivity)).mpr (by linarith)
 
 /-! #### Gaussian Width and Exact Proportionality to Mean Width -/
 

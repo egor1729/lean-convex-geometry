@@ -254,7 +254,7 @@ theorem gaussian_lipschitz_concentration {E : Type*} [NormedAddCommGroup E] [Inn
     {L : ℝ≥0} (hL : 0 < L) {f : E → ℝ} (hf : LipschitzWith L f) {t : ℝ} (ht : 0 ≤ t) :
     ProbabilityTheory.stdGaussian E
         {x : E | t ≤ |f x - ∫ y : E, f y ∂ProbabilityTheory.stdGaussian E|} ≤
-      ENNReal.ofReal (2 * Real.exp (-(t ^ 2) / (4 * (L : ℝ) ^ 2))) :=
+      ENNReal.ofReal (2 * Real.exp (-(t ^ 2) / (2 * (L : ℝ) ^ 2))) :=
   ConvexGeom.gaussian_lipschitz_concentration_mean hL hf ht
 
 theorem spherical_lipschitz_concentration {E : Type*} [NormedAddCommGroup E]
@@ -265,15 +265,16 @@ theorem spherical_lipschitz_concentration {E : Type*} [NormedAddCommGroup E]
     (hm_ge : ENNReal.ofReal (1 / 2 : ℝ) ≤ sphereProb (E := E) {u | m ≤ f u})
     {t : ℝ} (ht : 0 ≤ t) :
     sphereProb (E := E) {u | t < |f u - m|} ≤
-      ENNReal.ofReal (576 * Real.exp (-(Module.finrank ℝ E : ℝ) * t ^ 2 / (8 * (L : ℝ) ^ 2))) :=
+      ENNReal.ofReal
+        ((17 / 8) * Real.exp (-(Module.finrank ℝ E : ℝ) * t ^ 2 / (4 * (L : ℝ) ^ 2))) :=
   ConvexGeom.spherical_lipschitz_concentration_median hL hf hm_le hm_ge ht
 
-theorem dvoretzky_theorem {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
+theorem dvoretzky_theorem {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
     [FiniteDimensional ℝ E]
     (K : ConvexBody E) (hsym : ∀ x ∈ (K : Set E), -x ∈ (K : Set E))
-    (h0 : (0 : E) ∈ interior (K : Set E)) (hd2 : 2 ≤ Module.finrank ℝ E)
-    {ε : ℝ} (hε0 : 0 < ε) (hε1 : ε < 1) {k : ℕ}
-    (hk_bd : (8192 : ℝ) * (k : ℝ) * Real.log (48 / ε) ≤
+    (h0 : (0 : E) ∈ interior (K : Set E))
+    {ε : ℝ} (hε0 : 0 < ε) {k : ℕ}
+    (hk_bd : (45 / 4 : ℝ) * (k : ℝ) * (2 + ε) ^ 2 ≤
       ε ^ 2 * Real.log (Module.finrank ℝ E : ℝ)) :
     ∃ (F : Submodule ℝ E) (T : EuclideanSpace ℝ (Fin k) ≃ₗ[ℝ] F),
       Module.finrank ℝ F = k ∧
@@ -286,7 +287,19 @@ theorem dvoretzky_theorem {E : Type*} [NormedAddCommGroup E] [InnerProductSpace 
         (K : Set E) ∩ (F : Set E) ⊆
           (F.subtype.comp T.toLinearMap) ''
             Metric.closedBall (0 : EuclideanSpace ℝ (Fin k)) 1) :=
-  ConvexGeom.dvoretzky_theorem K hsym h0 hd2 hε0 hε1 hk_bd
+  ConvexGeom.dvoretzky_theorem K hsym h0 hε0 hk_bd
+
+theorem dvoretzky_theorem_polynomial {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+    [FiniteDimensional ℝ E] (K : ConvexBody E) (h0 : (0 : E) ∈ interior (K : Set E))
+    {k : ℕ} (hk : 0 < k) {ε : ℝ} (hε : 0 < ε) (hε₂ : ε ≤ 1 / 2)
+    (hd : (32 / ε) ^ (((k : ℝ) + 1) / 2) * Real.log (32 / ε) ≤ (Module.finrank ℝ E : ℝ)) :
+    ∃ (F : Submodule ℝ E) (T : EuclideanSpace ℝ (Fin k) ≃ₗ[ℝ] F),
+      Module.finrank ℝ F = k ∧
+      (∀ w : EuclideanSpace ℝ (Fin k),
+        ‖w‖ / (1 + ε) ≤ gauge (K : Set E) (T w : E) ∧ gauge (K : Set E) (T w : E) ≤ ‖w‖) ∧
+      let S := (F.subtype.comp T.toLinearMap) '' Metric.closedBall (0 : EuclideanSpace ℝ (Fin k)) 1
+      S ⊆ (K : Set E) ∩ (F : Set E) ∧ (K : Set E) ∩ (F : Set E) ⊆ (1 + ε) • S :=
+  ConvexGeom.dvoretzky_theorem_polynomial K h0 hk hε hε₂ hd
 
 theorem blaschke_santalo {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
     [FiniteDimensional ℝ E] [Nontrivial E] [MeasurableSpace E] [BorelSpace E]

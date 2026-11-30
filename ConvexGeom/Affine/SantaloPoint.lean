@@ -14,6 +14,7 @@ import ConvexGeom.Metric.Projection
 import Mathlib.Analysis.Convex.Continuous
 import Mathlib.Analysis.Convex.Mul
 import Mathlib.Analysis.InnerProductSpace.Projection.Reflection
+import Mathlib.Analysis.SpecialFunctions.Integrals.Basic
 import Mathlib.MeasureTheory.Integral.DominatedConvergence
 import Mathlib.MeasureTheory.Measure.Haar.Unique
 import Mathlib.MeasureTheory.Measure.Prod
@@ -183,6 +184,24 @@ theorem continuousOn_polarVolAt [Nontrivial E] (K : ConvexBody E) :
     ContinuousOn (polarVolAt K) (interior (K : Set E)) :=
   (convexOn_polarVolAt K).continuousOn isOpen_interior
 
+omit [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E] in
+private lemma mem_polarBody_of_orthoSplit_bounds {S : Set E} {M ε : ℝ} (hM : 0 ≤ M)
+    {v : E} (hv : ‖v‖ = 1) (hS_bdd : S ⊆ closedBall (0 : E) M)
+    (hS_half : ∀ x ∈ S, ⟪x, v⟫ ≤ ε) {y : E} (ht : 0 ≤ (orthoSplitProd hv y).1)
+    (hbound : ε * (orthoSplitProd hv y).1 + M * ‖(orthoSplitProd hv y).2‖ ≤ 1) :
+    y ∈ polarBody S := by
+  intro x hx
+  let Φ := orthoSplitProd hv
+  have hxv : (Φ x).1 ≤ ε := by dsimp only [Φ]; rw [orthoSplitProd_apply]; exact hS_half x hx
+  have hxM : ‖(Φ x).2‖ ≤ M := by
+    have hsq := orthoSplitProd_norm_sq hv x
+    have hxnorm := mem_closedBall_zero_iff.mp (hS_bdd hx)
+    have hnorm_sq := pow_le_pow_left₀ (norm_nonneg _) hxnorm 2
+    exact le_of_sq_le_sq (by nlinarith [sq_nonneg (Φ x).1]) hM
+  rw [orthoSplitProd_inner hv x y]
+  refine (add_le_add (mul_le_mul_of_nonneg_right hxv ht) ?_).trans hbound
+  exact (real_inner_le_norm _ _).trans (mul_le_mul_of_nonneg_right hxM (norm_nonneg _))
+
 /-- **Cylinder Lower Bound for Polar Volume (Boundary Blow-Up):**
 if `S ⊆ closedBall 0 M` (`M > 0`) and `∀ x ∈ S, ⟪x, v⟫ ≤ ε` for a unit vector `v` and `ε > 0`,
 then `(2 * ε)⁻¹ * volume_H (closedBall 0 (2 * M)⁻¹) ≤ volume.real (polarBody S)` where `H = v⊥`. -/
@@ -197,30 +216,13 @@ lemma polarBody_cylinder_lower_bound {S : Set E} {M ε : ℝ} (hM : 0 < M) (hε 
     measurePreserving_orthoSplitProd hv
   let C : Set (ℝ × H) := Icc (0 : ℝ) (2 * ε)⁻¹ ×ˢ closedBall (0 : H) (2 * M)⁻¹
   have hC_sub : Φ ⁻¹' C ⊆ polarBody S := by
-    intro y hy x hxS
+    intro y hy
     have hΦy : Φ y ∈ C := hy
-    have ht0 : 0 ≤ (Φ y).1 := hΦy.1.1
-    have ht1 : (Φ y).1 ≤ (2 * ε)⁻¹ := hΦy.1.2
-    have hw : ‖(Φ y).2‖ ≤ (2 * M)⁻¹ := mem_closedBall_zero_iff.mp hΦy.2
-    have hxv : (Φ x).1 ≤ ε := by
-      dsimp only [Φ]; rw [orthoSplitProd_apply]; exact hS_half x hxS
-    have hxM : ‖(Φ x).2‖ ≤ M := by
-      have hsq : ‖x‖ ^ 2 = (Φ x).1 ^ 2 + ‖(Φ x).2‖ ^ 2 := orthoSplitProd_norm_sq hv x
-      have hxnorm : ‖x‖ ≤ M := mem_closedBall_zero_iff.mp (hS_bdd hxS)
-      have hnorm_sq : ‖x‖ ^ 2 ≤ M ^ 2 := pow_le_pow_left₀ (norm_nonneg _) hxnorm 2
-      have h1 : ‖(Φ x).2‖ ^ 2 ≤ M ^ 2 := by linarith [sq_nonneg (Φ x).1]
-      exact le_of_sq_le_sq h1 hM.le
-    rw [orthoSplitProd_inner hv x y]
-    have hterm1 : (Φ x).1 * (Φ y).1 ≤ 1 / 2 := by
-      calc
-        (Φ x).1 * (Φ y).1 ≤ ε * (Φ y).1 := mul_le_mul_of_nonneg_right hxv ht0
-        _ ≤ ε * (2 * ε)⁻¹ := mul_le_mul_of_nonneg_left ht1 hε.le
-        _ = 1 / 2 := by field_simp [hε.ne']
-    have hterm2 : ⟪(Φ x).2, (Φ y).2⟫ ≤ 1 / 2 := by
-      calc
-        ⟪(Φ x).2, (Φ y).2⟫ ≤ ‖(Φ x).2‖ * ‖(Φ y).2‖ := real_inner_le_norm _ _
-        _ ≤ M * (2 * M)⁻¹ := mul_le_mul hxM hw (norm_nonneg _) hM.le
-        _ = 1 / 2 := by field_simp [hM.ne']
+    refine mem_polarBody_of_orthoSplit_bounds hM.le hv hS_bdd hS_half hΦy.1.1 ?_
+    have ht := mul_le_mul_of_nonneg_left hΦy.1.2 hε.le
+    have hw := mul_le_mul_of_nonneg_left (mem_closedBall_zero_iff.mp hΦy.2) hM.le
+    have hεmul : ε * (2 * ε)⁻¹ = 1 / 2 := by field_simp
+    have hMmul : M * (2 * M)⁻¹ = 1 / 2 := by field_simp
     linarith
   have hC_meas : MeasurableSet C := measurableSet_Icc.prod measurableSet_closedBall
   calc
@@ -230,6 +232,63 @@ lemma polarBody_cylinder_lower_bound {S : Set E} {M ε : ℝ} (hM : 0 < M) (hε 
     _ = volume C := by rw [Measure.volume_eq_prod, Measure.prod_prod]
     _ = volume (Φ ⁻¹' C) := (hmp.measure_preimage hC_meas.nullMeasurableSet).symm
     _ ≤ volume (polarBody S) := measure_mono hC_sub
+
+/-- If a set of radius `M` has support at most `ε` in a unit direction, its polar contains the
+cone over the orthogonal ball of radius `M⁻¹` up to height `ε⁻¹`. -/
+theorem polarBody_cone_lower_bound {S : Set E} {M ε : ℝ} (hM : 0 < M) (hε : 0 < ε)
+    {v : E} (hv : ‖v‖ = 1) (hS_bdd : S ⊆ closedBall (0 : E) M)
+    (hS_half : ∀ x ∈ S, ⟪x, v⟫ ≤ ε) :
+    ENNReal.ofReal ((ε * Module.finrank ℝ E)⁻¹) *
+      volume (closedBall (0 : orthoHyperplane v) M⁻¹) ≤ volume (polarBody S) := by
+  let H := orthoHyperplane v
+  let n := Module.finrank ℝ H
+  let J := Ico (0 : ℝ) ε⁻¹
+  let C : Set (ℝ × H) := {q | q.1 ∈ J ∧ ‖q.2‖ ≤ (1 - ε * q.1) / M}
+  let Φ := orthoSplitProd hv
+  let V := volume (closedBall (0 : H) M⁻¹)
+  have hdim : Module.finrank ℝ E = n + 1 := Φ.finrank_eq.trans (by
+    simp [Module.finrank_prod, n, H, add_comm])
+  have hCm : MeasurableSet C :=
+    (measurable_fst measurableSet_Ico).inter
+      (isClosed_le (continuous_norm.comp continuous_snd) (by fun_prop)).measurableSet
+  have hsub : Φ ⁻¹' C ⊆ polarBody S := by
+    intro y hy
+    have hΦy : Φ y ∈ C := hy
+    refine mem_polarBody_of_orthoSplit_bounds hM.le hv hS_bdd hS_half hΦy.1.1 ?_
+    have hw := (le_div_iff₀ hM).mp hΦy.2
+    linarith
+  have hheight (t : ℝ) (ht : t ∈ J) : 0 < 1 - ε * t := by
+    have h := mul_lt_mul_of_pos_left ht.2 hε
+    rw [mul_inv_cancel₀ hε.ne'] at h
+    linarith
+  have hfib (t : ℝ) : volume (Prod.mk t ⁻¹' C) =
+      J.indicator (fun t => ENNReal.ofReal ((1 - ε * t) ^ n) * V) t := by
+    by_cases ht : t ∈ J
+    · have hset : Prod.mk t ⁻¹' C = closedBall (0 : H) ((1 - ε * t) * M⁻¹) := by
+        ext w
+        simp [C, ht, div_eq_mul_inv]
+      rw [hset, volume.addHaar_closedBall_mul_of_pos 0 (hheight t ht), indicator_of_mem ht]
+    · have hset : Prod.mk t ⁻¹' C = ∅ := by ext w; simp [C, ht]
+      rw [hset, measure_empty, indicator_of_notMem ht]
+  have hInt : ∫ t : ℝ in J, (1 - ε * t) ^ n = (ε * Module.finrank ℝ E)⁻¹ := by
+    rw [show J = Ico (0 : ℝ) ε⁻¹ from rfl, integral_Ico_eq_integral_Ioc,
+      ← intervalIntegral.integral_of_le (inv_nonneg.mpr hε.le),
+      intervalIntegral.integral_comp_sub_mul (fun t : ℝ => t ^ n) hε.ne',
+      mul_zero, sub_zero, mul_inv_cancel₀ hε.ne', sub_self, integral_pow, one_pow,
+      zero_pow (Nat.succ_ne_zero n), sub_zero, smul_eq_mul, hdim, Nat.cast_add, Nat.cast_one,
+      mul_inv]
+    rw [one_div]
+  have hVol : volume C = ENNReal.ofReal ((ε * Module.finrank ℝ E)⁻¹) * V := by
+    rw [Measure.volume_eq_prod, Measure.prod_apply hCm, funext hfib,
+      lintegral_indicator measurableSet_Ico, lintegral_mul_const _ (by fun_prop),
+      ← ofReal_integral_eq_lintegral_ofReal _ (by
+        filter_upwards [ae_restrict_mem (show MeasurableSet J from measurableSet_Ico)] with t ht
+        exact pow_nonneg (hheight t ht).le n), hInt]
+    exact (show IntegrableOn (fun t : ℝ => (1 - ε * t) ^ n) (Icc 0 ε⁻¹) from
+      (by fun_prop : Continuous (fun t : ℝ => (1 - ε * t) ^ n)).continuousOn.integrableOn_compact
+        isCompact_Icc).mono_set Ico_subset_Icc_self
+  rw [← hVol, ← (measurePreserving_orthoSplitProd hv).measure_preimage hCm.nullMeasurableSet]
+  exact measure_mono hsub
 
 /-- **Existence of the Santaló Point:**
 for every convex body `K : ConvexBody E` with nonempty interior in a nontrivial finite-dimensional
@@ -251,13 +310,13 @@ theorem exists_santaloPoint [Nontrivial E] (K : ConvexBody E)
   have hM_pos : 0 < M := by positivity
   -- Compute a universal positive `(d - 1)`-dimensional ball volume constant `c_H`.
   -- Any hyperplane `v⊥` is linearly isometric to `(ℝ ∙ u₀)ᗮ` for a fixed unit vector `u₀`, so all
-  -- hyperplanes assign the same volume to `closedBall 0 (2 * M)⁻¹`!
+  -- hyperplanes assign the same volume to `closedBall 0 M⁻¹`!
   obtain ⟨e₀, he₀⟩ : ∃ u : E, ‖u‖ = 1 := by
     obtain ⟨x, hx⟩ := exists_ne (0 : E)
     refine ⟨‖x‖⁻¹ • x, ?_⟩
     rw [norm_smul, Real.norm_eq_abs, abs_of_pos (inv_pos.mpr (norm_pos_iff.mpr hx)),
       inv_mul_cancel₀ (norm_ne_zero_iff.mpr hx)]
-  set cH : ℝ := volume.real (closedBall (0 : orthoHyperplane e₀) (2 * M)⁻¹)
+  set cH : ℝ := volume.real (closedBall (0 : orthoHyperplane e₀) M⁻¹)
   have hcH_pos : 0 < cH := by
     dsimp only [cH]
     rw [Measure.real, ENNReal.toReal_pos_iff]
@@ -265,7 +324,7 @@ theorem exists_santaloPoint [Nontrivial E] (K : ConvexBody E)
         (measure_mono ball_subset_closedBall),
       (isCompact_closedBall _ _).measure_lt_top⟩
   have hvol_H_eq : ∀ {v : E} (hv : ‖v‖ = 1),
-      volume (closedBall (0 : orthoHyperplane v) (2 * M)⁻¹) =
+      volume (closedBall (0 : orthoHyperplane v) M⁻¹) =
         ENNReal.ofReal cH := fun {v} hv => by
     let Q : E ≃ₗᵢ[ℝ] E := (ℝ ∙ (e₀ - v))ᗮ.reflection
     have hQv : Q e₀ = v := Submodule.reflection_sub (he₀.trans hv.symm)
@@ -283,8 +342,8 @@ theorem exists_santaloPoint [Nontrivial E] (K : ConvexBody E)
         map_add' := fun x y => Subtype.ext (map_add Q x.1 y.1)
         map_smul' := fun c x => Subtype.ext (map_smul Q c x.1)
         norm_map' := fun x => Q.norm_map x.1 }
-    have hpre : Q_H ⁻¹' closedBall (0 : orthoHyperplane v) (2 * M)⁻¹ =
-        closedBall (0 : orthoHyperplane e₀) (2 * M)⁻¹ := by
+    have hpre : Q_H ⁻¹' closedBall (0 : orthoHyperplane v) M⁻¹ =
+        closedBall (0 : orthoHyperplane e₀) M⁻¹ := by
       ext x; simp
     rw [← Q_H.measurePreserving.measure_preimage measurableSet_closedBall.nullMeasurableSet, hpre]
     dsimp only [cH]
@@ -293,7 +352,8 @@ theorem exists_santaloPoint [Nontrivial E] (K : ConvexBody E)
   -- `polarVolAt K z > polarVolAt K z₀ + 1`.
   set V₀ : ℝ := polarVolAt K z₀ + 1
   have hV₀_pos : 0 < V₀ := by linarith [show 0 ≤ polarVolAt K z₀ from measureReal_nonneg]
-  set ε₀ : ℝ := cH / (4 * V₀)
+  have hd : 0 < (Module.finrank ℝ E : ℝ) := Nat.cast_pos.mpr Module.finrank_pos
+  set ε₀ : ℝ := cH / (2 * (Module.finrank ℝ E : ℝ) * V₀)
   have hε₀_pos : 0 < ε₀ := by positivity
   have hblow : ∀ z ∈ interior (K : Set E),
       (∃ y ∈ frontier (K : Set E), dist z y ≤ ε₀) → V₀ < polarVolAt K z :=
@@ -320,17 +380,18 @@ theorem exists_santaloPoint [Nontrivial E] (K : ConvexBody E)
           _ ≤ ε₀ := hzy
       rw [inner_sub_left] at hyz
       linarith
-    have hcyl := polarBody_cylinder_lower_bound hM_pos hε₀_pos hv hSz_bdd hSz_half
-    rw [hvol_H_eq hv, ← ENNReal.ofReal_mul (by positivity)] at hcyl
+    have hcone := polarBody_cone_lower_bound hM_pos hε₀_pos hv hSz_bdd hSz_half
+    rw [hvol_H_eq hv, ← ENNReal.ofReal_mul (by positivity)] at hcone
     have hpol_fin : volume (polarBody Sz) ≠ ⊤ :=
       (isCompact_polarBody_of_zero_mem_interior
         (zero_mem_interior_translate_neg hz)).measure_lt_top.ne
-    have hreal : (2 * ε₀)⁻¹ * cH ≤ polarVolAt K z := by
+    have hreal : (ε₀ * Module.finrank ℝ E)⁻¹ * cH ≤ polarVolAt K z := by
       rw [polarVolAt, Measure.real]
-      have h1 := ENNReal.toReal_mono hpol_fin hcyl
+      have h1 := ENNReal.toReal_mono hpol_fin hcone
       rwa [ENNReal.toReal_ofReal (by positivity)] at h1
-    have hval : (2 * ε₀)⁻¹ * cH = 2 * V₀ := by
-      dsimp only [ε₀]; field_simp [hV₀_pos.ne', hcH_pos.ne']; ring
+    have hval : (ε₀ * Module.finrank ℝ E)⁻¹ * cH = 2 * V₀ := by
+      dsimp only [ε₀]
+      field_simp [hV₀_pos.ne', hcH_pos.ne', hd.ne']
     linarith
   -- Compact subset `S := {z ∈ K | ∀ y ∈ frontier K, ε₀ ≤ dist z y} ⊆ interior K`.
   let S : Set E := (K : Set E) ∩ ⋂ y ∈ frontier (K : Set E), {z : E | ε₀ ≤ dist z y}

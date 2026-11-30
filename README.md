@@ -24,7 +24,7 @@ lake build
 
 ### Independent Statement Audit
 
-[`Challenge.lean`](Challenge.lean) states 29 classical theorems using Mathlib imports. The sandboxed Comparator checks them against [`Solution.lean`](Solution.lean). Mathematical sources, provenance, and theorem alignment are in [`formalization.yaml`](formalization.yaml).
+[`Challenge.lean`](Challenge.lean) states 30 theorems using Mathlib imports. The sandboxed Comparator checks them against [`Solution.lean`](Solution.lean). Mathematical sources, provenance, and theorem alignment are in [`formalization.yaml`](formalization.yaml).
 
 ### Use as a Dependency
 

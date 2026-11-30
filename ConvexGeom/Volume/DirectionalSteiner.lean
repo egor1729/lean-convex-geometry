@@ -728,9 +728,8 @@ theorem secondMoment_bodySteinerSymmDir_lt {u : E} (hu : ‖u‖ = 1) {K : Conve
     (ball_subset_ball (min_le_right _ _)).trans hball_out
   set t₀ : ℝ := (Φ p').1
   set y₀ : H := (Φ p').2
-  -- Show that on the open ball `ball y₀ (δ / 2)` in `H`, the fiber difference is ≥ `δ³ / 64`.
-  have hlower_on_ball : ∀ y ∈ ball y₀ (δ / 2),
-      δ ^ 3 / 64 ≤ (∫ t : ℝ, K'.indicator (fun q => q.1 ^ 2 + ‖q.2‖ ^ 2) (t, y)) -
+  have hpos_on_ball : ∀ y ∈ ball y₀ (δ / 2),
+      0 < (∫ t : ℝ, K'.indicator (fun q => q.1 ^ 2 + ‖q.2‖ ^ 2) (t, y)) -
         (∫ t : ℝ, S'.indicator (fun q => q.1 ^ 2 + ‖q.2‖ ^ 2) (t, y)) := fun y hy => by
     have hy_lt : ‖y - y₀‖ < δ / 2 := by simpa [dist_eq_norm] using mem_ball.mp hy
     have hmem_in : ∀ t : ℝ, |t - t₀| ≤ δ / 2 → (t, y) ∈ K' := fun t ht => by
@@ -774,51 +773,21 @@ theorem secondMoment_bodySteinerSymmDir_lt {u : E} (hu : ‖u‖ = 1) {K : Conve
     set b := steinerUpper K' y
     have ha_le : a ≤ t₀ - δ / 2 := csInf_le hfc.bddBelow ht_lo_mem
     have hb_ge : t₀ + δ / 2 ≤ b := le_csSup hfc.bddAbove ht_hi_mem
-    have hlen_ge : δ ≤ b - a := by linarith
+    have hlen : 0 < b - a := by linarith
     have hnot_Icc : -t₀ ∉ Icc a b := by
       rw [← steinerFiber_eq_Icc hK'conv hK'c hne_y]
       exact hmem_out
-    have hsum_abs : δ / 2 ≤ |a + b| := by
-      rcases le_or_gt 0 t₀ with ht0 | ht0
-      · have ha_gt : -t₀ < a := by
-          by_contra hle; push Not at hle
-          exact hnot_Icc ⟨hle, by linarith⟩
-        rw [abs_of_pos (by linarith : 0 < a + b)]; linarith
-      · have hb_lt : b < -t₀ := by
-          by_contra hle; push Not at hle
-          exact hnot_Icc ⟨by linarith, hle⟩
-        rw [abs_of_neg (by linarith : a + b < 0)]; linarith
+    have hsum : a + b ≠ 0 := by
+      intro heq
+      exact hnot_Icc ⟨by linarith, by linarith⟩
     simp only [hfib_val y, hne_y, ite_true]
-    have hsq_ge : (δ / 4) ^ 2 ≤ ((a + b) / 2) ^ 2 := by
-      rw [← sq_abs ((a + b) / 2), abs_div, abs_of_pos (by norm_num : (0 : ℝ) < 2)]
-      exact pow_le_pow_left₀ (by positivity) (by linarith) 2
-    calc
-      δ ^ 3 / 64 ≤ δ * (δ / 4) ^ 2 := by nlinarith
-      _ ≤ (b - a) * ((a + b) / 2) ^ 2 :=
-          mul_le_mul hlen_ge hsq_ge (sq_nonneg _) (by linarith)
-  -- Integrate the positive lower bound over `ball y₀ (δ / 2)`.
-  have hball_pos : 0 < volume.real (ball y₀ (δ / 2)) := by
-    rw [Measure.real, ENNReal.toReal_pos_iff]
-    exact ⟨isOpen_ball.measure_pos volume ⟨y₀, mem_ball_self (half_pos hδ_pos)⟩,
-      (measure_mono ball_subset_closedBall).trans_lt
-        (isCompact_closedBall y₀ (δ / 2)).measure_lt_top⟩
+    exact mul_pos hlen (sq_pos_of_ne_zero (div_ne_zero hsum (by norm_num)))
   have hint_diff := hint_K'.integral_prod_right.sub hint_S'.integral_prod_right
   have hpos_diff : 0 < secondMoment K - secondMoment (bodySteinerSymmDir hu K) := by
     rw [hdiff_fib]
-    calc
-      0 < volume.real (ball y₀ (δ / 2)) * (δ ^ 3 / 64) := mul_pos hball_pos (by positivity)
-      _ = ∫ _y in ball y₀ (δ / 2), (δ ^ 3 / 64) := by rw [setIntegral_const, smul_eq_mul]
-      _ ≤ ∫ y in ball y₀ (δ / 2),
-            ((∫ t : ℝ, K'.indicator (fun q => q.1 ^ 2 + ‖q.2‖ ^ 2) (t, y)) -
-              (∫ t : ℝ, S'.indicator (fun q => q.1 ^ 2 + ‖q.2‖ ^ 2) (t, y))) :=
-          setIntegral_mono_on (integrableOn_const
-            ((measure_mono ball_subset_closedBall).trans_lt
-              (isCompact_closedBall y₀ (δ / 2)).measure_lt_top).ne)
-            hint_diff.integrableOn isOpen_ball.measurableSet hlower_on_ball
-      _ ≤ ∫ y : H,
-            ((∫ t : ℝ, K'.indicator (fun q => q.1 ^ 2 + ‖q.2‖ ^ 2) (t, y)) -
-              (∫ t : ℝ, S'.indicator (fun q => q.1 ^ 2 + ‖q.2‖ ^ 2) (t, y))) :=
-          setIntegral_le_integral hint_diff (ae_of_all _ hfib_nn)
+    apply (integral_pos_iff_support_of_nonneg hfib_nn hint_diff).mpr
+    exact (measure_ball_pos volume y₀ (half_pos hδ_pos)).trans_le
+      (measure_mono (fun y hy => (hpos_on_ball y hy).ne'))
   linarith
 
 end SecondMoment

@@ -100,7 +100,24 @@ end SphereMap
 section SphereProb
 
 variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
-  [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E]
+  [MeasurableSpace E] [BorelSpace E]
+
+/-- A sector with measurable directions and an open radial interval is measurable. -/
+theorem measurableSet_sphericalSector {s : Set (sphere (0 : E) 1)} (hs : MeasurableSet s)
+    {r : ℝ} (hr : 0 < r) : MeasurableSet (Ioo (0 : ℝ) r • (Subtype.val '' s)) := by
+  let r' : Ioi (0 : ℝ) := ⟨r, hr⟩
+  have heq : Subtype.val '' ((homeomorphUnitSphereProd E) ⁻¹' (s ×ˢ Iio r')) =
+      Ioo (0 : ℝ) r • (Subtype.val '' s) := by
+    change _ = Ioo (0 : ℝ) (r' : ℝ) • (Subtype.val '' s)
+    rw [← image2_smul, image2_image_right, ← Homeomorph.image_symm, image_image,
+      ← image_subtype_val_Ioi_Iio r', image2_image_left, image2_swap, ← image_prod]
+    rfl
+  have hemb := MeasurableEmbedding.subtype_coe (measurableSet_singleton (0 : E)).compl
+  rw [← heq]
+  exact hemb.measurableSet_image.mpr
+    ((hs.prod measurableSet_Iio).preimage (homeomorphUnitSphereProd E).continuous.measurable)
+
+variable [FiniteDimensional ℝ E]
 
 /-- The normalized uniform cone probability measure on `Metric.sphere (0 : E) 1` induced by an
 additive Haar measure `μ` on `E` (when `E` is nontrivial; in dimension `0` the sphere is empty
@@ -188,6 +205,7 @@ theorem sphereProb_eq_of_isAddHaarMeasure
   rw [huniq]
   exact sphereProb_smul ν hc0 ENNReal.coe_ne_top
 
+omit [FiniteDimensional ℝ E] in
 /-- Any linear isometry preserving `μ` preserves `μ.toSphere`. -/
 theorem measurePreserving_sphereMap_toSphere
     (μ : Measure E) (U : E ≃ₗᵢ[ℝ] E)
@@ -215,44 +233,9 @@ theorem measurePreserving_sphereMap_toSphere
         rwa [heq]
       · apply U.injective
         rw [map_smul, LinearIsometryEquiv.apply_symm_apply, hUx]
-  have hmeas : MeasurableSet (Ioo (0 : ℝ) 1 • (Subtype.val '' s)) := by
-    have h1 : Ioo (0 : ℝ) 1 • (Subtype.val '' s) =
-        Subtype.val '' ((homeomorphUnitSphereProd E) ⁻¹' (s ×ˢ Iio ⟨1, mem_Ioi.mpr one_pos⟩)) := by
-      ext x
-      simp only [Set.mem_smul, mem_image, mem_preimage, mem_prod, mem_Iio, Subtype.exists]
-      constructor
-      · rintro ⟨t, ⟨ht0, ht1⟩, _, ⟨u, hu, hus, rfl⟩, rfl⟩
-        have hnorm : ‖t • u‖ = t := by
-          rw [norm_smul, Real.norm_eq_abs, abs_of_pos ht0, mem_sphere_zero_iff_norm.mp hu, mul_one]
-        have hne : t • u ≠ 0 := by
-          rw [ne_eq, ← norm_eq_zero, hnorm]; exact ht0.ne'
-        refine ⟨t • u, hne, ⟨?_, ?_⟩, rfl⟩
-        · have hfst : (homeomorphUnitSphereProd E ⟨t • u, hne⟩).1 = ⟨u, hu⟩ := by
-            ext
-            simp only [homeomorphUnitSphereProd_apply_fst_coe, hnorm, smul_smul,
-              inv_mul_cancel₀ ht0.ne', one_smul]
-          rwa [hfst]
-        · change ((homeomorphUnitSphereProd E ⟨t • u, hne⟩).2 : ℝ) < 1
-          rw [homeomorphUnitSphereProd_apply_snd_coe, hnorm]; exact ht1
-      · rintro ⟨y, hy, ⟨hys, hlt⟩, rfl⟩
-        have hy_pos : 0 < ‖y‖ := norm_pos_iff.mpr hy
-        have hlt' : ‖y‖ < 1 := by
-          have : ((homeomorphUnitSphereProd E ⟨y, hy⟩).2 : ℝ) < 1 := hlt
-          rwa [homeomorphUnitSphereProd_apply_snd_coe] at this
-        refine ⟨‖y‖, ⟨hy_pos, hlt'⟩, (homeomorphUnitSphereProd E ⟨y, hy⟩).1.1,
-          ⟨_, (homeomorphUnitSphereProd E ⟨y, hy⟩).1.2, hys, rfl⟩, ?_⟩
-        rw [homeomorphUnitSphereProd_apply_fst_coe, smul_smul, mul_inv_cancel₀ hy_pos.ne', one_smul]
-    have hcomp : MeasurableEmbedding (Subtype.val ∘ (homeomorphUnitSphereProd E).symm) :=
-      (MeasurableEmbedding.subtype_coe (measurableSet_singleton (0 : E)).compl).comp
-        (homeomorphUnitSphereProd E).symm.measurableEmbedding
-    have h2 : Ioo (0 : ℝ) 1 • (Subtype.val '' s) =
-        (Subtype.val ∘ (homeomorphUnitSphereProd E).symm) ''
-          (s ×ˢ Iio ⟨1, mem_Ioi.mpr one_pos⟩) := by
-      rw [h1, Set.image_comp, Homeomorph.image_symm]
-    rw [h2]
-    exact hcomp.measurableSet_image.mpr (hs.prod measurableSet_Iio)
-  rw [hpre, hU.measure_preimage hmeas.nullMeasurableSet]
+  rw [hpre, hU.measure_preimage (measurableSet_sphericalSector hs one_pos).nullMeasurableSet]
 
+omit [FiniteDimensional ℝ E] in
 /-- Any linear isometry preserving `μ` preserves the uniform spherical probability measure. -/
 theorem measurePreserving_sphereMap_sphereProb
     (μ : Measure E) (U : E ≃ₗᵢ[ℝ] E)
@@ -290,62 +273,17 @@ omit [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E] in
 /-- Helper: `gauge K` is continuous on `E` whenever `0 ∈ interior K`. -/
 lemma continuous_gauge_of_zero_mem_interior (K : ConvexBody E)
     (h0 : (0 : E) ∈ interior (K : Set E)) :
-    Continuous (gauge (K : Set E)) := by
-  rw [mem_interior_iff_mem_nhds, Metric.mem_nhds_iff] at h0
-  obtain ⟨r, hr, hball⟩ := h0
-  have hbound : ∀ x : E, gauge (K : Set E) x ≤ (2 / r) * ‖x‖ := fun x => by
-    by_cases hx : x = 0
-    · simp [hx]
-    · have hxn : 0 < ‖x‖ := norm_pos_iff.mpr hx
-      have hmem : (r / (2 * ‖x‖)) • x ∈ K := by
-        apply hball
-        rw [mem_ball_zero_iff, norm_smul, Real.norm_eq_abs,
-          abs_of_pos (div_pos hr (mul_pos two_pos hxn)),
-          div_mul_eq_mul_div, mul_div_mul_right _ _ hxn.ne']
-        linarith
-      have h1 : gauge (K : Set E) ((r / (2 * ‖x‖)) • x) ≤ 1 := gauge_le_one_of_mem hmem
-      have hpos : 0 < r / (2 * ‖x‖) := div_pos hr (mul_pos two_pos hxn)
-      rw [gauge_smul_of_nonneg hpos.le] at h1
-      exact ((le_div_iff₀' hpos).mpr h1).trans_eq (by field_simp [hr.ne', hxn.ne'])
-  refine (LipschitzWith.of_dist_le_mul (K := ⟨2 / r, by positivity⟩) fun x y => ?_).continuous
-  change |gauge (K : Set E) x - gauge (K : Set E) y| ≤ (2 / r) * dist x y
-  rw [dist_eq_norm, abs_sub_le_iff]
-  have habs : Absorbent ℝ (K : Set E) :=
-    absorbent_nhds_zero (Metric.mem_nhds_iff.mpr ⟨r, hr, hball⟩)
-  constructor
-  · have htri : gauge (K : Set E) x ≤ gauge (K : Set E) y + gauge (K : Set E) (x - y) := by
-      simpa [add_sub_cancel] using gauge_add_le K.convex habs y (x - y)
-    linarith [hbound (x - y)]
-  · have htri : gauge (K : Set E) y ≤ gauge (K : Set E) x + gauge (K : Set E) (y - x) := by
-      simpa [add_sub_cancel] using gauge_add_le K.convex habs x (y - x)
-    have hb := hbound (y - x)
-    rw [norm_sub_rev] at hb
-    linarith
+    Continuous (gauge (K : Set E)) :=
+  K.convex.uniformContinuous_gauge (mem_interior_iff_mem_nhds.mp h0) |>.continuous
 
 omit [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E] in
 /-- Helper: `0 < gauge K u` on `sphere 0 1` when `0 ∈ interior K`. -/
 lemma gauge_pos_of_mem_sphere (K : ConvexBody E) (h0 : (0 : E) ∈ interior (K : Set E))
     {u : E} (hu : u ∈ sphere (0 : E) 1) :
-    0 < gauge (K : Set E) u := by
-  obtain ⟨R, hKR⟩ := K.isBounded.subset_closedBall (0 : E)
-  set M := max R 1
-  have hM_pos : 0 < M := lt_of_lt_of_le zero_lt_one (le_max_right R 1)
-  have hnot : u ∉ (2 * M)⁻¹ • (K : Set E) := by
-    rintro ⟨x, hx, hxu⟩
-    have hxM : ‖x‖ ≤ M := (mem_closedBall_zero_iff.mp (hKR hx)).trans (le_max_left R 1)
-    have hnorm := congrArg norm hxu
-    rw [mem_sphere_zero_iff_norm.mp hu, norm_smul, Real.norm_eq_abs,
-      abs_of_pos (inv_pos.mpr (mul_pos two_pos hM_pos))] at hnorm
-    have hle : (2 * M)⁻¹ * ‖x‖ ≤ 1 / 2 := by
-      calc
-        (2 * M)⁻¹ * ‖x‖ ≤ (2 * M)⁻¹ * M :=
-          mul_le_mul_of_nonneg_left hxM (inv_nonneg.mpr (mul_pos two_pos hM_pos).le)
-        _ = 1 / 2 := by field_simp [hM_pos.ne']
-    linarith
-  have habs : Absorbent ℝ (K : Set E) := absorbent_nhds_zero (mem_interior_iff_mem_nhds.mp h0)
-  have hle : (2 * M)⁻¹ ≤ gauge (K : Set E) u :=
-    le_gauge_of_notMem (K.convex.starConvex (interior_subset h0)) (habs u) hnot
-  exact lt_of_lt_of_le (inv_pos.mpr (mul_pos two_pos hM_pos)) hle
+    0 < gauge (K : Set E) u :=
+  (gauge_pos (absorbent_nhds_zero (mem_interior_iff_mem_nhds.mp h0))
+    (NormedSpace.isVonNBounded_of_isBounded ℝ K.isBounded)).mpr
+      (by intro h; simpa [h] using mem_sphere_zero_iff_norm.mp hu)
 
 /-- **Polar-Coordinate Volume Formula (`ℝ≥0∞` form):**
 for any `ConvexBody E` with `0 ∈ interior K` and any additive Haar measure `μ` in dimension
