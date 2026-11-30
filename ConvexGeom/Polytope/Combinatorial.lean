@@ -138,33 +138,27 @@ theorem isCompact_convexHull_of_isCompact {E : Type*} [NormedAddCommGroup E] [No
   rcases S.eq_empty_or_nonempty with rfl | ⟨x₀, hx₀⟩
   · simp
   set N : ℕ := Module.finrank ℝ E + 1
-  let Δ : Set (Fin N → ℝ) := {w | (∀ i, 0 ≤ w i) ∧ ∑ i, w i = 1}
-  have hΔ_compact : IsCompact Δ := by
-    have hΔ_eq :
-        Δ = Set.range (fun t : Convexity.StdSimplex ℝ (Fin N) => (t.weights : Fin N → ℝ)) := by
-      ext w
-      constructor
-      · rintro ⟨hnn, hsum⟩
-        refine ⟨⟨Finsupp.equivFunOnFinite.symm w, fun i => hnn i, ?_⟩, rfl⟩
-        simpa [Finsupp.sum_fintype] using hsum
-      · rintro ⟨t, rfl⟩
-        exact ⟨t.weights_nonneg, by simp⟩
-    rw [hΔ_eq]
-    exact isCompact_range
-      (Convexity.StdSimplex.isEmbedding_toFun_comp_weights ℝ (Fin N)).continuous
   have hSn_compact : IsCompact (Set.univ.pi fun _ : Fin N => S) :=
     isCompact_univ_pi fun _ => hSc
-  let Φ : (Fin N → ℝ) × (Fin N → E) → E := fun p => ∑ i : Fin N, p.1 i • p.2 i
-  have hΦ_cont : Continuous Φ := by fun_prop
-  have himg_eq : Φ '' (Δ ×ˢ (Set.univ.pi fun _ : Fin N => S)) = convexHull ℝ S := by
+  let Φ : Convexity.StdSimplex ℝ (Fin N) × (Fin N → E) → E :=
+    fun p => ∑ i : Fin N, p.1.weights i • p.2 i
+  have hΦ_cont : Continuous Φ := by
+    refine continuous_finsetSum Finset.univ fun i _ => ?_
+    exact (((continuous_apply i).comp
+      (Convexity.StdSimplex.isEmbedding_toFun_comp_weights ℝ (Fin N)).continuous).comp
+      continuous_fst).smul ((continuous_apply i).comp continuous_snd)
+  have himg_eq :
+      Φ '' ((Set.univ : Set (Convexity.StdSimplex ℝ (Fin N))) ×ˢ
+        (Set.univ.pi fun _ : Fin N => S)) = convexHull ℝ S := by
     apply Set.Subset.antisymm
-    · rintro _ ⟨⟨w, x⟩, ⟨hw, hx⟩, rfl⟩
-      have hcm : Finset.univ.centerMass w x = ∑ i : Fin N, w i • x i :=
-        Finset.univ.centerMass_eq_of_sum_1 x hw.2
+    · rintro _ ⟨⟨w, x⟩, ⟨_, hx⟩, rfl⟩
+      have hw_sum : ∑ i : Fin N, w.weights i = 1 := by simp
+      have hcm : Finset.univ.centerMass (fun i => w.weights i) x = ∑ i : Fin N, w.weights i • x i :=
+        Finset.univ.centerMass_eq_of_sum_1 x hw_sum
       dsimp only [Φ]
       rw [← hcm]
-      exact Finset.centerMass_mem_convexHull Finset.univ (fun i _ => hw.1 i)
-        (by rw [hw.2]; exact zero_lt_one) (fun i _ => hx i (mem_univ i))
+      exact Finset.centerMass_mem_convexHull Finset.univ (fun i _ => w.weights_nonneg i)
+        (by rw [hw_sum]; exact zero_lt_one) (fun i _ => hx i (mem_univ i))
     · intro y hy
       rw [convexHull_eq_union] at hy
       simp only [mem_iUnion, exists_prop] at hy
@@ -208,7 +202,9 @@ theorem isCompact_convexHull_of_isCompact {E : Type*} [NormedAddCommGroup E] [No
         dsimp only [x]; split_ifs with hi
         · exact htS (e.symm ⟨i.1, hi⟩).2
         · exact hx₀
-      refine ⟨(w, x), ⟨⟨hw_nonneg, hw_sum⟩, hx_mem⟩, ?_⟩
+      let ws : Convexity.StdSimplex ℝ (Fin N) :=
+        ⟨Finsupp.equivFunOnFinite.symm w, hw_nonneg, by simpa [Finsupp.sum_fintype] using hw_sum⟩
+      refine ⟨(ws, x), ⟨Set.mem_univ _, hx_mem⟩, ?_⟩
       change ∑ i : Fin N, w i • x i = t.centerMass c id
       rw [t.centerMass_eq_of_sum_1 id hc1]
       rw [← Finset.sum_filter_add_sum_filter_not Finset.univ (fun i : Fin N => i.1 < t.card)]
@@ -232,7 +228,7 @@ theorem isCompact_convexHull_of_isCompact {E : Type*} [NormedAddCommGroup E] [No
         Finset.sum_attach t (fun a => c a • a)]
       rfl
   rw [← himg_eq]
-  exact (hΔ_compact.prod hSn_compact).image hΦ_cont
+  exact (isCompact_univ.prod hSn_compact).image hΦ_cont
 
 /-- Helper for Minkowski–Carathéodory: if `y ∈ K` is a boundary point of a compact convex set `K`
 along a direction `v ∈ vectorSpan ℝ K` (`y + t • v ∉ K` for all `t > 0`), then `y` lies in a

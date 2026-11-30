@@ -57,15 +57,6 @@ public section
 variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimensional ℝ E]
   [MeasurableSpace E] [BorelSpace E]
 
-/-- Helper: cancellation `a * b ≤ c * b → a ≤ c` in `ℝ≥0∞` when `0 < b < ∞`. -/
-private lemma ennreal_le_of_mul_le_mul_right {a b c : ℝ≥0∞} (hb0 : b ≠ 0) (hbtop : b ≠ ⊤)
-    (h : a * b ≤ c * b) : a ≤ c := by
-  calc
-    a = a * (b * b⁻¹) := by rw [ENNReal.mul_inv_cancel hb0 hbtop, mul_one]
-    _ = (a * b) * b⁻¹ := (mul_assoc a b b⁻¹).symm
-    _ ≤ (c * b) * b⁻¹ := by gcongr
-    _ = c := by rw [mul_assoc, ENNReal.mul_inv_cancel hb0 hbtop, mul_one]
-
 /-! ### 1. General Volumetric Lower Bound -/
 
 omit [NormedSpace ℝ E] [FiniteDimensional ℝ E] in
@@ -298,7 +289,7 @@ theorem inv_pow_le_externalCoveringNumber_closedBall
   have hcancel : (1 : ℝ≥0∞) ≤
       (Metric.externalCoveringNumber ε (Metric.closedBall (0 : E) 1) : ℝ≥0∞) *
         ENNReal.ofReal ((ε : ℝ) ^ d) := by
-    refine ennreal_le_of_mul_le_mul_right hB_pos.ne' hB_top ?_
+    refine (ENNReal.mul_le_mul_iff_left hB_pos.ne' hB_top).mp ?_
     simpa [one_mul, mul_assoc] using h1
   have hinv : ENNReal.ofReal ((1 / (ε : ℝ)) ^ d) * ENNReal.ofReal ((ε : ℝ) ^ d) = 1 := by
     rw [← ENNReal.ofReal_mul (by positivity), ← mul_pow, one_div_mul_cancel hε_pos.ne', one_pow,
@@ -353,7 +344,7 @@ theorem packingNumber_closedBall_le
   have hball_top : μ (Metric.ball (0 : E) ((ε : ℝ) / 2)) ≠ ⊤ :=
     ne_of_lt ((measure_mono Metric.ball_subset_closedBall).trans_lt
       (isCompact_closedBall (0 : E) ((ε : ℝ) / 2)).measure_lt_top)
-  exact ennreal_le_of_mul_le_mul_right hball_pos.ne' hball_top h2
+  exact (ENNReal.mul_le_mul_iff_left hball_pos.ne' hball_top).mp h2
 
 /-- **Volumetric Upper Bound for Internal Covering Number of the Unit Ball:**
 For any `0 < ε`, `coveringNumber ε (closedBall 0 1) ≤ (2 / ε + 1)^d`. -/
@@ -731,7 +722,7 @@ theorem translativeCoveringNumber_symm_smul_le (μ : Measure E) [μ.IsAddHaarMea
   have hBtop : μ B ≠ ⊤ := by
     rw [hBvol]
     exact ENNReal.mul_ne_top ENNReal.ofReal_ne_top hKtop
-  exact ennreal_le_of_mul_le_mul_right hB0 hBtop h1
+  exact (ENNReal.mul_le_mul_iff_left hB0 hBtop).mp h1
 
 end
 

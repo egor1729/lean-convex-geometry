@@ -10,6 +10,7 @@ public import ConvexGeom.Volume.Symmetrization
 public import Mathlib.MeasureTheory.Constructions.HaarToSphere
 
 import Mathlib.Analysis.Convex.Integral
+import Mathlib.Analysis.Convex.Mul
 import Mathlib.Analysis.Convex.SpecificFunctions.Pow
 import Mathlib.MeasureTheory.Integral.Bochner.Basic
 import Mathlib.MeasureTheory.Measure.Haar.InnerProductSpace
@@ -664,37 +665,6 @@ theorem meanWidth_centralSymm [Nontrivial E] (K : ConvexBody E) :
 
 /-! ### 4. Dual Urysohn Inequality and the Santaló–Urysohn Bridge -/
 
-/-- Helper: `x ↦ (x ^ d)⁻¹` is convex on `[r, ∞)` for any `r > 0` and `d : ℕ`. -/
-private lemma convexOn_inv_pow {r : ℝ} (hr : 0 < r) (d : ℕ) :
-    ConvexOn ℝ (Ici r) (fun x : ℝ => (x ^ d)⁻¹) := by
-  refine ⟨convex_Ici r, fun x hx y hy a b ha hb hab => ?_⟩
-  have hx_pos : 0 < x := lt_of_lt_of_le hr hx
-  have hy_pos : 0 < y := lt_of_lt_of_le hr hy
-  have hxy_pos : 0 < a * x + b * y := by
-    rcases ha.eq_or_lt with rfl | ha_pos
-    · have hb1 : b = 1 := by linarith
-      subst hb1; simpa using hy_pos
-    · exact add_pos_of_pos_of_nonneg (mul_pos ha_pos hx_pos) (mul_nonneg hb hy_pos.le)
-  have hinv : (a * x + b * y)⁻¹ ≤ a * x⁻¹ + b * y⁻¹ := by
-    have hnum : x * y ≤ (a * x + b * y) * (a * y + b * x) := by
-      have hid : (a * x + b * y) * (a * y + b * x) - x * y =
-          ((a + b) ^ 2 - 1) * (x * y) + a * b * (x - y) ^ 2 := by ring
-      rw [hab] at hid
-      have hsq : 0 ≤ a * b * (x - y) ^ 2 := by positivity
-      linarith
-    have hprod : 0 < (a * x + b * y) * (x * y) := mul_pos hxy_pos (mul_pos hx_pos hy_pos)
-    have hdiv := div_le_div_of_nonneg_right hnum hprod.le
-    have hlhs : x * y / ((a * x + b * y) * (x * y)) = (a * x + b * y)⁻¹ := by
-      field_simp [hxy_pos.ne', hx_pos.ne', hy_pos.ne']
-    have hrhs : (a * x + b * y) * (a * y + b * x) / ((a * x + b * y) * (x * y)) =
-        a * x⁻¹ + b * y⁻¹ := by
-      field_simp [hxy_pos.ne', hx_pos.ne', hy_pos.ne']
-    linarith
-  have hpow_conv :=
-    (convexOn_pow d).2 (inv_nonneg.mpr hx_pos.le) (inv_nonneg.mpr hy_pos.le) ha hb hab
-  simpa [smul_eq_mul, inv_pow] using
-    (pow_le_pow_left₀ (inv_nonneg.mpr hxy_pos.le) hinv d).trans hpow_conv
-
 /-- **Dual Urysohn Inequality:**
 for any `ConvexBody E` with `0 ∈ interior K` in dimension `d = finrank ℝ E ≥ 1`:
 $$(w(K))^{-d} \le \frac{\mathrm{vol}(K^\circ)}{\mathrm{vol}(\overline{B}(0, 1))},$$
@@ -723,7 +693,10 @@ theorem dual_urysohn_inequality [Nontrivial E]
         rw [inner_smul_left, RCLike.conj_to_real, real_inner_self_eq_norm_sq,
           mem_sphere_zero_iff_norm.mp u.2, one_pow, mul_one]
       _ ≤ supportFn K u.1 := inner_le_supportFn hmem u.1
-  have hconv : ConvexOn ℝ (Ici (r / 2)) (fun x : ℝ => (x ^ d)⁻¹) := convexOn_inv_pow hr2_pos d
+  have hconv : ConvexOn ℝ (Ici (r / 2)) (fun x : ℝ => (x ^ d)⁻¹) := by
+    have h : ConvexOn ℝ (Ioi (0 : ℝ)) (fun x : ℝ => (x ^ d)⁻¹) := by
+      simpa [zpow_neg, zpow_natCast] using (convexOn_zpow (𝕜 := ℝ) (-(d : ℤ)))
+    exact h.subset (fun _ hx => lt_of_lt_of_le hr2_pos hx) (convex_Ici (r / 2))
   have hcont_g : ContinuousOn (fun x : ℝ => (x ^ d)⁻¹) (Ici (r / 2)) :=
     (continuousOn_pow d).inv₀ fun x hx => pow_ne_zero d (lt_of_lt_of_le hr2_pos hx).ne'
   have hint_comp : Integrable (fun u : sphere (0 : E) 1 => (supportFn K u.1 ^ d)⁻¹)

@@ -827,21 +827,10 @@ lemma sublinear_bounded_of_finiteDimensional [FiniteDimensional ℝ E] (h : E �
     linarith
   refine ⟨∑ i, M i, Finset.sum_nonneg fun i _ => hM_nonneg i, fun u => ?_⟩
   have hrepr : u = ∑ i, ⟪b i, u⟫ • b i := (b.sum_repr' u).symm
-  have hsum_le : ∀ (s : Finset (Fin (Module.finrank ℝ E))) (f : Fin (Module.finrank ℝ E) → E),
-      h (∑ i ∈ s, f i) ≤ ∑ i ∈ s, h (f i) := by
-    intro s f
-    classical
-    induction s using Finset.induction_on with
-    | empty =>
-      simp only [Finset.sum_empty]
-      have h0 : h 0 = 0 := by simpa using h_hom 0 le_rfl 0
-      linarith
-    | insert a s ha ih =>
-      rw [Finset.sum_insert ha, Finset.sum_insert ha]
-      exact (h_add _ _).trans (add_le_add le_rfl ih)
+  have h0 : h 0 ≤ 0 := le_of_eq (by simpa using h_hom 0 le_rfl 0)
   calc
     h u = h (∑ i, ⟪b i, u⟫ • b i) := by rw [← hrepr]
-    _ ≤ ∑ i, h (⟪b i, u⟫ • b i) := hsum_le _ _
+    _ ≤ ∑ i, h (⟪b i, u⟫ • b i) := Finset.le_sum_of_subadditive h h0 h_add Finset.univ _
     _ ≤ ∑ i, M i * ‖u‖ := by
         refine Finset.sum_le_sum fun i _ => ?_
         have hcs : |⟪b i, u⟫| ≤ ‖u‖ := by
@@ -927,7 +916,7 @@ private lemma exists_supporting_point_of_sublinear [FiniteDimensional ℝ E] (h 
       change (⟪u₀, u₀⟫ / ‖u₀‖ ^ 2) * h u₀ = h u₀
       rw [real_inner_self_eq_norm_sq, div_self hnorm, one_mul]
 
-/-- Constructive Minkowski body associated to a positively 1-homogeneous subadditive function `h`:
+/-- Minkowski body associated to a positively 1-homogeneous subadditive function `h`:
 the halfspace intersection `{x | ∀ u, ⟪x, u⟫ ≤ h u}` packaged as a `ConvexBody E`. -/
 noncomputable def bodyOfSupportFn [FiniteDimensional ℝ E] (h : E → ℝ)
     (h_hom : ∀ c : ℝ, 0 ≤ c → ∀ u, h (c • u) = c * h u)
