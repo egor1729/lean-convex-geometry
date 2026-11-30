@@ -221,10 +221,10 @@ automation:
         review only (not proof generation).
     - method: "agent"
       models:
-        - "GPT-6"
+        - "GPT-6.2 Sol"
       framework: "Codex"
       tool_setup: >-
-        Used for Dvoretzky proofs, groundwork lemmas, module organization, and documentation updates.
+        Used for proof optimization, module organization, and documentation updates.
   spend_usd: "Pro subscription"
 
 fidelity:
