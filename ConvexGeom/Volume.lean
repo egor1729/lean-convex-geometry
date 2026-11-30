@@ -15,3 +15,5 @@ public import ConvexGeom.Volume.Isoperimetric
 public import ConvexGeom.Volume.MonotoneTransport
 public import ConvexGeom.Volume.BrunnMinkowskiEquality
 public import ConvexGeom.Volume.Symmetrization
+public import ConvexGeom.Volume.DirectionalSteiner
+public import ConvexGeom.Volume.ReverseIsoperimetric

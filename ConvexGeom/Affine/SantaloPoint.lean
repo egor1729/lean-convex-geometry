@@ -5,9 +5,9 @@ Authors: Yegor Gorodzha
 -/
 module
 
-public import ConvexGeom.Asymptotic.BanachMazur
-public import ConvexGeom.Asymptotic.DirectionalSteiner
-public import ConvexGeom.Asymptotic.SphericalIntegration
+public import ConvexGeom.Affine.MahlerVolume
+public import ConvexGeom.Volume.DirectionalSteiner
+public import ConvexGeom.Spherical.Integration
 public import ConvexGeom.Volume.Continuity
 
 import ConvexGeom.Metric.Projection

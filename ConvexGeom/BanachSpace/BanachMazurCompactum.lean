@@ -5,7 +5,8 @@ Authors: Yegor Gorodzha
 -/
 module
 
-public import ConvexGeom.Asymptotic.JohnEllipsoid
+public import ConvexGeom.Affine.JohnEllipsoid
+public import ConvexGeom.BanachSpace.BanachMazur
 public import ConvexGeom.Metric.Blaschke
 
 import Mathlib.Analysis.Normed.Module.FiniteDimension

@@ -5,7 +5,7 @@ Authors: Yegor Gorodzha
 -/
 module
 
-public import ConvexGeom.Asymptotic.SantaloPoint
+public import ConvexGeom.Affine.SantaloPoint
 public import ConvexGeom.Volume.BrunnConcavity
 public import ConvexGeom.Volume.MonotoneTransport
 

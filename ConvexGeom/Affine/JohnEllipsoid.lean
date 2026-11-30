@@ -5,7 +5,7 @@ Authors: Yegor Gorodzha
 -/
 module
 
-public import ConvexGeom.Asymptotic.JohnPosition
+public import ConvexGeom.Affine.JohnPosition
 public import ConvexGeom.Metric.Projection
 public import ConvexGeom.Polytope.Combinatorial
 

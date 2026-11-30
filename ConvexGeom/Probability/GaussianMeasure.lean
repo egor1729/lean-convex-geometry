@@ -5,7 +5,7 @@ Authors: Yegor Gorodzha
 -/
 module
 
-public import ConvexGeom.Asymptotic.SphericalIntegration
+public import ConvexGeom.Spherical.Integration
 public import ConvexGeom.Metric.Polarity
 public import Mathlib.Probability.Distributions.Gaussian.Multivariate
 public import Mathlib.Probability.Distributions.Gaussian.Real

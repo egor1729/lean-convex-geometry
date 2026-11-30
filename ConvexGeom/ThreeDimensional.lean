@@ -5,4 +5,5 @@ Authors: Yegor Gorodzha
 -/
 module
 
+public import ConvexGeom.ThreeDimensional.SphericalTriangle
 public import ConvexGeom.ThreeDimensional.Tetrahedron

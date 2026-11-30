@@ -5,8 +5,8 @@ Authors: Yegor Gorodzha
 -/
 module
 
-public import ConvexGeom.Asymptotic.GaussianConcentration
-public import ConvexGeom.Asymptotic.ReverseIsoperimetric
+public import ConvexGeom.Spherical.Concentration
+public import ConvexGeom.Volume.ReverseIsoperimetric
 public import ConvexGeom.Volume.CoveringNumbers
 
 import Mathlib.Analysis.Complex.ExponentialBounds

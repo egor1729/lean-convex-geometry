@@ -50,13 +50,6 @@ integration layer underlying high-dimensional convex geometry.
 * `ConvexGeom.dual_urysohn_inequality`, `ConvexGeom.urysohn_of_santalo`,
   `ConvexGeom.urysohn_of_santalo_at`: dual Urysohn inequality and Santaló–Urysohn bridges.
 
-## Implementation notes
-
-Classically, on a Euclidean inner product space of dimension `d ≥ 1`, `sphereProb volume` is the
-unique `O(E)`-invariant Borel probability measure on `S^{d-1}` and coincides with normalized
-`(d - 1)`-dimensional Hausdorff surface measure; neither the uniqueness theorem nor the
-identification with Mathlib's `hausdorffMeasure` is formalized here.
-
 ## References
 
 * [K. Ball, *An Elementary Introduction to Modern Convex Geometry*][ball1997], Lectures 1–2

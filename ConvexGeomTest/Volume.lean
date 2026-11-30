@@ -115,4 +115,16 @@ example {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
       ∃ c : E, ∃ r : ℝ, 0 < r ∧ (K : Set E) = Metric.closedBall c r :=
   minkowskiSurfaceArea_eq_isoperimetric_iff_exists_eq_closedBall K hK
 
+/-- Ball's symmetric volume-ratio bound is tight in 1D (`volume [-1, 1] = 2 = 2^1`). -/
+example :
+    ∃ T : ℝ ≃ₗ[ℝ] ℝ,
+      closedBall (0 : ℝ) 1 ⊆ T '' (bodyClosedBall (0 : ℝ) zero_le_one : Set ℝ) ∧
+      volume (T '' (bodyClosedBall (0 : ℝ) zero_le_one : Set ℝ)) ≤
+        (2 : ℝ≥0∞) ^ Module.finrank ℝ ℝ :=
+  ball_volume_ratio_symmetric (bodyClosedBall (0 : ℝ) zero_le_one)
+    (fun x hx => by simpa [coe_bodyClosedBall, mem_closedBall_zero_iff] using hx)
+    (by
+      rw [coe_bodyClosedBall]
+      exact mem_interior_iff_mem_nhds.mpr (closedBall_mem_nhds 0 zero_lt_one))
+
 end ConvexGeomChecks
