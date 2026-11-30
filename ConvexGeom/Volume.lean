@@ -7,9 +7,13 @@ module
 
 public import ConvexGeom.Volume.Continuity
 public import ConvexGeom.Volume.CoveringNumbers
+public import ConvexGeom.Volume.FractionalCovering
+public import ConvexGeom.Volume.Centroid
 public import ConvexGeom.Volume.BrunnMinkowski
 public import ConvexGeom.Volume.BrunnConcavity
 public import ConvexGeom.Volume.Isoperimetric
 public import ConvexGeom.Volume.MonotoneTransport
 public import ConvexGeom.Volume.BrunnMinkowskiEquality
 public import ConvexGeom.Volume.Symmetrization
+public import ConvexGeom.Volume.DirectionalSteiner
+public import ConvexGeom.Volume.ReverseIsoperimetric

@@ -5,8 +5,8 @@ Authors: Yegor Gorodzha
 -/
 module
 
-public import ConvexGeom.Asymptotic.BrascampLieb
-public import ConvexGeom.Asymptotic.JohnEllipsoid
+public import ConvexGeom.IntegralInequalities.BrascampLieb
+public import ConvexGeom.Affine.JohnEllipsoid
 public import ConvexGeom.Volume.Isoperimetric
 
 import Mathlib.Analysis.SpecialFunctions.Gamma.Basic

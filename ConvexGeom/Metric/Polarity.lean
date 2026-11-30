@@ -8,7 +8,9 @@ module
 public import ConvexGeom.Metric.SupportFunction
 public import Mathlib.Analysis.Convex.Gauge
 public import Mathlib.Analysis.InnerProductSpace.Adjoint
+public import Mathlib.LinearAlgebra.Determinant
 
+import Mathlib.Analysis.InnerProductSpace.PiL2
 import Mathlib.Analysis.LocallyConvex.Separation
 
 /-!
@@ -308,6 +310,79 @@ theorem supportFn_bodyPolar_eq_gauge [FiniteDimensional ℝ E] (K : ConvexBody E
     rw [coe_bodyPolar]
     exact polarBody_polarBody K.convex K.isClosed h0K
   rw [← gauge_polarBody_eq_supportFn (bodyPolar (K : Set E) h0) (zero_mem_polarBody _), hbipolar]
+
+section LinearEquivalence
+
+open Set
+
+/-- On a finite-dimensional real inner product space, the adjoint has the same determinant:
+`det (f†) = det f`. -/
+theorem det_adjoint_eq_det [FiniteDimensional ℝ E] (f : E →ₗ[ℝ] E) :
+    LinearMap.det (LinearMap.adjoint f) = LinearMap.det f := by
+  let b := stdOrthonormalBasis ℝ E
+  rw [← LinearMap.det_toMatrix b.toBasis, ← LinearMap.det_toMatrix b.toBasis,
+    LinearMap.toMatrix_adjoint b b, Matrix.det_conjTranspose]
+  simp
+
+/-- The adjoint of a linear equivalence `T : E ≃ₗ[ℝ] E` as a linear equivalence `T† : E ≃ₗ[ℝ] E`. -/
+noncomputable def adjointLinearEquiv [FiniteDimensional ℝ E] (T : E ≃ₗ[ℝ] E) : E ≃ₗ[ℝ] E where
+  toFun := LinearMap.adjoint (T : E →ₗ[ℝ] E)
+  invFun := LinearMap.adjoint (T.symm : E →ₗ[ℝ] E)
+  left_inv x := by
+    have hcomp : LinearMap.adjoint (T.symm : E →ₗ[ℝ] E) ∘ₗ LinearMap.adjoint (T : E →ₗ[ℝ] E) =
+        LinearMap.id := by
+      rw [← LinearMap.adjoint_comp]
+      have hTT : (T : E →ₗ[ℝ] E) ∘ₗ (T.symm : E →ₗ[ℝ] E) = LinearMap.id := by
+        ext y; simp
+      rw [hTT, LinearMap.adjoint_id]
+    exact congrArg (fun f : E →ₗ[ℝ] E => f x) hcomp
+  right_inv x := by
+    have hcomp : LinearMap.adjoint (T : E →ₗ[ℝ] E) ∘ₗ LinearMap.adjoint (T.symm : E →ₗ[ℝ] E) =
+        LinearMap.id := by
+      rw [← LinearMap.adjoint_comp]
+      have hTT : (T.symm : E →ₗ[ℝ] E) ∘ₗ (T : E →ₗ[ℝ] E) = LinearMap.id := by
+        ext y; simp
+      rw [hTT, LinearMap.adjoint_id]
+    exact congrArg (fun f : E →ₗ[ℝ] E => f x) hcomp
+  map_add' x y := map_add (LinearMap.adjoint (T : E →ₗ[ℝ] E)) x y
+  map_smul' c x := map_smul (LinearMap.adjoint (T : E →ₗ[ℝ] E)) c x
+
+@[simp]
+lemma adjointLinearEquiv_apply [FiniteDimensional ℝ E] (T : E ≃ₗ[ℝ] E) (x : E) :
+    adjointLinearEquiv T x = LinearMap.adjoint (T : E →ₗ[ℝ] E) x := by
+  rfl
+
+@[simp]
+lemma adjointLinearEquiv_toLinearMap [FiniteDimensional ℝ E] (T : E ≃ₗ[ℝ] E) :
+    (adjointLinearEquiv T : E →ₗ[ℝ] E) = LinearMap.adjoint (T : E →ₗ[ℝ] E) := by
+  ext x; rfl
+
+@[simp]
+lemma adjointLinearEquiv_symm_apply [FiniteDimensional ℝ E] (T : E ≃ₗ[ℝ] E) (x : E) :
+    (adjointLinearEquiv T).symm x = LinearMap.adjoint (T.symm : E →ₗ[ℝ] E) x := by
+  rfl
+
+/-- **Linear equivalence law for polar bodies:**
+for any invertible linear map `T : E ≃ₗ[ℝ] E` in finite dimensions,
+`(T '' S)° = (T⁻¹)† '' S°`. -/
+theorem polarBody_linearEquiv_image [FiniteDimensional ℝ E] (T : E ≃ₗ[ℝ] E) (S : Set E) :
+    polarBody (T '' S) = (adjointLinearEquiv T.symm) '' polarBody S := by
+  ext y
+  simp only [mem_polarBody, mem_image, forall_exists_index, and_imp, forall_apply_eq_imp_iff₂]
+  constructor
+  · intro hy
+    refine ⟨adjointLinearEquiv T y, fun x hx => ?_, ?_⟩
+    · rw [adjointLinearEquiv_apply, LinearMap.adjoint_inner_right]
+      exact hy x hx
+    · exact (adjointLinearEquiv T).left_inv y
+  · rintro ⟨z, hz, rfl⟩ x hx
+    have hinner : ⟪T x, adjointLinearEquiv T.symm z⟫ = ⟪x, z⟫ := by
+      rw [adjointLinearEquiv_apply, LinearMap.adjoint_inner_right]
+      simp
+    rw [hinner]
+    exact hz x hx
+
+end LinearEquivalence
 
 end
 

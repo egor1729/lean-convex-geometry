@@ -5,8 +5,8 @@ Authors: Yegor Gorodzha
 -/
 module
 
-public import ConvexGeom.Asymptotic.GaussianMeasure
-public import ConvexGeom.Asymptotic.JohnPosition
+public import ConvexGeom.Probability.GaussianMeasure
+public import ConvexGeom.Affine.JohnPosition
 public import ConvexGeom.Volume.MonotoneTransport
 
 import Mathlib.Analysis.Calculus.FDeriv.Add
@@ -49,7 +49,7 @@ rank-1 geometric **Brascamp–Lieb** and **Reverse Brascamp–Lieb** inequalitie
 While `brascamp_lieb_rankOne` holds for arbitrary measurable `ℝ≥0∞`-valued functions,
 `reverse_brascamp_lieb_rankOne` is stated for continuous, strictly positive, integrable densities
 `f i` supported on open preconnected nonempty intervals `I i ⊆ ℝ` (matching
-`ConvexGeom.exists_gaussian_transport`), rather than arbitrary measurable functions.
+`ConvexGeom.exists_gaussian_transport`).
 
 ## References
 

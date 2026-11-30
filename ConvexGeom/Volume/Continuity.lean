@@ -765,6 +765,15 @@ lemma symmDiffVol_of_subset (μ : Measure α) {A B : Set α} (hAB : A ⊆ B) :
     symmDiffVol μ A B = μ (B \ A) := by
   rw [symmDiffVol, symmDiff_of_le hAB]
 
+/-- Sets between common inner and outer bounds differ only outside the inner bound. -/
+theorem symmDiffVol_le_measure_sdiff (μ : Measure α) {A B I O : Set α}
+    (hIA : I ⊆ A) (hIB : I ⊆ B) (hAO : A ⊆ O) (hBO : B ⊆ O) :
+    symmDiffVol μ A B ≤ μ (O \ I) := by
+  rw [symmDiffVol, Set.symmDiff_def]
+  exact measure_mono <| union_subset
+    (fun _ hx => ⟨hAO hx.1, fun hi => hx.2 (hIB hi)⟩)
+    (fun _ hx => ⟨hBO hx.1, fun hi => hx.2 (hIA hi)⟩)
+
 lemma symmDiffVol_eq_add_sdiff (μ : Measure α) {A B : Set α}
     (hAm : MeasurableSet A) (hBm : MeasurableSet B) :
     symmDiffVol μ A B = μ (A \ B) + μ (B \ A) := by

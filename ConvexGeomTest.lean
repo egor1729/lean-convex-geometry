@@ -9,4 +9,7 @@ public import ConvexGeomTest.SmokeImports
 public import ConvexGeomTest.Metric
 public import ConvexGeomTest.Polytope
 public import ConvexGeomTest.Volume
-public import ConvexGeomTest.Asymptotic
+public import ConvexGeomTest.Affine
+public import ConvexGeomTest.BanachSpace
+public import ConvexGeomTest.Probability
+public import ConvexGeomTest.Spherical

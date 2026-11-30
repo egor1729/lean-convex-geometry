@@ -126,6 +126,19 @@ theorem dist_mapLinear_le (f : E →L[ℝ] F) (K L : ConvexBody E) :
       _ = ‖f‖ * dist y x := by rw [dist_eq_norm]
       _ ≤ ‖f‖ * dist K L := mul_le_mul_of_nonneg_left hyx (norm_nonneg f)
 
+/-- A closed ball `Metric.closedBall c r` (for `0 ≤ r`) viewed as a `ConvexBody E`
+in a proper (e.g. finite-dimensional) real normed space. -/
+def bodyClosedBall [ProperSpace E] (c : E) {r : ℝ} (hr : 0 ≤ r) : ConvexBody E where
+  carrier := Metric.closedBall c r
+  convex' := convex_closedBall c r
+  isCompact' := isCompact_closedBall c r
+  nonempty' := Metric.nonempty_closedBall.mpr hr
+
+@[simp]
+lemma coe_bodyClosedBall [ProperSpace E] (c : E) {r : ℝ} (hr : 0 ≤ r) :
+    (bodyClosedBall c hr : Set E) = Metric.closedBall c r := by
+  simp [bodyClosedBall, ConvexBody.coe_mk]
+
 end Transport
 
 variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
@@ -140,19 +153,6 @@ def bodySingleton (a : E) : ConvexBody E where
 @[simp]
 lemma coe_bodySingleton (a : E) : (bodySingleton a : Set E) = {a} := by
   simp [bodySingleton, ConvexBody.coe_mk]
-
-/-- A closed ball `Metric.closedBall c r` (for `0 ≤ r`) viewed as a `ConvexBody E`
-in a proper (e.g. finite-dimensional) inner product space. -/
-def bodyClosedBall [ProperSpace E] (c : E) {r : ℝ} (hr : 0 ≤ r) : ConvexBody E where
-  carrier := Metric.closedBall c r
-  convex' := convex_closedBall c r
-  isCompact' := isCompact_closedBall c r
-  nonempty' := Metric.nonempty_closedBall.mpr hr
-
-@[simp]
-lemma coe_bodyClosedBall [ProperSpace E] (c : E) {r : ℝ} (hr : 0 ≤ r) :
-    (bodyClosedBall c hr : Set E) = Metric.closedBall c r := by
-  simp [bodyClosedBall, ConvexBody.coe_mk]
 
 /-! ### 2. Support Function Definition and Calculus -/
 

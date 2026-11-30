@@ -5,8 +5,8 @@ Authors: Yegor Gorodzha
 -/
 module
 
-public import ConvexGeom.Asymptotic.JohnEllipsoid
-public import ConvexGeom.Asymptotic.MeyerPajor
+public import ConvexGeom.Affine.JohnEllipsoid
+public import ConvexGeom.Affine.MeyerPajor
 public import ConvexGeom.Metric.Blaschke
 
 import Mathlib.Analysis.Convex.Measure
