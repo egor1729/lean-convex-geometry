@@ -10,4 +10,6 @@ public import ConvexGeom.Volume.CoveringNumbers
 public import ConvexGeom.Volume.BrunnMinkowski
 public import ConvexGeom.Volume.BrunnConcavity
 public import ConvexGeom.Volume.Isoperimetric
+public import ConvexGeom.Volume.MonotoneTransport
+public import ConvexGeom.Volume.BrunnMinkowskiEquality
 public import ConvexGeom.Volume.Symmetrization

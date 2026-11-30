@@ -43,7 +43,8 @@ Classically this coincides with `(d - 1)`-dimensional Hausdorff measure of `fron
 full-dimensional convex bodies, though that identification is not formalized here (and note that
 for degenerate `(d - 1)`-dimensional convex bodies, which `ConvexBody` includes, lower outer
 Minkowski content is twice the `(d - 1)`-dimensional Hausdorff measure). Equality characterization
-(balls) is not yet formalized.
+(balls) for positive-volume convex bodies is formalized in
+`ConvexGeom.Volume.BrunnMinkowskiEquality`.
 
 ## References
 

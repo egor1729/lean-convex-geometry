@@ -104,4 +104,15 @@ example (K : ConvexBody ℝ) (z : ℝ) :
     z ∈ (centralSymm K : Set ℝ) ↔ ∃ x ∈ (K : Set ℝ), ∃ y ∈ (K : Set ℝ), z = (1 / 2 : ℝ) • (x - y) :=
   mem_centralSymm K
 
+/-- Brunn–Minkowski equality and convex-body isoperimetric ball rigidity API check. -/
+example {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
+    [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E] [Nontrivial E]
+    (K : ConvexBody E) (hK : volume (K : Set E) ≠ 0) :
+    minkowskiSurfaceArea (K : Set E) =
+        (Module.finrank ℝ E : ℝ≥0∞) *
+          volume (K : Set E) ^ (((Module.finrank ℝ E - 1 : ℕ) : ℝ) / (Module.finrank ℝ E : ℝ)) *
+          volume (Metric.closedBall (0 : E) 1) ^ (1 / (Module.finrank ℝ E : ℝ)) ↔
+      ∃ c : E, ∃ r : ℝ, 0 < r ∧ (K : Set E) = Metric.closedBall c r :=
+  minkowskiSurfaceArea_eq_isoperimetric_iff_exists_eq_closedBall K hK
+
 end ConvexGeomChecks
