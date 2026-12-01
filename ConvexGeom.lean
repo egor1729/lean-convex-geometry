@@ -6,6 +6,7 @@ public import ConvexGeom.Affine.Ellipsoid
 public import ConvexGeom.Affine.Equiv
 public import ConvexGeom.Affine.JohnEllipsoid
 public import ConvexGeom.Affine.JohnPosition
+public import ConvexGeom.Affine.LoewnerEllipsoid
 public import ConvexGeom.Affine.MahlerVolume
 public import ConvexGeom.Affine.MahlerVolumeBounds
 public import ConvexGeom.Affine.MeyerPajor

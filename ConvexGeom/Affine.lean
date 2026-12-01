@@ -11,6 +11,7 @@ public import ConvexGeom.Affine.MahlerVolume
 public import ConvexGeom.Affine.MahlerVolumeBounds
 public import ConvexGeom.Affine.JohnPosition
 public import ConvexGeom.Affine.JohnEllipsoid
+public import ConvexGeom.Affine.LoewnerEllipsoid
 public import ConvexGeom.Affine.SantaloPoint
 public import ConvexGeom.Affine.MeyerPajor
 public import ConvexGeom.Affine.BlaschkeSantalo

@@ -5,9 +5,9 @@ Authors: Yegor Gorodzha
 -/
 module
 
-import ConvexGeom.Affine.BlaschkeSantalo
+import ConvexGeom.Affine
 
-/-! Checks for `ConvexGeom.Affine.BlaschkeSantalo`. -/
+/-! Checks for `ConvexGeom.Affine`. -/
 
 namespace ConvexGeomChecks
 

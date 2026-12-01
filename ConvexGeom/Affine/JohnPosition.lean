@@ -712,6 +712,202 @@ theorem exists_linearEquiv_isJohnPosition_of_isOriginSymmetric [FiniteDimensiona
     have hSpos : 0 < |LinearMap.det (S : E →ₗ[ℝ] E)| := abs_pos.mpr S.isUnit_det'.ne_zero
     exact le_of_mul_le_mul_left (by simpa [mul_one] using hle) hSpos
 
+/-- A set `K ⊆ E` is in **Löwner's position** if `K ⊆ closedBall 0 1` and the unit closed ball
+minimizes `|det T|` among all enclosing affine ellipsoids `K ⊆ c + T(closedBall 0 1)`. -/
+@[expose]
+def IsLoewnerPosition (K : Set E) : Prop :=
+  K ⊆ closedBall (0 : E) 1 ∧
+    ∀ (T : E →ₗ[ℝ] E) (c : E),
+      K ⊆ (fun x => T x + c) '' closedBall (0 : E) 1 → 1 ≤ |LinearMap.det T|
+
+/-- **Existence of a minimal-volume enclosing ellipsoid (Löwner ellipsoid):**
+every convex body `K : ConvexBody E` with nonempty interior admits an invertible linear map
+`T : E ≃ₗ[ℝ] E` and center `c ∈ E` such that `K ⊆ c + T(B₁)` minimizes `|det S|` among all
+enclosing affine ellipsoids `K ⊆ b + S(B₁)`. -/
+theorem exists_min_det_enclosing_ellipsoid [FiniteDimensional ℝ E]
+    (K : ConvexBody E) (hint : (interior (K : Set E)).Nonempty) :
+    ∃ (T : E ≃ₗ[ℝ] E) (c : E),
+      (K : Set E) ⊆ (fun x => T x + c) '' closedBall (0 : E) 1 ∧
+      ∀ (S : E →ₗ[ℝ] E) (b : E),
+        (K : Set E) ⊆ (fun x => S x + b) '' closedBall (0 : E) 1 →
+          |LinearMap.det (T : E →ₗ[ℝ] E)| ≤ |LinearMap.det S| := by
+  let F : Set ((E →L[ℝ] E) × E) :=
+    {p | ∀ x ∈ (K : Set E), ‖p.1 x + p.2‖ ≤ 1}
+  have hF_closed : IsClosed F := by
+    have heq : F = ⋂ x ∈ (K : Set E),
+        {p : (E →L[ℝ] E) × E | ‖p.1 x + p.2‖ ≤ 1} := by
+      ext p; simp [F]
+    rw [heq]
+    refine isClosed_biInter fun x _ => isClosed_le ?_ continuous_const
+    exact (((ContinuousLinearMap.apply ℝ E x).continuous.comp continuous_fst).add
+      continuous_snd).norm
+  obtain ⟨x₀, hx₀⟩ := hint
+  obtain ⟨r, hr, hball⟩ := Metric.mem_nhds_iff.mp (mem_interior_iff_mem_nhds.mp hx₀)
+  let r' : ℝ := r / 2
+  have hr' : 0 < r' := half_pos hr
+  have hcb_sub : closedBall x₀ r' ⊆ (K : Set E) := fun y hy =>
+    hball (by
+      rw [mem_ball]
+      exact (mem_closedBall.mp hy).trans_lt (half_lt_self hr))
+  have hF_bdd : Bornology.IsBounded F := by
+    let Bnd : ℝ := max (2 / r') (1 + (2 / r') * ‖x₀‖)
+    refine (Metric.isBounded_iff_subset_closedBall (0 : (E →L[ℝ] E) × E)).mpr ⟨Bnd,
+      fun p hp => ?_⟩
+    have hx₀_mem : x₀ ∈ (K : Set E) := hcb_sub (mem_closedBall_self hr'.le)
+    have h0 : ‖p.1 x₀ + p.2‖ ≤ 1 := hp x₀ hx₀_mem
+    have hop : ‖p.1‖ ≤ 2 / r' := by
+      refine ContinuousLinearMap.opNorm_le_bound p.1 (by positivity) fun v => ?_
+      by_cases hv : v = 0
+      · simp [hv]
+      · have hvn : 0 < ‖v‖ := norm_pos_iff.mpr hv
+        let w : E := (r' / ‖v‖) • v
+        have hw_mem : x₀ + w ∈ (K : Set E) := hcb_sub (by
+          rw [mem_closedBall, dist_eq_norm, add_sub_cancel_left]
+          dsimp only [w]
+          rw [norm_smul, Real.norm_eq_abs, abs_of_pos (div_pos hr' hvn),
+            div_mul_cancel₀ _ hvn.ne'])
+        have h1 : ‖p.1 (x₀ + w) + p.2‖ ≤ 1 := hp (x₀ + w) hw_mem
+        have hpw : ‖p.1 w‖ ≤ 2 := by
+          have hsub : p.1 w = (p.1 (x₀ + w) + p.2) - (p.1 x₀ + p.2) := by
+            rw [map_add]; abel
+          rw [hsub]
+          calc
+            ‖(p.1 (x₀ + w) + p.2) - (p.1 x₀ + p.2)‖
+              ≤ ‖p.1 (x₀ + w) + p.2‖ + ‖p.1 x₀ + p.2‖ := norm_sub_le _ _
+            _ ≤ 1 + 1 := add_le_add h1 h0
+            _ = 2 := by norm_num
+        have hscale : ‖p.1 w‖ = (r' / ‖v‖) * ‖p.1 v‖ := by
+          dsimp only [w]
+          rw [map_smul, norm_smul, Real.norm_eq_abs, abs_of_pos (div_pos hr' hvn)]
+        rw [hscale] at hpw
+        have hmul : r' * ‖p.1 v‖ ≤ 2 * ‖v‖ := by
+          have := mul_le_mul_of_nonneg_right hpw hvn.le
+          rwa [mul_comm (r' / ‖v‖) ‖p.1 v‖, mul_assoc, div_mul_cancel₀ _ hvn.ne',
+            mul_comm ‖p.1 v‖ r'] at this
+        rw [div_mul_eq_mul_div, le_div_iff₀ hr']
+        linarith
+    have hb : ‖p.2‖ ≤ 1 + (2 / r') * ‖x₀‖ := by
+      have hsub : p.2 = (p.1 x₀ + p.2) - p.1 x₀ := by abel
+      rw [hsub]
+      calc
+        ‖(p.1 x₀ + p.2) - p.1 x₀‖ ≤ ‖p.1 x₀ + p.2‖ + ‖p.1 x₀‖ := norm_sub_le _ _
+        _ ≤ 1 + ‖p.1‖ * ‖x₀‖ := add_le_add h0 (p.1.le_opNorm x₀)
+        _ ≤ 1 + (2 / r') * ‖x₀‖ := by gcongr
+    rw [mem_closedBall_zero_iff, Prod.norm_def]
+    exact max_le (hop.trans (le_max_left _ _)) (hb.trans (le_max_right _ _))
+  have hF_compact : IsCompact F := Metric.isCompact_of_isClosed_isBounded hF_closed hF_bdd
+  obtain ⟨R₀, hKR₀⟩ := K.isBounded.subset_closedBall (0 : E)
+  let R : ℝ := max R₀ 1
+  have hR_pos : 0 < R := lt_of_lt_of_le zero_lt_one (le_max_right _ _)
+  have hp₀_mem : ((R⁻¹ • ContinuousLinearMap.id ℝ E), (0 : E)) ∈ F := by
+    intro x hx
+    simp only [smul_apply, ContinuousLinearMap.id_apply, add_zero, norm_smul,
+      Real.norm_eq_abs, abs_of_pos (inv_pos.mpr hR_pos)]
+    have hxR : ‖x‖ ≤ R := (mem_closedBall_zero_iff.mp (hKR₀ hx)).trans (le_max_left _ _)
+    rw [inv_mul_le_iff₀ hR_pos, mul_one]
+    exact hxR
+  let obj : (E →L[ℝ] E) × E → ℝ := fun p => |LinearMap.det (p.1 : E →ₗ[ℝ] E)|
+  have hobj_cont : Continuous obj := continuous_abs.comp (continuous_det_clm.comp continuous_fst)
+  obtain ⟨⟨A₀, b₀⟩, hp_mem, hp_max⟩ := hF_compact.exists_isMaxOn ⟨_, hp₀_mem⟩ hobj_cont.continuousOn
+  have hdet_pos : 0 < |LinearMap.det (A₀ : E →ₗ[ℝ] E)| := by
+    have h0 : |LinearMap.det ((R⁻¹ • ContinuousLinearMap.id ℝ E : E →L[ℝ] E) : E →ₗ[ℝ] E)| ≤
+        |LinearMap.det (A₀ : E →ₗ[ℝ] E)| := hp_max hp₀_mem
+    have hval : LinearMap.det ((R⁻¹ • ContinuousLinearMap.id ℝ E : E →L[ℝ] E) : E →ₗ[ℝ] E) =
+        R⁻¹ ^ Module.finrank ℝ E := by
+      change LinearMap.det (R⁻¹ • (LinearMap.id : E →ₗ[ℝ] E)) = _
+      rw [LinearMap.det_smul, LinearMap.det_id, mul_one]
+    rw [hval, abs_of_pos (pow_pos (inv_pos.mpr hR_pos) _)] at h0
+    exact lt_of_lt_of_le (pow_pos (inv_pos.mpr hR_pos) _) h0
+  have hdet_ne : LinearMap.det (A₀ : E →ₗ[ℝ] E) ≠ 0 := abs_pos.mp hdet_pos
+  let Aeq : E ≃ₗ[ℝ] E := LinearMap.equivOfDetNeZero (A₀ : E →ₗ[ℝ] E) hdet_ne
+  let T : E ≃ₗ[ℝ] E := Aeq.symm
+  let c : E := -Aeq.symm b₀
+  refine ⟨T, c, ?_, fun S b hSb => ?_⟩
+  · intro x hx
+    refine ⟨Aeq x + b₀, mem_closedBall_zero_iff.mpr (hp_mem x hx), ?_⟩
+    dsimp only [T, c]
+    rw [map_add, Aeq.symm_apply_apply]
+    abel
+  · have hS_surj : Function.Surjective S := by
+      intro z
+      by_cases hz : z = 0
+      · exact ⟨0, by rw [hz, map_zero]⟩
+      · have hzn : 0 < ‖z‖ := norm_pos_iff.mpr hz
+        set s : ℝ := r' / ‖z‖
+        have hs : 0 < s := div_pos hr' hzn
+        have h1 : x₀ ∈ (K : Set E) := hcb_sub (mem_closedBall_self hr'.le)
+        have h2 : x₀ + s • z ∈ (K : Set E) := hcb_sub (by
+          rw [mem_closedBall, dist_eq_norm, add_sub_cancel_left, norm_smul, Real.norm_eq_abs,
+            abs_of_pos hs]
+          dsimp only [s]; rw [div_mul_cancel₀ _ hzn.ne'])
+        rcases hSb h1 with ⟨y₁, _, hy₁⟩
+        rcases hSb h2 with ⟨y₂, _, hy₂⟩
+        refine ⟨s⁻¹ • (y₂ - y₁), ?_⟩
+        have hdiff : S y₂ - S y₁ = s • z := by
+          dsimp only at hy₁ hy₂
+          have : (S y₂ + b) - (S y₁ + b) = (x₀ + s • z) - x₀ := by rw [hy₁, hy₂]
+          simpa using this
+        rw [map_smul, map_sub, hdiff, smul_smul, inv_mul_cancel₀ hs.ne', one_smul]
+    let Seq : E ≃ₗ[ℝ] E :=
+      LinearEquiv.ofBijective S ⟨LinearMap.injective_iff_surjective.mpr hS_surj, hS_surj⟩
+    have hSeq_mem : (Seq.symm.toLinearMap.toContinuousLinearMap, -Seq.symm b) ∈ F := by
+      intro x hx
+      rcases hSb hx with ⟨y, hy, hyx⟩
+      have heq : Seq.symm x + (-Seq.symm b) = y := by
+        have h1 : Seq.symm (S y + b) = Seq.symm x := congrArg Seq.symm hyx
+        rw [map_add] at h1
+        have h2 : Seq.symm (S y) = y := Seq.symm_apply_apply y
+        rw [h2] at h1
+        rw [← h1]; abel
+      change ‖Seq.symm x + (-Seq.symm b)‖ ≤ 1
+      rw [heq]
+      exact mem_closedBall_zero_iff.mp hy
+    have hle := hp_max hSeq_mem
+    have hSeq_det : |LinearMap.det (Seq.symm : E →ₗ[ℝ] E)| = |LinearMap.det S|⁻¹ := by
+      rw [LinearEquiv.det_coe_symm, abs_inv]; rfl
+    have hA_det : |LinearMap.det (A₀ : E →ₗ[ℝ] E)| = |LinearMap.det (T : E →ₗ[ℝ] E)|⁻¹ := by
+      change |LinearMap.det (Aeq : E →ₗ[ℝ] E)| = |LinearMap.det (Aeq.symm : E →ₗ[ℝ] E)|⁻¹
+      rw [LinearEquiv.det_coe_symm, abs_inv, inv_inv]
+    change |LinearMap.det (Seq.symm : E →ₗ[ℝ] E)| ≤ |LinearMap.det (A₀ : E →ₗ[ℝ] E)| at hle
+    rw [hSeq_det, hA_det] at hle
+    have hTpos : 0 < |LinearMap.det (T : E →ₗ[ℝ] E)| := abs_pos.mpr T.isUnit_det'.ne_zero
+    have hSpos : 0 < |LinearMap.det S| := abs_pos.mpr (Seq.isUnit_det'.ne_zero)
+    exact (inv_le_inv₀ hSpos hTpos).mp hle
+
+/-- Every convex body `K` with nonempty interior has an affine image `A '' K` in Löwner's
+position. -/
+theorem exists_affineEquiv_isLoewnerPosition [FiniteDimensional ℝ E]
+    (K : ConvexBody E) (hint : (interior (K : Set E)).Nonempty) :
+    ∃ A : E ≃ᵃ[ℝ] E, IsLoewnerPosition (A '' (K : Set E)) := by
+  obtain ⟨T, c, hTc, hmin⟩ := exists_min_det_enclosing_ellipsoid K hint
+  let B : E ≃ᵃ[ℝ] E := (T.toAffineEquiv).trans (AffineEquiv.vaddConst ℝ c)
+  let A : E ≃ᵃ[ℝ] E := B.symm
+  have hB_apply : ∀ x : E, B x = T x + c := fun x => by
+    simp [B, vadd_eq_add, add_comm]
+  refine ⟨A, ?_, ?_⟩
+  · rintro _ ⟨k, hk, rfl⟩
+    rcases hTc hk with ⟨x, hx, hxk⟩
+    have hAk : A k = x := by
+      dsimp only [A]
+      rw [← hxk]; change B.symm (T x + c) = x; rw [← hB_apply, B.symm_apply_apply]
+    rwa [hAk]
+  · intro S b hSb
+    have hcomp : (K : Set E) ⊆
+        (fun x => (T.toLinearMap.comp S) x + (T b + c)) '' closedBall (0 : E) 1 := by
+      intro k hk
+      rcases hSb ⟨k, hk, rfl⟩ with ⟨x, hx, hxk⟩
+      refine ⟨x, hx, ?_⟩
+      have hk_eq : k = B (S x + b) := by
+        have := congrArg B hxk
+        simpa [A] using this.symm
+      rw [hB_apply, map_add] at hk_eq
+      change T (S x) + (T b + c) = k
+      rw [← add_assoc, ← hk_eq]
+    have hle := hmin (T.toLinearMap.comp S) (T b + c) hcomp
+    rw [LinearMap.det_comp, abs_mul] at hle
+    have hTpos : 0 < |LinearMap.det (T : E →ₗ[ℝ] E)| := abs_pos.mpr T.isUnit_det'.ne_zero
+    exact le_of_mul_le_mul_left (by simpa [mul_one] using hle) hTpos
+
 end JohnPosition
 
 end
