@@ -119,7 +119,7 @@ related_formalizations:
   - id: "https://github.com/leanprover-community/mathlib4"
     relationship: "builds-on"
     note: >-
-      Built directly on Mathlib4 v4.36.0 (ConvexBody, gauge, Hahn-Banach,
+      Built directly on Mathlib4 (ConvexBody, gauge, Hahn-Banach,
       Haar measure, HaarToSphere, ProbabilityTheory.stdGaussian,
       InnerProductSpace, Helly/Caratheodory primitives).
   - id: "https://github.com/TauCetiProject/TauCeti"
@@ -218,7 +218,9 @@ automation:
       framework: "Claude Code"
       tool_setup: >-
         Used for independent code, mathematical statement, and verification
-        review only (not proof generation).
+        review, and for CI and infrastructure work (GitHub Actions workflows,
+        API docs build and deployment, dependency-update automation, and
+        project metadata). Not used for proof generation.
     - method: "agent"
       models:
         - "GPT-6.2 Sol"
@@ -235,7 +237,7 @@ fidelity:
 review:
   status: "agent-reviewed"
   reviewers:
-    - "Claude Opus 5.5 (Claude Code, review only)"
+    - "Claude Opus 5.5 (Claude Code)"
   notes: >-
     The listed reviewer is from the initial formalization. CI checks the
     library and the Comparator statements.
@@ -352,6 +354,6 @@ alignment:
       status: "proved"
 
 acknowledgements: >-
-  Built on Lean 4 and Mathlib4 (v4.36.0). Thanks to the Lean FRO and
+  Built on Lean 4 and Mathlib4. Thanks to the Lean FRO and
   Mathlib Initiative for lake comparator, bundled independent kernels,
   and the formalization.yaml standard.

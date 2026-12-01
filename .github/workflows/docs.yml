@@ -1,30 +1,62 @@
 name: Build and Deploy API Docs
 
+# This mirrors leanprover-community/docgen-action (scripts/build_docs.sh at
+# 56dff2bb89f3e9b8c1b6d5c8410362c19de2d904), split into a build job and a deploy job:
+#  * The upstream action uploads the Pages artifact and calls deploy-pages in the
+#    same job, and deploy-pages sometimes runs before the new artifact is listed
+#    ("No artifacts named github-pages were found"). A separate deploy job only starts
+#    once the upload has finished.
+#  * The upstream action saves its docs cache in a post-job step that is skipped
+#    whenever the job fails, so one failed deploy forced the next run to rebuild
+#    every dependency's HTML again. Here the cache is saved as soon as the docs build
+#    succeeds, whatever happens afterwards.
+
 on:
   push:
     branches:
       - main
+    paths:
+      - "ConvexGeom/**"
+      - "ConvexGeom.lean"
+      - "lakefile.toml"
+      - "lake-manifest.json"
+      - "lean-toolchain"
+      - ".github/workflows/docs.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
-
-concurrency:
-  group: pages
-  cancel-in-progress: false
 
 jobs:
-  docs:
-    name: Build & Deploy doc-gen4 API Docs
+  build:
+    name: Build doc-gen4 API Docs
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 75
+    # A newer push to main makes an in-progress docs build pointless.
+    concurrency:
+      group: docs-build-${{ github.ref }}
+      cancel-in-progress: true
+    env:
+      # Dependency docs that do not change unless lake-manifest.json / lean-toolchain do.
+      DEP_DOC_DIRS: |
+        docbuild/.lake/build/doc/Mathlib
+        docbuild/.lake/build/doc/Archive
+        docbuild/.lake/build/doc/Counterexamples
+        docbuild/.lake/build/doc/Plausible
+        docbuild/.lake/build/doc/LeanSearchClient
+        docbuild/.lake/build/doc/ImportGraph
+        docbuild/.lake/build/doc/ProofWidgets
+        docbuild/.lake/build/doc/Aesop
+        docbuild/.lake/build/doc/Qq
+        docbuild/.lake/build/doc/Batteries
+        docbuild/.lake/build/doc/Cli
+        docbuild/.lake/build/doc/Init
+        docbuild/.lake/build/doc/Lake
+        docbuild/.lake/build/doc/Lean
+        docbuild/.lake/build/doc/Std
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
 
       - name: Build library
         uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee # v1.7.1
@@ -32,8 +64,68 @@ jobs:
           test: false
           lint: false
 
-      - name: Build and deploy API documentation
-        uses: leanprover-community/docgen-action@56dff2bb89f3e9b8c1b6d5c8410362c19de2d904 # v1
+      - name: Restore dependency docs cache
+        id: docs-cache
+        uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
         with:
-          api_docs: true
-          homepage: _site
+          path: ${{ env.DEP_DOC_DIRS }}
+          key: docgen-deps-${{ hashFiles('lake-manifest.json', 'lean-toolchain') }}
+
+      - name: Build API documentation
+        id: docs
+        run: |
+          set -euo pipefail
+          mkdir -p docbuild
+          cat > docbuild/lakefile.toml <<EOF
+          name = "docbuild"
+          reservoir = false
+          version = "0.1.0"
+          packagesDir = "../.lake/packages"
+
+          [[require]]
+          name = "lean-convex-geometry"
+          path = "../"
+
+          [[require]]
+          scope = "leanprover"
+          name = "doc-gen4"
+          rev = "$(cut -f 2 -d: < lean-toolchain)"
+          EOF
+          cd docbuild
+          MATHLIB_NO_CACHE_ON_UPDATE=1 lake update lean-convex-geometry
+          lake build --log-level=warning ConvexGeom:docs
+          cd ..
+          mkdir -p _site
+          cp -r docbuild/.lake/build/doc _site/docs
+
+      - name: Save dependency docs cache
+        if: always() && steps.docs.outcome == 'success' && steps.docs-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: ${{ env.DEP_DOC_DIRS }}
+          key: ${{ steps.docs-cache.outputs.cache-primary-key }}
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
+        with:
+          path: _site/
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    # Never cancel a deployment that has started.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5
