@@ -14,4 +14,8 @@ public import ConvexGeom.Affine.JohnEllipsoid
 public import ConvexGeom.Affine.LoewnerEllipsoid
 public import ConvexGeom.Affine.SantaloPoint
 public import ConvexGeom.Affine.MeyerPajor
+public import ConvexGeom.Affine.EllipsoidCharacterization
+public import ConvexGeom.Affine.MeyerPajorEquality
+public import ConvexGeom.Affine.MeyerPajorReflection
 public import ConvexGeom.Affine.BlaschkeSantalo
+public import ConvexGeom.Affine.BlaschkeSantaloEquality

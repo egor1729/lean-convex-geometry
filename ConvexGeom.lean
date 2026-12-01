@@ -2,7 +2,9 @@ module  -- shake: keep-all --deprecated_module: ignore
 
 public import ConvexGeom.Affine
 public import ConvexGeom.Affine.BlaschkeSantalo
+public import ConvexGeom.Affine.BlaschkeSantaloEquality
 public import ConvexGeom.Affine.Ellipsoid
+public import ConvexGeom.Affine.EllipsoidCharacterization
 public import ConvexGeom.Affine.Equiv
 public import ConvexGeom.Affine.JohnEllipsoid
 public import ConvexGeom.Affine.JohnPosition
@@ -10,6 +12,8 @@ public import ConvexGeom.Affine.LoewnerEllipsoid
 public import ConvexGeom.Affine.MahlerVolume
 public import ConvexGeom.Affine.MahlerVolumeBounds
 public import ConvexGeom.Affine.MeyerPajor
+public import ConvexGeom.Affine.MeyerPajorEquality
+public import ConvexGeom.Affine.MeyerPajorReflection
 public import ConvexGeom.Affine.SantaloPoint
 public import ConvexGeom.BanachSpace
 public import ConvexGeom.BanachSpace.BanachMazur
