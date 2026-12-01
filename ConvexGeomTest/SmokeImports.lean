@@ -149,4 +149,10 @@ example {ι : Type*} [Fintype ι] {u : ι → ℝ} {c : ι → ℝ} (h : IsJohnD
     ∏ i, (∫⁻ t : ℝ, f i t) ^ c i ≤ ∫⁻ z : ℝ, H z :=
   reverse_brascamp_lieb_rankOne_measurable h hf hdom
 
+example {ι : Type*} [Fintype ι] {B : ι → ℝ →ₗ[ℝ] ℝ} {c : ι → ℝ}
+    (h : IsGeometricBrascampLiebDatum B c)
+    {f : ι → ℝ → ENNReal} (hf : ∀ i, Measurable (f i)) :
+    ∫⁻ x : ℝ, ∏ i, f i (B i x) ^ c i ≤ ∏ i, (∫⁻ y : ℝ, f i y) ^ c i :=
+  brascamp_lieb_geometric h hf
+
 end ConvexGeomChecks

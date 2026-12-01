@@ -57,4 +57,15 @@ example {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
     ∏ i, (∫⁻ t : ℝ, f i t) ^ c i ≤ ∫⁻ z : E, H z :=
   reverse_brascamp_lieb_rankOne_measurable h hf hdom
 
+/-- Higher-rank geometric Brascamp–Lieb API check. -/
+example {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
+    [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E]
+    {ι : Type*} [Fintype ι]
+    {F : ι → Type*} [∀ i, NormedAddCommGroup (F i)] [∀ i, InnerProductSpace ℝ (F i)]
+    [∀ i, FiniteDimensional ℝ (F i)] [∀ i, MeasurableSpace (F i)] [∀ i, BorelSpace (F i)]
+    {B : ∀ i, E →ₗ[ℝ] F i} {c : ι → ℝ} (h : IsGeometricBrascampLiebDatum B c)
+    {f : ∀ i, F i → ℝ≥0∞} (hf : ∀ i, Measurable (f i)) :
+    ∫⁻ x : E, ∏ i, f i (B i x) ^ c i ≤ ∏ i, (∫⁻ y : F i, f i y) ^ c i :=
+  brascamp_lieb_geometric h hf
+
 end ConvexGeomChecks
