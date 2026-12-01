@@ -39,12 +39,12 @@ directly from additive Brunn–Minkowski.
 ## Implementation notes
 
 `minkowskiSurfaceArea` is defined as the lower outer Minkowski content (`liminf` as `t → 0⁺`).
-Classically this coincides with `(d - 1)`-dimensional Hausdorff measure of `frontier K` for
-full-dimensional convex bodies, though that identification is not formalized here (and note that
-for degenerate `(d - 1)`-dimensional convex bodies, which `ConvexBody` includes, lower outer
-Minkowski content is twice the `(d - 1)`-dimensional Hausdorff measure). Equality characterization
-(balls) for positive-volume convex bodies is formalized in
-`ConvexGeom.Volume.BrunnMinkowskiEquality`.
+For full-dimensional convex bodies this coincides with `(d - 1)`-dimensional Euclidean Hausdorff
+measure of `frontier K`, formalized in `ConvexGeom.Volume.SurfaceArea`
+(`minkowskiSurfaceArea_eq_euclideanHausdorffMeasure_frontier`); note that for degenerate
+`(d - 1)`-dimensional convex bodies (which `ConvexBody` includes), lower outer Minkowski content
+is twice the `(d - 1)`-dimensional Hausdorff measure. Equality characterization (balls) for
+positive-volume convex bodies is formalized in `ConvexGeom.Volume.BrunnMinkowskiEquality`.
 
 ## References
 

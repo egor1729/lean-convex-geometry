@@ -125,9 +125,10 @@ and `sphereProb μ = 0`).
 
 It is independent of the choice of additive Haar measure `μ`
 (`sphereProb_eq_of_isAddHaarMeasure`) and invariant under `μ`-preserving linear isometries
-(`measurePreserving_sphereMap_sphereProb`). Classically, on a Euclidean space it is the unique
+(`measurePreserving_sphereMap_sphereProb`). On a Euclidean space it is the unique
 `O(E)`-invariant Borel probability measure on `S^{d-1}` and agrees with normalized
-`(d - 1)`-dimensional Hausdorff surface measure (neither fact is formalized here). -/
+`(d - 1)`-dimensional Euclidean Hausdorff surface measure (formalized in
+`ConvexGeom.Spherical.HausdorffMeasure` and `ConvexGeom.Volume.SurfaceArea`). -/
 @[expose]
 noncomputable def sphereProb (μ : Measure E) : Measure (sphere (0 : E) 1) :=
   (μ.toSphere Set.univ)⁻¹ • μ.toSphere

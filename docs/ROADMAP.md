@@ -1,14 +1,5 @@
 # Roadmap
 
-## Strengthening Existing Results & Interoperability
-
-- **Brascamp–Lieb & Borell–Brascamp–Lieb (`IntegralInequalities.BrascampLieb`, `Volume.BrunnMinkowski`):**
-  - **Borell–Brascamp–Lieb inequality** (generalizing Prékopa–Leindler to $p$-means for $p \in [-1/d, \infty]$).
-  - Extend `reverse_brascamp_lieb_rankOne` from continuous strictly positive integrable functions on open intervals to arbitrary measurable functions, and formalize the general (higher-rank, non-geometric) Brascamp–Lieb inequality.
-- **Measure bridges** — Identify `minkowskiSurfaceArea` with `(d - 1)`-dimensional Hausdorff measure on the frontier of full-dimensional bodies, and `sphereProb` with normalized Hausdorff measure on the unit sphere. Prove uniqueness of the orthogonally invariant probability measure.
-
----
-
 ## Near-Term $n$-Dimensional Targets
 
 - **Mixed Volumes, Quermassintegrals & Steiner's Formula** *(Schneider, Ch. 4–5; Gruber)*
