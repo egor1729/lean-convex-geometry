@@ -11,3 +11,4 @@ public import ConvexGeom.Metric.Projection
 public import ConvexGeom.Metric.Polarity
 public import ConvexGeom.Metric.OriginSymmetric
 public import ConvexGeom.Metric.SteinerPoint
+public import ConvexGeom.Metric.Intrinsic

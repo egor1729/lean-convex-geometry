@@ -12,6 +12,7 @@ import ConvexGeom
 namespace ConvexGeomChecks
 
 open ConvexGeom
+open scoped Pointwise
 
 example (r : ℝ) (hr : 0 ≤ r) :
     supportFn (bodyClosedBall (0 : ℝ) hr) 1 = r := by
@@ -86,5 +87,30 @@ example (K : ConvexBody ℝ) :
         MeasureTheory.volume.real (Metric.closedBall (0 : ℝ) 1)) ^
       (1 / (Module.finrank ℝ ℝ : ℝ)) ≤ meanWidth K :=
   urysohn_inequality K
+
+example (K : ConvexBody ℝ) (hne : (interior (K : Set ℝ)).Nonempty) :
+    ∃ A : ℝ ≃ᵃ[ℝ] ℝ,
+      IsLoewnerPosition (A '' (K : Set ℝ)) ∧
+      ((Module.finrank ℝ ℝ : ℝ)⁻¹ : ℝ) • Metric.closedBall (0 : ℝ) 1 ⊆ A '' (K : Set ℝ) ∧
+      A '' (K : Set ℝ) ⊆ Metric.closedBall (0 : ℝ) 1 :=
+  loewner_theorem K hne
+
+example (μ : MeasureTheory.Measure ℝ) [μ.IsAddHaarMeasure]
+    (K : ConvexBody ℝ) (hne : (interior (K : Set ℝ)).Nonempty) :
+    santaloMahlerVolume μ (K : Set ℝ) ≤ μ (Metric.closedBall (0 : ℝ) 1) ^ 2 :=
+  blaschke_santalo_addHaar μ K hne
+
+example (K : ConvexBody ℝ) (hne : (interior (K : Set ℝ)).Nonempty) :
+    santaloMahlerVolume MeasureTheory.volume (K : Set ℝ) =
+      MeasureTheory.volume (Metric.closedBall (0 : ℝ) 1) ^ 2 ↔
+    IsAffineEllipsoid (K : Set ℝ) :=
+  santaloMahlerVolume_eq_iff_exists_eq_affine_ellipsoid K hne
+
+example (K : ConvexBody ℝ) :
+    (MeasureTheory.volume.real (K : Set ℝ) /
+        MeasureTheory.volume.real (Metric.closedBall (0 : ℝ) 1)) ^
+      (1 / (Module.finrank ℝ ℝ : ℝ)) = meanWidth K ↔
+    ∃ (c : ℝ) (r : ℝ), 0 ≤ r ∧ (K : Set ℝ) = Metric.closedBall c r :=
+  urysohn_inequality_eq_iff_exists_eq_closedBall K
 
 end ConvexGeomChecks

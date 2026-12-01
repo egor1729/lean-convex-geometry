@@ -19,3 +19,4 @@ public import ConvexGeom.Affine.MeyerPajorEquality
 public import ConvexGeom.Affine.MeyerPajorReflection
 public import ConvexGeom.Affine.BlaschkeSantalo
 public import ConvexGeom.Affine.BlaschkeSantaloEquality
+public import ConvexGeom.Affine.Intrinsic

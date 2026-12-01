@@ -49,4 +49,14 @@ example : polarBody (closedBall (0 : ℝ) 2) = closedBall (0 : ℝ) (2 : ℝ)⁻
 example : polarBody (polarBody (Icc (-1 : ℝ) 2)) = Icc (-1 : ℝ) 2 :=
   polarBody_polarBody (convex_Icc (-1) 2) isClosed_Icc (by norm_num)
 
+/-- Every convex body has nonempty intrinsic interior, and centering there puts `0` in the
+interior of `intrinsicBody`. -/
+example (K : ConvexBody ℝ) : ∃ x₀, x₀ ∈ intrinsicInterior ℝ (K : Set ℝ) :=
+  exists_mem_intrinsicInterior K
+
+example (K : ConvexBody ℝ) {x₀ : ℝ} (hx₀ : x₀ ∈ intrinsicInterior ℝ (K : Set ℝ)) :
+    (0 : intrinsicDirection K) ∈
+      interior (intrinsicBody K (intrinsicInterior_subset hx₀) : Set (intrinsicDirection K)) :=
+  zero_mem_interior_intrinsicBody K hx₀
+
 end ConvexGeomChecks

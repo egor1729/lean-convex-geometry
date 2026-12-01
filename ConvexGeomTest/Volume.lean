@@ -127,4 +127,26 @@ example :
       rw [coe_bodyClosedBall]
       exact mem_interior_iff_mem_nhds.mpr (closedBall_mem_nhds 0 zero_lt_one))
 
+/-- General additive Haar measure variants of Rogers–Shephard, isoperimetry, and ball rigidity. -/
+example (μ : Measure ℝ) [μ.IsAddHaarMeasure] (K : ConvexBody ℝ) :
+    μ ((K : Set ℝ) - (K : Set ℝ)) ≤
+      (Nat.choose (2 * Module.finrank ℝ ℝ) (Module.finrank ℝ ℝ) : ℝ≥0∞) * μ (K : Set ℝ) :=
+  rogers_shephard_addHaar μ K.convex K.isCompact
+
+example (μ : Measure ℝ) [μ.IsAddHaarMeasure] (K : ConvexBody ℝ) (hK : μ (K : Set ℝ) ≠ 0) :
+    minkowskiSurfaceAreaWith μ (K : Set ℝ) =
+        (Module.finrank ℝ ℝ : ℝ≥0∞) *
+          μ (K : Set ℝ) ^ (((Module.finrank ℝ ℝ - 1 : ℕ) : ℝ) / (Module.finrank ℝ ℝ : ℝ)) *
+          μ (Metric.closedBall (0 : ℝ) 1) ^ (1 / (Module.finrank ℝ ℝ : ℝ)) ↔
+      ∃ (c : ℝ) (r : ℝ), 0 < r ∧ (K : Set ℝ) = Metric.closedBall c r :=
+  minkowskiSurfaceAreaWith_eq_isoperimetric_iff_exists_eq_closedBall μ K hK
+
+/-- Intrinsic-hull Rogers–Shephard and Euclidean isoperimetric inequalities. -/
+example (K : ConvexBody ℝ) {x₀ : ℝ} (hx₀ : x₀ ∈ (K : Set ℝ)) :
+    let K_V : Set (intrinsicDirection K) := (intrinsicBody K hx₀ : Set (intrinsicDirection K))
+    let k := Module.finrank ℝ (intrinsicDirection K)
+    (2 : ℝ≥0∞) ^ k * volume K_V ≤ volume (K_V - K_V) ∧
+      volume (K_V - K_V) ≤ (Nat.choose (2 * k) k : ℝ≥0∞) * volume K_V :=
+  rogers_shephard_intrinsic K hx₀
+
 end ConvexGeomChecks
