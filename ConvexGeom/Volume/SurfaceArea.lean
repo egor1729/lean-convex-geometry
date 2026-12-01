@@ -936,7 +936,7 @@ omit [MeasurableSpace E] [BorelSpace E] in
 /-- Given a convex body `K` with `0 ∈ interior K` and `ε > 0`, there exists a finite family of
 distinct unit vectors `u : Fin m → E` such that the circumscribed H-polytope
 `P = ⋂ i, {x | ⟪x, u i⟫ ≤ supportFn K (u i)}` satisfies `K ⊆ P ⊆ (1 + ε) • K`. -/
-private lemma exists_circumscribed_hpolytope [Nontrivial E]
+private lemma exists_circumscribed_hpolytope
     (K : ConvexBody E) (h0 : (0 : E) ∈ interior (K : Set E)) {ε : ℝ} (hε : 0 < ε) :
     ∃ (m : ℕ) (u : Fin m → E),
       (∀ i, ‖u i‖ = 1) ∧ Function.Injective u ∧

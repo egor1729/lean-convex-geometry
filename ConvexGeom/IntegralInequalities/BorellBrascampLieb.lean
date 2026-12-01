@@ -1126,12 +1126,12 @@ variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
   [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E]
 
 /-- **Borell–Brascamp–Lieb Inequality (Borell 1975; Brascamp–Lieb 1976):**
-for any nontrivial finite-dimensional real inner product space `E` of dimension `d = finrank ℝ E`,
+for any finite-dimensional real inner product space `E` of dimension `d = finrank ℝ E`,
 exponent `p : EReal` with `-1/d ≤ p`, weight `t ∈ (0, 1)`, and measurable functions
 `f, g, h : E → ℝ≥0∞` satisfying `powerMean p t (f x) (g y) ≤ h ((1 - t) • x + t • y)` for all
 `x, y : E`:
 $$M_{p / (1 + d p)}^t\!\left(\int_E f,\; \int_E g\right) \le \int_E h.$$ -/
-theorem borell_brascamp_lieb [Nontrivial E] {p : EReal}
+theorem borell_brascamp_lieb {p : EReal}
     (hp : ((-(Module.finrank ℝ E : ℝ)⁻¹ : ℝ) : EReal) ≤ p)
     {t : ℝ} (ht0 : 0 < t) (ht1 : t < 1)
     {f g h : E → ℝ≥0∞} (hf : Measurable f) (hg : Measurable g) (hh : Measurable h)
@@ -1158,10 +1158,10 @@ theorem borell_brascamp_lieb [Nontrivial E] {p : EReal}
   exact hcond (φ u) (φ v)
 
 /-- **Borell–Brascamp–Lieb Inequality (arbitrary additive Haar measure `μ`):**
-for any additive Haar measure `μ` on a nontrivial finite-dimensional real inner product space `E`,
+for any additive Haar measure `μ` on a finite-dimensional real inner product space `E`,
 `p ≥ -1 / finrank ℝ E`, `t ∈ (0, 1)`, and measurable `f, g, h : E → ℝ≥0∞`:
 $$M_{p / (1 + d p)}^t\!\left(\int_E f\,d\mu,\; \int_E g\,d\mu\right) \le \int_E h\,d\mu.$$ -/
-theorem borell_brascamp_lieb_addHaar (μ : Measure E) [μ.IsAddHaarMeasure] [Nontrivial E]
+theorem borell_brascamp_lieb_addHaar (μ : Measure E) [μ.IsAddHaarMeasure]
     {p : EReal} (hp : ((-(Module.finrank ℝ E : ℝ)⁻¹ : ℝ) : EReal) ≤ p)
     {t : ℝ} (ht0 : 0 < t) (ht1 : t < 1)
     {f g h : E → ℝ≥0∞} (hf : Measurable f) (hg : Measurable g) (hh : Measurable h)
@@ -1219,7 +1219,7 @@ theorem borell_brascamp_lieb_top (μ : Measure E) [μ.IsAddHaarMeasure] [Nontriv
 /-- **Prékopa–Leindler Specialization (`p = 0`) of Borell–Brascamp–Lieb:**
 if `f x ^ (1 - t) * g y ^ t ≤ h ((1 - t) • x + t • y)` for all `x, y : E`, then
 `(∫⁻ f ∂μ) ^ (1 - t) * (∫⁻ g ∂μ) ^ t ≤ ∫⁻ h ∂μ`. -/
-theorem borell_brascamp_lieb_zero (μ : Measure E) [μ.IsAddHaarMeasure] [Nontrivial E]
+theorem borell_brascamp_lieb_zero (μ : Measure E) [μ.IsAddHaarMeasure]
     {t : ℝ} (ht0 : 0 < t) (ht1 : t < 1)
     {f g h : E → ℝ≥0∞} (hf : Measurable f) (hg : Measurable g) (hh : Measurable h)
     (hcond : ∀ x y : E, f x ^ (1 - t) * g y ^ t ≤ h ((1 - t) • x + t • y)) :
