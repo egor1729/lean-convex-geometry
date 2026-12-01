@@ -12,7 +12,7 @@ A Lean 4 + Mathlib library for metric, polyhedral, volumetric, spherical, and as
 - **Polytopes** — General-position density, simplex volume, combinatorial convexity, Weyl–Minkowski duality, and radial facet-cone tiling.
 - **Spherical & 3D Geometry** — Spherical trigonometry, cone probability, sector volumes, and tetrahedron volume.
 - **Volume & Symmetrization** — Translative covers, Brunn–Minkowski with homothety equality, Rogers–Shephard, isoperimetric rigidity, and Steiner symmetrization.
-- **Affine & Asymptotic Geometry** — John and symmetric Löwner ellipsoids, the Blaschke–Santaló inequality, Banach–Mazur compactness, and Dvoretzky's theorem.
+- **Affine & Asymptotic Geometry** — John and Löwner ellipsoids, Blaschke–Santaló and Urysohn inequalities with equality characterizations, Banach–Mazur compactness, and Dvoretzky's theorem.
 - **Analysis & Probability** — Geometric Brascamp–Lieb, Gaussian width, and Gaussian and spherical concentration.
 
 ## Build
