@@ -143,4 +143,10 @@ example :
       (MeasureTheory.volume : MeasureTheory.Measure ℝ).toSphere :=
   euclideanHausdorffMeasure_sphere_eq_toSphere
 
+example {ι : Type*} [Fintype ι] {u : ι → ℝ} {c : ι → ℝ} (h : IsJohnDecomposition u c)
+    {f : ι → ℝ → ENNReal} (hf : ∀ i, Measurable (f i)) {H : ℝ → ENNReal}
+    (hdom : ∀ y : ι → ℝ, ∏ i, f i (y i) ^ c i ≤ H (∑ i, (c i * y i) • u i)) :
+    ∏ i, (∫⁻ t : ℝ, f i t) ^ c i ≤ ∫⁻ z : ℝ, H z :=
+  reverse_brascamp_lieb_rankOne_measurable h hf hdom
+
 end ConvexGeomChecks

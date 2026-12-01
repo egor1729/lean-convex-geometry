@@ -9,9 +9,13 @@ public import Mathlib.Analysis.Calculus.Deriv.Basic
 public import Mathlib.Probability.Distributions.Gaussian.Real
 
 import Mathlib.Analysis.Calculus.Deriv.Inverse
+import Mathlib.Analysis.Calculus.Monotone
+import Mathlib.MeasureTheory.Constructions.BorelSpace.Order
 import Mathlib.MeasureTheory.Integral.Bochner.Set
 import Mathlib.MeasureTheory.Integral.DominatedConvergence
 import Mathlib.MeasureTheory.Integral.IntervalIntegral.FundThmCalculus
+import Mathlib.MeasureTheory.Integral.IntervalIntegral.LebesgueDifferentiationThm
+import Mathlib.MeasureTheory.Measure.WithDensity
 
 /-!
 # 1D Cumulative Distribution Functions, Quantile Inverses, and Monotone Transport
@@ -38,6 +42,9 @@ Brascamp–Lieb inequalities, and the Meyer–Pajor slice-volume proof of Blasch
 * `ConvexGeom.exists_gaussian_transport`: Barthe's 1D mutually inverse differentiable monotone
   transport maps between a continuous strictly positive density on an open interval and the
   standard 1D Gaussian density `gaussianPDFReal 0 1`.
+* `ConvexGeom.exists_gaussian_quantile_transport`: strictly increasing generalized quantile
+  transport from `gaussianPDFReal 0 1` to any measurable integrable probability density on `ℝ`,
+  differentiable a.e. with derivative `γ(y) / g(S(y))`.
 
 ## References
 
@@ -507,5 +514,254 @@ theorem exists_gaussian_transport {I : Set ℝ} (hIopen : IsOpen I) (hIconn : Is
       exact hFGF _ (hΦ_mem z)
     exact HasDerivAt.of_comp_left hS_cont (hF_deriv (S y) (hGF_mem _ (hΦ_mem y)))
       (hΦ_deriv y trivial) (hf_pos (S y) (hGF_mem _ (hΦ_mem y))).ne' hcomp
+
+/-- **Measurable 1D Monotone Gaussian Quantile Transport:**
+for any measurable nonnegative probability density `g : ℝ → ℝ` (`∀ t, 0 ≤ g t`, `Integrable g`,
+`∫ t, g t = 1`), there exist a strictly increasing map `S : ℝ → ℝ` and a measurable full-measure
+set `E_good ⊆ ℝ` (`volume E_goodᶜ = 0`) such that for every `y ∈ E_good`:
+- `0 < g (S y)`, and
+- `HasDerivAt S (gaussianPDFReal 0 1 y / g (S y)) y`. -/
+theorem exists_gaussian_quantile_transport {g : ℝ → ℝ} (hg_meas : Measurable g)
+    (hg_nn : ∀ t : ℝ, 0 ≤ g t) (hg_int : Integrable g volume) (hg_one : ∫ t : ℝ, g t = 1) :
+    ∃ (S : ℝ → ℝ) (E_good : Set ℝ),
+      StrictMono S ∧
+      MeasurableSet E_good ∧
+      volume E_goodᶜ = 0 ∧
+      (∀ y ∈ E_good, 0 < g (S y)) ∧
+      (∀ y ∈ E_good, HasDerivAt S (gaussianPDFReal 0 1 y / g (S y)) y) := by
+  let γ : ℝ → ℝ := gaussianPDFReal 0 1
+  have hγ_cont : Continuous γ := by unfold γ gaussianPDFReal; fun_prop
+  have hγ_pos : ∀ y : ℝ, 0 < γ y := fun y => gaussianPDFReal_pos 0 1 y one_ne_zero
+  have hγ_int : Integrable γ volume := integrable_gaussianPDFReal 0 1
+  have hγ_one : ∫ y : ℝ, γ y = 1 := integral_gaussianPDFReal_eq_one 0 one_ne_zero
+  obtain ⟨hΦ_mono, hΦ_deriv, hΦ_img⟩ :=
+    cdfOn_properties isOpen_univ isPreconnected_univ ⟨0, trivial⟩ hγ_cont.continuousOn
+      (fun y _ => hγ_pos y) (integrableOn_univ.mpr hγ_int)
+      (by rw [Measure.restrict_univ]; exact hγ_one)
+  let Φ : ℝ → ℝ := cdfOn Set.univ γ
+  have hΦ_strict : StrictMono Φ := fun a b hab => hΦ_mono trivial trivial hab
+  have hΦ_mem : ∀ y : ℝ, Φ y ∈ Ioo 0 1 := fun y => hΦ_img ▸ ⟨y, trivial, rfl⟩
+  let F : ℝ → ℝ := fun t => ∫ x in Iic t, g x
+  have hF_diff : ∀ t : ℝ, F t = F 0 + ∫ x in (0 : ℝ)..t, g x := fun t => by
+    dsimp only [F]
+    rcases le_total 0 t with ht | ht
+    · have hunion : Iic t = Iic 0 ∪ Ioc 0 t := by
+        ext x; simp only [mem_Iic, mem_union, mem_Ioc]
+        exact ⟨fun hxt => by
+            by_cases hx0 : x ≤ 0
+            · exact Or.inl hx0
+            · exact Or.inr ⟨lt_of_not_ge hx0, hxt⟩,
+          fun h => h.elim (fun hx0 => hx0.trans ht) (fun h => h.2)⟩
+      have hdisj : Disjoint (Iic (0 : ℝ)) (Ioc 0 t) :=
+        Set.disjoint_left.mpr fun x hx0 hxt => not_lt_of_ge hx0 hxt.1
+      rw [hunion, setIntegral_union hdisj measurableSet_Ioc hg_int.integrableOn
+        hg_int.integrableOn, intervalIntegral.integral_of_le ht]
+    · have hunion : Iic (0 : ℝ) = Iic t ∪ Ioc t 0 := by
+        ext x; simp only [mem_Iic, mem_union, mem_Ioc]
+        exact ⟨fun hx0 => by
+            by_cases hxt : x ≤ t
+            · exact Or.inl hxt
+            · exact Or.inr ⟨lt_of_not_ge hxt, hx0⟩,
+          fun h => h.elim (fun hxt => hxt.trans ht) (fun h => h.2)⟩
+      have hdisj : Disjoint (Iic t) (Ioc t (0 : ℝ)) :=
+        Set.disjoint_left.mpr fun x hxt hx0 => not_lt_of_ge hxt hx0.1
+      have hadd : ∫ x in Iic (0 : ℝ), g x = (∫ x in Iic t, g x) + ∫ x in Ioc t 0, g x := by
+        rw [hunion, setIntegral_union hdisj measurableSet_Ioc hg_int.integrableOn
+          hg_int.integrableOn]
+      rw [intervalIntegral.integral_of_ge ht]
+      linarith
+  have hF_cont : Continuous F := by
+    have heq : F = fun t => F 0 + ∫ x in (0 : ℝ)..t, g x := funext hF_diff
+    rw [heq]
+    exact continuous_const.add (hg_int.continuous_primitive 0)
+  have hF_mono : Monotone F := fun a b hab =>
+    setIntegral_mono_set hg_int.integrableOn (ae_of_all _ hg_nn)
+      (Eventually.of_forall (Iic_subset_Iic.mpr hab))
+  have hF_bounds : ∀ t : ℝ, 0 ≤ F t ∧ F t ≤ 1 := fun t => by
+    refine ⟨setIntegral_nonneg measurableSet_Iic fun x _ => hg_nn x, ?_⟩
+    rw [← hg_one, ← setIntegral_univ]
+    exact setIntegral_mono_set hg_int.integrableOn (ae_of_all _ hg_nn)
+      (Eventually.of_forall (subset_univ _))
+  have hF_neg_tend : Tendsto (fun n : ℕ => F (-(n : ℝ))) atTop (𝓝 0) := by
+    have h0 : (0 : ℝ) = ∫ _ : ℝ, (0 : ℝ) := by simp
+    rw [h0]
+    have hrew : ∀ n : ℕ, F (-(n : ℝ)) = ∫ x : ℝ, (Iic (-(n : ℝ))).indicator g x := fun n => by
+      dsimp only [F]; rw [integral_indicator measurableSet_Iic]
+    simp_rw [hrew]
+    refine tendsto_integral_of_dominated_convergence g
+      (fun n => hg_int.aestronglyMeasurable.indicator measurableSet_Iic) hg_int ?_ ?_
+    · intro n
+      refine ae_of_all _ fun x => ?_
+      by_cases hx : x ≤ -(n : ℝ)
+      · rw [indicator_of_mem (mem_Iic.mpr hx), Real.norm_eq_abs, abs_of_nonneg (hg_nn x)]
+      · rw [indicator_of_notMem (show x ∉ Iic (-(n : ℝ)) from hx), norm_zero]; exact hg_nn x
+    · refine ae_of_all _ fun x => ?_
+      refine tendsto_const_nhds.congr' ?_
+      obtain ⟨N, hN⟩ := exists_nat_gt (-x)
+      filter_upwards [Filter.eventually_ge_atTop N] with n hn
+      have hlt : -(n : ℝ) < x := by
+        have hle : (N : ℝ) ≤ n := Nat.cast_le.mpr hn
+        linarith
+      rw [indicator_of_notMem (show x ∉ Iic (-(n : ℝ)) from not_le.mpr hlt)]
+  have hF_pos_tend : Tendsto (fun n : ℕ => F (n : ℝ)) atTop (𝓝 1) := by
+    rw [← hg_one]
+    have hrew : ∀ n : ℕ, F (n : ℝ) = ∫ x : ℝ, (Iic (n : ℝ)).indicator g x := fun n => by
+      dsimp only [F]; rw [integral_indicator measurableSet_Iic]
+    simp_rw [hrew]
+    refine tendsto_integral_of_dominated_convergence g
+      (fun n => hg_int.aestronglyMeasurable.indicator measurableSet_Iic) hg_int ?_ ?_
+    · intro n
+      refine ae_of_all _ fun x => ?_
+      by_cases hx : x ≤ (n : ℝ)
+      · rw [indicator_of_mem (mem_Iic.mpr hx), Real.norm_eq_abs, abs_of_nonneg (hg_nn x)]
+      · rw [indicator_of_notMem (show x ∉ Iic (n : ℝ) from hx), norm_zero]; exact hg_nn x
+    · refine ae_of_all _ fun x => ?_
+      refine tendsto_const_nhds.congr' ?_
+      obtain ⟨N, hN⟩ := exists_nat_gt x
+      filter_upwards [Filter.eventually_ge_atTop N] with n hn
+      have hle : x ≤ (n : ℝ) := by
+        have : (N : ℝ) ≤ n := Nat.cast_le.mpr hn
+        linarith
+      rw [indicator_of_mem (mem_Iic.mpr hle)]
+  have hF_ae_deriv : ∀ᵐ t : ℝ, HasDerivAt F (g t) t := by
+    have heq : F = fun t => F 0 + ∫ x in (0 : ℝ)..t, g x := funext hF_diff
+    rw [heq]
+    filter_upwards [LocallyIntegrable.ae_hasDerivAt_integral hg_int.locallyIntegrable] with t ht
+    simpa using (ht 0).const_add (F 0)
+  let S : ℝ → ℝ := fun y => sInf {t : ℝ | Φ y ≤ F t}
+  have hS_ne : ∀ y : ℝ, {t : ℝ | Φ y ≤ F t}.Nonempty := fun y => by
+    obtain ⟨n, hn⟩ := (hF_pos_tend.eventually (Ioi_mem_nhds (hΦ_mem y).2)).exists
+    exact ⟨(n : ℝ), le_of_lt hn⟩
+  have hS_bdd : ∀ y : ℝ, BddBelow {t : ℝ | Φ y ≤ F t} := fun y => by
+    obtain ⟨n, hn⟩ := (hF_neg_tend.eventually (Iio_mem_nhds (hΦ_mem y).1)).exists
+    refine ⟨-(n : ℝ), fun t ht => ?_⟩
+    by_contra hlt
+    have h1 : F t ≤ F (-(n : ℝ)) := hF_mono (le_of_lt (not_le.mp hlt))
+    linarith [show Φ y ≤ F t from ht, show F (-(n : ℝ)) < Φ y from hn]
+  have hFS : ∀ y : ℝ, F (S y) = Φ y := fun y => by
+    have hclosed : IsClosed {t : ℝ | Φ y ≤ F t} := isClosed_Ici.preimage hF_cont
+    have hge : Φ y ≤ F (S y) := hclosed.csInf_mem (hS_ne y) (hS_bdd y)
+    have hle : F (S y) ≤ Φ y := by
+      have hlt_seq : ∀ n : ℕ, F (S y - 1 / ((n : ℝ) + 1)) ≤ Φ y := fun n => by
+        by_contra hnot
+        have hmem : S y - 1 / ((n : ℝ) + 1) ∈ {t : ℝ | Φ y ≤ F t} := le_of_lt (not_le.mp hnot)
+        have h1 : S y ≤ S y - 1 / ((n : ℝ) + 1) := csInf_le (hS_bdd y) hmem
+        have hpos : (0 : ℝ) < 1 / ((n : ℝ) + 1) := by positivity
+        linarith
+      have htend : Tendsto (fun n : ℕ => S y - 1 / ((n : ℝ) + 1)) atTop (𝓝 (S y)) := by
+        simpa using (tendsto_const_nhds (x := S y)).sub tendsto_one_div_add_atTop_nhds_zero_nat
+      exact le_of_tendsto (hF_cont.continuousAt.tendsto.comp htend) (Eventually.of_forall hlt_seq)
+    exact le_antisymm hle hge
+  have hS_strict : StrictMono S := fun y₁ y₂ hlt => by
+    by_contra hnot
+    have hle : F (S y₂) ≤ F (S y₁) := hF_mono (not_lt.mp hnot)
+    rw [hFS y₂, hFS y₁] at hle
+    exact not_lt_of_ge hle (hΦ_strict hlt)
+  have hS_meas : Measurable S := hS_strict.monotone.measurable
+  have hS_pre_Iic : ∀ t : ℝ, S ⁻¹' Iic t = {y : ℝ | Φ y ≤ F t} := fun t => by
+    ext y
+    simp only [mem_preimage, mem_Iic, mem_ofPred_eq]
+    exact ⟨fun h => by rw [← hFS y]; exact hF_mono h, fun h => csInf_le (hS_bdd y) h⟩
+  let μ_γ : Measure ℝ := volume.withDensity (fun y => ENNReal.ofReal (γ y))
+  let μ_g : Measure ℝ := volume.withDensity (fun t => ENNReal.ofReal (g t))
+  have hμ_γ_Iic : ∀ a : ℝ, μ_γ (Iic a) = ENNReal.ofReal (Φ a) := fun a => by
+    rw [withDensity_apply _ measurableSet_Iic,
+      ← ofReal_integral_eq_lintegral_ofReal hγ_int.integrableOn
+        (ae_of_all _ fun y => (hγ_pos y).le)]
+    simp [Φ, cdfOn]
+  have hμ_γ_univ : μ_γ Set.univ = 1 := by
+    rw [withDensity_apply _ MeasurableSet.univ, Measure.restrict_univ,
+      ← ofReal_integral_eq_lintegral_ofReal hγ_int (ae_of_all _ fun y => (hγ_pos y).le),
+      hγ_one, ENNReal.ofReal_one]
+  have hμ_g_Iic : ∀ t : ℝ, μ_g (Iic t) = ENNReal.ofReal (F t) := fun t => by
+    rw [withDensity_apply _ measurableSet_Iic,
+      ← ofReal_integral_eq_lintegral_ofReal hg_int.integrableOn (ae_of_all _ fun x => hg_nn x)]
+  have : IsFiniteMeasure μ_γ := ⟨by rw [hμ_γ_univ]; exact ENNReal.one_lt_top⟩
+  have : IsFiniteMeasure (Measure.map S μ_γ) :=
+    ⟨by rw [Measure.map_apply hS_meas MeasurableSet.univ]; exact measure_lt_top μ_γ _⟩
+  have hmap_eq : Measure.map S μ_γ = μ_g := by
+    refine Measure.ext_of_Iic _ _ fun t => ?_
+    rw [Measure.map_apply hS_meas measurableSet_Iic, hS_pre_Iic, hμ_g_Iic]
+    rcases (hF_bounds t).1.eq_or_lt with h0 | hpos
+    · have hempty : {y : ℝ | Φ y ≤ F t} = ∅ := by
+        ext y; simp only [mem_ofPred_eq, mem_empty_iff_false, iff_false, not_le, ← h0]
+        exact (hΦ_mem y).1
+      rw [hempty, measure_empty, ← h0, ENNReal.ofReal_zero]
+    · rcases (hF_bounds t).2.eq_or_lt with h1 | hlt1
+      · have huniv : {y : ℝ | Φ y ≤ F t} = Set.univ := by
+          ext y; simp only [mem_ofPred_eq, mem_univ, iff_true, h1]
+          exact (hΦ_mem y).2.le
+        rw [huniv, hμ_γ_univ, h1, ENNReal.ofReal_one]
+      · have hmem_img : F t ∈ Φ '' Set.univ := hΦ_img.symm ▸ ⟨hpos, hlt1⟩
+        obtain ⟨y₀, _, hy₀⟩ := hmem_img
+        have hset : {y : ℝ | Φ y ≤ F t} = Iic y₀ := by
+          ext y
+          simp only [mem_ofPred_eq, mem_Iic, ← hy₀]
+          exact hΦ_strict.le_iff_le
+        rw [hset, hμ_γ_Iic, hy₀]
+  let N_F : Set ℝ := toMeasurable volume {t : ℝ | ¬ HasDerivAt F (g t) t}
+  have hNF_meas : MeasurableSet N_F := measurableSet_toMeasurable volume _
+  have hNF_null : volume N_F = 0 := by
+    rw [measure_toMeasurable]
+    exact ae_iff.mp hF_ae_deriv
+  let N_S : Set ℝ := toMeasurable volume {y : ℝ | ¬ DifferentiableAt ℝ S y}
+  have hNS_meas : MeasurableSet N_S := measurableSet_toMeasurable volume _
+  have hNS_null : volume N_S = 0 := by
+    rw [measure_toMeasurable]
+    exact ae_iff.mp hS_strict.monotone.ae_differentiableAt
+  let Z_g : Set ℝ := {t : ℝ | g t ≤ 0}
+  have hZg_meas : MeasurableSet Z_g := measurableSet_le hg_meas measurable_const
+  let B_bad : Set ℝ := N_F ∪ Z_g
+  have hB_meas : MeasurableSet B_bad := hNF_meas.union hZg_meas
+  have hμg_bad : μ_g B_bad = 0 := by
+    have h1 : μ_g N_F = 0 := by
+      rw [withDensity_apply _ hNF_meas, setLIntegral_measure_zero _ _ hNF_null]
+    have h2 : μ_g Z_g = 0 := by
+      rw [withDensity_apply_eq_zero hg_meas.ennreal_ofReal]
+      have hempty : {t : ℝ | ENNReal.ofReal (g t) ≠ 0} ∩ Z_g = ∅ := by
+        ext t
+        simp only [mem_inter_iff, mem_ofPred_eq, mem_empty_iff_false, iff_false, not_and,
+          not_le, Z_g]
+        intro hne
+        exact ENNReal.ofReal_pos.mp (pos_iff_ne_zero.mpr hne)
+      rw [hempty, measure_empty]
+    exact measure_union_null h1 h2
+  have hS_bad_null : volume (S ⁻¹' B_bad) = 0 := by
+    have hμγ_bad : μ_γ (S ⁻¹' B_bad) = 0 := by
+      rw [← Measure.map_apply hS_meas hB_meas, hmap_eq, hμg_bad]
+    rw [withDensity_apply_eq_zero hγ_cont.measurable.ennreal_ofReal] at hμγ_bad
+    have huniv : {y : ℝ | ENNReal.ofReal (γ y) ≠ 0} = Set.univ := by
+      ext y
+      simp only [mem_ofPred_eq, mem_univ, iff_true]
+      exact (ENNReal.ofReal_pos.mpr (hγ_pos y)).ne'
+    rwa [huniv, univ_inter] at hμγ_bad
+  let E_good : Set ℝ := (S ⁻¹' B_bad ∪ N_S)ᶜ
+  have hE_meas : MeasurableSet E_good := ((hS_meas hB_meas).union hNS_meas).compl
+  have hE_null : volume E_goodᶜ = 0 := by
+    rw [compl_compl]
+    exact measure_union_null hS_bad_null hNS_null
+  have hE_pos : ∀ y ∈ E_good, 0 < g (S y) := fun y hy => by
+    simp only [E_good, B_bad, Z_g, mem_compl_iff, mem_union, mem_preimage, mem_ofPred_eq,
+      not_or, not_le] at hy
+    exact hy.1.2
+  have hE_deriv : ∀ y ∈ E_good, HasDerivAt S (γ y / g (S y)) y := fun y hy => by
+    have hpos : 0 < g (S y) := hE_pos y hy
+    simp only [E_good, B_bad, mem_compl_iff, mem_union, mem_preimage, not_or] at hy
+    have hF_d : HasDerivAt F (g (S y)) (S y) := by
+      by_contra hnot
+      exact hy.1.1 (subset_toMeasurable volume _ hnot)
+    have hS_diff : DifferentiableAt ℝ S y := by
+      by_contra hnot
+      exact hy.2 (subset_toMeasurable volume _ hnot)
+    have hS_d : HasDerivAt S (deriv S y) y := hS_diff.hasDerivAt
+    have hcomp : HasDerivAt (F ∘ S) (g (S y) * deriv S y) y := hF_d.comp y hS_d
+    have hFS_fun : F ∘ S = Φ := funext hFS
+    rw [hFS_fun] at hcomp
+    have huniq : g (S y) * deriv S y = γ y := hcomp.unique (hΦ_deriv y trivial)
+    have hderiv_eq : deriv S y = γ y / g (S y) := by
+      rw [eq_div_iff hpos.ne', mul_comm]
+      exact huniq
+    rwa [hderiv_eq] at hS_d
+  exact ⟨S, E_good, hS_strict, hE_meas, hE_null, hE_pos, hE_deriv⟩
 
 end ConvexGeom

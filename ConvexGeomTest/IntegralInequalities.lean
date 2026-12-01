@@ -5,9 +5,9 @@ Authors: Yegor Gorodzha
 -/
 module
 
-import ConvexGeom.IntegralInequalities.BorellBrascampLieb
+import ConvexGeom.IntegralInequalities
 
-/-! Checks for `ConvexGeom.IntegralInequalities.BorellBrascampLieb`. -/
+/-! Checks for `ConvexGeom.IntegralInequalities`. -/
 
 namespace ConvexGeomChecks
 
@@ -47,5 +47,14 @@ example {f g h : ℝ → ℝ≥0∞} (hf : Measurable f) (hg : Measurable g) (hh
         h ((1 - 1 / 2 : ℝ) • x + (1 / 2 : ℝ) • y)) :
     (∫⁻ x : ℝ, f x) ^ (1 - 1 / 2 : ℝ) * (∫⁻ y : ℝ, g y) ^ (1 / 2 : ℝ) ≤ ∫⁻ z : ℝ, h z :=
   borell_brascamp_lieb_zero volume (by norm_num) (by norm_num) hf hg hh hcond
+
+/-- Measurable rank-1 reverse Brascamp–Lieb API check. -/
+example {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
+    [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E]
+    {ι : Type*} [Fintype ι] {u : ι → E} {c : ι → ℝ} (h : IsJohnDecomposition u c)
+    {f : ι → ℝ → ℝ≥0∞} (hf : ∀ i, Measurable (f i)) {H : E → ℝ≥0∞}
+    (hdom : ∀ y : ι → ℝ, ∏ i, f i (y i) ^ c i ≤ H (∑ i, (c i * y i) • u i)) :
+    ∏ i, (∫⁻ t : ℝ, f i t) ^ c i ≤ ∫⁻ z : E, H z :=
+  reverse_brascamp_lieb_rankOne_measurable h hf hdom
 
 end ConvexGeomChecks
