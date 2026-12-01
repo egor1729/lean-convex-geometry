@@ -51,7 +51,7 @@ variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
 omit [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E] in
 /-- If `0 ∈ interior (bodySteinerSymmDir hu K)`, then `a₀ < b₀` on the vertical fiber of `K` over
 `0 ∈ u⊥`, and EVERY point `t • u` with `a₀ < t < b₀` lies in `interior K`. -/
-private lemma mem_interior_along_fiber_of_zero_mem_interior_steinerSymmDir
+lemma mem_interior_along_fiber_of_zero_mem_interior_steinerSymmDir
     {u : E} (hu : ‖u‖ = 1) (K : ConvexBody E)
     (h0S : (0 : E) ∈ interior (bodySteinerSymmDir hu K : Set E)) :
     let K' : Set (ℝ × orthoHyperplane u) := orthoSplitProd hu '' (K : Set E)
@@ -194,7 +194,7 @@ private lemma mem_interior_along_fiber_of_zero_mem_interior_steinerSymmDir
 under the hypotheses of `mem_interior_along_fiber_of_zero_mem_interior_steinerSymmDir`, there
 exists `t₀ ∈ Ioo a₀ b₀` such that the positive and negative half-volumes of `(K - t₀ • u)°` across
 `u⊥` are equal. -/
-private lemma exists_balanced_polar_slice_shift
+lemma exists_balanced_polar_slice_shift
     {u : E} (hu : ‖u‖ = 1) (hd2 : 2 ≤ Module.finrank ℝ E) (K : ConvexBody E)
     (h0S : (0 : E) ∈ interior (bodySteinerSymmDir hu K : Set E)) :
     let K' : Set (ℝ × orthoHyperplane u) := orthoSplitProd hu '' (K : Set E)
@@ -369,7 +369,7 @@ private lemma exists_balanced_polar_slice_shift
 
 
 /-- Helper: `1 ≤ 2 * λ^λ * (1 - λ)^(1 - λ)` for all `λ ∈ (0, 1)`. -/
-private lemma one_le_two_mul_rpow_self {lam : ℝ} (h0 : 0 < lam) (h1 : lam < 1) :
+lemma one_le_two_mul_rpow_self {lam : ℝ} (h0 : 0 < lam) (h1 : lam < 1) :
     1 ≤ 2 * (lam ^ lam * (1 - lam) ^ (1 - lam)) := by
   have h1lam : 0 < 1 - lam := sub_pos.mpr h1
   have hlog1 := Real.log_le_sub_one_of_pos (show 0 < 1 / (2 * lam) by positivity)
@@ -392,7 +392,7 @@ private lemma one_le_two_mul_rpow_self {lam : ℝ} (h0 : 0 < lam) (h1 : lam < 1)
   exact hexp
 
 /-- If `K` is reflection-symmetric across `u⊥`, then `K` admits a Santaló point lying on `u⊥`. -/
-private lemma exists_santaloPoint_orth [Nontrivial E]
+lemma exists_santaloPoint_orth [Nontrivial E]
     {u : E} (hu : ‖u‖ = 1) (KS : ConvexBody E) (hKS_ne : (interior (KS : Set E)).Nonempty)
     (hrefl : reflectBody hu KS = KS) :
     ∃ z₀ ∈ interior (KS : Set E), ⟪z₀, u⟫ = 0 ∧
@@ -469,7 +469,7 @@ private lemma exists_santaloPoint_orth [Nontrivial E]
 /-- Slice-volume regularity for a compact convex set `P ⊆ ℝ × H` containing `(0, 0)` in its
 interior: positive extent `M = sSup (Prod.fst '' P)`, uniform bound, measurability, strict
 positivity and Brunn-concavity continuity on `Ioo 0 M`, and Fubini half-volume identity. -/
-private lemma convex_prod_posSlice_properties {H : Type*}
+lemma convex_prod_posSlice_properties {H : Type*}
     [NormedAddCommGroup H] [InnerProductSpace ℝ H] [FiniteDimensional ℝ H] [Nontrivial H]
     [MeasurableSpace H] [BorelSpace H]
     {P : Set (ℝ × H)} (hPc : IsCompact P) (hPconv : Convex ℝ P)
@@ -642,7 +642,7 @@ omit [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E] in
 mean `τ = 2 s₁ s₂ / (s₁ + s₂)` , the weighted Minkowski combination of the `s₁` -slice and `(-s₂)`
 -slice
 of `(K₁ - t₀ • u)°` lies inside the `τ`-slice of `(S_u K₁)°`. -/
-private lemma meyer_pajor_slice_subset {u : E} (hu : ‖u‖ = 1) (K₁ : ConvexBody E) (t₀ : ℝ)
+lemma meyer_pajor_slice_subset {u : E} (hu : ‖u‖ = 1) (K₁ : ConvexBody E) (t₀ : ℝ)
     {s₁ s₂ : ℝ} (hs₁ : 0 < s₁) (hs₂ : 0 < s₂) :
     let Φ := orthoSplitProd hu
     let K₀ : Set E := (fun x : E => x - t₀ • u) '' (K₁ : Set E)
@@ -713,7 +713,7 @@ private lemma meyer_pajor_slice_subset {u : E} (hu : ‖u‖ = 1) (K₁ : Convex
 /-- **Meyer–Pajor Polar Volume Inequality (Balanced Shift):** given `t₀ • u ∈ interior K₁` whose
 shifted polar `K₀°` has equal positive and negative half-volumes across `u⊥`, and
 `0 ∈ interior (S_u K₁)`, we have `volume (K₀°) ≤ volume ((S_u K₁)°)`. -/
-private lemma meyer_pajor_polar_volume_le
+lemma meyer_pajor_polar_volume_le
     {u : E} (hu : ‖u‖ = 1) (hd2 : 2 ≤ Module.finrank ℝ E)
     (K₁ : ConvexBody E) {t₀ : ℝ}
     (ht₀_int : t₀ • u ∈ interior (K₁ : Set E))

@@ -2,17 +2,10 @@
 
 ## Strengthening Existing Results & Interoperability
 
-- **Blaschke–Santaló equality** — Characterization of ellipsoids.
-- **Löwner ellipsoids** (`Affine.JohnPosition`, `Affine.JohnEllipsoid`)
-  - Symmetric Löwner converse `IsLoewnerPosition K → IsJohnPosition (polarBody K)`.
-  - Existence and uniqueness of the minimal-volume enclosing ellipsoid for arbitrary convex bodies.
 - **Brascamp–Lieb & Borell–Brascamp–Lieb (`IntegralInequalities.BrascampLieb`, `Volume.BrunnMinkowski`):**
   - **Borell–Brascamp–Lieb inequality** (generalizing Prékopa–Leindler to $p$-means for $p \in [-1/d, \infty]$).
   - Extend `reverse_brascamp_lieb_rankOne` from continuous strictly positive integrable functions on open intervals to arbitrary measurable functions, and formalize the general (higher-rank, non-geometric) Brascamp–Lieb inequality.
 - **Measure bridges** — Identify `minkowskiSurfaceArea` with `(d - 1)`-dimensional Hausdorff measure on the frontier of full-dimensional bodies, and `sphereProb` with normalized Hausdorff measure on the unit sphere. Prove uniqueness of the orthogonally invariant probability measure.
-- **Lower-dimensional & general-Haar-measure statements:**
-  - Reduce results assuming nonempty interior to the affine hull (`intrinsicInterior`) to cover degenerate `ConvexBody`s.
-  - Generalize Prékopa–Leindler, Brunn–Minkowski, isoperimetry, Rogers–Shephard, and Blaschke–Santaló from `volume` to an arbitrary additive Haar measure `μ`.
 
 ---
 

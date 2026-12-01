@@ -359,6 +359,106 @@ theorem isoperimetric_inequality_ball [Nontrivial E]
           ENNReal.ofReal_rpow_of_pos (pow_pos hr d), hr_pow]
     _ ≤ minkowskiSurfaceArea K := hisop
 
+/-! ### 4. General Additive Haar Measure Isoperimetric Inequalities -/
+
+/-- Lower first variation of a measure `μ` of `K` in direction `L`:
+`liminf_{t → 0⁺} (μ (K + t • L) - μ K) / t`. -/
+@[expose]
+noncomputable def minkowskiFirstDiffWith (μ : Measure E) (K L : Set E) : ℝ≥0∞ :=
+  Filter.liminf (fun t : ℝ => (μ (K + t • L) - μ K) / ENNReal.ofReal t) (𝓝[>] (0 : ℝ))
+
+/-- Lower outer Minkowski surface area of `K` with respect to a measure `μ`. -/
+@[expose]
+noncomputable def minkowskiSurfaceAreaWith (μ : Measure E) (K : Set E) : ℝ≥0∞ :=
+  minkowskiFirstDiffWith μ K (Metric.closedBall (0 : E) 1)
+
+@[simp]
+lemma minkowskiFirstDiffWith_volume (K L : Set E) :
+    minkowskiFirstDiffWith (volume : Measure E) K L = minkowskiFirstDiff K L := rfl
+
+@[simp]
+lemma minkowskiSurfaceAreaWith_volume (K : Set E) :
+    minkowskiSurfaceAreaWith (volume : Measure E) K = minkowskiSurfaceArea K := rfl
+
+omit [FiniteDimensional ℝ E] [BorelSpace E] in
+lemma minkowskiFirstDiffWith_smul (μ : Measure E) {c : ℝ≥0∞} (hc0 : c ≠ 0) (hc : c ≠ ⊤)
+    (K L : Set E) :
+    minkowskiFirstDiffWith (c • μ) K L = c * minkowskiFirstDiffWith μ K L := by
+  unfold minkowskiFirstDiffWith
+  let f : ℝ → ℝ≥0∞ := fun t => (μ (K + t • L) - μ K) / ENNReal.ofReal t
+  have hfun : (fun t : ℝ => ((c • μ) (K + t • L) - (c • μ) K) / ENNReal.ofReal t) =
+      fun t : ℝ => c * f t := by
+    ext t
+    simp only [f, smul_apply, smul_eq_mul, ← ENNReal.mul_sub (fun _ _ => hc),
+      ENNReal.div_eq_inv_mul]
+    ring
+  rw [hfun]
+  let e : ℝ≥0∞ ≃o ℝ≥0∞ :=
+    { toFun := fun x => c * x
+      invFun := fun x => c⁻¹ * x
+      left_inv := fun x => by dsimp only; rw [← mul_assoc, ENNReal.inv_mul_cancel hc0 hc, one_mul]
+      right_inv := fun x => by dsimp only; rw [← mul_assoc, ENNReal.mul_inv_cancel hc0 hc, one_mul]
+      map_rel_iff' := fun {a b} => by
+        constructor
+        · intro h
+          have h' := mul_le_mul_right h c⁻¹
+          change c⁻¹ * (c * a) ≤ c⁻¹ * (c * b) at h'
+          rw [← mul_assoc, ← mul_assoc, ENNReal.inv_mul_cancel hc0 hc, one_mul, one_mul] at h'
+          exact h'
+        · intro h; exact mul_le_mul_right h c }
+  exact (e.liminf_apply (f := 𝓝[>] (0 : ℝ)) (u := f)).symm
+
+omit [FiniteDimensional ℝ E] [BorelSpace E] in
+lemma minkowskiSurfaceAreaWith_smul (μ : Measure E) {c : ℝ≥0∞} (hc0 : c ≠ 0) (hc : c ≠ ⊤)
+    (K : Set E) :
+    minkowskiSurfaceAreaWith (c • μ) K = c * minkowskiSurfaceAreaWith μ K :=
+  minkowskiFirstDiffWith_smul μ hc0 hc K (Metric.closedBall (0 : E) 1)
+
+/-- **Minkowski's First Inequality (arbitrary additive Haar measure `μ`):**
+`d * μ K ^ ((d - 1) / d) * μ L ^ (1 / d) ≤ minkowskiFirstDiffWith μ K L`. -/
+theorem minkowski_first_inequality_addHaar (μ : Measure E) [μ.IsAddHaarMeasure] [Nontrivial E]
+    {K L : Set E} (hKc : IsCompact K) (hKne : K.Nonempty)
+    (hLc : IsCompact L) (hLne : L.Nonempty) :
+    (Module.finrank ℝ E : ℝ≥0∞) *
+        μ K ^ (((Module.finrank ℝ E - 1 : ℕ) : ℝ) / (Module.finrank ℝ E : ℝ)) *
+        μ L ^ (1 / (Module.finrank ℝ E : ℝ)) ≤
+      minkowskiFirstDiffWith μ K L := by
+  set d := Module.finrank ℝ E
+  have hd_pos : 1 ≤ d := Module.finrank_pos
+  have hd_rpos : (0 : ℝ) < d := Nat.cast_pos.mpr hd_pos
+  obtain ⟨c, hc0, hc_top, hμ⟩ := addHaar_eq_smul_volume μ
+  rw [hμ, minkowskiFirstDiffWith_smul volume hc0 hc_top, minkowskiFirstDiffWith_volume]
+  simp only [smul_apply, smul_eq_mul,
+    ENNReal.mul_rpow_of_nonneg _ _ (div_nonneg (Nat.cast_nonneg _) hd_rpos.le),
+    ENNReal.mul_rpow_of_nonneg _ _ (one_div_nonneg.mpr hd_rpos.le)]
+  have hexp : ((d - 1 : ℕ) : ℝ) / (d : ℝ) + 1 / (d : ℝ) = 1 := by
+    rw [← add_div, show ((d - 1 : ℕ) : ℝ) + 1 = d by exact_mod_cast Nat.sub_add_cancel hd_pos,
+      div_self hd_rpos.ne']
+  have hc_pow : c ^ (((d - 1 : ℕ) : ℝ) / (d : ℝ)) * c ^ (1 / (d : ℝ)) = c := by
+    rw [← ENNReal.rpow_add_of_nonneg _ _ (div_nonneg (Nat.cast_nonneg _) hd_rpos.le)
+      (one_div_nonneg.mpr hd_rpos.le), hexp, ENNReal.rpow_one]
+  calc
+    (d : ℝ≥0∞) * (c ^ (((d - 1 : ℕ) : ℝ) / (d : ℝ)) * volume K ^ (((d - 1 : ℕ) : ℝ) / (d : ℝ))) *
+        (c ^ (1 / (d : ℝ)) * volume L ^ (1 / (d : ℝ)))
+      = (c ^ (((d - 1 : ℕ) : ℝ) / (d : ℝ)) * c ^ (1 / (d : ℝ))) *
+          ((d : ℝ≥0∞) * volume K ^ (((d - 1 : ℕ) : ℝ) / (d : ℝ)) *
+            volume L ^ (1 / (d : ℝ))) := by ring
+    _ = c * ((d : ℝ≥0∞) * volume K ^ (((d - 1 : ℕ) : ℝ) / (d : ℝ)) *
+          volume L ^ (1 / (d : ℝ))) := by rw [hc_pow]
+    _ ≤ c * minkowskiFirstDiff K L := by
+        gcongr; exact minkowski_first_inequality hKc hKne hLc hLne
+
+/-- **Euclidean Isoperimetric Inequality (arbitrary additive Haar measure `μ`):**
+`d * μ K ^ ((d - 1) / d) * μ (closedBall 0 1) ^ (1 / d) ≤ minkowskiSurfaceAreaWith μ K`. -/
+theorem isoperimetric_inequality_addHaar (μ : Measure E) [μ.IsAddHaarMeasure] [Nontrivial E]
+    {K : Set E} (hKc : IsCompact K) (hKne : K.Nonempty) :
+    (Module.finrank ℝ E : ℝ≥0∞) *
+        μ K ^ (((Module.finrank ℝ E - 1 : ℕ) : ℝ) / (Module.finrank ℝ E : ℝ)) *
+        μ (Metric.closedBall (0 : E) 1) ^ (1 / (Module.finrank ℝ E : ℝ)) ≤
+      minkowskiSurfaceAreaWith μ K :=
+  minkowski_first_inequality_addHaar μ hKc hKne (isCompact_closedBall (0 : E) 1)
+    ⟨0, Metric.mem_closedBall_self zero_le_one⟩
+
 end
 
 end ConvexGeom

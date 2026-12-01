@@ -970,6 +970,38 @@ theorem translativeCoveringNumber_convex_smul_le (μ : Measure E) [μ.IsAddHaarM
 
 end CentralIntersectionAndCovering
 
+section AddHaarRogersShephard
+
+variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] [FiniteDimensional ℝ E]
+  [MeasurableSpace E] [BorelSpace E]
+
+/-- **Rogers–Shephard Inequality (arbitrary additive Haar measure `μ`):**
+`μ (K - K) ≤ C(2d, d) * μ K`. -/
+theorem rogers_shephard_addHaar (μ : Measure E) [μ.IsAddHaarMeasure]
+    {K : Set E} (hKconv : Convex ℝ K) (hKc : IsCompact K) :
+    μ (K - K) ≤
+      (Nat.choose (2 * Module.finrank ℝ E) (Module.finrank ℝ E) : ℝ≥0∞) * μ K := by
+  obtain ⟨c, _, _, hμ⟩ := addHaar_eq_smul_volume μ
+  rw [hμ]
+  simp only [smul_apply, smul_eq_mul]
+  rw [mul_left_comm]
+  gcongr
+  exact rogers_shephard hKconv hKc
+
+/-- **Lower bound for the difference body (arbitrary additive Haar measure `μ`):**
+`2 ^ d * μ K ≤ μ (K - K)`. -/
+theorem two_pow_mul_addHaar_le_addHaar_diff (μ : Measure E) [μ.IsAddHaarMeasure]
+    {K : Set E} (hKc : IsCompact K) :
+    (2 : ℝ≥0∞) ^ Module.finrank ℝ E * μ K ≤ μ (K - K) := by
+  obtain ⟨c, _, _, hμ⟩ := addHaar_eq_smul_volume μ
+  rw [hμ]
+  simp only [smul_apply, smul_eq_mul]
+  rw [mul_left_comm]
+  gcongr
+  exact two_pow_mul_volume_le_volume_diff hKc
+
+end AddHaarRogersShephard
+
 end
 
 end ConvexGeom

@@ -5,14 +5,14 @@ Authors: Yegor Gorodzha
 -/
 module
 
-import ConvexGeom.Affine.BlaschkeSantalo
+import ConvexGeom.Affine
 
-/-! Checks for `ConvexGeom.Affine.BlaschkeSantalo`. -/
+/-! Checks for `ConvexGeom.Affine`. -/
 
 namespace ConvexGeomChecks
 
 open ConvexGeom MeasureTheory Metric Set
-open scoped ENNReal Pointwise
+open scoped ENNReal Pointwise RealInnerProductSpace
 
 /-- Origin-centered Mahler volume counterexample on `K = [-1, ε]` (`0 < ε < 1`):
 `mahlerVolume volume K > volume (closedBall 0 1) ^ 2` (`(1 + ε)(1 + ε⁻¹) > 4`),
@@ -127,5 +127,56 @@ example :
       rw [hB, polarBody_closedBall zero_lt_one, inv_one]
     exact isLoewnerPosition_of_polar_isJohnPosition B hsym h0 (by rwa [hpol])
   exact ⟨hJ, hL⟩
+
+/-- Löwner ellipsoid completeness (general, symmetric, and contact-point iff characterization). -/
+example (K : ConvexBody ℝ) (hne : (interior (K : Set ℝ)).Nonempty) :
+    ∃ A : ℝ ≃ᵃ[ℝ] ℝ,
+      IsLoewnerPosition (A '' (K : Set ℝ)) ∧
+      ((Module.finrank ℝ ℝ : ℝ)⁻¹ : ℝ) • closedBall (0 : ℝ) 1 ⊆ A '' (K : Set ℝ) ∧
+      A '' (K : Set ℝ) ⊆ closedBall (0 : ℝ) 1 :=
+  loewner_theorem K hne
+
+example (K : ConvexBody ℝ) (hsym : IsOriginSymmetric (K : Set ℝ))
+    (h0 : (0 : ℝ) ∈ interior (K : Set ℝ)) :
+    ∃ T : ℝ ≃ₗ[ℝ] ℝ,
+      IsLoewnerPosition (T '' (K : Set ℝ)) ∧
+      IsJohnPosition (polarBody (T '' (K : Set ℝ))) ∧
+      (Real.sqrt (Module.finrank ℝ ℝ : ℝ))⁻¹ • closedBall (0 : ℝ) 1 ⊆ T '' (K : Set ℝ) ∧
+      T '' (K : Set ℝ) ⊆ closedBall (0 : ℝ) 1 :=
+  loewner_theorem_symmetric K hsym h0
+
+example (K : ConvexBody ℝ) (hsub : (K : Set ℝ) ⊆ closedBall (0 : ℝ) 1) :
+    IsLoewnerPosition (K : Set ℝ) ↔
+      ∃ (m : ℕ) (u : Fin m → ℝ) (c : Fin m → ℝ),
+        IsJohnDecomposition u c ∧
+        (∑ i, c i • u i = 0) ∧
+        (∀ i : Fin m, u i ∈ (K : Set ℝ)) :=
+  isLoewnerPosition_iff_john_decomposition K hsub
+
+/-- General additive Haar measure variant of Blaschke–Santaló. -/
+example (μ : Measure ℝ) [μ.IsAddHaarMeasure]
+    (K : ConvexBody ℝ) (hne : (interior (K : Set ℝ)).Nonempty) :
+    santaloMahlerVolume μ (K : Set ℝ) ≤ μ (closedBall (0 : ℝ) 1) ^ 2 :=
+  blaschke_santalo_addHaar μ K hne
+
+/-- Blaschke–Santaló and Urysohn equality characterizations (arbitrary additive Haar measure). -/
+example (μ : Measure ℝ) [μ.IsAddHaarMeasure]
+    (K : ConvexBody ℝ) (hne : (interior (K : Set ℝ)).Nonempty) :
+    santaloMahlerVolume μ (K : Set ℝ) = μ (closedBall (0 : ℝ) 1) ^ 2 ↔
+    IsAffineEllipsoid (K : Set ℝ) :=
+  santaloMahlerVolume_eq_iff_exists_eq_affine_ellipsoid_addHaar μ K hne
+
+example (μ : Measure ℝ) [μ.IsAddHaarMeasure]
+    (K : ConvexBody ℝ) (hsym : IsOriginSymmetric (K : Set ℝ))
+    (h0 : (0 : ℝ) ∈ interior (K : Set ℝ)) :
+    mahlerVolume μ (K : Set ℝ) = μ (closedBall (0 : ℝ) 1) ^ 2 ↔
+    IsEllipsoid (K : Set ℝ) :=
+  mahlerVolume_eq_iff_exists_eq_ellipsoid μ K hsym h0
+
+example (μ : Measure ℝ) [μ.IsAddHaarMeasure] (K : ConvexBody ℝ) :
+    (μ.real (K : Set ℝ) / μ.real (closedBall (0 : ℝ) 1)) ^
+      (1 / (Module.finrank ℝ ℝ : ℝ)) = meanWidth K ↔
+    ∃ (c : ℝ) (r : ℝ), 0 ≤ r ∧ (K : Set ℝ) = closedBall c r :=
+  urysohn_inequality_eq_iff_exists_eq_closedBall_addHaar μ K
 
 end ConvexGeomChecks

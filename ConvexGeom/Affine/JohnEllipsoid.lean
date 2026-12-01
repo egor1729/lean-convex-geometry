@@ -16,12 +16,12 @@ import Mathlib.Analysis.Normed.Module.FiniteDimension
 import Mathlib.Analysis.SpecialFunctions.Pow.Real
 
 /-!
-# Fritz John's Theorem and the Symmetric Löwner Ellipsoid
+# Fritz John's Theorem
 
 This module establishes the necessity, sufficiency, and uniqueness characterization of John's
-position, the Dvoretzky–Rogers lemma, Fritz John's sandwich theorems (general and
-origin-symmetric), and the existence and uniqueness of the minimal-volume enclosing (Löwner)
-ellipsoid for origin-symmetric convex bodies.
+position, the Dvoretzky–Rogers lemma, and Fritz John's sandwich theorems (general and
+origin-symmetric). For the minimal-volume enclosing (Löwner) ellipsoid, see
+`ConvexGeom.Affine.LoewnerEllipsoid`.
 
 ## Main statements
 
@@ -33,12 +33,6 @@ ellipsoid for origin-symmetric convex bodies.
 * `ConvexGeom.dvoretzky_rogers_lemma`: Dvoretzky–Rogers orthonormal sequence in John's position.
 * `ConvexGeom.john_theorem`, `ConvexGeom.john_theorem_symmetric`: Fritz John's sandwich theorems
   (`B₁ ⊆ A(K) ⊆ d • B₁` and `B₁ ⊆ T(K) ⊆ √d • B₁`).
-* `ConvexGeom.isLoewnerPosition_of_polar_isJohnPosition`,
-  `ConvexGeom.eq_closedBall_of_isLoewnerPosition_of_det_eq_one`,
-  `ConvexGeom.loewner_theorem_symmetric`: existence, enclosing-ellipsoid minimality, and
-  uniqueness of the Löwner ellipsoid for **origin-symmetric** convex bodies (note that
-  `eq_closedBall_of_isLoewnerPosition_of_det_eq_one` additionally assumes that `polarBody K` is in
-  John's position).
 
 ## References
 
@@ -54,7 +48,7 @@ namespace ConvexGeom
 
 public section
 
-/-! ### 4. Fritz John's Theorem and Löwner's Theorem -/
+/-! ### 4. Fritz John's Theorem -/
 
 section FritzJohn
 
@@ -63,7 +57,7 @@ variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
 /-- Helper: every continuous linear functional `f₁ : (E →L[ℝ] E) →L[ℝ] ℝ` is represented on
 rank-one operators `u ⊗ u` and on `id` by a symmetric operator `H : E →ₗ[ℝ] E`:
 `f₁ (u ⊗ u) = ⟪H u, u⟫` and `f₁ id = trace H`. -/
-private lemma exists_symmetric_representing_clm [FiniteDimensional ℝ E]
+lemma exists_symmetric_representing_clm [FiniteDimensional ℝ E]
     (f₁ : (E →L[ℝ] E) →L[ℝ] ℝ) :
     ∃ H : E →ₗ[ℝ] E, H.IsSymmetric ∧
       (∀ u : E, f₁ (InnerProductSpace.rankOne ℝ u u) = ⟪H u, u⟫) ∧
@@ -1070,241 +1064,6 @@ theorem john_theorem_symmetric [FiniteDimensional ℝ E] [Nontrivial E]
   have hsub := subset_sqrt_finrank_smul_of_john_position KT hKT_sym hKT_J
   rw [hKT_coe] at hsub
   exact ⟨T, hJ, hJ.1, hsub⟩
-
-/-- A set `K ⊆ E` is in **Löwner's position** if `K ⊆ closedBall 0 1` and the unit closed ball
-minimizes `|det T|` among all enclosing affine ellipsoids `K ⊆ c + T(closedBall 0 1)`. -/
-@[expose]
-def IsLoewnerPosition (K : Set E) : Prop :=
-  K ⊆ closedBall (0 : E) 1 ∧
-    ∀ (T : E →ₗ[ℝ] E) (c : E),
-      K ⊆ (fun x => T x + c) '' closedBall (0 : E) 1 → 1 ≤ |LinearMap.det T|
-
-/-- **Polarity bridge from John's position to Löwner's position:**
-for an origin-symmetric convex body `K` with `0 ∈ interior K`, if `polarBody K` is in John's
-position then `K` is in Löwner's position (i.e. `closedBall 0 1` has minimal volume among all
-enclosing affine ellipsoids `K ⊆ c + T(B₁)`). -/
-theorem isLoewnerPosition_of_polar_isJohnPosition [FiniteDimensional ℝ E]
-    (K : ConvexBody E) (hsym : IsOriginSymmetric (K : Set E))
-    (h0 : (0 : E) ∈ interior (K : Set E))
-    (hJ : IsJohnPosition (polarBody (K : Set E))) :
-    IsLoewnerPosition (K : Set E) := by
-  have hbipolar : (K : Set E) = polarBody (polarBody (K : Set E)) :=
-    (polarBody_polarBody K.convex K.isClosed (interior_subset h0)).symm
-  refine ⟨?_, fun T c hsub => ?_⟩
-  · rw [hbipolar]
-    have h1 := polarBody_antitone hJ.1
-    rwa [polarBody_closedBall one_pos, inv_one] at h1
-  · have hsub0 : (K : Set E) ⊆ T '' closedBall (0 : E) 1 := by
-      intro y hy
-      rcases hsub hy with ⟨x₁, hx₁, hx₁_eq⟩
-      rcases hsub (hsym y hy) with ⟨x₂, hx₂, hx₂_eq⟩
-      refine ⟨(1 / 2 : ℝ) • (x₁ - x₂), ?_, ?_⟩
-      · rw [mem_closedBall_zero_iff, norm_smul, Real.norm_eq_abs,
-          abs_of_nonneg (by norm_num : (0 : ℝ) ≤ 1 / 2)]
-        have h1 : ‖x₁‖ ≤ 1 := mem_closedBall_zero_iff.mp hx₁
-        have h2 : ‖x₂‖ ≤ 1 := mem_closedBall_zero_iff.mp hx₂
-        have htri : ‖x₁ - x₂‖ ≤ ‖x₁‖ + ‖x₂‖ := norm_sub_le x₁ x₂
-        linarith
-      · rw [map_smul, map_sub]
-        have hdiff : T x₁ - T x₂ = (2 : ℝ) • y := by
-          dsimp only at hx₁_eq hx₂_eq
-          have : T x₁ + c - (T x₂ + c) = y - (-y) := by rw [hx₁_eq, hx₂_eq]
-          rw [add_sub_add_right_eq_sub, sub_neg_eq_add, ← two_smul ℝ y] at this
-          exact this
-        rw [hdiff, smul_smul]
-        norm_num
-    obtain ⟨r, hr, hball⟩ := Metric.mem_nhds_iff.mp (mem_interior_iff_mem_nhds.mp h0)
-    have hsurj : Function.Surjective T := by
-      intro z
-      by_cases hz : z = 0
-      · exact ⟨0, by rw [hz, map_zero]⟩
-      · have hzn : 0 < ‖z‖ := norm_pos_iff.mpr hz
-        set s : ℝ := r / (2 * ‖z‖)
-        have hs : 0 < s := by positivity
-        have hsz : s • z ∈ (K : Set E) := hball (by
-          rw [mem_ball_zero_iff, norm_smul, Real.norm_eq_abs, abs_of_pos hs]
-          dsimp only [s]
-          have : r / (2 * ‖z‖) * ‖z‖ = r / 2 := by field_simp [hzn.ne']
-          linarith)
-        rcases hsub0 hsz with ⟨x, _, hx_eq⟩
-        refine ⟨s⁻¹ • x, ?_⟩
-        rw [map_smul, hx_eq, smul_smul, inv_mul_cancel₀ hs.ne', one_smul]
-    let Teq : E ≃ₗ[ℝ] E :=
-      LinearEquiv.ofBijective T ⟨LinearMap.injective_iff_surjective.mpr hsurj, hsurj⟩
-    have hTeq_coe : (Teq : E →ₗ[ℝ] E) = T := rfl
-    have hpol_sub : (fun x => (adjointLinearEquiv Teq.symm : E →ₗ[ℝ] E) x + 0) ''
-        closedBall (0 : E) 1 ⊆ polarBody (K : Set E) := by
-      have h1 : polarBody (ellipsoid Teq) ⊆ polarBody (K : Set E) :=
-        polarBody_antitone hsub0
-      rw [polarBody_ellipsoid, ellipsoid] at h1
-      simpa [add_zero] using h1
-    have hdet_le := hJ.2 (adjointLinearEquiv Teq.symm : E →ₗ[ℝ] E) 0 hpol_sub
-    rw [adjointLinearEquiv_toLinearMap, det_adjoint_eq_det, LinearEquiv.det_coe_symm,
-      hTeq_coe, abs_inv] at hdet_le
-    have hdet_pos : 0 < |LinearMap.det T| := abs_pos.mpr (hTeq_coe ▸ Teq.isUnit_det'.ne_zero)
-    exact (inv_le_one₀ hdet_pos).mp hdet_le
-
-/-- **Uniqueness of the Minimal-Volume Enclosing Ellipsoid (Löwner Ellipsoid):**
-for an origin-symmetric convex body `K` with `0 ∈ interior K` whose polar is in John's position,
-any enclosing affine ellipsoid `K ⊆ c + T(B₁)` attaining minimal volume `|det T| = 1` satisfies
-`c = 0` and `T(B₁) = B₁`. -/
-theorem eq_closedBall_of_isLoewnerPosition_of_det_eq_one [FiniteDimensional ℝ E] [Nontrivial E]
-    (K : ConvexBody E) (hsym : IsOriginSymmetric (K : Set E))
-    (h0 : (0 : E) ∈ interior (K : Set E))
-    (hJ : IsJohnPosition (polarBody (K : Set E)))
-    (T : E →ₗ[ℝ] E) (c : E)
-    (hsub : (K : Set E) ⊆ (fun x => T x + c) '' closedBall (0 : E) 1)
-    (hdet : |LinearMap.det T| = 1) :
-    c = 0 ∧ T '' closedBall (0 : E) 1 = closedBall (0 : E) 1 := by
-  have hdet_ne : LinearMap.det T ≠ 0 := by
-    intro h0det; rw [h0det, abs_zero] at hdet; norm_num at hdet
-  let Teq : E ≃ₗ[ℝ] E := LinearMap.equivOfDetNeZero T hdet_ne
-  have hTeq_coe : (Teq : E →ₗ[ℝ] E) = T := rfl
-  have hsub0 : (K : Set E) ⊆ T '' closedBall (0 : E) 1 := by
-    intro y hy
-    rcases hsub hy with ⟨x₁, hx₁, hx₁_eq⟩
-    rcases hsub (hsym y hy) with ⟨x₂, hx₂, hx₂_eq⟩
-    refine ⟨(1 / 2 : ℝ) • (x₁ - x₂), ?_, ?_⟩
-    · rw [mem_closedBall_zero_iff, norm_smul, Real.norm_eq_abs,
-        abs_of_nonneg (by norm_num : (0 : ℝ) ≤ 1 / 2)]
-      have h1 : ‖x₁‖ ≤ 1 := mem_closedBall_zero_iff.mp hx₁
-      have h2 : ‖x₂‖ ≤ 1 := mem_closedBall_zero_iff.mp hx₂
-      linarith [norm_sub_le x₁ x₂]
-    · rw [map_smul, map_sub]
-      have hdiff : T x₁ - T x₂ = (2 : ℝ) • y := by
-        dsimp only at hx₁_eq hx₂_eq
-        have : T x₁ + c - (T x₂ + c) = y - (-y) := by rw [hx₁_eq, hx₂_eq]
-        rw [add_sub_add_right_eq_sub, sub_neg_eq_add, ← two_smul ℝ y] at this
-        exact this
-      rw [hdiff, smul_smul]; norm_num
-  let Kpol : ConvexBody E := bodyPolar (K : Set E) h0
-  have hKpol_J : IsJohnPosition (Kpol : Set E) := by rwa [coe_bodyPolar]
-  have hpol_sub : (fun x => (adjointLinearEquiv Teq.symm : E →ₗ[ℝ] E) x + 0) ''
-      closedBall (0 : E) 1 ⊆ (Kpol : Set E) := by
-    rw [coe_bodyPolar]
-    have h1 : polarBody (ellipsoid Teq) ⊆ polarBody (K : Set E) :=
-      polarBody_antitone hsub0
-    rw [polarBody_ellipsoid, ellipsoid] at h1
-    simpa [add_zero] using h1
-  have hpol_det : |LinearMap.det (adjointLinearEquiv Teq.symm : E →ₗ[ℝ] E)| = 1 := by
-    rw [adjointLinearEquiv_toLinearMap, det_adjoint_eq_det, LinearEquiv.det_coe_symm,
-      hTeq_coe, abs_inv, hdet, inv_one]
-  have hpol_eq := (eq_closedBall_of_isJohnPosition_of_det_eq_one Kpol hKpol_J
-    (adjointLinearEquiv Teq.symm : E →ₗ[ℝ] E) 0 hpol_sub hpol_det).2
-  have hT_img : T '' closedBall (0 : E) 1 = closedBall (0 : E) 1 := by
-    have hconv_img : Convex ℝ (Teq '' closedBall (0 : E) 1) :=
-      (convex_closedBall (0 : E) 1).linear_image Teq.toLinearMap
-    have hcl_img : IsClosed (Teq '' closedBall (0 : E) 1) :=
-      ((isCompact_closedBall (0 : E) 1).image Teq.toContinuousLinearEquiv.continuous).isClosed
-    have h0_img : (0 : E) ∈ Teq '' closedBall (0 : E) 1 :=
-      ⟨0, mem_closedBall_self zero_le_one, map_zero Teq⟩
-    have hbip := polarBody_polarBody hconv_img hcl_img h0_img
-    have hpol_Teq : polarBody (Teq '' closedBall (0 : E) 1) = closedBall (0 : E) 1 := by
-      change polarBody (ellipsoid Teq) = closedBall (0 : E) 1
-      rw [polarBody_ellipsoid, ellipsoid]
-      exact hpol_eq
-    change Teq '' closedBall (0 : E) 1 = closedBall (0 : E) 1
-    rw [← hbip, hpol_Teq, polarBody_closedBall one_pos, inv_one]
-  obtain ⟨m, u, w, hJD, _, hsup⟩ := john_decomposition_of_john_position Kpol hKpol_J
-  have hm_pos : 0 < m := by
-    by_contra hm0
-    have hm_eq : m = 0 := Nat.eq_zero_of_not_pos hm0
-    subst hm_eq
-    have hsw := hJD.sum_weights
-    simp only [Finset.univ_eq_empty, Finset.sum_empty] at hsw
-    have hd_pos : (0 : ℝ) < Module.finrank ℝ E := Nat.cast_pos.mpr Module.finrank_pos
-    linarith
-  let u₀ : E := u ⟨0, hm_pos⟩
-  have hu₀_norm : ‖u₀‖ = 1 := hJD.norm_eq_one ⟨0, hm_pos⟩
-  have hu₀_mem : u₀ ∈ (K : Set E) := by
-    rw [← polarBody_polarBody K.convex K.isClosed (interior_subset h0), mem_polarBody]
-    intro y hy
-    have hy' : y ∈ (Kpol : Set E) := by rwa [coe_bodyPolar]
-    have hle := inner_le_supportFn hy' u₀
-    rwa [hsup ⟨0, hm_pos⟩] at hle
-  have hsub_shift : ∀ z ∈ (K : Set E), ‖z - c‖ ≤ 1 := fun z hz => by
-    rcases hsub hz with ⟨x, hx, hxz⟩
-    have hTx : T x ∈ closedBall (0 : E) 1 := hT_img ▸ ⟨x, hx, rfl⟩
-    have hdiff : z - c = T x := by rw [← hxz, add_sub_cancel_right]
-    rw [hdiff]
-    exact mem_closedBall_zero_iff.mp hTx
-  have hminus : ‖u₀ - c‖ ≤ 1 := hsub_shift u₀ hu₀_mem
-  have hplus : ‖u₀ + c‖ ≤ 1 := by
-    have h := hsub_shift (-u₀) (hsym u₀ hu₀_mem)
-    have heq : -u₀ - c = -(u₀ + c) := by abel
-    rwa [heq, norm_neg] at h
-  have hpar : ‖u₀ + c‖ ^ 2 + ‖u₀ - c‖ ^ 2 = 2 * (‖u₀‖ ^ 2 + ‖c‖ ^ 2) := by
-    rw [norm_add_sq_real, norm_sub_sq_real]; ring
-  have hc_sq : ‖c‖ ^ 2 ≤ 0 := by
-    have h1 : ‖u₀ + c‖ ^ 2 ≤ 1 := by nlinarith [norm_nonneg (u₀ + c)]
-    have h2 : ‖u₀ - c‖ ^ 2 ≤ 1 := by nlinarith [norm_nonneg (u₀ - c)]
-    rw [hu₀_norm, one_pow] at hpar
-    linarith
-  exact ⟨norm_eq_zero.mp (sq_eq_zero_iff.mp (le_antisymm hc_sq (sq_nonneg _))), hT_img⟩
-
-/-- **Löwner's Theorem (Minimal-Volume Enclosing Ellipsoid for Origin-Symmetric Bodies):**
-for every origin-symmetric `K : ConvexBody E` with `0 ∈ interior K` in dimension `d ≥ 1`, there
-exists `T : E ≃ₗ[ℝ] E` such that `T '' K` is in Löwner's position (minimal-volume enclosing
-ellipsoid among all enclosing affine ellipsoids), `polarBody (T '' K)` is in John's position, and
-`(√d)⁻¹ • closedBall 0 1 ⊆ T '' K ⊆ closedBall 0 1`. -/
-theorem loewner_theorem_symmetric [FiniteDimensional ℝ E] [Nontrivial E]
-    (K : ConvexBody E) (hsym : IsOriginSymmetric (K : Set E))
-    (h0 : (0 : E) ∈ interior (K : Set E)) :
-    ∃ T : E ≃ₗ[ℝ] E,
-      IsLoewnerPosition (T '' (K : Set E)) ∧
-      IsJohnPosition (polarBody (T '' (K : Set E))) ∧
-      (Real.sqrt (Module.finrank ℝ E : ℝ))⁻¹ • closedBall (0 : E) 1 ⊆ T '' (K : Set E) ∧
-      T '' (K : Set E) ⊆ closedBall (0 : E) 1 := by
-  set d := Module.finrank ℝ E
-  have hsd_pos : 0 < Real.sqrt (d : ℝ) := Real.sqrt_pos.mpr (Nat.cast_pos.mpr Module.finrank_pos)
-  let Kpol : ConvexBody E := bodyPolar (K : Set E) h0
-  have hKpol_sym : IsOriginSymmetric (Kpol : Set E) := by
-    rw [coe_bodyPolar]; exact isOriginSymmetric_polarBody hsym
-  have hKpol_0 : (0 : E) ∈ interior (Kpol : Set E) := by
-    rw [coe_bodyPolar]; exact zero_mem_interior_polarBody_of_isBounded K.isBounded
-  obtain ⟨S, hSJ, hBsub, hsubB⟩ := john_theorem_symmetric Kpol hKpol_sym hKpol_0
-  let T : E ≃ₗ[ℝ] E := (adjointLinearEquiv S).symm
-  have hpol_eq : polarBody (T '' (K : Set E)) = S '' (Kpol : Set E) := by
-    rw [polarBody_linearEquiv_image, coe_bodyPolar]
-    congr 1
-    ext x
-    have hinner : ∀ y : E, ⟪adjointLinearEquiv T.symm x, y⟫ = ⟪S x, y⟫ := fun y => by
-      rw [adjointLinearEquiv_apply, LinearMap.adjoint_inner_left]
-      have hTsym : (T.symm : E →ₗ[ℝ] E) = LinearMap.adjoint (S : E →ₗ[ℝ] E) := by
-        dsimp only [T]
-        rw [LinearEquiv.symm_symm, adjointLinearEquiv_toLinearMap]
-      rw [hTsym, LinearMap.adjoint_inner_right]
-      rfl
-    exact ext_inner_right ℝ hinner
-  have hbipolar : T '' (K : Set E) = polarBody (S '' (Kpol : Set E)) := by
-    rw [← hpol_eq]
-    exact (polarBody_polarBody (K.convex.linear_image T.toLinearMap)
-      (K.isCompact.image T.toContinuousLinearEquiv.continuous).isClosed
-      ⟨0, interior_subset h0, map_zero T⟩).symm
-  let KT : ConvexBody E := mapLinear T.toContinuousLinearMap K
-  have hKT_coe : (KT : Set E) = T '' (K : Set E) := coe_mapLinear _ K
-  have hKT_sym : IsOriginSymmetric (KT : Set E) := by
-    rw [hKT_coe]; exact isOriginSymmetric_linearMap_image T.toLinearMap hsym
-  have hKT_0 : (0 : E) ∈ interior (KT : Set E) := by
-    rw [hKT_coe]
-    have hT0 : T 0 = 0 := map_zero T
-    rw [← hT0]
-    have hint : interior (T '' (K : Set E)) = T '' interior (K : Set E) :=
-      (T.toContinuousLinearEquiv.toHomeomorph.image_interior (K : Set E)).symm
-    rw [hint]
-    exact ⟨0, h0, rfl⟩
-  have hKT_J : IsJohnPosition (polarBody (KT : Set E)) := by
-    rw [hKT_coe, hpol_eq]; exact hSJ
-  have hLoewner : IsLoewnerPosition (T '' (K : Set E)) := by
-    rw [← hKT_coe]
-    exact isLoewnerPosition_of_polar_isJohnPosition KT hKT_sym hKT_0 hKT_J
-  refine ⟨T, hLoewner, hpol_eq.symm ▸ hSJ, ?_, ?_⟩
-  · rw [hbipolar]
-    have h1 := polarBody_antitone hsubB
-    rwa [polarBody_smul hsd_pos, polarBody_closedBall one_pos, inv_one] at h1
-  · rw [hbipolar]
-    have h1 := polarBody_antitone hBsub
-    rwa [polarBody_closedBall one_pos, inv_one] at h1
 
 end FritzJohn
 

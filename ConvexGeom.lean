@@ -2,13 +2,19 @@ module  -- shake: keep-all --deprecated_module: ignore
 
 public import ConvexGeom.Affine
 public import ConvexGeom.Affine.BlaschkeSantalo
+public import ConvexGeom.Affine.BlaschkeSantaloEquality
 public import ConvexGeom.Affine.Ellipsoid
+public import ConvexGeom.Affine.EllipsoidCharacterization
 public import ConvexGeom.Affine.Equiv
+public import ConvexGeom.Affine.Intrinsic
 public import ConvexGeom.Affine.JohnEllipsoid
 public import ConvexGeom.Affine.JohnPosition
+public import ConvexGeom.Affine.LoewnerEllipsoid
 public import ConvexGeom.Affine.MahlerVolume
 public import ConvexGeom.Affine.MahlerVolumeBounds
 public import ConvexGeom.Affine.MeyerPajor
+public import ConvexGeom.Affine.MeyerPajorEquality
+public import ConvexGeom.Affine.MeyerPajorReflection
 public import ConvexGeom.Affine.SantaloPoint
 public import ConvexGeom.BanachSpace
 public import ConvexGeom.BanachSpace.BanachMazur
@@ -19,6 +25,7 @@ public import ConvexGeom.IntegralInequalities
 public import ConvexGeom.IntegralInequalities.BrascampLieb
 public import ConvexGeom.Metric
 public import ConvexGeom.Metric.Blaschke
+public import ConvexGeom.Metric.Intrinsic
 public import ConvexGeom.Metric.OriginSymmetric
 public import ConvexGeom.Metric.Polarity
 public import ConvexGeom.Metric.Projection
@@ -54,6 +61,7 @@ public import ConvexGeom.Volume.Continuity
 public import ConvexGeom.Volume.CoveringNumbers
 public import ConvexGeom.Volume.DirectionalSteiner
 public import ConvexGeom.Volume.FractionalCovering
+public import ConvexGeom.Volume.Intrinsic
 public import ConvexGeom.Volume.Isoperimetric
 public import ConvexGeom.Volume.MonotoneTransport
 public import ConvexGeom.Volume.ReverseIsoperimetric

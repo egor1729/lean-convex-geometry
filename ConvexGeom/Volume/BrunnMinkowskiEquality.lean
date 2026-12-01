@@ -1083,6 +1083,104 @@ theorem minkowskiSurfaceArea_eq_isoperimetric_iff_exists_eq_closedBall [Nontrivi
     rw [mul_assoc (ENNReal.ofReal (r ^ (d - 1))), ← ENNReal.rpow_add _ _ hB0 hBfin, hexp,
       ENNReal.rpow_one]
 
+/-- **Multiplicative Brunn–Minkowski equality (arbitrary additive Haar measure `μ`):**
+for compact convex sets `K, L` of positive `μ`-measure, equality in multiplicative
+Brunn–Minkowski holds iff `K` and `L` are translates. -/
+theorem addHaar_smul_add_smul_eq_iff (μ : Measure E) [μ.IsAddHaarMeasure]
+    {K L : Set E} (hK : Convex ℝ K) (hKc : IsCompact K) (hK0 : μ K ≠ 0)
+    (hL : Convex ℝ L) (hLc : IsCompact L) (hL0 : μ L ≠ 0)
+    {t : ℝ} (ht0 : 0 < t) (ht1 : t < 1) :
+    μ ((1 - t) • K + t • L) = μ K ^ (1 - t) * μ L ^ t ↔ ∃ v : E, L = v +ᵥ K := by
+  obtain ⟨c, hc0, hc_top, hμ⟩ := addHaar_eq_smul_volume μ
+  have h1t : 0 < 1 - t := sub_pos.mpr ht1
+  have hK0' : volume K ≠ 0 := fun h => hK0 (by rw [hμ]; simp [h])
+  have hL0' : volume L ≠ 0 := fun h => hL0 (by rw [hμ]; simp [h])
+  have hc_pow : c ^ (1 - t) * c ^ t = c := by
+    rw [← ENNReal.rpow_add_of_nonneg (1 - t) t h1t.le ht0.le, sub_add_cancel, ENNReal.rpow_one]
+  rw [hμ]
+  simp only [smul_apply, smul_eq_mul, ENNReal.mul_rpow_of_nonneg _ _ h1t.le,
+    ENNReal.mul_rpow_of_nonneg _ _ ht0.le]
+  have hrhs : c ^ (1 - t) * volume K ^ (1 - t) * (c ^ t * volume L ^ t) =
+      c * (volume K ^ (1 - t) * volume L ^ t) := by
+    calc
+      c ^ (1 - t) * volume K ^ (1 - t) * (c ^ t * volume L ^ t)
+        = (c ^ (1 - t) * c ^ t) * (volume K ^ (1 - t) * volume L ^ t) := by ring
+      _ = c * (volume K ^ (1 - t) * volume L ^ t) := by rw [hc_pow]
+  rw [hrhs, ENNReal.mul_right_inj hc0 hc_top]
+  exact volume_smul_add_smul_eq_iff hK hKc hK0' hL hLc hL0' ht0 ht1
+
+/-- **Additive Brunn–Minkowski equality (arbitrary additive Haar measure `μ`):**
+for compact convex sets `K, L` of positive `μ`-measure and positive weights `s, t > 0`,
+equality in additive Brunn–Minkowski holds iff `K` and `L` are positively homothetic. -/
+theorem addHaar_real_smul_add_smul_rpow_eq_iff (μ : Measure E) [μ.IsAddHaarMeasure] [Nontrivial E]
+    {K L : Set E} (hK : Convex ℝ K) (hKc : IsCompact K) (hK0 : μ K ≠ 0)
+    (hL : Convex ℝ L) (hLc : IsCompact L) (hL0 : μ L ≠ 0)
+    {s t : ℝ} (hs : 0 < s) (ht : 0 < t) :
+    μ.real (s • K + t • L) ^ ((Module.finrank ℝ E : ℝ)⁻¹) =
+        s * μ.real K ^ ((Module.finrank ℝ E : ℝ)⁻¹) +
+          t * μ.real L ^ ((Module.finrank ℝ E : ℝ)⁻¹) ↔
+      ∃ (v : E) (r : ℝ), 0 < r ∧ L = v +ᵥ r • K := by
+  obtain ⟨c, hc0, hc_top, hμ⟩ := addHaar_eq_smul_volume μ
+  have hK0' : volume K ≠ 0 := fun h => hK0 (by rw [hμ]; simp [h])
+  have hL0' : volume L ≠ 0 := fun h => hL0 (by rw [hμ]; simp [h])
+  have hc_pos : 0 < c.toReal := ENNReal.toReal_pos hc0 hc_top
+  have hcr_pos : 0 < c.toReal ^ ((Module.finrank ℝ E : ℝ)⁻¹) := Real.rpow_pos_of_pos hc_pos _
+  have hreal : ∀ S : Set E, μ.real S ^ ((Module.finrank ℝ E : ℝ)⁻¹) =
+      c.toReal ^ ((Module.finrank ℝ E : ℝ)⁻¹) * volume.real S ^ ((Module.finrank ℝ E : ℝ)⁻¹) :=
+    fun S => by
+      rw [Measure.real, hμ, smul_apply, smul_eq_mul, ENNReal.toReal_mul,
+        Real.mul_rpow hc_pos.le ENNReal.toReal_nonneg]
+      rfl
+  simp_rw [hreal]
+  have hrhs : s * (c.toReal ^ ((Module.finrank ℝ E : ℝ)⁻¹) *
+        volume.real K ^ ((Module.finrank ℝ E : ℝ)⁻¹)) +
+      t * (c.toReal ^ ((Module.finrank ℝ E : ℝ)⁻¹) *
+        volume.real L ^ ((Module.finrank ℝ E : ℝ)⁻¹)) =
+      c.toReal ^ ((Module.finrank ℝ E : ℝ)⁻¹) *
+        (s * volume.real K ^ ((Module.finrank ℝ E : ℝ)⁻¹) +
+          t * volume.real L ^ ((Module.finrank ℝ E : ℝ)⁻¹)) := by ring
+  rw [hrhs, mul_right_inj' hcr_pos.ne']
+  exact volume_real_smul_add_smul_rpow_eq_iff hK hKc hK0' hL hLc hL0' hs ht
+
+/-- **Isoperimetric ball rigidity (arbitrary additive Haar measure `μ`):**
+a convex body `K` of positive `μ`-measure attains equality in `isoperimetric_inequality_addHaar`
+iff `K` is a closed Euclidean ball of positive radius. -/
+theorem minkowskiSurfaceAreaWith_eq_isoperimetric_iff_exists_eq_closedBall
+    (μ : Measure E) [μ.IsAddHaarMeasure] [Nontrivial E]
+    (K : ConvexBody E) (hK : μ (K : Set E) ≠ 0) :
+    minkowskiSurfaceAreaWith μ (K : Set E) =
+        (Module.finrank ℝ E : ℝ≥0∞) *
+          μ (K : Set E) ^ (((Module.finrank ℝ E - 1 : ℕ) : ℝ) / (Module.finrank ℝ E : ℝ)) *
+          μ (Metric.closedBall (0 : E) 1) ^ (1 / (Module.finrank ℝ E : ℝ)) ↔
+      ∃ (c : E) (r : ℝ), 0 < r ∧ (K : Set E) = Metric.closedBall c r := by
+  set d := Module.finrank ℝ E
+  have hd_pos : 1 ≤ d := Module.finrank_pos
+  have hd_rpos : (0 : ℝ) < d := Nat.cast_pos.mpr hd_pos
+  obtain ⟨c, hc0, hc_top, hμ⟩ := addHaar_eq_smul_volume μ
+  have hK' : volume (K : Set E) ≠ 0 := fun h => hK (by rw [hμ]; simp [h])
+  have hexp : ((d - 1 : ℕ) : ℝ) / (d : ℝ) + 1 / (d : ℝ) = 1 := by
+    rw [← add_div, show ((d - 1 : ℕ) : ℝ) + 1 = d by exact_mod_cast Nat.sub_add_cancel hd_pos,
+      div_self hd_rpos.ne']
+  have hc_pow : c ^ (((d - 1 : ℕ) : ℝ) / (d : ℝ)) * c ^ (1 / (d : ℝ)) = c := by
+    rw [← ENNReal.rpow_add_of_nonneg _ _ (div_nonneg (Nat.cast_nonneg _) hd_rpos.le)
+      (one_div_nonneg.mpr hd_rpos.le), hexp, ENNReal.rpow_one]
+  rw [hμ, minkowskiSurfaceAreaWith_smul volume hc0 hc_top, minkowskiSurfaceAreaWith_volume]
+  simp only [smul_apply, smul_eq_mul,
+    ENNReal.mul_rpow_of_nonneg _ _ (div_nonneg (Nat.cast_nonneg _) hd_rpos.le),
+    ENNReal.mul_rpow_of_nonneg _ _ (one_div_nonneg.mpr hd_rpos.le)]
+  have hrhs : (d : ℝ≥0∞) * (c ^ (((d - 1 : ℕ) : ℝ) / (d : ℝ)) *
+        volume (K : Set E) ^ (((d - 1 : ℕ) : ℝ) / (d : ℝ))) *
+      (c ^ (1 / (d : ℝ)) * volume (Metric.closedBall (0 : E) 1) ^ (1 / (d : ℝ))) =
+      c * ((d : ℝ≥0∞) * volume (K : Set E) ^ (((d - 1 : ℕ) : ℝ) / (d : ℝ)) *
+        volume (Metric.closedBall (0 : E) 1) ^ (1 / (d : ℝ))) := by
+    calc
+      _ = (c ^ (((d - 1 : ℕ) : ℝ) / (d : ℝ)) * c ^ (1 / (d : ℝ))) *
+            ((d : ℝ≥0∞) * volume (K : Set E) ^ (((d - 1 : ℕ) : ℝ) / (d : ℝ)) *
+              volume (Metric.closedBall (0 : E) 1) ^ (1 / (d : ℝ))) := by ring
+      _ = _ := by rw [hc_pow]
+  rw [hrhs, ENNReal.mul_right_inj hc0 hc_top]
+  exact minkowskiSurfaceArea_eq_isoperimetric_iff_exists_eq_closedBall K hK'
+
 end ParallelAndIsoperimetricEquality
 
 end
