@@ -22,6 +22,7 @@ public import ConvexGeom.BanachSpace.BanachMazurCompactum
 public import ConvexGeom.BanachSpace.Dvoretzky
 public import ConvexGeom.BanachSpace.DvoretzkyVolume
 public import ConvexGeom.IntegralInequalities
+public import ConvexGeom.IntegralInequalities.BorellBrascampLieb
 public import ConvexGeom.IntegralInequalities.BrascampLieb
 public import ConvexGeom.Metric
 public import ConvexGeom.Metric.Blaschke

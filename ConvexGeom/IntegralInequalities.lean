@@ -5,4 +5,5 @@ Authors: Yegor Gorodzha
 -/
 module
 
+public import ConvexGeom.IntegralInequalities.BorellBrascampLieb
 public import ConvexGeom.IntegralInequalities.BrascampLieb

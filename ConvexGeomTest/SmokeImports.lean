@@ -113,4 +113,11 @@ example (K : ConvexBody ℝ) :
     ∃ (c : ℝ) (r : ℝ), 0 ≤ r ∧ (K : Set ℝ) = Metric.closedBall c r :=
   urysohn_inequality_eq_iff_exists_eq_closedBall K
 
+example {f g h : ℝ → ENNReal} (hf : Measurable f) (hg : Measurable g) (hh : Measurable h)
+    (hcond : ∀ x y : ℝ,
+      f x ^ (1 - (1 / 2 : ℝ)) * g y ^ (1 / 2 : ℝ) ≤
+        h ((1 - (1 / 2 : ℝ)) • x + (1 / 2 : ℝ) • y)) :
+    (∫⁻ x : ℝ, f x) ^ (1 - (1 / 2 : ℝ)) * (∫⁻ y : ℝ, g y) ^ (1 / 2 : ℝ) ≤ ∫⁻ z : ℝ, h z :=
+  borell_brascamp_lieb_zero MeasureTheory.volume (by norm_num) (by norm_num) hf hg hh hcond
+
 end ConvexGeomChecks

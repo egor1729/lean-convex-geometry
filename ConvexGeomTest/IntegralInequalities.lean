@@ -1,0 +1,51 @@
+/-
+Copyright (c) 2026 Yegor Gorodzha. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Yegor Gorodzha
+-/
+module
+
+import ConvexGeom.IntegralInequalities.BorellBrascampLieb
+
+/-! Checks for `ConvexGeom.IntegralInequalities.BorellBrascampLieb`. -/
+
+namespace ConvexGeomChecks
+
+open ConvexGeom MeasureTheory
+open scoped ENNReal
+
+/-- `p = 0` power mean is the geometric mean. -/
+example (a b : ℝ≥0∞) :
+    powerMean 0 (1 / 2 : ℝ) a b = a ^ (1 / 2 : ℝ) * b ^ (1 / 2 : ℝ) := by
+  rw [powerMean_zero (by norm_num) (by norm_num)]
+  norm_num
+
+/-- `p = -1/d` endpoint of Borell–Brascamp–Lieb in dimension `1`. -/
+example {f g h : ℝ → ℝ≥0∞} (hf : Measurable f) (hg : Measurable g) (hh : Measurable h)
+    (hcond : ∀ x y : ℝ,
+      powerMean ((-1 : ℝ) : EReal) (1 / 2 : ℝ) (f x) (g y) ≤
+        h ((1 - 1 / 2 : ℝ) • x + (1 / 2 : ℝ) • y)) :
+    min (∫⁻ x : ℝ, f x) (∫⁻ y : ℝ, g y) ≤ ∫⁻ z : ℝ, h z := by
+  have h1 : ((-(Module.finrank ℝ ℝ : ℝ)⁻¹ : ℝ) : EReal) = ((-1 : ℝ) : EReal) := by
+    simp
+  exact borell_brascamp_lieb_neg_inv_finrank (volume : Measure ℝ) (t := (1 / 2 : ℝ))
+    (by norm_num) (by norm_num) hf hg hh (by simpa [h1] using hcond)
+
+/-- `p = +∞` endpoint of Borell–Brascamp–Lieb with arbitrary additive Haar measure. -/
+example (μ : Measure ℝ) [μ.IsAddHaarMeasure]
+    {f g h : ℝ → ℝ≥0∞} (hf : Measurable f) (hg : Measurable g) (hh : Measurable h)
+    (hcond : ∀ x y : ℝ, f x ≠ 0 → g y ≠ 0 →
+      max (f x) (g y) ≤ h ((1 - 1 / 2 : ℝ) • x + (1 / 2 : ℝ) • y)) :
+    powerMean ((1 : ℝ) : EReal) (1 / 2 : ℝ) (∫⁻ x : ℝ, f x ∂μ) (∫⁻ y : ℝ, g y ∂μ) ≤
+      ∫⁻ z : ℝ, h z ∂μ := by
+  simpa using borell_brascamp_lieb_top μ (by norm_num) (by norm_num) hf hg hh hcond
+
+/-- `p = 0` Prékopa–Leindler specialization of Borell–Brascamp–Lieb. -/
+example {f g h : ℝ → ℝ≥0∞} (hf : Measurable f) (hg : Measurable g) (hh : Measurable h)
+    (hcond : ∀ x y : ℝ,
+      f x ^ (1 - 1 / 2 : ℝ) * g y ^ (1 / 2 : ℝ) ≤
+        h ((1 - 1 / 2 : ℝ) • x + (1 / 2 : ℝ) • y)) :
+    (∫⁻ x : ℝ, f x) ^ (1 - 1 / 2 : ℝ) * (∫⁻ y : ℝ, g y) ^ (1 / 2 : ℝ) ≤ ∫⁻ z : ℝ, h z :=
+  borell_brascamp_lieb_zero volume (by norm_num) (by norm_num) hf hg hh hcond
+
+end ConvexGeomChecks
