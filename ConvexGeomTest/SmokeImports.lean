@@ -120,4 +120,15 @@ example {f g h : ℝ → ENNReal} (hf : Measurable f) (hg : Measurable g) (hh : 
     (∫⁻ x : ℝ, f x) ^ (1 - (1 / 2 : ℝ)) * (∫⁻ y : ℝ, g y) ^ (1 / 2 : ℝ) ≤ ∫⁻ z : ℝ, h z :=
   borell_brascamp_lieb_zero MeasureTheory.volume (by norm_num) (by norm_num) hf hg hh hcond
 
+example :
+    (MeasureTheory.Measure.hausdorffMeasure (Module.finrank ℝ ℝ : ℝ) :
+        MeasureTheory.Measure ℝ) (Metric.closedBall 0 1) = (2 : ENNReal) ^ Module.finrank ℝ ℝ :=
+  hausdorffMeasure_closedBall_eq_two_pow
+
+example (ν : MeasureTheory.Measure (Metric.sphere (0 : ℝ) 1))
+    [MeasureTheory.IsProbabilityMeasure ν]
+    (hinv : ∀ U : ℝ ≃ₗᵢ[ℝ] ℝ, MeasureTheory.Measure.map (sphereMap U) ν = ν) :
+    ν = sphereProb (MeasureTheory.volume : MeasureTheory.Measure ℝ) :=
+  eq_sphereProb_of_isOrthogonalInvariant ν hinv
+
 end ConvexGeomChecks

@@ -47,6 +47,7 @@ public import ConvexGeom.Probability.GaussianLinearMapConcentration
 public import ConvexGeom.Probability.GaussianMeasure
 public import ConvexGeom.Spherical
 public import ConvexGeom.Spherical.Concentration
+public import ConvexGeom.Spherical.HausdorffMeasure
 public import ConvexGeom.Spherical.Integration
 public import ConvexGeom.Spherical.Moments
 public import ConvexGeom.Spherical.Trigonometry
@@ -62,6 +63,7 @@ public import ConvexGeom.Volume.Continuity
 public import ConvexGeom.Volume.CoveringNumbers
 public import ConvexGeom.Volume.DirectionalSteiner
 public import ConvexGeom.Volume.FractionalCovering
+public import ConvexGeom.Volume.HausdorffMeasure
 public import ConvexGeom.Volume.Intrinsic
 public import ConvexGeom.Volume.Isoperimetric
 public import ConvexGeom.Volume.MonotoneTransport
