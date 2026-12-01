@@ -155,4 +155,18 @@ example {ι : Type*} [Fintype ι] {B : ι → ℝ →ₗ[ℝ] ℝ} {c : ι → �
     ∫⁻ x : ℝ, ∏ i, f i (B i x) ^ c i ≤ ∏ i, (∫⁻ y : ℝ, f i y) ^ c i :=
   brascamp_lieb_geometric h hf
 
+example {ι : Type*} [Fintype ι] {B : ι → ℝ →ₗ[ℝ] ℝ} {c : ι → ℝ} (hc : ∀ i, 0 < c i)
+    (hfin : brascampLiebGaussianConst B c < ⊤)
+    {f : ι → ℝ → ENNReal} (hf : ∀ i, Measurable (f i)) :
+    ∫⁻ x : ℝ, ∏ i, f i (B i x) ^ c i ≤
+      brascampLiebGaussianConst B c * ∏ i, (∫⁻ y : ℝ, f i y) ^ c i :=
+  brascamp_lieb hc hfin hf
+
+example {ι : Type*} [Fintype ι] {B : ι → ℝ →ₗ[ℝ] ℝ} {c : ι → ℝ} (hc : ∀ i, 0 < c i) :
+    brascampLiebGaussianConst B c < ⊤ ↔
+      (∑ i, c i * (Module.finrank ℝ ℝ : ℝ) = (Module.finrank ℝ ℝ : ℝ)) ∧
+      (∀ V : Submodule ℝ ℝ,
+        (Module.finrank ℝ V : ℝ) ≤ ∑ i, c i * (Module.finrank ℝ (V.map (B i)) : ℝ)) :=
+  brascampLiebGaussianConst_lt_top_iff hc
+
 end ConvexGeomChecks

@@ -68,4 +68,62 @@ example {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
     ∫⁻ x : E, ∏ i, f i (B i x) ^ c i ≤ ∏ i, (∫⁻ y : F i, f i y) ^ c i :=
   brascamp_lieb_geometric h hf
 
+/-- BCCT finiteness characterization API check. -/
+example {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] [FiniteDimensional ℝ E]
+    {ι : Type*} [Fintype ι]
+    {F : ι → Type*} [∀ i, NormedAddCommGroup (F i)] [∀ i, InnerProductSpace ℝ (F i)]
+    [∀ i, FiniteDimensional ℝ (F i)]
+    {B : ∀ i, E →ₗ[ℝ] F i} {c : ι → ℝ} (hc : ∀ i, 0 < c i) :
+    brascampLiebGaussianConst B c < ⊤ ↔
+      (∑ i, c i * (Module.finrank ℝ (F i) : ℝ) = (Module.finrank ℝ E : ℝ)) ∧
+      (∀ V : Submodule ℝ E,
+        (Module.finrank ℝ V : ℝ) ≤ ∑ i, c i * (Module.finrank ℝ (V.map (B i)) : ℝ)) :=
+  brascampLiebGaussianConst_lt_top_iff hc
+
+/-- General (higher-rank, non-geometric) Brascamp–Lieb inequality API check. -/
+example {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
+    [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E]
+    {ι : Type*} [Fintype ι]
+    {F : ι → Type*} [∀ i, NormedAddCommGroup (F i)] [∀ i, InnerProductSpace ℝ (F i)]
+    [∀ i, FiniteDimensional ℝ (F i)] [∀ i, MeasurableSpace (F i)] [∀ i, BorelSpace (F i)]
+    {B : ∀ i, E →ₗ[ℝ] F i} {c : ι → ℝ} (hc : ∀ i, 0 < c i)
+    (hfin : brascampLiebGaussianConst B c < ⊤)
+    {f : ∀ i, F i → ℝ≥0∞} (hf : ∀ i, Measurable (f i)) :
+    ∫⁻ x : E, ∏ i, f i (B i x) ^ c i ≤
+      brascampLiebGaussianConst B c * ∏ i, (∫⁻ y : F i, f i y) ^ c i :=
+  brascamp_lieb hc hfin hf
+
+/-- Surjective general Brascamp–Lieb API check (finite or infinite constant). -/
+example {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
+    [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E]
+    {ι : Type*} [Fintype ι]
+    {F : ι → Type*} [∀ i, NormedAddCommGroup (F i)] [∀ i, InnerProductSpace ℝ (F i)]
+    [∀ i, FiniteDimensional ℝ (F i)] [∀ i, MeasurableSpace (F i)] [∀ i, BorelSpace (F i)]
+    {B : ∀ i, E →ₗ[ℝ] F i} {c : ι → ℝ} (hc : ∀ i, 0 < c i)
+    (hsurj : ∀ i, Function.Surjective (B i))
+    {f : ∀ i, F i → ℝ≥0∞} (hf : ∀ i, Measurable (f i)) :
+    ∫⁻ x : E, ∏ i, f i (B i x) ^ c i ≤
+      brascampLiebGaussianConst B c * ∏ i, (∫⁻ y : F i, f i y) ^ c i :=
+  brascamp_lieb_of_surjective hc hsurj hf
+
+/-- Gaussian exhaustion optimality and geometric constant = 1 API checks. -/
+example {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
+    [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E]
+    {ι : Type*} [Fintype ι]
+    {F : ι → Type*} [∀ i, NormedAddCommGroup (F i)] [∀ i, InnerProductSpace ℝ (F i)]
+    [∀ i, FiniteDimensional ℝ (F i)] [∀ i, MeasurableSpace (F i)] [∀ i, BorelSpace (F i)]
+    {B : ∀ i, E →ₗ[ℝ] F i} {c : ι → ℝ} (hc : ∀ i, 0 < c i) {C : ℝ≥0∞}
+    (hC : ∀ (f : ∀ i, F i → ℝ≥0∞), (∀ i, Measurable (f i)) →
+      ∫⁻ x : E, ∏ i, f i (B i x) ^ c i ≤ C * ∏ i, (∫⁻ y : F i, f i y) ^ c i) :
+    brascampLiebGaussianConst B c ≤ C :=
+  brascampLiebGaussianConst_le hc hC
+
+example {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] [FiniteDimensional ℝ E]
+    {ι : Type*} [Fintype ι]
+    {F : ι → Type*} [∀ i, NormedAddCommGroup (F i)] [∀ i, InnerProductSpace ℝ (F i)]
+    [∀ i, FiniteDimensional ℝ (F i)]
+    {B : ∀ i, E →ₗ[ℝ] F i} {c : ι → ℝ} (h : IsGeometricBrascampLiebDatum B c) :
+    brascampLiebGaussianConst B c = 1 :=
+  brascampLiebGaussianConst_eq_one_of_geometric h
+
 end ConvexGeomChecks

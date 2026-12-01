@@ -7,4 +7,6 @@ module
 
 public import ConvexGeom.IntegralInequalities.BorellBrascampLieb
 public import ConvexGeom.IntegralInequalities.BrascampLieb
+public import ConvexGeom.IntegralInequalities.BrascampLiebGaussian
+public import ConvexGeom.IntegralInequalities.GeneralBrascampLieb
 public import ConvexGeom.IntegralInequalities.GeometricBrascampLieb
