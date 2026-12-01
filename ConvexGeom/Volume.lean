@@ -19,3 +19,4 @@ public import ConvexGeom.Volume.DirectionalSteiner
 public import ConvexGeom.Volume.ReverseIsoperimetric
 public import ConvexGeom.Volume.Intrinsic
 public import ConvexGeom.Volume.HausdorffMeasure
+public import ConvexGeom.Volume.SurfaceArea

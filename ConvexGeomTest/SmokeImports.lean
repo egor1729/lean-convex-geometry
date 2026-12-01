@@ -131,4 +131,16 @@ example (ν : MeasureTheory.Measure (Metric.sphere (0 : ℝ) 1))
     ν = sphereProb (MeasureTheory.volume : MeasureTheory.Measure ℝ) :=
   eq_sphereProb_of_isOrthogonalInvariant ν hinv
 
+example (K : ConvexBody ℝ) (hKint : (interior (K : Set ℝ)).Nonempty) :
+    minkowskiSurfaceArea (K : Set ℝ) =
+      (MeasureTheory.Measure.euclideanHausdorffMeasure (Module.finrank ℝ ℝ - 1) :
+        MeasureTheory.Measure ℝ) (frontier (K : Set ℝ)) :=
+  minkowskiSurfaceArea_eq_euclideanHausdorffMeasure_frontier K hKint
+
+example :
+    (MeasureTheory.Measure.euclideanHausdorffMeasure (Module.finrank ℝ ℝ - 1) :
+      MeasureTheory.Measure (Metric.sphere (0 : ℝ) 1)) =
+      (MeasureTheory.volume : MeasureTheory.Measure ℝ).toSphere :=
+  euclideanHausdorffMeasure_sphere_eq_toSphere
+
 end ConvexGeomChecks

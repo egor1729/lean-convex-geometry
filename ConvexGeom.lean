@@ -68,4 +68,5 @@ public import ConvexGeom.Volume.Intrinsic
 public import ConvexGeom.Volume.Isoperimetric
 public import ConvexGeom.Volume.MonotoneTransport
 public import ConvexGeom.Volume.ReverseIsoperimetric
+public import ConvexGeom.Volume.SurfaceArea
 public import ConvexGeom.Volume.Symmetrization

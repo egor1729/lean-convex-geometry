@@ -159,4 +159,21 @@ example :
 example : (μHE[1] : Measure ℝ) = (μH[(1 : ℝ)] : Measure ℝ) :=
   euclideanHausdorffMeasure_one
 
+/-- Outer Minkowski surface area equals `(d - 1)`-dimensional Euclidean Hausdorff measure on the
+frontier of any full-dimensional convex body. -/
+example {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
+    [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E] [Nontrivial E]
+    (K : ConvexBody E) (hKint : (interior (K : Set E)).Nonempty) :
+    minkowskiSurfaceArea (K : Set E) =
+      (μHE[Module.finrank ℝ E - 1] : Measure E) (frontier (K : Set E)) :=
+  minkowskiSurfaceArea_eq_euclideanHausdorffMeasure_frontier K hKint
+
+/-- Unnormalized `(d - 1)`-dimensional Euclidean Hausdorff measure on `S^{d-1}` equals
+Mathlib's polar-coordinate measure `volume.toSphere`. -/
+example {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
+    [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E] [Nontrivial E] :
+    (μHE[Module.finrank ℝ E - 1] : Measure (Metric.sphere (0 : E) 1)) =
+      (volume : Measure E).toSphere :=
+  euclideanHausdorffMeasure_sphere_eq_toSphere
+
 end ConvexGeomChecks
