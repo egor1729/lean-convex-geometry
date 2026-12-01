@@ -421,6 +421,65 @@ theorem urysohn_inequality [Nontrivial E] (K : ConvexBody E) :
       Real.zero_rpow (one_div_ne_zero hd_pos.ne')]
     exact meanWidth_nonneg K
 
+/-- **The Blaschke–Santaló Inequality (arbitrary additive Haar measure `μ`):**
+`santaloMahlerVolume μ K ≤ μ (closedBall 0 1) ^ 2`. -/
+theorem blaschke_santalo_addHaar (μ : Measure E) [μ.IsAddHaarMeasure] [Nontrivial E]
+    (K : ConvexBody E) (hne : (interior (K : Set E)).Nonempty) :
+    santaloMahlerVolume μ (K : Set E) ≤ μ (closedBall (0 : E) 1) ^ 2 := by
+  obtain ⟨c, hc0, hc_top, hμ⟩ := addHaar_eq_smul_volume μ
+  have hsant : santaloMahlerVolume (c • (volume : Measure E)) (K : Set E) =
+      c ^ 2 * santaloMahlerVolume (volume : Measure E) (K : Set E) := by
+    unfold santaloMahlerVolume mahlerVolumeAt mahlerVolume
+    have hfun : ∀ z : E,
+        (c • (volume : Measure E)) ((fun x => x - z) '' (K : Set E)) *
+          (c • (volume : Measure E)) (polarBody ((fun x => x - z) '' (K : Set E))) =
+        c ^ 2 * (volume ((fun x => x - z) '' (K : Set E)) *
+          volume (polarBody ((fun x => x - z) '' (K : Set E)))) := fun z => by
+      simp only [smul_apply, smul_eq_mul]; ring
+    simp_rw [hfun]
+    have hc2_0 : c ^ 2 ≠ 0 := pow_ne_zero 2 hc0
+    have hc2_top : c ^ 2 ≠ ⊤ := ENNReal.pow_ne_top hc_top
+    rw [← ENNReal.mul_iInf_of_ne hc2_0 hc2_top]
+  rw [hμ, hsant]
+  simp only [smul_apply, smul_eq_mul, mul_pow]
+  gcongr
+  exact blaschke_santalo K hne
+
+/-- **The Blaschke–Santaló Inequality (origin-symmetric, arbitrary additive Haar measure `μ`):**
+`mahlerVolume μ K ≤ μ (closedBall 0 1) ^ 2`. -/
+theorem blaschke_santalo_symmetric_addHaar (μ : Measure E) [μ.IsAddHaarMeasure] [Nontrivial E]
+    (K : ConvexBody E) (hsym : IsOriginSymmetric (K : Set E))
+    (h0 : (0 : E) ∈ interior (K : Set E)) :
+    mahlerVolume μ (K : Set E) ≤ μ (closedBall (0 : E) 1) ^ 2 := by
+  obtain ⟨c, _, _, hμ⟩ := addHaar_eq_smul_volume μ
+  rw [hμ]
+  unfold mahlerVolume
+  simp only [smul_apply, smul_eq_mul, mul_pow]
+  have hmul :
+      c * volume (K : Set E) * (c * volume (polarBody (K : Set E))) =
+      c ^ 2 * mahlerVolume (volume : Measure E) (K : Set E) := by
+    unfold mahlerVolume; ring
+  rw [hmul]
+  gcongr
+  exact blaschke_santalo_symmetric K hsym h0
+
+/-- **Urysohn's Inequality (arbitrary additive Haar measure `μ`):**
+`(μ.real K / μ.real (closedBall 0 1)) ^ (1 / d) ≤ meanWidth K`. -/
+theorem urysohn_inequality_addHaar (μ : Measure E) [μ.IsAddHaarMeasure] [Nontrivial E]
+    (K : ConvexBody E) :
+    (μ.real (K : Set E) / μ.real (closedBall (0 : E) 1)) ^
+        (1 / (Module.finrank ℝ E : ℝ)) ≤
+      meanWidth K := by
+  obtain ⟨c, hc0, hc_top, hμ⟩ := addHaar_eq_smul_volume μ
+  have hc_pos : (0 : ℝ) < c.toReal := ENNReal.toReal_pos hc0 hc_top
+  have hratio : μ.real (K : Set E) / μ.real (closedBall (0 : E) 1) =
+      volume.real (K : Set E) / volume.real (closedBall (0 : E) 1) := by
+    rw [hμ]
+    simp only [Measure.real, smul_apply, smul_eq_mul, ENNReal.toReal_mul]
+    exact mul_div_mul_left _ _ hc_pos.ne'
+  rw [hratio]
+  exact urysohn_inequality K
+
 end Urysohn
 
 end

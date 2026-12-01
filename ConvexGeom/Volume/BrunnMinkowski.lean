@@ -897,6 +897,96 @@ theorem logConcave_marginal_prod
     (hf.comp (measurable_const.prodMk measurable_id))
     (fun y₁ y₂ => hlog x₁ x₂ y₁ y₂)
 
+/-! ### 7. General Additive Haar Measure Statements -/
+
+/-- **Brunn–Minkowski Inequality for `ConvexBody E` (arbitrary additive Haar measure `μ`):**
+`μ K ^ (1 / d) + μ L ^ (1 / d) ≤ μ (K + L) ^ (1 / d)`. -/
+theorem brunn_minkowski_convexBody_addHaar {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+    [FiniteDimensional ℝ E] [Nontrivial E] [MeasurableSpace E] [BorelSpace E]
+    (μ : Measure E) [μ.IsAddHaarMeasure] (K L : ConvexBody E) :
+    μ (K : Set E) ^ (1 / (Module.finrank ℝ E : ℝ)) +
+        μ (L : Set E) ^ (1 / (Module.finrank ℝ E : ℝ)) ≤
+      μ ((K + L : ConvexBody E) : Set E) ^ (1 / (Module.finrank ℝ E : ℝ)) := by
+  rw [ConvexBody.coe_add]
+  exact brunn_minkowski_compact_of_isAddHaarMeasure μ K.isCompact K.nonempty L.isCompact L.nonempty
+
+section AddHaar
+
+variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] [FiniteDimensional ℝ E]
+  [MeasurableSpace E] [BorelSpace E]
+
+/-- Every additive Haar measure `μ` on `E` is a positive finite `ℝ≥0∞`-multiple of `volume`. -/
+lemma addHaar_eq_smul_volume (μ : Measure E) [μ.IsAddHaarMeasure] :
+    ∃ c : ℝ≥0∞, c ≠ 0 ∧ c ≠ ⊤ ∧ μ = c • (volume : Measure E) := by
+  let c : ℝ≥0∞ := (Measure.addHaarScalarFactor μ (volume : Measure E) : ℝ≥0∞)
+  have hμ : μ = c • (volume : Measure E) := by
+    have h := Measure.isAddLeftInvariant_eq_smul μ (volume : Measure E)
+    ext s _
+    rw [congrArg (fun m : Measure E => m s) h, smul_apply, smul_apply, ENNReal.smul_def,
+      smul_eq_mul]
+  have hc0 : c ≠ 0 := by
+    intro h0
+    have hpos : 0 < μ (Metric.ball (0 : E) 1) :=
+      Metric.isOpen_ball.measure_pos μ ⟨0, Metric.mem_ball_self zero_lt_one⟩
+    rw [hμ, h0, zero_smul] at hpos
+    exact lt_irrefl 0 hpos
+  exact ⟨c, hc0, ENNReal.coe_ne_top, hμ⟩
+
+/-- **Prékopa–Leindler Inequality (arbitrary additive Haar measure `μ`):**
+for any additive Haar measure `μ` on a finite-dimensional real inner product space `E`,
+`(∫⁻ x, f x ∂μ) ^ (1 - t) * (∫⁻ x, g x ∂μ) ^ t ≤ ∫⁻ x, h x ∂μ`. -/
+theorem prekopa_leindler_addHaar (μ : Measure E) [μ.IsAddHaarMeasure]
+    {t : ℝ} (ht0 : 0 < t) (ht1 : t < 1)
+    {f g h : E → ℝ≥0∞} (hf : Measurable f) (hg : Measurable g) (hh : Measurable h)
+    (hfg : ∀ x y : E, f x ^ (1 - t) * g y ^ t ≤ h ((1 - t) • x + t • y)) :
+    (∫⁻ x : E, f x ∂μ) ^ (1 - t) * (∫⁻ x : E, g x ∂μ) ^ t ≤ ∫⁻ x : E, h x ∂μ := by
+  have h1t : 0 < 1 - t := sub_pos.mpr ht1
+  obtain ⟨c, _, _, hμ⟩ := addHaar_eq_smul_volume μ
+  rw [hμ]
+  simp only [lintegral_smul_measure, smul_eq_mul]
+  rw [ENNReal.mul_rpow_of_nonneg _ _ h1t.le, ENNReal.mul_rpow_of_nonneg _ _ ht0.le]
+  have hc : c ^ (1 - t) * c ^ t = c := by
+    rw [← ENNReal.rpow_add_of_nonneg (1 - t) t h1t.le ht0.le, sub_add_cancel, ENNReal.rpow_one]
+  calc
+    c ^ (1 - t) * (∫⁻ x, f x) ^ (1 - t) * (c ^ t * (∫⁻ x, g x) ^ t)
+      = (c ^ (1 - t) * c ^ t) * ((∫⁻ x, f x) ^ (1 - t) * (∫⁻ x, g x) ^ t) := by ring
+    _ = c * ((∫⁻ x, f x) ^ (1 - t) * (∫⁻ x, g x) ^ t) := by rw [hc]
+    _ ≤ c * ∫⁻ x, h x := by gcongr; exact prekopa_leindler ht0 ht1 hf hg hh hfg
+
+/-- **Multiplicative Brunn–Minkowski Inequality (arbitrary additive Haar measure `μ`):**
+for measurable `A, B ⊆ E` whose Minkowski combination `(1 - t) • A + t • B` is measurable,
+`μ A ^ (1 - t) * μ B ^ t ≤ μ ((1 - t) • A + t • B)`. -/
+theorem brunn_minkowski_mul_addHaar (μ : Measure E) [μ.IsAddHaarMeasure]
+    {A B : Set E} (hAm : MeasurableSet A) (hBm : MeasurableSet B)
+    {t : ℝ} (ht0 : 0 < t) (ht1 : t < 1)
+    (hABm : MeasurableSet ((1 - t) • A + t • B)) :
+    μ A ^ (1 - t) * μ B ^ t ≤ μ ((1 - t) • A + t • B) := by
+  have h1t : 0 < 1 - t := sub_pos.mpr ht1
+  obtain ⟨c, _, _, hμ⟩ := addHaar_eq_smul_volume μ
+  rw [hμ]
+  simp only [smul_apply, smul_eq_mul]
+  rw [ENNReal.mul_rpow_of_nonneg _ _ h1t.le, ENNReal.mul_rpow_of_nonneg _ _ ht0.le]
+  have hc : c ^ (1 - t) * c ^ t = c := by
+    rw [← ENNReal.rpow_add_of_nonneg (1 - t) t h1t.le ht0.le, sub_add_cancel, ENNReal.rpow_one]
+  calc
+    c ^ (1 - t) * volume A ^ (1 - t) * (c ^ t * volume B ^ t)
+      = (c ^ (1 - t) * c ^ t) * (volume A ^ (1 - t) * volume B ^ t) := by ring
+    _ = c * (volume A ^ (1 - t) * volume B ^ t) := by rw [hc]
+    _ ≤ c * volume ((1 - t) • A + t • B) := by
+        gcongr; exact brunn_minkowski_mul hAm hBm ht0 ht1 hABm
+
+/-- **Bieberbach's Isodiametric Inequality (arbitrary additive Haar measure `μ`):**
+`μ K ≤ μ (Metric.closedBall 0 (Metric.diam K / 2))`. -/
+theorem isodiametric_inequality_addHaar (μ : Measure E) [μ.IsAddHaarMeasure]
+    {K : Set E} (hKc : IsCompact K) :
+    μ K ≤ μ (Metric.closedBall (0 : E) (Metric.diam K / 2)) := by
+  obtain ⟨c, _, _, hμ⟩ := addHaar_eq_smul_volume μ
+  rw [hμ]
+  simp only [smul_apply, smul_eq_mul]
+  exact mul_le_mul_right (isodiametric_inequality hKc) c
+
+end AddHaar
+
 end
 
 end ConvexGeom
