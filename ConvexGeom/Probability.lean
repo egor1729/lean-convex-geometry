@@ -11,3 +11,4 @@ public import ConvexGeom.Probability.GaussianConcentration
 public import ConvexGeom.Probability.GaussianLinearCombination
 public import ConvexGeom.Probability.GaussianLinearMapConcentration
 public import ConvexGeom.Probability.GaussianMeasure
+public import ConvexGeom.Probability.HeatFlow

@@ -149,4 +149,31 @@ example (K : ConvexBody ℝ) {x₀ : ℝ} (hx₀ : x₀ ∈ (K : Set ℝ)) :
       volume (K_V - K_V) ≤ (Nat.choose (2 * k) k : ℝ≥0∞) * volume K_V :=
   rogers_shephard_intrinsic K hx₀
 
+/-- Hausdorff measure of the Euclidean unit ball equals `2 ^ d`, and `μHE[1] = μH[1]`. -/
+example :
+    (μH[(Module.finrank ℝ (EuclideanSpace ℝ (Fin 2)) : ℝ)] :
+        Measure (EuclideanSpace ℝ (Fin 2))) (closedBall 0 1) = 4 := by
+  rw [hausdorffMeasure_closedBall_eq_two_pow]
+  norm_num [finrank_euclideanSpace_fin]
+
+example : (μHE[1] : Measure ℝ) = (μH[(1 : ℝ)] : Measure ℝ) :=
+  euclideanHausdorffMeasure_one
+
+/-- Outer Minkowski surface area equals `(d - 1)`-dimensional Euclidean Hausdorff measure on the
+frontier of any full-dimensional convex body. -/
+example {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
+    [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E] [Nontrivial E]
+    (K : ConvexBody E) (hKint : (interior (K : Set E)).Nonempty) :
+    minkowskiSurfaceArea (K : Set E) =
+      (μHE[Module.finrank ℝ E - 1] : Measure E) (frontier (K : Set E)) :=
+  minkowskiSurfaceArea_eq_euclideanHausdorffMeasure_frontier K hKint
+
+/-- Unnormalized `(d - 1)`-dimensional Euclidean Hausdorff measure on `S^{d-1}` equals
+Mathlib's polar-coordinate measure `volume.toSphere`. -/
+example {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
+    [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E] [Nontrivial E] :
+    (μHE[Module.finrank ℝ E - 1] : Measure (Metric.sphere (0 : E) 1)) =
+      (volume : Measure E).toSphere :=
+  euclideanHausdorffMeasure_sphere_eq_toSphere
+
 end ConvexGeomChecks

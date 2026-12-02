@@ -113,4 +113,52 @@ example (K : ConvexBody ℝ) :
     ∃ (c : ℝ) (r : ℝ), 0 ≤ r ∧ (K : Set ℝ) = Metric.closedBall c r :=
   urysohn_inequality_eq_iff_exists_eq_closedBall K
 
+example {f g h : ℝ → ENNReal} (hf : Measurable f) (hg : Measurable g) (hh : Measurable h)
+    (hcond : ∀ x y : ℝ,
+      powerMean ((1 : ℝ) : EReal) (1 / 2 : ℝ) (f x) (g y) ≤
+        h ((1 - (1 / 2 : ℝ)) • x + (1 / 2 : ℝ) • y)) :
+    powerMean (bblExponent ((1 : ℝ) : EReal) (Module.finrank ℝ ℝ)) (1 / 2 : ℝ)
+        (∫⁻ x : ℝ, f x) (∫⁻ y : ℝ, g y) ≤
+      ∫⁻ z : ℝ, h z :=
+  borell_brascamp_lieb (EReal.coe_le_coe_iff.mpr (by simp))
+    (by norm_num) (by norm_num) hf hg hh hcond
+
+example :
+    (MeasureTheory.Measure.hausdorffMeasure (Module.finrank ℝ ℝ : ℝ) :
+        MeasureTheory.Measure ℝ) (Metric.closedBall 0 1) = (2 : ENNReal) ^ Module.finrank ℝ ℝ :=
+  hausdorffMeasure_closedBall_eq_two_pow
+
+example (ν : MeasureTheory.Measure (Metric.sphere (0 : ℝ) 1))
+    [MeasureTheory.IsProbabilityMeasure ν]
+    (hinv : ∀ U : ℝ ≃ₗᵢ[ℝ] ℝ, MeasureTheory.Measure.map (sphereMap U) ν = ν) :
+    ν = sphereProb (MeasureTheory.volume : MeasureTheory.Measure ℝ) :=
+  eq_sphereProb_of_isOrthogonalInvariant ν hinv
+
+example (K : ConvexBody ℝ) (hKint : (interior (K : Set ℝ)).Nonempty) :
+    minkowskiSurfaceArea (K : Set ℝ) =
+      (MeasureTheory.Measure.euclideanHausdorffMeasure (Module.finrank ℝ ℝ - 1) :
+        MeasureTheory.Measure ℝ) (frontier (K : Set ℝ)) :=
+  minkowskiSurfaceArea_eq_euclideanHausdorffMeasure_frontier K hKint
+
+example :
+    (MeasureTheory.Measure.euclideanHausdorffMeasure (Module.finrank ℝ ℝ - 1) :
+      MeasureTheory.Measure (Metric.sphere (0 : ℝ) 1)) =
+      (MeasureTheory.volume : MeasureTheory.Measure ℝ).toSphere :=
+  euclideanHausdorffMeasure_sphere_eq_toSphere
+
+example {t : ℝ} (ht : 0 < t) : ∫ y : ℝ, heatKernel t y = 1 :=
+  integral_heatKernel ht
+
+example {ι : Type*} [Fintype ι] {u : ι → ℝ} {c : ι → ℝ} (h : IsJohnDecomposition u c)
+    {f : ι → ℝ → ENNReal} (hf : ∀ i, Measurable (f i)) {H : ℝ → ENNReal}
+    (hdom : ∀ y : ι → ℝ, ∏ i, f i (y i) ^ c i ≤ H (∑ i, (c i * y i) • u i)) :
+    ∏ i, (∫⁻ t : ℝ, f i t) ^ c i ≤ ∫⁻ z : ℝ, H z :=
+  reverse_brascamp_lieb_rankOne h hf hdom
+
+example {ι : Type*} [Fintype ι] {B : ι → ℝ →ₗ[ℝ] ℝ} {c : ι → ℝ}
+    (h : IsGeometricBrascampLiebDatum B c)
+    {f : ι → ℝ → ENNReal} (hf : ∀ i, Measurable (f i)) :
+    ∫⁻ x : ℝ, ∏ i, f i (B i x) ^ c i ≤ ∏ i, (∫⁻ y : ℝ, f i y) ^ c i :=
+  brascamp_lieb_geometric h hf
+
 end ConvexGeomChecks

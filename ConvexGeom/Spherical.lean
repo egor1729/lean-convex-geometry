@@ -9,3 +9,4 @@ public import ConvexGeom.Spherical.Trigonometry
 public import ConvexGeom.Spherical.Integration
 public import ConvexGeom.Spherical.Moments
 public import ConvexGeom.Spherical.Concentration
+public import ConvexGeom.Spherical.HausdorffMeasure

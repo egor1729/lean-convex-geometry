@@ -114,6 +114,58 @@ sources:
     location: "Theorem 1.1 and Section 2"
     relationship: "formalizes"
     author_endorsement: "not-contacted"
+  - title: "Convex set functions in d-space"
+    authors:
+      - "Christer Borell"
+    id: "https://doi.org/10.1007/BF02018814"
+    type: "article"
+    location: "Periodica Mathematica Hungarica 6 (1975), 111-136"
+    relationship: "formalizes"
+    author_endorsement: "not-contacted"
+    note: >-
+      Borell-Brascamp-Lieb p-mean generalization of Prekopa-Leindler for
+      p in [-1/d, infinity] in ConvexGeom.IntegralInequalities.BorellBrascampLieb.
+  - title: "On extensions of the Brunn-Minkowski and Prekopa-Leindler theorems, including inequalities for log concave functions, and with an application to the diffusion equation"
+    authors:
+      - "Herm Jan Brascamp"
+      - "Elliott H. Lieb"
+    id: "https://doi.org/10.1016/0022-1236(76)90004-5"
+    type: "article"
+    location: "Journal of Functional Analysis 22 (1976), 366-389"
+    relationship: "formalizes"
+    author_endorsement: "not-contacted"
+    note: >-
+      Borell-Brascamp-Lieb inequality for p-means in
+      ConvexGeom.IntegralInequalities.BorellBrascampLieb.
+  - title: "A sharp analog of Young's inequality on S^N and related entropy inequalities"
+    authors:
+      - "Eric A. Carlen"
+      - "Elliott H. Lieb"
+      - "Michael Loss"
+    id: "https://doi.org/10.1007/BF02922101"
+    type: "article"
+    location: "Journal of Geometric Analysis 14 (2004), 487-520"
+    relationship: "formalizes"
+    author_endorsement: "not-contacted"
+    note: >-
+      Heat-flow monotonicity proof of the higher-rank geometric Brascamp-Lieb
+      inequality in ConvexGeom.IntegralInequalities.GeometricBrascampLieb
+      built on ConvexGeom.Probability.HeatFlow.
+  - title: "The Brascamp-Lieb inequalities: finiteness, structure and extremals"
+    authors:
+      - "Jonathan Bennett"
+      - "Anthony Carbery"
+      - "Michael Christ"
+      - "Terence Tao"
+    id: "https://doi.org/10.1007/s00039-007-0619-6"
+    type: "article"
+    location: "Geometric and Functional Analysis 17 (2008), 1343-1415"
+    relationship: "formalizes"
+    author_endorsement: "not-contacted"
+    note: >-
+      Heat-flow monotonicity proof of the higher-rank geometric Brascamp-Lieb
+      inequality (brascamp_lieb_geometric) in
+      ConvexGeom.IntegralInequalities.GeometricBrascampLieb.
 
 related_formalizations:
   - id: "https://github.com/leanprover-community/mathlib4"
@@ -132,7 +184,7 @@ related_formalizations:
 
 status:
   scope: >-
-    Challenge.lean states 30 theorems in Mathlib-only terms.
+    Challenge.lean states 34 theorems in Mathlib-only terms.
     Its deliberate Comparator holes are filled by Solution.lean.
   sorry_count: 0
   sorry_in_definitions: 0
@@ -141,6 +193,11 @@ status:
     - "Classical.choice"
     - "Quot.sound"
   main_results:
+    - declaration: "ConvexGeomChallenge.borell_brascamp_lieb"
+      file: "Solution.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator.json"
     - declaration: "ConvexGeomChallenge.brunn_minkowski"
       file: "Solution.lean"
       sorry_count: 0
@@ -151,12 +208,17 @@ status:
       sorry_count: 0
       axioms: ["propext", "Classical.choice", "Quot.sound"]
       comparator_config: "comparator.json"
+    - declaration: "ConvexGeomChallenge.minkowskiSurfaceArea_eq_euclideanHausdorffMeasure_frontier"
+      file: "Solution.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator.json"
     - declaration: "ConvexGeomChallenge.john_theorem"
       file: "Solution.lean"
       sorry_count: 0
       axioms: ["propext", "Classical.choice", "Quot.sound"]
       comparator_config: "comparator.json"
-    - declaration: "ConvexGeomChallenge.brascamp_lieb_rankOne"
+    - declaration: "ConvexGeomChallenge.brascamp_lieb_geometric"
       file: "Solution.lean"
       sorry_count: 0
       axioms: ["propext", "Classical.choice", "Quot.sound"]
@@ -282,6 +344,11 @@ alignment:
       lean: "ConvexGeom.prekopa_leindler"
       module: "ConvexGeom.Volume.BrunnMinkowski"
       status: "proved"
+    - source: "Borell-Brascamp-Lieb Inequality (Borell 1975; Brascamp-Lieb 1976)"
+      lean: "ConvexGeom.borell_brascamp_lieb"
+      module: "ConvexGeom.IntegralInequalities.BorellBrascampLieb"
+      status: "proved"
+      note: "Generalizes Prekopa-Leindler to p-means (powerMean) for all p in [-1/d, infinity], including arbitrary additive Haar measure variants (borell_brascamp_lieb_addHaar) and endpoint theorems (borell_brascamp_lieb_neg_inv_finrank, borell_brascamp_lieb_top)."
     - source: "Brunn-Minkowski Inequality & Homothety Equality (Ball Lec. 1; Schneider §7.1)"
       lean: "ConvexGeom.brunn_minkowski_compact"
       module: "ConvexGeom.Volume.BrunnMinkowski"
@@ -300,6 +367,11 @@ alignment:
       module: "ConvexGeom.Volume.Isoperimetric"
       status: "proved"
       note: "Stated for lower outer Minkowski content; ball equality for positive-volume convex bodies proved in ConvexGeom.Volume.BrunnMinkowskiEquality (minkowskiSurfaceArea_eq_isoperimetric_iff_exists_eq_closedBall)."
+    - source: "Hausdorff-Lebesgue Normalization, Minkowski Surface Area & Spherical Measure Bridges (Federer 1969; Mattila 1995; Schneider)"
+      lean: "ConvexGeom.minkowskiSurfaceArea_eq_euclideanHausdorffMeasure_frontier"
+      module: "ConvexGeom.Volume.SurfaceArea"
+      status: "proved"
+      note: "Identifies Minkowski surface area with (d-1)-dimensional Euclidean Hausdorff measure on the frontier of full-dimensional convex bodies (via polytope bridge in ConvexGeom.Volume.SurfaceAreaPolytope) and proves euclideanHausdorffMeasure_sphere_eq_toSphere; Hausdorff-Lebesgue normalization (hausdorffMeasure_closedBall_eq_two_pow) in ConvexGeom.Volume.HausdorffMeasure; O(E)-uniqueness of sphereProb (eq_sphereProb_of_isOrthogonalInvariant) and normalized_euclideanHausdorffMeasure_sphere_eq_sphereProb in ConvexGeom.Spherical.HausdorffMeasure."
     - source: "Fritz John's Theorem & Loewner Ellipsoid (Ball Lec. 3)"
       lean: "ConvexGeom.john_theorem"
       module: "ConvexGeom.Affine.JohnEllipsoid"
@@ -314,15 +386,16 @@ alignment:
       lean: "ConvexGeom.loomis_whitney"
       module: "ConvexGeom.IntegralInequalities.BrascampLieb"
       status: "proved"
-    - source: "Rank-1 Geometric Brascamp-Lieb Inequality (Ball Lec. 6; Barthe 1998)"
-      lean: "ConvexGeom.brascamp_lieb_rankOne"
-      module: "ConvexGeom.IntegralInequalities.BrascampLieb"
+    - source: "Higher-Rank Geometric Brascamp-Lieb Inequality (Carlen-Lieb-Loss 2004; BCCT 2008)"
+      lean: "ConvexGeom.brascamp_lieb_geometric"
+      module: "ConvexGeom.IntegralInequalities.GeometricBrascampLieb"
       status: "proved"
+      note: "Higher-rank geometric Brascamp-Lieb inequality for arbitrary measurable ENNReal-valued functions, proved via Euclidean heat-flow monotonicity (ConvexGeom.Probability.HeatFlow), specializing to brascamp_lieb_rankOne in ConvexGeom.IntegralInequalities.BrascampLieb."
     - source: "Reverse Brascamp-Lieb Inequality (Barthe 1998)"
       lean: "ConvexGeom.reverse_brascamp_lieb_rankOne"
       module: "ConvexGeom.IntegralInequalities.BrascampLieb"
-      status: "partial"
-      note: "Rank-1 geometric form for continuous, strictly positive, integrable functions on nonempty open intervals."
+      status: "proved"
+      note: "Rank-1 geometric reverse Brascamp-Lieb inequality for arbitrary measurable ENNReal-valued functions via 1D monotone Gaussian quantile transport (exists_gaussian_quantile_transport)."
     - source: "Ball's Volume Ratio & Reverse Isoperimetric Inequalities (Ball Lec. 6)"
       lean: "ConvexGeom.ball_reverse_isoperimetric"
       module: "ConvexGeom.Volume.ReverseIsoperimetric"
