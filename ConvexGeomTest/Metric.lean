@@ -59,4 +59,33 @@ example (K : ConvexBody ℝ) {x₀ : ℝ} (hx₀ : x₀ ∈ intrinsicInterior �
       interior (intrinsicBody K (intrinsicInterior_subset hx₀) : Set (intrinsicDirection K)) :=
   zero_mem_interior_intrinsicBody K hx₀
 
+/-- Legendre–Fenchel self-duality of `‖·‖² / 2` and convex-indicator / support-function
+conjugation. -/
+example (y : ℝ) :
+    legendreTransform (fun x : ℝ => ((‖x‖ ^ 2 / 2 : ℝ) : EReal)) y =
+      ((‖y‖ ^ 2 / 2 : ℝ) : EReal) :=
+  legendreTransform_half_norm_sq y
+
+example (K : ConvexBody ℝ) (x y : ℝ) :
+    legendreTransform (convexIndicator (K : Set ℝ)) y = (supportFn K y : EReal) ∧
+      legendreTransform (fun v => (supportFn K v : EReal)) x = convexIndicator (K : Set ℝ) x :=
+  ⟨legendreTransform_convexIndicator_eq_supportFn K y,
+    legendreTransform_supportFn_eq_convexIndicator K x⟩
+
+/-- Fenchel–Moreau biconjugation and functional polarity exponential bridge. -/
+example {f : ℝ → EReal} (hf_prop : IsProper f) (hf_conv : Convex ℝ (epigraph f))
+    (hf_lsc : LowerSemicontinuous f) (x : ℝ) :
+    legendreTransform (legendreTransform f) x = f x :=
+  legendreTransform_legendreTransform hf_prop hf_conv hf_lsc x
+
+example (K : ConvexBody ℝ) (h0 : (0 : ℝ) ∈ interior (K : Set ℝ)) (y : ℝ) :
+    legendreTransform (fun x : ℝ => ((gauge (K : Set ℝ) x ^ 2 / 2 : ℝ) : EReal)) y =
+      ((gauge (polarBody (K : Set ℝ)) y ^ 2 / 2 : ℝ) : EReal) :=
+  legendreTransform_half_gauge_sq K h0 y
+
+example (y : ℝ) :
+    polarFun (fun x : ℝ => erealExpNeg ((‖x‖ ^ 2 / 2 : ℝ) : EReal)) y =
+      ENNReal.ofReal (Real.exp (-(‖y‖ ^ 2 / 2))) :=
+  polarFun_exp_neg (fun _ => EReal.coe_ne_bot _) (legendreTransform_half_norm_sq y)
+
 end ConvexGeomChecks
