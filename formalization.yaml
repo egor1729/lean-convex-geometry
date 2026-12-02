@@ -196,7 +196,7 @@ related_formalizations:
 
 status:
   scope: >-
-    Challenge.lean states 30 theorems in Mathlib-only terms.
+    Challenge.lean states 38 theorems in Mathlib-only terms.
     Its deliberate Comparator holes are filled by Solution.lean.
   sorry_count: 0
   sorry_in_definitions: 0
@@ -205,12 +205,22 @@ status:
     - "Classical.choice"
     - "Quot.sound"
   main_results:
+    - declaration: "ConvexGeomChallenge.borell_brascamp_lieb"
+      file: "Solution.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator.json"
     - declaration: "ConvexGeomChallenge.brunn_minkowski"
       file: "Solution.lean"
       sorry_count: 0
       axioms: ["propext", "Classical.choice", "Quot.sound"]
       comparator_config: "comparator.json"
     - declaration: "ConvexGeomChallenge.isoperimetric_inequality"
+      file: "Solution.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator.json"
+    - declaration: "ConvexGeomChallenge.minkowskiSurfaceArea_eq_euclideanHausdorffMeasure_frontier"
       file: "Solution.lean"
       sorry_count: 0
       axioms: ["propext", "Classical.choice", "Quot.sound"]
@@ -226,6 +236,16 @@ status:
       axioms: ["propext", "Classical.choice", "Quot.sound"]
       comparator_config: "comparator.json"
     - declaration: "ConvexGeomChallenge.reverse_brascamp_lieb_rankOne"
+      file: "Solution.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator.json"
+    - declaration: "ConvexGeomChallenge.brascamp_lieb"
+      file: "Solution.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator.json"
+    - declaration: "ConvexGeomChallenge.brascamp_lieb_bcct_iff"
       file: "Solution.lean"
       sorry_count: 0
       axioms: ["propext", "Classical.choice", "Quot.sound"]

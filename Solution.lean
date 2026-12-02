@@ -12,7 +12,7 @@ public section
 /-!
 # Comparator Proofs (`Solution`)
 
-Connects the 29 Mathlib-only statements in `Challenge.lean` to their completed proofs in
+Connects the 38 Mathlib-only statements in `Challenge.lean` to their completed proofs in
 `ConvexGeom`. Run `./scripts/verify-comparator.sh` (or `lake comparator --paranoid`) to verify that
 every declaration matches `Challenge.lean` identically, uses only `{propext, Quot.sound,
 Classical.choice}`, and is accepted by Lean's kernel and the bundled independent checkers.
@@ -43,6 +43,35 @@ noncomputable def meanWidth {E : Type*} [NormedAddCommGroup E] [InnerProductSpac
     [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E] (K : ConvexBody E) : ℝ :=
   ∫ u : Metric.sphere (0 : E) 1,
     sSup ((fun x : E => ⟪x, u.1⟫) '' (K : Set E)) ∂(sphereProb (E := E))
+
+@[expose]
+noncomputable def powerMean (p : EReal) (t : ℝ) (a b : ℝ≥0∞) : ℝ≥0∞ :=
+  if a = 0 ∨ b = 0 then 0
+  else if p = ⊥ then min a b
+  else if p = ⊤ then max a b
+  else if p.toReal = 0 then a ^ (1 - t) * b ^ t
+  else (ENNReal.ofReal (1 - t) * a ^ p.toReal + ENNReal.ofReal t * b ^ p.toReal) ^ p.toReal⁻¹
+
+@[expose]
+noncomputable def bblExponent (p : EReal) (d : ℕ) : EReal :=
+  if d = 0 then p
+  else if p = ⊥ then ⊥
+  else if p = ⊤ then (((d : ℝ)⁻¹ : ℝ) : EReal)
+  else if 0 < 1 + (d : ℝ) * p.toReal then ((p.toReal / (1 + (d : ℝ) * p.toReal) : ℝ) : EReal)
+  else ⊥
+
+@[expose]
+noncomputable def brascampLiebGaussianConst
+    {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] [FiniteDimensional ℝ E]
+    {ι : Type*} [Fintype ι]
+    {F : ι → Type*} [∀ i, NormedAddCommGroup (F i)] [∀ i, InnerProductSpace ℝ (F i)]
+    [∀ i, FiniteDimensional ℝ (F i)]
+    (B : ∀ i, E →ₗ[ℝ] F i) (c : ι → ℝ) : ℝ≥0∞ :=
+  ⨆ (A : ∀ i, F i →ₗ[ℝ] F i)
+      (_ : ∀ i, (A i).IsSymmetric ∧ ∀ x : F i, x ≠ 0 → 0 < ⟪A i x, x⟫),
+    ((∏ i, ENNReal.ofReal (LinearMap.det (A i)) ^ c i) /
+      ENNReal.ofReal (LinearMap.det (∑ i, c i • (LinearMap.adjoint (B i) ∘ₗ A i ∘ₗ B i)))) ^
+      (1 / 2 : ℝ)
 
 /-! ### 1. Metric & Duality -/
 
@@ -99,7 +128,7 @@ theorem weyl_minkowski_halfspaces {E : Type*} [NormedAddCommGroup E] [InnerProdu
     ∃ U : Finset E, convexHull ℝ (S : Set E) = {x : E | ∀ u ∈ U, ⟪x, u⟫ ≤ 1} :=
   ⟨ConvexGeom.facetNormals S, ConvexGeom.weyl_minkowski_halfspaces h0⟩
 
-/-! ### 3. Volume & Isoperimetry -/
+/-! ### 3. Volume, Isoperimetry & Measure Bridges -/
 
 theorem prekopa_leindler {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
     [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E]
@@ -108,6 +137,16 @@ theorem prekopa_leindler {E : Type*} [NormedAddCommGroup E] [InnerProductSpace �
     (hcond : ∀ x y : E, f x ^ (1 - t) * g y ^ t ≤ h ((1 - t) • x + t • y)) :
     (∫⁻ x, f x) ^ (1 - t) * (∫⁻ y, g y) ^ t ≤ ∫⁻ z, h z :=
   ConvexGeom.prekopa_leindler ht0 ht1 hf hg hh hcond
+
+theorem borell_brascamp_lieb {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
+    [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E]
+    {p : EReal} (hp : ((-(Module.finrank ℝ E : ℝ)⁻¹ : ℝ) : EReal) ≤ p)
+    {t : ℝ} (ht0 : 0 < t) (ht1 : t < 1)
+    {f g h : E → ℝ≥0∞} (hf : Measurable f) (hg : Measurable g) (hh : Measurable h)
+    (hcond : ∀ x y : E, powerMean p t (f x) (g y) ≤ h ((1 - t) • x + t • y)) :
+    powerMean (bblExponent p (Module.finrank ℝ E)) t (∫⁻ x : E, f x) (∫⁻ y : E, g y) ≤
+      ∫⁻ z : E, h z :=
+  ConvexGeom.borell_brascamp_lieb hp ht0 ht1 hf hg hh hcond
 
 theorem brunn_minkowski {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
     [FiniteDimensional ℝ E] [Nontrivial E] [MeasurableSpace E] [BorelSpace E]
@@ -138,6 +177,55 @@ theorem isoperimetric_inequality {E : Type*} [NormedAddCommGroup E] [InnerProduc
         volume (Metric.closedBall (0 : E) 1) ^ (1 / (Module.finrank ℝ E : ℝ)) ≤
       minkowskiSurfaceArea K :=
   ConvexGeom.isoperimetric_inequality hKc hKne
+
+theorem minkowskiSurfaceArea_eq_euclideanHausdorffMeasure_frontier
+    {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
+    [FiniteDimensional ℝ E] [Nontrivial E] [MeasurableSpace E] [BorelSpace E]
+    (K : ConvexBody E) (hKint : (interior (K : Set E)).Nonempty) :
+    minkowskiSurfaceArea (K : Set E) =
+      (Measure.euclideanHausdorffMeasure (Module.finrank ℝ E - 1) : Measure E)
+        (frontier (K : Set E)) :=
+  ConvexGeom.minkowskiSurfaceArea_eq_euclideanHausdorffMeasure_frontier K hKint
+
+theorem sphereProb_eq_normalized_euclideanHausdorffMeasure
+    {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
+    [FiniteDimensional ℝ E] [Nontrivial E] [MeasurableSpace E] [BorelSpace E] :
+    ((Measure.euclideanHausdorffMeasure (Module.finrank ℝ E - 1) :
+        Measure (Metric.sphere (0 : E) 1)) Set.univ)⁻¹ •
+      (Measure.euclideanHausdorffMeasure (Module.finrank ℝ E - 1) :
+        Measure (Metric.sphere (0 : E) 1)) =
+    sphereProb (E := E) :=
+  ConvexGeom.normalized_euclideanHausdorffMeasure_sphere_eq_sphereProb
+
+theorem eq_sphereProb_of_isOrthogonalInvariant
+    {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
+    [FiniteDimensional ℝ E] [Nontrivial E] [MeasurableSpace E] [BorelSpace E]
+    (ν : Measure (Metric.sphere (0 : E) 1)) [IsProbabilityMeasure ν]
+    (hinv : ∀ U : E ≃ₗᵢ[ℝ] E,
+      Measure.map U (Measure.map (Subtype.val : Metric.sphere (0 : E) 1 → E) ν) =
+        Measure.map (Subtype.val : Metric.sphere (0 : E) 1 → E) ν) :
+    ν = sphereProb (E := E) := by
+  refine ConvexGeom.eq_sphereProb_of_isOrthogonalInvariant ν fun U => ?_
+  have hι : MeasurableEmbedding (Subtype.val : Metric.sphere (0 : E) 1 → E) :=
+    MeasurableEmbedding.subtype_coe Metric.isClosed_sphere.measurableSet
+  have hU_meas : Measurable (U : E → E) := U.continuous.measurable
+  have hS_meas : Measurable (ConvexGeom.sphereMap U) :=
+    (ConvexGeom.sphereMap U).continuous.measurable
+  have hmap_eq :
+      Measure.map (Subtype.val : Metric.sphere (0 : E) 1 → E)
+        (Measure.map (ConvexGeom.sphereMap U) ν) =
+      Measure.map (Subtype.val : Metric.sphere (0 : E) 1 → E) ν := by
+    rw [Measure.map_map hι.measurable hS_meas]
+    have hcomp : ((Subtype.val : Metric.sphere (0 : E) 1 → E) ∘ ConvexGeom.sphereMap U) =
+        (U : E → E) ∘ (Subtype.val : Metric.sphere (0 : E) 1 → E) :=
+      funext fun u => ConvexGeom.sphereMap_coe U u
+    rw [hcomp, ← Measure.map_map hU_meas hι.measurable, hinv U]
+  ext s hs
+  have h1 := congrArg (fun m : Measure E => m (Subtype.val '' s)) hmap_eq
+  rw [Measure.map_apply hι.measurable (hι.measurableSet_image.mpr hs),
+    Measure.map_apply hι.measurable (hι.measurableSet_image.mpr hs),
+    Set.preimage_image_eq s Subtype.val_injective] at h1
+  exact h1
 
 /-! ### 4. Asymptotic Convex Geometry (Ball's Lectures) -/
 
@@ -193,16 +281,61 @@ theorem reverse_brascamp_lieb_rankOne {E : Type*} [NormedAddCommGroup E] [InnerP
     {ι : Type*} [Fintype ι] {u : ι → E} {c : ι → ℝ}
     (hu : ∀ i, ‖u i‖ = 1) (hc : ∀ i, 0 < c i)
     (hid : ∀ x : E, ∑ i, (c i * ⟪u i, x⟫) • u i = x)
-    {I : ι → Set ℝ} (hIopen : ∀ i, IsOpen (I i)) (hIconn : ∀ i, IsPreconnected (I i))
-    (hIne : ∀ i, (I i).Nonempty)
-    {f : ι → ℝ → ℝ} (hf_cont : ∀ i, ContinuousOn (f i) (I i))
-    (hf_pos : ∀ i, ∀ t ∈ I i, 0 < f i t) (hf_int : ∀ i, IntegrableOn (f i) (I i) volume)
+    {f : ι → ℝ → ℝ≥0∞} (hf : ∀ i, Measurable (f i))
     {H : E → ℝ≥0∞}
-    (hdom : ∀ y : ι → ℝ, (∀ i, y i ∈ I i) →
-      ∏ i, ENNReal.ofReal (f i (y i)) ^ c i ≤ H (∑ i, (c i * y i) • u i)) :
-    ∏ i, ENNReal.ofReal (∫ t in I i, f i t) ^ c i ≤ ∫⁻ z : E, H z :=
-  ConvexGeom.reverse_brascamp_lieb_rankOne (mk_john_decomp hu hc hid)
-    hIopen hIconn hIne hf_cont hf_pos hf_int hdom
+    (hdom : ∀ y : ι → ℝ, ∏ i, f i (y i) ^ c i ≤ H (∑ i, (c i * y i) • u i)) :
+    ∏ i, (∫⁻ t : ℝ, f i t) ^ c i ≤ ∫⁻ z : E, H z :=
+  ConvexGeom.reverse_brascamp_lieb_rankOne_measurable (mk_john_decomp hu hc hid) hf hdom
+
+theorem brascamp_lieb_geometric
+    {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] [FiniteDimensional ℝ E]
+    [MeasurableSpace E] [BorelSpace E]
+    {ι : Type*} [Fintype ι]
+    {F : ι → Type*} [∀ i, NormedAddCommGroup (F i)] [∀ i, InnerProductSpace ℝ (F i)]
+    [∀ i, FiniteDimensional ℝ (F i)] [∀ i, MeasurableSpace (F i)] [∀ i, BorelSpace (F i)]
+    {B : ∀ i, E →ₗ[ℝ] F i} {c : ι → ℝ} (hc : ∀ i, 0 < c i)
+    (hB_iso : ∀ i, B i ∘ₗ LinearMap.adjoint (B i) = LinearMap.id)
+    (h_decomp : ∑ i, c i • (LinearMap.adjoint (B i) ∘ₗ B i) = LinearMap.id)
+    {f : ∀ i, F i → ℝ≥0∞} (hf : ∀ i, Measurable (f i)) :
+    ∫⁻ x : E, ∏ i, f i (B i x) ^ c i ≤ ∏ i, (∫⁻ y : F i, f i y) ^ c i :=
+  ConvexGeom.brascamp_lieb_geometric ⟨hc, hB_iso, h_decomp⟩ hf
+
+theorem brascamp_lieb
+    {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] [FiniteDimensional ℝ E]
+    [MeasurableSpace E] [BorelSpace E]
+    {ι : Type*} [Fintype ι]
+    {F : ι → Type*} [∀ i, NormedAddCommGroup (F i)] [∀ i, InnerProductSpace ℝ (F i)]
+    [∀ i, FiniteDimensional ℝ (F i)] [∀ i, MeasurableSpace (F i)] [∀ i, BorelSpace (F i)]
+    {B : ∀ i, E →ₗ[ℝ] F i} {c : ι → ℝ} (hc : ∀ i, 0 < c i)
+    (hfin : brascampLiebGaussianConst B c < ⊤)
+    {f : ∀ i, F i → ℝ≥0∞} (hf : ∀ i, Measurable (f i)) :
+    ∫⁻ x : E, ∏ i, f i (B i x) ^ c i ≤
+      brascampLiebGaussianConst B c * ∏ i, (∫⁻ y : F i, f i y) ^ c i :=
+  ConvexGeom.brascamp_lieb hc hfin hf
+
+theorem brascamp_lieb_gaussian_optimal
+    {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] [FiniteDimensional ℝ E]
+    [MeasurableSpace E] [BorelSpace E]
+    {ι : Type*} [Fintype ι]
+    {F : ι → Type*} [∀ i, NormedAddCommGroup (F i)] [∀ i, InnerProductSpace ℝ (F i)]
+    [∀ i, FiniteDimensional ℝ (F i)] [∀ i, MeasurableSpace (F i)] [∀ i, BorelSpace (F i)]
+    {B : ∀ i, E →ₗ[ℝ] F i} {c : ι → ℝ} (hc : ∀ i, 0 < c i) {C : ℝ≥0∞}
+    (hC : ∀ (f : ∀ i, F i → ℝ≥0∞), (∀ i, Measurable (f i)) →
+      ∫⁻ x : E, ∏ i, f i (B i x) ^ c i ≤ C * ∏ i, (∫⁻ y : F i, f i y) ^ c i) :
+    brascampLiebGaussianConst B c ≤ C :=
+  ConvexGeom.brascampLiebGaussianConst_le hc hC
+
+theorem brascamp_lieb_bcct_iff
+    {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] [FiniteDimensional ℝ E]
+    {ι : Type*} [Fintype ι]
+    {F : ι → Type*} [∀ i, NormedAddCommGroup (F i)] [∀ i, InnerProductSpace ℝ (F i)]
+    [∀ i, FiniteDimensional ℝ (F i)]
+    {B : ∀ i, E →ₗ[ℝ] F i} {c : ι → ℝ} (hc : ∀ i, 0 < c i) :
+    brascampLiebGaussianConst B c < ⊤ ↔
+      (∑ i, c i * (Module.finrank ℝ (F i) : ℝ) = (Module.finrank ℝ E : ℝ)) ∧
+      (∀ V : Submodule ℝ E,
+        (Module.finrank ℝ V : ℝ) ≤ ∑ i, c i * (Module.finrank ℝ (V.map (B i)) : ℝ)) :=
+  ConvexGeom.brascampLiebGaussianConst_lt_top_iff hc
 
 theorem ball_volume_ratio_symmetric {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
     [FiniteDimensional ℝ E] [Nontrivial E] [MeasurableSpace E] [BorelSpace E]
