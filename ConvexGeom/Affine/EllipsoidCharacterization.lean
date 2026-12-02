@@ -10,15 +10,13 @@ public import ConvexGeom.Affine.JohnEllipsoid
 /-!
 # Affine Characterization of Ellipsoids via Oblique Reflections
 
-This module defines `IsAffineEllipsoid`, `IsEllipsoid`, and `obliqueReflection`, proves a 1D
-supergradient telescoping lemma, and proves the affine characterization of ellipsoids: a convex
-body with nonempty interior invariant under an affine oblique reflection in every direction is an
-affine ellipsoid.
+This module defines `obliqueReflection`, proves a 1D supergradient telescoping lemma, and proves
+the affine characterization of ellipsoids: a convex body with nonempty interior invariant under an
+affine oblique reflection in every direction is an affine ellipsoid
+(`ConvexGeom.IsAffineEllipsoid`).
 
 ## Main statements
 
-* `ConvexGeom.IsAffineEllipsoid`, `ConvexGeom.IsEllipsoid`: predicates for affine and centered
-  ellipsoids.
 * `ConvexGeom.obliqueReflection`: linear oblique reflection `z ↦ z - 2 ⟪z, w⟫ • u`.
 * `ConvexGeom.const_div_of_concave_supergradient_pair`: 1D supergradient telescoping lemma.
 * `ConvexGeom.exists_eq_affine_ellipsoid_of_oblique_reflections`: affine characterization of
@@ -35,16 +33,6 @@ public section
 section Definitions
 
 variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
-
-/-- A set `K ⊆ E` is an *affine ellipsoid* if it is the image of the closed unit ball under an
-invertible affine map `A : E ≃ᵃ[ℝ] E`. -/
-@[expose] def IsAffineEllipsoid (K : Set E) : Prop :=
-  ∃ A : E ≃ᵃ[ℝ] E, K = A '' closedBall (0 : E) 1
-
-/-- A set `K ⊆ E` is a *(centered) ellipsoid* if it is the image of the closed unit ball under an
-invertible linear map `L : E ≃ₗ[ℝ] E`. -/
-@[expose] def IsEllipsoid (K : Set E) : Prop :=
-  ∃ L : E ≃ₗ[ℝ] E, K = L '' closedBall (0 : E) 1
 
 /-- Linear oblique reflection `z ↦ z - 2 ⟪z, w⟫ • u` along `u` across `w⊥`, for `⟪w, u⟫ = 1`. -/
 noncomputable def obliqueReflection (u w : E) (hw : ⟪w, u⟫ = 1) : E ≃ₗ[ℝ] E :=

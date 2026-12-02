@@ -11,6 +11,7 @@ public import Mathlib.Analysis.Convex.Deriv
 import ConvexGeom.Volume.BrunnConcavity
 import ConvexGeom.Volume.Continuity
 import ConvexGeom.Volume.MonotoneTransport
+import Mathlib.Analysis.Calculus.Deriv.Pow
 import Mathlib.Analysis.Calculus.MeanValue
 import Mathlib.Analysis.Convex.Continuous
 import Mathlib.Analysis.Convex.Measure
@@ -21,6 +22,7 @@ import Mathlib.MeasureTheory.Function.JacobianOneDim
 import Mathlib.MeasureTheory.Integral.Bochner.Set
 import Mathlib.MeasureTheory.Measure.OpenPos
 import Mathlib.MeasureTheory.Measure.Prod
+import Mathlib.Topology.Instances.ENNReal.Lemmas
 
 /-!
 # Equality Cases of Brunn–Minkowski and Convex-Body Isoperimetry
@@ -1182,6 +1184,235 @@ theorem minkowskiSurfaceAreaWith_eq_isoperimetric_iff_exists_eq_closedBall
   exact minkowskiSurfaceArea_eq_isoperimetric_iff_exists_eq_closedBall K hK'
 
 end ParallelAndIsoperimetricEquality
+
+/-! ### 5. Right Differentiability of Parallel-Body Volume and Minkowski Content as a Limit -/
+
+section ParallelVolumeRightDerivative
+
+variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
+  [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E]
+
+/-- **Right differentiability of the `1 / d`-th root of parallel-body volume:**
+for any convex bodies `K, L` with `volume K ≠ 0` in positive dimension `d = finrank ℝ E`, the
+concave function `t ↦ volume.real (K + t • L) ^ (1 / d)` has a finite nonnegative right derivative
+at `0`. -/
+theorem exists_hasDerivWithinAt_volume_real_add_smul_rpow [Nontrivial E]
+    (K L : ConvexBody E) (hK : volume (K : Set E) ≠ 0) :
+    ∃ D : ℝ, 0 ≤ D ∧ HasDerivWithinAt (fun t : ℝ =>
+        volume.real ((K : Set E) + t • (L : Set E)) ^ (Module.finrank ℝ E : ℝ)⁻¹)
+      D (Ioi 0) 0 := by
+  set d := Module.finrank ℝ E
+  have hd_pos : 1 ≤ d := Module.finrank_pos
+  have hd_rpos : (0 : ℝ) < d := Nat.cast_pos.mpr hd_pos
+  set g : ℝ → ℝ := fun t =>
+    volume.real ((K : Set E) + t • (L : Set E)) ^ (d : ℝ)⁻¹
+  have hg0 : g 0 = volume.real (K : Set E) ^ (d : ℝ)⁻¹ := by
+    simp [g, zero_smul_set L.nonempty]
+  have hconc : ConcaveOn ℝ (Ici 0) g := concaveOn_volume_real_add_smul_rpow K L
+  obtain ⟨x₀, hx₀⟩ := interior_nonempty_of_volume_ne_zero K.convex hK
+  obtain ⟨r, hr_pos, hr_sub⟩ := Metric.isOpen_iff.mp isOpen_interior x₀ hx₀
+  have hball_sub : closedBall x₀ (r / 2) ⊆ (K : Set E) := fun z hz =>
+    interior_subset (hr_sub (by
+      rw [mem_ball]
+      exact (mem_closedBall.mp hz).trans_lt (half_lt_self hr_pos)))
+  set r' : ℝ := r / 2
+  have hr' : 0 < r' := half_pos hr_pos
+  obtain ⟨R₀, hR₀⟩ := L.isCompact.isBounded.subset_closedBall (0 : E)
+  set R : ℝ := max R₀ 1
+  have hR_pos : 0 < R := lt_of_lt_of_le zero_lt_one (le_max_right _ _)
+  have hL_sub : (L : Set E) ⊆ closedBall (0 : E) R :=
+    hR₀.trans (closedBall_subset_closedBall (le_max_left _ _))
+  set M : ℝ := (R / r') * g 0
+  have hslope_anti : ∀ {t₁ t₂ : ℝ}, 0 < t₁ → t₁ ≤ t₂ →
+      (g t₂ - g 0) / t₂ ≤ (g t₁ - g 0) / t₁ := by
+    intro t₁ t₂ ht₁ hle
+    rcases hle.eq_or_lt with rfl | hlt
+    · exact le_rfl
+    have ht₂ : 0 < t₂ := ht₁.trans hlt
+    set θ : ℝ := t₁ / t₂
+    have hθ0 : 0 ≤ θ := by positivity
+    have hθ1 : θ ≤ 1 := (div_le_one ht₂).mpr hlt.le
+    have h1θ : 0 ≤ 1 - θ := sub_nonneg.mpr hθ1
+    have hcomb := hconc.2 (show (0 : ℝ) ∈ Ici 0 from le_rfl)
+      (show t₂ ∈ Ici 0 from ht₂.le) h1θ hθ0 (sub_add_cancel 1 θ)
+    have harg : (1 - θ) • (0 : ℝ) + θ • t₂ = t₁ := by
+      simp only [smul_eq_mul, mul_zero, zero_add, θ]
+      exact div_mul_cancel₀ t₁ ht₂.ne'
+    rw [harg] at hcomb
+    simp only [smul_eq_mul] at hcomb
+    have hdiff : θ * (g t₂ - g 0) ≤ g t₁ - g 0 := by linarith
+    have hmul : (g t₂ - g 0) / t₂ * t₁ ≤ g t₁ - g 0 := by
+      calc
+        (g t₂ - g 0) / t₂ * t₁ = (t₁ / t₂) * (g t₂ - g 0) := by ring
+        _ ≤ g t₁ - g 0 := hdiff
+    exact (le_div_iff₀ ht₁).mpr hmul
+  have hslope_nonneg : ∀ {t : ℝ}, 0 < t → 0 ≤ (g t - g 0) / t := by
+    intro t ht
+    have hge := volume_real_rpow_add_mul_le_volume_real_add_smul_rpow K L ht.le
+    have hgt : g 0 ≤ g t := by
+      have h0 : 0 ≤ t * volume.real (L : Set E) ^ (d : ℝ)⁻¹ :=
+        mul_nonneg ht.le (Real.rpow_nonneg measureReal_nonneg _)
+      linarith [hg0 ▸ hge]
+    exact div_nonneg (sub_nonneg.mpr hgt) ht.le
+  have hslope_le : ∀ {t : ℝ}, 0 < t → (g t - g 0) / t ≤ M := by
+    intro t ht
+    set α : ℝ := t * R / r'
+    have hα : 0 ≤ α := by positivity
+    have hsub : (K : Set E) + t • (L : Set E) ⊆ (-(α • x₀)) +ᵥ (1 + α) • (K : Set E) := by
+      rintro _ ⟨x, hxK, _, ⟨y, hyL, rfl⟩, rfl⟩
+      have hyR : ‖y‖ ≤ R := by simpa [mem_closedBall, dist_zero_right] using hL_sub hyL
+      set z : E := x₀ + (r' / R) • y
+      have hzK : z ∈ (K : Set E) := hball_sub (by
+        rw [mem_closedBall, dist_eq_norm]
+        have hsub_eq : z - x₀ = (r' / R) • y := by simp [z]
+        rw [hsub_eq, norm_smul, Real.norm_eq_abs, abs_of_pos (div_pos hr' hR_pos)]
+        calc
+          (r' / R) * ‖y‖ ≤ (r' / R) * R := by gcongr
+          _ = r' := div_mul_cancel₀ r' hR_pos.ne')
+      have h1α : 0 < 1 + α := by linarith
+      set w : E := (1 + α)⁻¹ • x + (α / (1 + α)) • z
+      have hwK : w ∈ (K : Set E) :=
+        K.convex hxK hzK (by positivity) (by positivity) (by field_simp [h1α.ne'])
+      refine ⟨(1 + α) • w, ⟨w, hwK, rfl⟩, ?_⟩
+      have hcoef : α * (r' / R) = t := by
+        dsimp only [α]
+        field_simp [hr'.ne', hR_pos.ne']
+      have hw_mul : (1 + α) • w = x + α • z := by
+        dsimp only [w]
+        rw [smul_add, smul_smul, smul_smul, mul_inv_cancel₀ h1α.ne', one_smul,
+          mul_div_cancel₀ _ h1α.ne']
+      dsimp only
+      rw [vadd_eq_add, hw_mul]
+      dsimp only [z]
+      rw [smul_add, smul_smul, hcoef]
+      abel
+    have hvol_le : volume ((K : Set E) + t • (L : Set E)) ≤
+        ENNReal.ofReal ((1 + α) ^ d) * volume (K : Set E) := by
+      calc
+        volume ((K : Set E) + t • (L : Set E))
+          ≤ volume ((-(α • x₀)) +ᵥ (1 + α) • (K : Set E)) := measure_mono hsub
+        _ = volume ((1 + α) • (K : Set E)) := measure_vadd _ _ _
+        _ = ENNReal.ofReal ((1 + α) ^ d) * volume (K : Set E) :=
+            Measure.addHaar_smul_of_nonneg volume (by linarith) (K : Set E)
+    have hreal_le : volume.real ((K : Set E) + t • (L : Set E)) ≤
+        (1 + α) ^ d * volume.real (K : Set E) := by
+      have hfin : ENNReal.ofReal ((1 + α) ^ d) * volume (K : Set E) ≠ ⊤ :=
+        ENNReal.mul_ne_top ENNReal.ofReal_ne_top K.isCompact.measure_lt_top.ne
+      have h := ENNReal.toReal_mono hfin hvol_le
+      rw [ENNReal.toReal_mul, ENNReal.toReal_ofReal (pow_nonneg (by linarith) d)] at h
+      exact h
+    have hgt_le : g t ≤ (1 + α) * g 0 := by
+      calc
+        g t ≤ ((1 + α) ^ d * volume.real (K : Set E)) ^ (d : ℝ)⁻¹ :=
+          Real.rpow_le_rpow measureReal_nonneg hreal_le (by positivity)
+        _ = ((1 + α) ^ d) ^ (d : ℝ)⁻¹ * volume.real (K : Set E) ^ (d : ℝ)⁻¹ :=
+          Real.mul_rpow (pow_nonneg (by linarith) d) measureReal_nonneg
+        _ = (1 + α) * g 0 := by
+          rw [hg0, ← Real.rpow_natCast, ← Real.rpow_mul (by linarith),
+            mul_inv_cancel₀ hd_rpos.ne', Real.rpow_one]
+    rw [div_le_iff₀ ht]
+    have hmul : α * g 0 = M * t := by dsimp only [α, M]; ring
+    linarith
+  set S : Set ℝ := (fun t => (g t - g 0) / t) '' Ioi (0 : ℝ)
+  have hSne : S.Nonempty := ⟨(g 1 - g 0) / 1, 1, one_pos, rfl⟩
+  have hSbdd : BddAbove S := ⟨M, by rintro _ ⟨t, ht, rfl⟩; exact hslope_le ht⟩
+  set D : ℝ := sSup S
+  have hD_nonneg : 0 ≤ D :=
+    (hslope_nonneg one_pos).trans (le_csSup hSbdd ⟨1, one_pos, rfl⟩)
+  refine ⟨D, hD_nonneg, ?_⟩
+  rw [hasDerivWithinAt_iff_tendsto_slope]
+  have hdiff_set : Ioi (0 : ℝ) \ {0} = Ioi (0 : ℝ) := by
+    ext t; simp
+  rw [hdiff_set, Metric.tendsto_nhdsWithin_nhds]
+  intro ε hε
+  obtain ⟨y, ⟨δ, hδ, rfl⟩, hy_gt⟩ := exists_lt_of_lt_csSup hSne (sub_lt_self D hε)
+  refine ⟨δ, hδ, fun t ht htdist => ?_⟩
+  have ht_pos : 0 < t := ht
+  have ht_lt : t < δ := by
+    rw [Real.dist_eq, sub_zero, abs_of_pos ht_pos] at htdist
+    exact htdist
+  have h1 : (g δ - g 0) / δ ≤ (g t - g 0) / t := hslope_anti ht_pos ht_lt.le
+  have h2 : (g t - g 0) / t ≤ D := le_csSup hSbdd ⟨t, ht_pos, rfl⟩
+  have hsl : slope g 0 t = (g t - g 0) / t := by simp [slope_def_field]
+  rw [hsl, Real.dist_eq, abs_lt]
+  constructor <;> linarith
+
+/-- **Genuine right limit for `minkowskiFirstDiff`:**
+for convex bodies `K, L` with `volume K ≠ 0` in positive dimension, the outer difference quotient
+`(volume (K + t • L) - volume K) / t` converges (not merely in `liminf`) to the finite value
+`minkowskiFirstDiff K L` as `t → 0⁺`, which is also the genuine right derivative of
+`t ↦ volume.real (K + t • L)` at `0`. -/
+theorem hasDerivWithinAt_volume_real_add_smul [Nontrivial E]
+    (K L : ConvexBody E) (hK : volume (K : Set E) ≠ 0) :
+    HasDerivWithinAt (fun t : ℝ => volume.real ((K : Set E) + t • (L : Set E)))
+      (minkowskiFirstDiff (K : Set E) (L : Set E)).toReal (Ioi 0) 0 ∧
+    minkowskiFirstDiff (K : Set E) (L : Set E) ≠ ⊤ ∧
+    Tendsto (fun t : ℝ => (volume ((K : Set E) + t • (L : Set E)) - volume (K : Set E)) /
+        ENNReal.ofReal t)
+      (𝓝[>] (0 : ℝ)) (𝓝 (minkowskiFirstDiff (K : Set E) (L : Set E))) := by
+  set d := Module.finrank ℝ E
+  have hd_pos : 1 ≤ d := Module.finrank_pos
+  have hd_ne : d ≠ 0 := Nat.pos_iff_ne_zero.mp hd_pos
+  set g : ℝ → ℝ := fun t =>
+    volume.real ((K : Set E) + t • (L : Set E)) ^ (d : ℝ)⁻¹
+  obtain ⟨D, hD_nn, hD⟩ := exists_hasDerivWithinAt_volume_real_add_smul_rpow K L hK
+  have hpow : HasDerivWithinAt (fun t : ℝ => g t ^ d) ((d : ℝ) * g 0 ^ (d - 1) * D) (Ioi 0) 0 := by
+    have h := hD.fun_pow d
+    simpa only [mul_assoc] using h
+  have hcongr : ∀ t : ℝ, 0 ≤ t → g t ^ d = volume.real ((K : Set E) + t • (L : Set E)) :=
+    fun _ _ => Real.rpow_inv_natCast_pow measureReal_nonneg hd_ne
+  set S : ℝ := (d : ℝ) * g 0 ^ (d - 1) * D
+  have hS_nn : 0 ≤ S := by
+    have hg0_nn : 0 ≤ g 0 := Real.rpow_nonneg measureReal_nonneg _
+    positivity
+  have hf_deriv : HasDerivWithinAt (fun t : ℝ => volume.real ((K : Set E) + t • (L : Set E)))
+      S (Ioi 0) 0 :=
+    hpow.congr (fun t ht => (hcongr t ht.le).symm) (hcongr 0 le_rfl).symm
+  have htend_real : Tendsto (fun t : ℝ =>
+      (volume.real ((K : Set E) + t • (L : Set E)) - volume.real (K : Set E)) / t)
+      (𝓝[>] (0 : ℝ)) (𝓝 S) := by
+    have h := hasDerivWithinAt_iff_tendsto_slope.mp hf_deriv
+    have hdiff_set : Ioi (0 : ℝ) \ {0} = Ioi (0 : ℝ) := by ext t; simp
+    rw [hdiff_set] at h
+    refine h.congr' (eventually_nhdsWithin_of_forall fun t _ => ?_)
+    simp [slope_def_field, zero_smul_set L.nonempty]
+  have htend_enn : Tendsto (fun t : ℝ =>
+      (volume ((K : Set E) + t • (L : Set E)) - volume (K : Set E)) / ENNReal.ofReal t)
+      (𝓝[>] (0 : ℝ)) (𝓝 (ENNReal.ofReal S)) := by
+    have hcomp := (ENNReal.continuous_ofReal.tendsto S).comp htend_real
+    refine hcomp.congr' (eventually_nhdsWithin_of_forall fun t ht => ?_)
+    have ht0 : 0 < t := ht
+    have hKt_fin : volume ((K : Set E) + t • (L : Set E)) ≠ ⊤ :=
+      (K.isCompact.add (L.isCompact.smul t)).measure_lt_top.ne
+    have hK_fin : volume (K : Set E) ≠ ⊤ := K.isCompact.measure_lt_top.ne
+    dsimp only [Function.comp_apply]
+    rw [ENNReal.ofReal_div_of_pos ht0, ENNReal.ofReal_sub _ measureReal_nonneg,
+      ofReal_measureReal hKt_fin, ofReal_measureReal hK_fin]
+  have hlim_eq : minkowskiFirstDiff (K : Set E) (L : Set E) = ENNReal.ofReal S :=
+    htend_enn.liminf_eq
+  refine ⟨?_, ?_, ?_⟩
+  · rw [hlim_eq, ENNReal.toReal_ofReal hS_nn]
+    exact hf_deriv
+  · rw [hlim_eq]
+    exact ENNReal.ofReal_ne_top
+  · rwa [hlim_eq]
+
+/-- For a convex body `K` of positive volume, `minkowskiSurfaceArea K` is finite, equals the
+genuine right limit of `(volume (K + t • B₁) - volume K) / t` as `t → 0⁺`, and equals the right
+derivative of `t ↦ volume.real (K + t • B₁)` at `0`. -/
+theorem hasDerivWithinAt_volume_real_add_smul_closedBall [Nontrivial E]
+    (K : ConvexBody E) (hK : volume (K : Set E) ≠ 0) :
+    HasDerivWithinAt (fun t : ℝ => volume.real ((K : Set E) + t • closedBall (0 : E) 1))
+      (minkowskiSurfaceArea (K : Set E)).toReal (Ioi 0) 0 ∧
+    minkowskiSurfaceArea (K : Set E) ≠ ⊤ ∧
+    Tendsto (fun t : ℝ => (volume ((K : Set E) + t • closedBall (0 : E) 1) - volume (K : Set E)) /
+        ENNReal.ofReal t)
+      (𝓝[>] (0 : ℝ)) (𝓝 (minkowskiSurfaceArea (K : Set E))) := by
+  let B : ConvexBody E := ⟨closedBall 0 1, convex_closedBall 0 1, isCompact_closedBall 0 1,
+    nonempty_closedBall.2 zero_le_one⟩
+  exact hasDerivWithinAt_volume_real_add_smul K B hK
+
+end ParallelVolumeRightDerivative
 
 end
 
