@@ -15,7 +15,6 @@ public import Mathlib.Analysis.SpecialFunctions.Trigonometric.Basic
 public import Mathlib.Data.EReal.Operations
 public import Mathlib.Data.Nat.Choose.Basic
 public import Mathlib.Geometry.Euclidean.Volume.Measure
-public import Mathlib.LinearAlgebra.Determinant
 public import Mathlib.LinearAlgebra.Matrix.Determinant.Basic
 public import Mathlib.MeasureTheory.Constructions.HaarToSphere
 public import Mathlib.MeasureTheory.Integral.Bochner.Basic
@@ -30,7 +29,7 @@ public section
 
 This module is the compact, trusted statement surface audited by `lake comparator` against
 `Solution.lean` (see `comparator.json`). It imports **only Lean core and Mathlib** (no modules from
-`ConvexGeom`) and states 38 theorems.
+`ConvexGeom`) and states 34 theorems.
 
 1. **Metric & Duality:** Blaschke Selection Theorem, Bipolar Theorem, Supporting Hyperplane Theorem.
 2. **Polytopes & Combinatorial Convexity:** $d$-Simplex Volume, Helly's Theorem,
@@ -42,13 +41,12 @@ This module is the compact, trusted statement surface audited by `lake comparato
    Measure Bridge, Spherical Hausdorff Measure Bridge, and Uniqueness of `O(E)`-Invariant
    Spherical Probability.
 4. **Asymptotic Convex Geometry:** Fritz John's Theorem (general and symmetric),
-   Loomis–Whitney Inequality, Rank-1 Geometric Brascamp–Lieb and Measurable Reverse Brascamp–Lieb
-   Inequalities, Higher-Rank Geometric Brascamp–Lieb, General Brascamp–Lieb Inequality with
-   Gaussian Exhaustion Optimality and BCCT Finiteness Characterization, Ball's Volume Ratio
-   Theorems (symmetric and general), Ball's Reverse Isoperimetric Inequalities (symmetric and
-   general), Gaussian and Spherical Concentration for Lipschitz Functions, the Gaussian and
-   polynomial forms of Dvoretzky's Theorem, Blaschke–Santaló Inequalities (general and symmetric),
-   Dual Urysohn Inequality, and Urysohn's Inequality.
+   Loomis–Whitney Inequality, Higher-Rank Geometric Brascamp–Lieb and Measurable Rank-1 Reverse
+   Brascamp–Lieb Inequalities, Ball's Volume Ratio Theorems (symmetric and general), Ball's
+   Reverse Isoperimetric Inequalities (symmetric and general), Gaussian and Spherical Concentration
+   for Lipschitz Functions, the Gaussian and polynomial forms of Dvoretzky's Theorem,
+   Blaschke–Santaló Inequalities (general and symmetric), Dual Urysohn Inequality, and Urysohn's
+   Inequality.
 
 The `sorry` placeholders below are deliberate Comparator holes proved in `Solution.lean`.
 -/
@@ -104,24 +102,6 @@ noncomputable def bblExponent (p : EReal) (d : ℕ) : EReal :=
   else if p = ⊤ then (((d : ℝ)⁻¹ : ℝ) : EReal)
   else if 0 < 1 + (d : ℝ) * p.toReal then ((p.toReal / (1 + (d : ℝ) * p.toReal) : ℝ) : EReal)
   else ⊥
-
-/-- The Gaussian Brascamp–Lieb constant
-$$\mathrm{BL}_g(\mathbf{B}, \mathbf{c})
-  = \sup_{A_i > 0}
-    \left(\frac{\prod_i (\det A_i)^{c_i}}
-      {\det\!\left(\sum_i c_i B_i^* A_i B_i\right)}\right)^{1/2}.$$ -/
-@[expose]
-noncomputable def brascampLiebGaussianConst
-    {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] [FiniteDimensional ℝ E]
-    {ι : Type*} [Fintype ι]
-    {F : ι → Type*} [∀ i, NormedAddCommGroup (F i)] [∀ i, InnerProductSpace ℝ (F i)]
-    [∀ i, FiniteDimensional ℝ (F i)]
-    (B : ∀ i, E →ₗ[ℝ] F i) (c : ι → ℝ) : ℝ≥0∞ :=
-  ⨆ (A : ∀ i, F i →ₗ[ℝ] F i)
-      (_ : ∀ i, (A i).IsSymmetric ∧ ∀ x : F i, x ≠ 0 → 0 < ⟪A i x, x⟫),
-    ((∏ i, ENNReal.ofReal (LinearMap.det (A i)) ^ c i) /
-      ENNReal.ofReal (LinearMap.det (∑ i, c i • (LinearMap.adjoint (B i) ∘ₗ A i ∘ₗ B i)))) ^
-      (1 / 2 : ℝ)
 
 /-! ### 1. Metric & Duality -/
 
@@ -327,34 +307,6 @@ theorem loomis_whitney {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ
         volume ((fun x : E => Fin.removeNth i (WithLp.ofLp (b.repr x))) '' K) := by
   sorry
 
-/-- **Rank-1 Geometric Brascamp–Lieb Inequality (Ball; Barthe 1998):** for unit vectors `u i`
-and positive weights `c i` forming a John decomposition `∑ i, (c i * ⟪u i, x⟫) • u i = x`
-and measurable `f : ι → ℝ → ℝ≥0∞`,
-`∫⁻ x, ∏ i, f i ⟪x, u i⟫ ^ c i ≤ ∏ i, (∫⁻ t, f i t) ^ c i`. -/
-theorem brascamp_lieb_rankOne {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
-    [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E]
-    {ι : Type*} [Fintype ι] {u : ι → E} {c : ι → ℝ}
-    (hu : ∀ i, ‖u i‖ = 1) (hc : ∀ i, 0 < c i)
-    (hid : ∀ x : E, ∑ i, (c i * ⟪u i, x⟫) • u i = x)
-    {f : ι → ℝ → ℝ≥0∞} (hf : ∀ i, Measurable (f i)) :
-    ∫⁻ x : E, ∏ i, f i ⟪x, u i⟫ ^ c i ≤ ∏ i, (∫⁻ t : ℝ, f i t) ^ c i := by
-  sorry
-
-/-- **Barthe's Reverse Brascamp–Lieb Inequality (Measurable Rank-1 Geometric Form, Barthe 1998):**
-for a John decomposition `(u, c)`, arbitrary measurable `f : ι → ℝ → ℝ≥0∞`, and `H : E → ℝ≥0∞`
-dominating `∏ i, f i (y i) ^ c i` at `∑ i, (c i * y i) • u i`,
-`∏ i, (∫⁻ t, f i t) ^ c i ≤ ∫⁻ z, H z`. -/
-theorem reverse_brascamp_lieb_rankOne {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
-    [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E]
-    {ι : Type*} [Fintype ι] {u : ι → E} {c : ι → ℝ}
-    (hu : ∀ i, ‖u i‖ = 1) (hc : ∀ i, 0 < c i)
-    (hid : ∀ x : E, ∑ i, (c i * ⟪u i, x⟫) • u i = x)
-    {f : ι → ℝ → ℝ≥0∞} (hf : ∀ i, Measurable (f i))
-    {H : E → ℝ≥0∞}
-    (hdom : ∀ y : ι → ℝ, ∏ i, f i (y i) ^ c i ≤ H (∑ i, (c i * y i) • u i)) :
-    ∏ i, (∫⁻ t : ℝ, f i t) ^ c i ≤ ∫⁻ z : E, H z := by
-  sorry
-
 /-- **Higher-Rank Geometric Brascamp–Lieb Inequality (Carlen–Lieb–Loss 2004; BCCT 2008):**
 for linear maps `B i : E →ₗ[ℝ] F i` and positive weights `c i > 0` satisfying
 `B i ∘ (B i)* = id_{F i}` and `∑ i, c i • ((B i)* ∘ B i) = id_E`, every family of measurable
@@ -373,52 +325,19 @@ theorem brascamp_lieb_geometric
     ∫⁻ x : E, ∏ i, f i (B i x) ^ c i ≤ ∏ i, (∫⁻ y : F i, f i y) ^ c i := by
   sorry
 
-/-- **General Brascamp–Lieb Inequality (Lieb 1990; BCCT 2008):** for linear maps `B i : E →ₗ[ℝ] F i`
-and positive weights `c i > 0` with finite Gaussian constant `brascampLiebGaussianConst B c < ⊤`,
-every family of measurable `f i : F i → ℝ≥0∞` satisfies
-`∫⁻ x, ∏ i, f i (B i x) ^ c i ≤ brascampLiebGaussianConst B c * ∏ i, (∫⁻ y, f i y) ^ c i`. -/
-theorem brascamp_lieb
-    {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] [FiniteDimensional ℝ E]
-    [MeasurableSpace E] [BorelSpace E]
-    {ι : Type*} [Fintype ι]
-    {F : ι → Type*} [∀ i, NormedAddCommGroup (F i)] [∀ i, InnerProductSpace ℝ (F i)]
-    [∀ i, FiniteDimensional ℝ (F i)] [∀ i, MeasurableSpace (F i)] [∀ i, BorelSpace (F i)]
-    {B : ∀ i, E →ₗ[ℝ] F i} {c : ι → ℝ} (hc : ∀ i, 0 < c i)
-    (hfin : brascampLiebGaussianConst B c < ⊤)
-    {f : ∀ i, F i → ℝ≥0∞} (hf : ∀ i, Measurable (f i)) :
-    ∫⁻ x : E, ∏ i, f i (B i x) ^ c i ≤
-      brascampLiebGaussianConst B c * ∏ i, (∫⁻ y : F i, f i y) ^ c i := by
-  sorry
-
-/-- **Gaussian Exhaustion Optimality (Lieb 1990):** any constant `C : ℝ≥0∞` for which the
-Brascamp–Lieb inequality holds on all measurable functions satisfies
-`brascampLiebGaussianConst B c ≤ C`. -/
-theorem brascamp_lieb_gaussian_optimal
-    {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] [FiniteDimensional ℝ E]
-    [MeasurableSpace E] [BorelSpace E]
-    {ι : Type*} [Fintype ι]
-    {F : ι → Type*} [∀ i, NormedAddCommGroup (F i)] [∀ i, InnerProductSpace ℝ (F i)]
-    [∀ i, FiniteDimensional ℝ (F i)] [∀ i, MeasurableSpace (F i)] [∀ i, BorelSpace (F i)]
-    {B : ∀ i, E →ₗ[ℝ] F i} {c : ι → ℝ} (hc : ∀ i, 0 < c i) {C : ℝ≥0∞}
-    (hC : ∀ (f : ∀ i, F i → ℝ≥0∞), (∀ i, Measurable (f i)) →
-      ∫⁻ x : E, ∏ i, f i (B i x) ^ c i ≤ C * ∏ i, (∫⁻ y : F i, f i y) ^ c i) :
-    brascampLiebGaussianConst B c ≤ C := by
-  sorry
-
-/-- **BCCT Finiteness Characterization (Bennett–Carbery–Christ–Tao 2008):** for positive weights
-`c i > 0`, `brascampLiebGaussianConst B c < ⊤` if and only if the scaling identity
-`∑ i, c i * dim (F i) = dim E` and subspace condition
-`∀ V ≤ E, dim V ≤ ∑ i, c i * dim (V.map (B i))` both hold. -/
-theorem brascamp_lieb_bcct_iff
-    {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] [FiniteDimensional ℝ E]
-    {ι : Type*} [Fintype ι]
-    {F : ι → Type*} [∀ i, NormedAddCommGroup (F i)] [∀ i, InnerProductSpace ℝ (F i)]
-    [∀ i, FiniteDimensional ℝ (F i)]
-    {B : ∀ i, E →ₗ[ℝ] F i} {c : ι → ℝ} (hc : ∀ i, 0 < c i) :
-    brascampLiebGaussianConst B c < ⊤ ↔
-      (∑ i, c i * (Module.finrank ℝ (F i) : ℝ) = (Module.finrank ℝ E : ℝ)) ∧
-      (∀ V : Submodule ℝ E,
-        (Module.finrank ℝ V : ℝ) ≤ ∑ i, c i * (Module.finrank ℝ (V.map (B i)) : ℝ)) := by
+/-- **Barthe's Reverse Brascamp–Lieb Inequality (Measurable Rank-1 Geometric Form, Barthe 1998):**
+for a John decomposition `(u, c)`, arbitrary measurable `f : ι → ℝ → ℝ≥0∞`, and `H : E → ℝ≥0∞`
+dominating `∏ i, f i (y i) ^ c i` at `∑ i, (c i * y i) • u i`,
+`∏ i, (∫⁻ t, f i t) ^ c i ≤ ∫⁻ z, H z`. -/
+theorem reverse_brascamp_lieb_rankOne {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
+    [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E]
+    {ι : Type*} [Fintype ι] {u : ι → E} {c : ι → ℝ}
+    (hu : ∀ i, ‖u i‖ = 1) (hc : ∀ i, 0 < c i)
+    (hid : ∀ x : E, ∑ i, (c i * ⟪u i, x⟫) • u i = x)
+    {f : ι → ℝ → ℝ≥0∞} (hf : ∀ i, Measurable (f i))
+    {H : E → ℝ≥0∞}
+    (hdom : ∀ y : ι → ℝ, ∏ i, f i (y i) ^ c i ≤ H (∑ i, (c i * y i) • u i)) :
+    ∏ i, (∫⁻ t : ℝ, f i t) ^ c i ≤ ∫⁻ z : E, H z := by
   sorry
 
 /-- **Ball's Volume Ratio Theorem (Origin-Symmetric / Cube Bound, Ball 1989):** every

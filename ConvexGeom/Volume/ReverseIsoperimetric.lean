@@ -706,8 +706,6 @@ theorem barthe_polar_volume_of_john_position_symmetric [Nontrivial E]
   set d := Module.finrank ℝ E
   obtain ⟨m, u, c, hdecomp, _, hsup⟩ := john_decomposition_of_john_position K hJ
   let f : Fin m → ℝ → ℝ := fun _ t => Real.exp (-|t|)
-  have hf_cont : ∀ i, ContinuousOn (f i) Set.univ := fun _ =>
-    (Real.continuous_exp.comp continuous_abs.neg).continuousOn
   have hf_pos : ∀ i, ∀ t ∈ (Set.univ : Set ℝ), 0 < f i t := fun _ _ _ => Real.exp_pos _
   have hf_int_pos : ∫ t in Ioi (0 : ℝ), Real.exp (-t) = 1 := by
     have h1 := integral_exp_neg_rpow zero_lt_one
@@ -773,8 +771,8 @@ theorem barthe_polar_volume_of_john_position_symmetric [Nontrivial E]
         mul_le_mul_of_nonneg_left habs (mul_nonneg (hdecomp.weight_pos i).le (abs_nonneg _))
       _ = c i * |y i| := mul_one _
   let H : E → ℝ≥0∞ := fun z => ENNReal.ofReal (Real.exp (-supportFn K z))
-  have hdom : ∀ y : Fin m → ℝ, (∀ i, y i ∈ (Set.univ : Set ℝ)) →
-      ∏ i, ENNReal.ofReal (f i (y i)) ^ c i ≤ H (∑ i, (c i * y i) • u i) := fun y _ => by
+  have hdom : ∀ y : Fin m → ℝ,
+      ∏ i, ENNReal.ofReal (f i (y i)) ^ c i ≤ H (∑ i, (c i * y i) • u i) := fun y => by
     have hlhs : ∏ i, ENNReal.ofReal (f i (y i)) ^ c i =
         ENNReal.ofReal (Real.exp (-∑ i, c i * |y i|)) := by
       have hterm : ∀ i, ENNReal.ofReal (f i (y i)) ^ c i =
@@ -787,11 +785,14 @@ theorem barthe_polar_volume_of_john_position_symmetric [Nontrivial E]
         ← Real.exp_sum, Finset.sum_neg_distrib]
     rw [hlhs]
     exact ENNReal.ofReal_le_ofReal (Real.exp_le_exp.mpr (neg_le_neg (hsup_bound y)))
-  have hrev := reverse_brascamp_lieb_rankOne hdecomp (fun _ => isOpen_univ)
-    (fun _ => isPreconnected_univ) (fun _ => ⟨0, trivial⟩) hf_cont hf_pos
-    (fun _ => hf_int_on) hdom
-  dsimp only [f] at hrev
-  simp_rw [hf_int_val] at hrev
+  have hf_lint_val : ∀ i, ∫⁻ t : ℝ, ENNReal.ofReal (f i t) = ENNReal.ofReal 2 := fun i => by
+    have hnn : ∀ t : ℝ, 0 ≤ f i t := fun t => (hf_pos i t trivial).le
+    rw [← ofReal_integral_eq_lintegral_ofReal (integrableOn_univ.mp hf_int_on) (ae_of_all _ hnn),
+      ← setIntegral_univ, hf_int_val]
+  have hrev := reverse_brascamp_lieb_rankOne hdecomp
+    (f := fun i t => ENNReal.ofReal (f i t))
+    (fun _ => (Real.continuous_exp.comp continuous_abs.neg).measurable.ennreal_ofReal) hdom
+  simp_rw [hf_lint_val] at hrev
   have hlhs_2d : ∏ i : Fin m, ENNReal.ofReal 2 ^ c i = ENNReal.ofReal ((2 : ℝ) ^ d) := by
     have hterm : ∀ i, ENNReal.ofReal 2 ^ c i = ENNReal.ofReal ((2 : ℝ) ^ c i) := fun i =>
       ENNReal.ofReal_rpow_of_pos zero_lt_two

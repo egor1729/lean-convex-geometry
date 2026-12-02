@@ -115,10 +115,13 @@ example (K : ConvexBody ℝ) :
 
 example {f g h : ℝ → ENNReal} (hf : Measurable f) (hg : Measurable g) (hh : Measurable h)
     (hcond : ∀ x y : ℝ,
-      f x ^ (1 - (1 / 2 : ℝ)) * g y ^ (1 / 2 : ℝ) ≤
+      powerMean ((1 : ℝ) : EReal) (1 / 2 : ℝ) (f x) (g y) ≤
         h ((1 - (1 / 2 : ℝ)) • x + (1 / 2 : ℝ) • y)) :
-    (∫⁻ x : ℝ, f x) ^ (1 - (1 / 2 : ℝ)) * (∫⁻ y : ℝ, g y) ^ (1 / 2 : ℝ) ≤ ∫⁻ z : ℝ, h z :=
-  borell_brascamp_lieb_zero MeasureTheory.volume (by norm_num) (by norm_num) hf hg hh hcond
+    powerMean (bblExponent ((1 : ℝ) : EReal) (Module.finrank ℝ ℝ)) (1 / 2 : ℝ)
+        (∫⁻ x : ℝ, f x) (∫⁻ y : ℝ, g y) ≤
+      ∫⁻ z : ℝ, h z :=
+  borell_brascamp_lieb (EReal.coe_le_coe_iff.mpr (by simp))
+    (by norm_num) (by norm_num) hf hg hh hcond
 
 example :
     (MeasureTheory.Measure.hausdorffMeasure (Module.finrank ℝ ℝ : ℝ) :
@@ -143,30 +146,19 @@ example :
       (MeasureTheory.volume : MeasureTheory.Measure ℝ).toSphere :=
   euclideanHausdorffMeasure_sphere_eq_toSphere
 
+example {t : ℝ} (ht : 0 < t) : ∫ y : ℝ, heatKernel t y = 1 :=
+  integral_heatKernel ht
+
 example {ι : Type*} [Fintype ι] {u : ι → ℝ} {c : ι → ℝ} (h : IsJohnDecomposition u c)
     {f : ι → ℝ → ENNReal} (hf : ∀ i, Measurable (f i)) {H : ℝ → ENNReal}
     (hdom : ∀ y : ι → ℝ, ∏ i, f i (y i) ^ c i ≤ H (∑ i, (c i * y i) • u i)) :
     ∏ i, (∫⁻ t : ℝ, f i t) ^ c i ≤ ∫⁻ z : ℝ, H z :=
-  reverse_brascamp_lieb_rankOne_measurable h hf hdom
+  reverse_brascamp_lieb_rankOne h hf hdom
 
 example {ι : Type*} [Fintype ι] {B : ι → ℝ →ₗ[ℝ] ℝ} {c : ι → ℝ}
     (h : IsGeometricBrascampLiebDatum B c)
     {f : ι → ℝ → ENNReal} (hf : ∀ i, Measurable (f i)) :
     ∫⁻ x : ℝ, ∏ i, f i (B i x) ^ c i ≤ ∏ i, (∫⁻ y : ℝ, f i y) ^ c i :=
   brascamp_lieb_geometric h hf
-
-example {ι : Type*} [Fintype ι] {B : ι → ℝ →ₗ[ℝ] ℝ} {c : ι → ℝ} (hc : ∀ i, 0 < c i)
-    (hfin : brascampLiebGaussianConst B c < ⊤)
-    {f : ι → ℝ → ENNReal} (hf : ∀ i, Measurable (f i)) :
-    ∫⁻ x : ℝ, ∏ i, f i (B i x) ^ c i ≤
-      brascampLiebGaussianConst B c * ∏ i, (∫⁻ y : ℝ, f i y) ^ c i :=
-  brascamp_lieb hc hfin hf
-
-example {ι : Type*} [Fintype ι] {B : ι → ℝ →ₗ[ℝ] ℝ} {c : ι → ℝ} (hc : ∀ i, 0 < c i) :
-    brascampLiebGaussianConst B c < ⊤ ↔
-      (∑ i, c i * (Module.finrank ℝ ℝ : ℝ) = (Module.finrank ℝ ℝ : ℝ)) ∧
-      (∀ V : Submodule ℝ ℝ,
-        (Module.finrank ℝ V : ℝ) ≤ ∑ i, c i * (Module.finrank ℝ (V.map (B i)) : ℝ)) :=
-  brascampLiebGaussianConst_lt_top_iff hc
 
 end ConvexGeomChecks

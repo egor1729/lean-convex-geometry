@@ -32,12 +32,9 @@ to weighted $p$-means `powerMean p t a b` for all exponents `p ∈ [-1/d, ∞]`.
 
 ## Main statements
 
-* `ConvexGeom.borell_brascamp_lieb_one_dim`: 1D Borell–Brascamp–Lieb inequality for all
-  `p ∈ [-1, ∞]` and arbitrary measurable `f, g, h : ℝ → ℝ≥0∞`.
-* `ConvexGeom.borell_brascamp_lieb_pi`: `d`-dimensional Borell–Brascamp–Lieb on `Fin d → ℝ`.
 * `ConvexGeom.borell_brascamp_lieb`, `ConvexGeom.borell_brascamp_lieb_addHaar`:
-  Borell–Brascamp–Lieb on any finite-dimensional nontrivial real inner product space `E` for
-  `volume` and for an arbitrary additive Haar measure `μ`.
+  Borell–Brascamp–Lieb on any finite-dimensional real inner product space `E` for `volume` and
+  for an arbitrary additive Haar measure `μ`.
 * `ConvexGeom.borell_brascamp_lieb_neg_inv_finrank`, `ConvexGeom.borell_brascamp_lieb_top`:
   endpoint specializations at $p = -1/d$ (minimum) and $p = +\infty$ ($1/d$-mean).
 
@@ -1029,7 +1026,7 @@ for `p ∈ [-1, ∞]`, `t ∈ (0, 1)`, and arbitrary measurable `f, g, h : ℝ �
 `powerMean p t (f x) (g y) ≤ h ((1 - t) * x + t * y)` for all `x, y : ℝ`:
 $$M_{p / (1 + p)}^t\!\left(\int_{\mathbb{R}} f,\; \int_{\mathbb{R}} g\right)
   \le \int_{\mathbb{R}} h.$$ -/
-theorem borell_brascamp_lieb_one_dim {p : EReal} (hp : (-1 : EReal) ≤ p)
+private theorem borell_brascamp_lieb_one_dim {p : EReal} (hp : (-1 : EReal) ≤ p)
     {t : ℝ} (ht0 : 0 < t) (ht1 : t < 1)
     {f g h : ℝ → ℝ≥0∞} (hf : Measurable f) (hg : Measurable g) (hh : Measurable h)
     (hcond : ∀ x y : ℝ, powerMean p t (f x) (g y) ≤ h ((1 - t) * x + t * y)) :
@@ -1063,7 +1060,7 @@ theorem borell_brascamp_lieb_one_dim {p : EReal} (hp : (-1 : EReal) ≤ p)
 for any `d : ℕ`, `p : EReal` with `d = 0 ∨ -1/d ≤ p`, `t ∈ (0, 1)`, and measurable
 `f, g, h : (Fin d → ℝ) → ℝ≥0∞` satisfying `powerMean p t (f x) (g y) ≤ h ((1 - t) • x + t • y)`:
 $$M_{p / (1 + d p)}^t\!\left(\int f,\; \int g\right) \le \int h.$$ -/
-theorem borell_brascamp_lieb_pi : ∀ {d : ℕ} {p : EReal},
+private theorem borell_brascamp_lieb_pi : ∀ {d : ℕ} {p : EReal},
     (d = 0 ∨ (-(d : ℝ)⁻¹ : ℝ) ≤ p) →
     ∀ {t : ℝ}, 0 < t → t < 1 →
     ∀ {f g h : (Fin d → ℝ) → ℝ≥0∞}, Measurable f → Measurable g → Measurable h →
@@ -1215,22 +1212,6 @@ theorem borell_brascamp_lieb_top (μ : Measure E) [μ.IsAddHaarMeasure] [Nontriv
     · exact zero_le
     · push Not at h0; exact hcond x y h0.1 h0.2
   rwa [bblExponent_top_of_pos Module.finrank_pos] at h
-
-/-- **Prékopa–Leindler Specialization (`p = 0`) of Borell–Brascamp–Lieb:**
-if `f x ^ (1 - t) * g y ^ t ≤ h ((1 - t) • x + t • y)` for all `x, y : E`, then
-`(∫⁻ f ∂μ) ^ (1 - t) * (∫⁻ g ∂μ) ^ t ≤ ∫⁻ h ∂μ`. -/
-theorem borell_brascamp_lieb_zero (μ : Measure E) [μ.IsAddHaarMeasure]
-    {t : ℝ} (ht0 : 0 < t) (ht1 : t < 1)
-    {f g h : E → ℝ≥0∞} (hf : Measurable f) (hg : Measurable g) (hh : Measurable h)
-    (hcond : ∀ x y : E, f x ^ (1 - t) * g y ^ t ≤ h ((1 - t) • x + t • y)) :
-    (∫⁻ x : E, f x ∂μ) ^ (1 - t) * (∫⁻ y : E, g y ∂μ) ^ t ≤ ∫⁻ z : E, h z ∂μ := by
-  have hp : ((-(Module.finrank ℝ E : ℝ)⁻¹ : ℝ) : EReal) ≤ (0 : EReal) := by
-    change ((-(Module.finrank ℝ E : ℝ)⁻¹ : ℝ) : EReal) ≤ ((0 : ℝ) : EReal)
-    exact EReal.coe_le_coe_iff.mpr (by positivity |> fun h => neg_nonpos.mpr h)
-  have h := borell_brascamp_lieb_addHaar μ hp ht0 ht1 hf hg hh fun x y => by
-    rw [powerMean_zero ht0 ht1]
-    exact hcond x y
-  rwa [bblExponent_zero_exp, powerMean_zero ht0 ht1] at h
 
 end InnerProductSpace
 

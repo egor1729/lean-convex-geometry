@@ -13,7 +13,7 @@ A Lean 4 + Mathlib library for metric, polyhedral, volumetric, spherical, and as
 - **Spherical & 3D Geometry** — Spherical trigonometry, unique `O(E)`-invariant spherical probability and Hausdorff bridge, sector volumes, and tetrahedron volume.
 - **Volume & Symmetrization** — Translative covers, Brunn–Minkowski with homothety equality, Rogers–Shephard, Minkowski surface area and Hausdorff measure bridges, isoperimetric rigidity, and Steiner symmetrization.
 - **Affine & Asymptotic Geometry** — John and Löwner ellipsoids, Blaschke–Santaló and Urysohn inequalities with equality characterizations, Banach–Mazur compactness, and Dvoretzky's theorem.
-- **Analysis & Probability** — Borell–Brascamp–Lieb, general higher-rank Brascamp–Lieb with BCCT finiteness characterization, measurable reverse Brascamp–Lieb, Gaussian width, and Gaussian and spherical concentration.
+- **Analysis & Probability** — Borell–Brascamp–Lieb, higher-rank geometric Brascamp–Lieb, measurable reverse Brascamp–Lieb, Euclidean heat flow, Gaussian width, and Gaussian and spherical concentration.
 
 ## Build
 
@@ -24,7 +24,7 @@ lake build
 
 ### Independent Statement Audit
 
-[`Challenge.lean`](Challenge.lean) states 38 theorems using Mathlib imports. The sandboxed Comparator checks them against [`Solution.lean`](Solution.lean). Mathematical sources, provenance, and theorem alignment are in [`formalization.yaml`](formalization.yaml).
+[`Challenge.lean`](Challenge.lean) states 34 theorems using Mathlib imports. The sandboxed Comparator checks them against [`Solution.lean`](Solution.lean). Mathematical sources, provenance, and theorem alignment are in [`formalization.yaml`](formalization.yaml).
 
 ### Use as a Dependency
 

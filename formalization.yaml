@@ -137,19 +137,6 @@ sources:
     note: >-
       Borell-Brascamp-Lieb inequality for p-means in
       ConvexGeom.IntegralInequalities.BorellBrascampLieb.
-  - title: "Gaussian kernels have only Gaussian maximizers"
-    authors:
-      - "Elliott H. Lieb"
-    id: "https://doi.org/10.1007/BF01233426"
-    type: "article"
-    location: "Inventiones Mathematicae 102 (1990), 179-208"
-    relationship: "formalizes"
-    author_endorsement: "not-contacted"
-    note: >-
-      General higher-rank non-geometric Brascamp-Lieb inequality with optimal
-      Gaussian constant brascampLiebGaussianConst in
-      ConvexGeom.IntegralInequalities.BrascampLiebGaussian and
-      ConvexGeom.IntegralInequalities.GeneralBrascampLieb.
   - title: "A sharp analog of Young's inequality on S^N and related entropy inequalities"
     authors:
       - "Eric A. Carlen"
@@ -162,7 +149,8 @@ sources:
     author_endorsement: "not-contacted"
     note: >-
       Heat-flow monotonicity proof of the higher-rank geometric Brascamp-Lieb
-      inequality in ConvexGeom.IntegralInequalities.GeometricBrascampLieb.
+      inequality in ConvexGeom.IntegralInequalities.GeometricBrascampLieb
+      built on ConvexGeom.Probability.HeatFlow.
   - title: "The Brascamp-Lieb inequalities: finiteness, structure and extremals"
     authors:
       - "Jonathan Bennett"
@@ -175,9 +163,9 @@ sources:
     relationship: "formalizes"
     author_endorsement: "not-contacted"
     note: >-
-      Heat-flow proof of higher-rank geometric Brascamp-Lieb, critical-subspace
-      factorization, Gaussian maximizer existence for simple data, and the BCCT
-      finiteness characterization (brascampLiebGaussianConst_lt_top_iff).
+      Heat-flow monotonicity proof of the higher-rank geometric Brascamp-Lieb
+      inequality (brascamp_lieb_geometric) in
+      ConvexGeom.IntegralInequalities.GeometricBrascampLieb.
 
 related_formalizations:
   - id: "https://github.com/leanprover-community/mathlib4"
@@ -196,7 +184,7 @@ related_formalizations:
 
 status:
   scope: >-
-    Challenge.lean states 38 theorems in Mathlib-only terms.
+    Challenge.lean states 34 theorems in Mathlib-only terms.
     Its deliberate Comparator holes are filled by Solution.lean.
   sorry_count: 0
   sorry_in_definitions: 0
@@ -230,22 +218,12 @@ status:
       sorry_count: 0
       axioms: ["propext", "Classical.choice", "Quot.sound"]
       comparator_config: "comparator.json"
-    - declaration: "ConvexGeomChallenge.brascamp_lieb_rankOne"
+    - declaration: "ConvexGeomChallenge.brascamp_lieb_geometric"
       file: "Solution.lean"
       sorry_count: 0
       axioms: ["propext", "Classical.choice", "Quot.sound"]
       comparator_config: "comparator.json"
     - declaration: "ConvexGeomChallenge.reverse_brascamp_lieb_rankOne"
-      file: "Solution.lean"
-      sorry_count: 0
-      axioms: ["propext", "Classical.choice", "Quot.sound"]
-      comparator_config: "comparator.json"
-    - declaration: "ConvexGeomChallenge.brascamp_lieb"
-      file: "Solution.lean"
-      sorry_count: 0
-      axioms: ["propext", "Classical.choice", "Quot.sound"]
-      comparator_config: "comparator.json"
-    - declaration: "ConvexGeomChallenge.brascamp_lieb_bcct_iff"
       file: "Solution.lean"
       sorry_count: 0
       axioms: ["propext", "Classical.choice", "Quot.sound"]
@@ -370,7 +348,7 @@ alignment:
       lean: "ConvexGeom.borell_brascamp_lieb"
       module: "ConvexGeom.IntegralInequalities.BorellBrascampLieb"
       status: "proved"
-      note: "Generalizes Prekopa-Leindler to p-means (powerMean) for all p in [-1/d, infinity], including arbitrary additive Haar measure variants (borell_brascamp_lieb_addHaar) and endpoint theorems (borell_brascamp_lieb_neg_inv_finrank, borell_brascamp_lieb_zero, borell_brascamp_lieb_top)."
+      note: "Generalizes Prekopa-Leindler to p-means (powerMean) for all p in [-1/d, infinity], including arbitrary additive Haar measure variants (borell_brascamp_lieb_addHaar) and endpoint theorems (borell_brascamp_lieb_neg_inv_finrank, borell_brascamp_lieb_top)."
     - source: "Brunn-Minkowski Inequality & Homothety Equality (Ball Lec. 1; Schneider §7.1)"
       lean: "ConvexGeom.brunn_minkowski_compact"
       module: "ConvexGeom.Volume.BrunnMinkowski"
@@ -393,7 +371,7 @@ alignment:
       lean: "ConvexGeom.minkowskiSurfaceArea_eq_euclideanHausdorffMeasure_frontier"
       module: "ConvexGeom.Volume.SurfaceArea"
       status: "proved"
-      note: "Identifies Minkowski surface area with (d-1)-dimensional Euclidean Hausdorff measure on the frontier of full-dimensional convex bodies and proves euclideanHausdorffMeasure_sphere_eq_toSphere; Hausdorff-Lebesgue normalization (hausdorffMeasure_closedBall_eq_two_pow) in ConvexGeom.Volume.HausdorffMeasure; O(E)-uniqueness of sphereProb (eq_sphereProb_of_isOrthogonalInvariant) and normalized_euclideanHausdorffMeasure_sphere_eq_sphereProb in ConvexGeom.Spherical.HausdorffMeasure."
+      note: "Identifies Minkowski surface area with (d-1)-dimensional Euclidean Hausdorff measure on the frontier of full-dimensional convex bodies (via polytope bridge in ConvexGeom.Volume.SurfaceAreaPolytope) and proves euclideanHausdorffMeasure_sphere_eq_toSphere; Hausdorff-Lebesgue normalization (hausdorffMeasure_closedBall_eq_two_pow) in ConvexGeom.Volume.HausdorffMeasure; O(E)-uniqueness of sphereProb (eq_sphereProb_of_isOrthogonalInvariant) and normalized_euclideanHausdorffMeasure_sphere_eq_sphereProb in ConvexGeom.Spherical.HausdorffMeasure."
     - source: "Fritz John's Theorem & Loewner Ellipsoid (Ball Lec. 3)"
       lean: "ConvexGeom.john_theorem"
       module: "ConvexGeom.Affine.JohnEllipsoid"
@@ -408,25 +386,16 @@ alignment:
       lean: "ConvexGeom.loomis_whitney"
       module: "ConvexGeom.IntegralInequalities.BrascampLieb"
       status: "proved"
-    - source: "Rank-1 Geometric Brascamp-Lieb Inequality (Ball Lec. 6; Barthe 1998)"
-      lean: "ConvexGeom.brascamp_lieb_rankOne"
-      module: "ConvexGeom.IntegralInequalities.BrascampLieb"
-      status: "proved"
-    - source: "Reverse Brascamp-Lieb Inequality (Barthe 1998)"
-      lean: "ConvexGeom.reverse_brascamp_lieb_rankOne_measurable"
-      module: "ConvexGeom.IntegralInequalities.BrascampLieb"
-      status: "proved"
-      note: "Rank-1 geometric reverse Brascamp-Lieb inequality for arbitrary measurable ENNReal-valued functions via 1D monotone Gaussian quantile transport (exists_gaussian_quantile_transport), alongside the smooth-density version reverse_brascamp_lieb_rankOne."
     - source: "Higher-Rank Geometric Brascamp-Lieb Inequality (Carlen-Lieb-Loss 2004; BCCT 2008)"
       lean: "ConvexGeom.brascamp_lieb_geometric"
       module: "ConvexGeom.IntegralInequalities.GeometricBrascampLieb"
       status: "proved"
-      note: "Higher-rank geometric Brascamp-Lieb inequality for arbitrary measurable ENNReal-valued functions, proved via heat-flow monotonicity."
-    - source: "General Brascamp-Lieb Inequality & BCCT Finiteness Characterization (Lieb 1990; BCCT 2008)"
-      lean: "ConvexGeom.brascamp_lieb"
-      module: "ConvexGeom.IntegralInequalities.GeneralBrascampLieb"
+      note: "Higher-rank geometric Brascamp-Lieb inequality for arbitrary measurable ENNReal-valued functions, proved via Euclidean heat-flow monotonicity (ConvexGeom.Probability.HeatFlow), specializing to brascamp_lieb_rankOne in ConvexGeom.IntegralInequalities.BrascampLieb."
+    - source: "Reverse Brascamp-Lieb Inequality (Barthe 1998)"
+      lean: "ConvexGeom.reverse_brascamp_lieb_rankOne"
+      module: "ConvexGeom.IntegralInequalities.BrascampLieb"
       status: "proved"
-      note: "General non-geometric higher-rank Brascamp-Lieb inequality (brascamp_lieb, brascamp_lieb_of_surjective) with optimal Gaussian constant brascampLiebGaussianConst (brascampLiebGaussianConst_le, brascampLiebGaussianConst_eq_one_of_geometric in ConvexGeom.IntegralInequalities.BrascampLiebGaussian) and full BCCT finiteness characterization (brascampLiebGaussianConst_lt_top_iff)."
+      note: "Rank-1 geometric reverse Brascamp-Lieb inequality for arbitrary measurable ENNReal-valued functions via 1D monotone Gaussian quantile transport (exists_gaussian_quantile_transport)."
     - source: "Ball's Volume Ratio & Reverse Isoperimetric Inequalities (Ball Lec. 6)"
       lean: "ConvexGeom.ball_reverse_isoperimetric"
       module: "ConvexGeom.Volume.ReverseIsoperimetric"

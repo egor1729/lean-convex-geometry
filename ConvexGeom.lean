@@ -24,8 +24,6 @@ public import ConvexGeom.BanachSpace.DvoretzkyVolume
 public import ConvexGeom.IntegralInequalities
 public import ConvexGeom.IntegralInequalities.BorellBrascampLieb
 public import ConvexGeom.IntegralInequalities.BrascampLieb
-public import ConvexGeom.IntegralInequalities.BrascampLiebGaussian
-public import ConvexGeom.IntegralInequalities.GeneralBrascampLieb
 public import ConvexGeom.IntegralInequalities.GeometricBrascampLieb
 public import ConvexGeom.Metric
 public import ConvexGeom.Metric.Blaschke
@@ -48,6 +46,7 @@ public import ConvexGeom.Probability.GaussianConcentration
 public import ConvexGeom.Probability.GaussianLinearCombination
 public import ConvexGeom.Probability.GaussianLinearMapConcentration
 public import ConvexGeom.Probability.GaussianMeasure
+public import ConvexGeom.Probability.HeatFlow
 public import ConvexGeom.Spherical
 public import ConvexGeom.Spherical.Concentration
 public import ConvexGeom.Spherical.HausdorffMeasure
@@ -72,4 +71,5 @@ public import ConvexGeom.Volume.Isoperimetric
 public import ConvexGeom.Volume.MonotoneTransport
 public import ConvexGeom.Volume.ReverseIsoperimetric
 public import ConvexGeom.Volume.SurfaceArea
+public import ConvexGeom.Volume.SurfaceAreaPolytope
 public import ConvexGeom.Volume.Symmetrization

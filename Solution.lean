@@ -12,7 +12,7 @@ public section
 /-!
 # Comparator Proofs (`Solution`)
 
-Connects the 38 Mathlib-only statements in `Challenge.lean` to their completed proofs in
+Connects the 34 Mathlib-only statements in `Challenge.lean` to their completed proofs in
 `ConvexGeom`. Run `./scripts/verify-comparator.sh` (or `lake comparator --paranoid`) to verify that
 every declaration matches `Challenge.lean` identically, uses only `{propext, Quot.sound,
 Classical.choice}`, and is accepted by Lean's kernel and the bundled independent checkers.
@@ -59,19 +59,6 @@ noncomputable def bblExponent (p : EReal) (d : ℕ) : EReal :=
   else if p = ⊤ then (((d : ℝ)⁻¹ : ℝ) : EReal)
   else if 0 < 1 + (d : ℝ) * p.toReal then ((p.toReal / (1 + (d : ℝ) * p.toReal) : ℝ) : EReal)
   else ⊥
-
-@[expose]
-noncomputable def brascampLiebGaussianConst
-    {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] [FiniteDimensional ℝ E]
-    {ι : Type*} [Fintype ι]
-    {F : ι → Type*} [∀ i, NormedAddCommGroup (F i)] [∀ i, InnerProductSpace ℝ (F i)]
-    [∀ i, FiniteDimensional ℝ (F i)]
-    (B : ∀ i, E →ₗ[ℝ] F i) (c : ι → ℝ) : ℝ≥0∞ :=
-  ⨆ (A : ∀ i, F i →ₗ[ℝ] F i)
-      (_ : ∀ i, (A i).IsSymmetric ∧ ∀ x : F i, x ≠ 0 → 0 < ⟪A i x, x⟫),
-    ((∏ i, ENNReal.ofReal (LinearMap.det (A i)) ^ c i) /
-      ENNReal.ofReal (LinearMap.det (∑ i, c i • (LinearMap.adjoint (B i) ∘ₗ A i ∘ₗ B i)))) ^
-      (1 / 2 : ℝ)
 
 /-! ### 1. Metric & Duality -/
 
@@ -256,37 +243,6 @@ theorem loomis_whitney {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ
         volume ((fun x : E => Fin.removeNth i (WithLp.ofLp (b.repr x))) '' K) :=
   ConvexGeom.loomis_whitney b hKc
 
-private lemma mk_john_decomp {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
-    {ι : Type*} [Fintype ι] {u : ι → E} {c : ι → ℝ}
-    (hu : ∀ i, ‖u i‖ = 1) (hc : ∀ i, 0 < c i)
-    (hid : ∀ x : E, ∑ i, (c i * ⟪u i, x⟫) • u i = x) :
-    ConvexGeom.IsJohnDecomposition u c := by
-  refine ⟨hu, hc, ?_⟩
-  ext x
-  simp only [LinearMap.sum_apply, LinearMap.smul_apply, ConvexGeom.rankOne_apply, smul_smul,
-    LinearMap.id_coe, id_eq]
-  simpa [real_inner_comm] using hid x
-
-theorem brascamp_lieb_rankOne {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
-    [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E]
-    {ι : Type*} [Fintype ι] {u : ι → E} {c : ι → ℝ}
-    (hu : ∀ i, ‖u i‖ = 1) (hc : ∀ i, 0 < c i)
-    (hid : ∀ x : E, ∑ i, (c i * ⟪u i, x⟫) • u i = x)
-    {f : ι → ℝ → ℝ≥0∞} (hf : ∀ i, Measurable (f i)) :
-    ∫⁻ x : E, ∏ i, f i ⟪x, u i⟫ ^ c i ≤ ∏ i, (∫⁻ t : ℝ, f i t) ^ c i :=
-  ConvexGeom.brascamp_lieb_rankOne (mk_john_decomp hu hc hid) hf
-
-theorem reverse_brascamp_lieb_rankOne {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
-    [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E]
-    {ι : Type*} [Fintype ι] {u : ι → E} {c : ι → ℝ}
-    (hu : ∀ i, ‖u i‖ = 1) (hc : ∀ i, 0 < c i)
-    (hid : ∀ x : E, ∑ i, (c i * ⟪u i, x⟫) • u i = x)
-    {f : ι → ℝ → ℝ≥0∞} (hf : ∀ i, Measurable (f i))
-    {H : E → ℝ≥0∞}
-    (hdom : ∀ y : ι → ℝ, ∏ i, f i (y i) ^ c i ≤ H (∑ i, (c i * y i) • u i)) :
-    ∏ i, (∫⁻ t : ℝ, f i t) ^ c i ≤ ∫⁻ z : E, H z :=
-  ConvexGeom.reverse_brascamp_lieb_rankOne_measurable (mk_john_decomp hu hc hid) hf hdom
-
 theorem brascamp_lieb_geometric
     {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] [FiniteDimensional ℝ E]
     [MeasurableSpace E] [BorelSpace E]
@@ -300,42 +256,27 @@ theorem brascamp_lieb_geometric
     ∫⁻ x : E, ∏ i, f i (B i x) ^ c i ≤ ∏ i, (∫⁻ y : F i, f i y) ^ c i :=
   ConvexGeom.brascamp_lieb_geometric ⟨hc, hB_iso, h_decomp⟩ hf
 
-theorem brascamp_lieb
-    {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] [FiniteDimensional ℝ E]
-    [MeasurableSpace E] [BorelSpace E]
-    {ι : Type*} [Fintype ι]
-    {F : ι → Type*} [∀ i, NormedAddCommGroup (F i)] [∀ i, InnerProductSpace ℝ (F i)]
-    [∀ i, FiniteDimensional ℝ (F i)] [∀ i, MeasurableSpace (F i)] [∀ i, BorelSpace (F i)]
-    {B : ∀ i, E →ₗ[ℝ] F i} {c : ι → ℝ} (hc : ∀ i, 0 < c i)
-    (hfin : brascampLiebGaussianConst B c < ⊤)
-    {f : ∀ i, F i → ℝ≥0∞} (hf : ∀ i, Measurable (f i)) :
-    ∫⁻ x : E, ∏ i, f i (B i x) ^ c i ≤
-      brascampLiebGaussianConst B c * ∏ i, (∫⁻ y : F i, f i y) ^ c i :=
-  ConvexGeom.brascamp_lieb hc hfin hf
+private lemma mk_john_decomp {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
+    {ι : Type*} [Fintype ι] {u : ι → E} {c : ι → ℝ}
+    (hu : ∀ i, ‖u i‖ = 1) (hc : ∀ i, 0 < c i)
+    (hid : ∀ x : E, ∑ i, (c i * ⟪u i, x⟫) • u i = x) :
+    ConvexGeom.IsJohnDecomposition u c := by
+  refine ⟨hu, hc, ?_⟩
+  ext x
+  simp only [LinearMap.sum_apply, LinearMap.smul_apply, ConvexGeom.rankOne_apply, smul_smul,
+    LinearMap.id_coe, id_eq]
+  simpa [real_inner_comm] using hid x
 
-theorem brascamp_lieb_gaussian_optimal
-    {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] [FiniteDimensional ℝ E]
-    [MeasurableSpace E] [BorelSpace E]
-    {ι : Type*} [Fintype ι]
-    {F : ι → Type*} [∀ i, NormedAddCommGroup (F i)] [∀ i, InnerProductSpace ℝ (F i)]
-    [∀ i, FiniteDimensional ℝ (F i)] [∀ i, MeasurableSpace (F i)] [∀ i, BorelSpace (F i)]
-    {B : ∀ i, E →ₗ[ℝ] F i} {c : ι → ℝ} (hc : ∀ i, 0 < c i) {C : ℝ≥0∞}
-    (hC : ∀ (f : ∀ i, F i → ℝ≥0∞), (∀ i, Measurable (f i)) →
-      ∫⁻ x : E, ∏ i, f i (B i x) ^ c i ≤ C * ∏ i, (∫⁻ y : F i, f i y) ^ c i) :
-    brascampLiebGaussianConst B c ≤ C :=
-  ConvexGeom.brascampLiebGaussianConst_le hc hC
-
-theorem brascamp_lieb_bcct_iff
-    {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] [FiniteDimensional ℝ E]
-    {ι : Type*} [Fintype ι]
-    {F : ι → Type*} [∀ i, NormedAddCommGroup (F i)] [∀ i, InnerProductSpace ℝ (F i)]
-    [∀ i, FiniteDimensional ℝ (F i)]
-    {B : ∀ i, E →ₗ[ℝ] F i} {c : ι → ℝ} (hc : ∀ i, 0 < c i) :
-    brascampLiebGaussianConst B c < ⊤ ↔
-      (∑ i, c i * (Module.finrank ℝ (F i) : ℝ) = (Module.finrank ℝ E : ℝ)) ∧
-      (∀ V : Submodule ℝ E,
-        (Module.finrank ℝ V : ℝ) ≤ ∑ i, c i * (Module.finrank ℝ (V.map (B i)) : ℝ)) :=
-  ConvexGeom.brascampLiebGaussianConst_lt_top_iff hc
+theorem reverse_brascamp_lieb_rankOne {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
+    [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E]
+    {ι : Type*} [Fintype ι] {u : ι → E} {c : ι → ℝ}
+    (hu : ∀ i, ‖u i‖ = 1) (hc : ∀ i, 0 < c i)
+    (hid : ∀ x : E, ∑ i, (c i * ⟪u i, x⟫) • u i = x)
+    {f : ι → ℝ → ℝ≥0∞} (hf : ∀ i, Measurable (f i))
+    {H : E → ℝ≥0∞}
+    (hdom : ∀ y : ι → ℝ, ∏ i, f i (y i) ^ c i ≤ H (∑ i, (c i * y i) • u i)) :
+    ∏ i, (∫⁻ t : ℝ, f i t) ^ c i ≤ ∫⁻ z : E, H z :=
+  ConvexGeom.reverse_brascamp_lieb_rankOne (mk_john_decomp hu hc hid) hf hdom
 
 theorem ball_volume_ratio_symmetric {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
     [FiniteDimensional ℝ E] [Nontrivial E] [MeasurableSpace E] [BorelSpace E]
