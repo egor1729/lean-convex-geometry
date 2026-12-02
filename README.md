@@ -8,12 +8,12 @@ A Lean 4 + Mathlib library for metric, polyhedral, volumetric, spherical, and as
 
 ## Highlights
 
-- **Metric & Duality** — Support functions, Blaschke selection, metric projection, and polarity.
+- **Metric & Duality** — Support functions, Blaschke selection, metric projection, polarity, and Legendre–Fenchel duality with Fenchel–Moreau biconjugation and functional polarity.
 - **Polytopes** — General-position density, simplex volume, combinatorial convexity, Weyl–Minkowski duality, and radial facet-cone tiling.
 - **Spherical & 3D Geometry** — Spherical trigonometry, unique `O(E)`-invariant spherical probability and Hausdorff bridge, sector volumes, and tetrahedron volume.
-- **Volume & Symmetrization** — Translative covers, Brunn–Minkowski with homothety equality, Rogers–Shephard, Minkowski surface area and Hausdorff measure bridges, isoperimetric rigidity, and Steiner symmetrization.
-- **Affine & Asymptotic Geometry** — John and Löwner ellipsoids, Blaschke–Santaló and Urysohn inequalities with equality characterizations, Banach–Mazur compactness, and Dvoretzky's theorem.
-- **Analysis & Probability** — Borell–Brascamp–Lieb, higher-rank geometric Brascamp–Lieb, measurable reverse Brascamp–Lieb, Euclidean heat flow, Gaussian width, and Gaussian and spherical concentration.
+- **Volume & Symmetrization** — Translative covers, Brunn–Minkowski with homothety equality, Rogers–Shephard, Grünbaum's halfspace inequality, Minkowski surface area (as genuine parallel-volume right derivative and Hausdorff measure), isoperimetric rigidity, and Steiner symmetrization.
+- **Affine & Asymptotic Geometry** — Unified ellipsoids, John and Löwner ellipsoids, isotropic position, isotropic constant bounds, Fradelizi and Hensley hyperplane-slice theorems, Blaschke–Santaló and Urysohn inequalities with equality characterizations, Banach–Mazur compactness, and Dvoretzky's theorem.
+- **Analysis & Probability** — Borell–Brascamp–Lieb, higher-rank geometric Brascamp–Lieb, measurable reverse Brascamp–Lieb, log-concave measures with Borell's lemma and Kahane–Khintchine reverse Hölder, Euclidean heat flow, Gaussian width, and Gaussian and spherical concentration.
 
 ## Build
 

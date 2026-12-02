@@ -1,44 +1,64 @@
 # Roadmap
 
-## Near-Term $n$-Dimensional Targets
+## Streamlining & Equality Characterizations
 
-- **Mixed Volumes, Quermassintegrals & Steiner's Formula** *(Schneider, Ch. 4–5; Gruber)*
-  - Polynomial expansion of $\mathrm{vol}(\sum_i \lambda_i K_i)$, quermassintegrals $W_k(K)$, Kubota's formula, and identification of `minkowskiSurfaceArea` with the mixed-volume derivative.
-  - Establish the polynomial expansion for polytopes and extend it by Hausdorff approximation.
-- **Polytope Face Lattice & Triangulation** *(Gruber; Ziegler; `Polytope.Faces`)*
-  - Ridge adjacency, $H \to V$ duality, and pulling triangulations that agree on shared faces. [De Loera, Rambau & Santos](https://doi.org/10.1007/978-3-642-12971-1)
+- **Chord-Midpoint Characterization of Ellipsoids** *(`Affine.Ellipsoid`, `Affine.EllipsoidCharacterization`)*
+  - Expose the Brunn–Bertrand midpoint-of-parallel-chords characterization of ellipsoids alongside oblique-reflection invariance on top of the unified ellipsoid API.
+- **Dvoretzky Streamlining & Critical Dimensions of $\ell_p^n$** *(Figiel, Lindenstrauss & Milman; `BanachSpace.Dvoretzky`, `BanachSpace.DvoretzkyVolume`)*
+  - Derive worst-case logarithmic Dvoretzky bounds directly from `dvoretzky_theorem_polynomial`, and position the Gaussian chaining stack (`milman_gaussian_dvoretzky_of_lipschitzWith`) as the critical-dimension engine yielding $k(\ell_1^n) \ge c\,\varepsilon^2 n$, $k(\ell_\infty^n) \ge c\,\varepsilon^2 \log n$, and general $\ell_p^n$ bounds.
+- **Equality Cases for Existing Inequalities** *(Schneider; Barthe; Palmon)*
+  - Rogers–Shephard (simplices, via $1/d$-affinity of the covariogram), Ball's volume-ratio and reverse isoperimetric inequalities (cubes and regular simplices via Barthe's Brascamp–Lieb equality), Bieberbach's isodiametric inequality (Euclidean balls), Loomis–Whitney (coordinate boxes), Jung's theorem (regular simplex), and John's $d$ and $\sqrt{d}$ bounds (simplex, cube, and cross-polytope).
+
+---
+
+## Near-Term Foundations & Direct Payoffs
+
+- **Mixed Volumes, Quermassintegrals & Steiner's Formula** *(Schneider, Ch. 4–5; Gruber; `Polytope.Faces`, `Volume.Continuity`, `Volume.BrunnMinkowskiEquality`)*
+  - Polynomial expansion of $\mathrm{vol}(\sum_i \lambda_i P_i)$ via support numbers and polarization on strongly isomorphic polytopes, extended to `ConvexBody` by Hausdorff approximation.
+  - Steiner polynomial, quermassintegrals $W_k(K)$, identification of the parallel-volume right derivative `minkowskiSurfaceArea` with $d\,V(K[d-1], B)$, mean-width bridge, Cauchy's surface-area formula, and Kubota's formula (`Spherical.Integration`).
+- **Covering–Width Bridges: Dual Sudakov & Sudakov** *(Pajor & Tomczak-Jaegermann; Artstein-Avidan–Giannopoulos–Milman, §4.2; Vershynin, Ch. 7; `Probability.GaussianMeasure`, `Volume.CoveringNumbers`)*
+  - Gaussian shift inequality $\gamma(K + x) \ge e^{-\|x\|^2/2}\gamma(K)$ and volumetric packing for dual Sudakov minoration $\log N(B, \varepsilon K^\circ) \le C(M^*(K)/\varepsilon)^2 d$, followed by Sudakov minoration via covering-number duality.
+- **Volume-Ratio Theorem & Kashin's Decomposition** *(Kashin; Szarek & Tomczak-Jaegermann; Artstein-Avidan–Giannopoulos–Milman, Ch. 5; `Volume.ReverseIsoperimetric`, `Probability.GaussianLinearMapConcentration`)*
+  - Proportional Euclidean sections of bounded volume-ratio bodies via polar-coordinate volume and rotation-invariant Gaussian linear maps, combining with Ball's volume-ratio theorem and yielding Kashin's decomposition $\ell_1^{2n} = E \oplus E^\perp$.
+- **Mahler Lower Bounds: Unconditional & Planar Cases** *(Mahler; Saint-Raymond; Meyer; Campi & Gronchi; Meyer & Reisner; `Affine.MahlerVolume`, `Affine.SantaloPoint`)*
+  - Unconditional bodies: $\mathrm{vol}(K)\,\mathrm{vol}(K^\circ) \ge 4^d / d!$ via Meyer's positive-orthant induction (Fubini + AM–GM), with cube/cross-polytope equality characterization.
+  - Planar bodies via shadow systems: parallel-line motions of convex hulls, convexity of $1/\mathrm{vol}((K_t - s(K_t))^\circ)$, and reduction to triangles ($27/4$) and parallelograms ($8$).
+- **Rogers–Zong & Rogers' Covering Density** *(Rogers; Rogers & Zong; Artstein-Avidan & Slomka; Naszódi; `Volume.FractionalCovering`)*
+  - Lovász–Stein greedy set-cover bound $\tau \le (1 + \ln \Delta)\,\tau^*$ combined with fractional translative covers to prove $N(K, L) \le \frac{\mathrm{vol}(K - L)}{\mathrm{vol}(L)}(d \ln d + d \ln \ln d + 5d)$ and Rogers' translative covering-density theorem.
+- **Ball's Cube-Slicing Upper Bound** *(Ball; Nazarov & Podkorytov; `IntegralInequalities.BrascampLieb`)*
+  - Sharp upper bound $\mathrm{vol}_{n-1}([-\tfrac12, \tfrac12]^n \cap a^\perp) \le \sqrt{2}$ via Fourier inversion ($\mathrm{sinc}$ product formula), rank-1 geometric Brascamp–Lieb, and Ball's $L^p$ $\mathrm{sinc}$ integral inequality via the Nazarov–Podkorytov distribution-function lemma.
+- **Busemann's Intersection Inequality & Dual Section/Projection Bounds** *(Busemann; Ball, Lec. 6; Schneider, §9.3; `Volume.BrunnConcavity`)*
+  - Convexity of intersection bodies and Busemann's intersection inequality via two-dimensional Brunn concavity, together with Meyer's dual section inequality and $k$-dimensional section/projection bounds beyond `loomis_whitney`.
+- **Polytope Face Lattice, Triangulations & Combinatorial Convexity** *(Gruber; Ziegler; De Loera, Rambau & Santos; Aurenhammer; `Polytope.Faces`, `Polytope.Combinatorial`)*
+  - Ridge adjacency, $H \to V$ duality, pulling triangulations agreeing on shared faces, power cells and regular subdivisions via paraboloid lifting, and combinatorial extensions (Kirchberger, colorful Carathéodory, Tverberg-type refinements).
 - **Spherical Volume, Wedges & Solid Angles** *(`Spherical.Integration`)*
-  - Cap probabilities, wedge measures, and solid angles of polyhedral cones.
-- **Centroid, Isotropic Position & Grünbaum's Inequality** *(Brazitikos et al., Ch. 1–2; `Volume.Centroid`, `Volume.BrunnConcavity`)*
-  - Affine transport of the centroid and covariance of normalized volume, isotropic position, isotropic constant $L_K$, and Grünbaum's halfspace inequality $\mathrm{vol}(K \cap H^+) \ge \left(\frac{d}{d+1}\right)^d \mathrm{vol}(K)$ for halfspaces through the centroid.
-- **Covering–Width Bridges** *(Vershynin, Ch. 7; Artstein-Avidan–Giannopoulos–Milman, Ch. 4 & 7; `Probability.GaussianMeasure`, `Volume.CoveringNumbers`)*
-  - Sudakov and dual Sudakov minoration connecting covering numbers to `gaussianWidth`.
-- **Functional Polarity & Legendre–Fenchel Duality** *(Artstein-Avidan–Giannopoulos–Milman, Ch. 1–2; `Metric.Polarity`, `Volume.BrunnMinkowski`)*
-  - Legendre transform, infimal convolution, and polarity of log-concave functions.
-- **Combinatorial Convexity Extensions** *(Gruber; Schneider, Ch. 1; `Polytope.Combinatorial`)*
-  - Kirchberger's theorem, colorful Carathéodory, and Tverberg-type refinements.
-- **Dual Section & Coordinate Projection Bounds** *(Ball, Lec. 6; Schneider, §9.3; `Volume.BrunnConcavity`, `IntegralInequalities.BrascampLieb`)*
-  - Meyer's dual section inequality and general $k$-dimensional section/projection inequalities beyond `loomis_whitney`.
-- **Borell's Lemma & Reverse Hölder Inequalities** *(Brazitikos et al., Ch. 2; Artstein-Avidan–Giannopoulos–Milman, Ch. 2)*
-  - Exponential tail decay for log-concave measures, Kahane–Khintchine estimates, and $\psi_1$ bounds.
+  - Cap probabilities, wedge measures, and solid angles of polyhedral cones in arbitrary dimension.
 
 ---
 
-## Deeper $n$-Dimensional Classical Theorems
+## Classical & Modern Research Programs
 
-- **Bourgain–Milman Reverse Santaló Inequality** *(Klartag, Lec. 5; Artstein-Avidan–Giannopoulos–Milman, Ch. 8)* — Reverse Mahler volume bound $\mathcal{P}^*(K) \ge c^d\,\mathrm{vol}(B_2^d)^2$ complementing `Affine.BlaschkeSantalo`.
-- **Milman's $M$-Ellipsoid & Quotient-of-Subspace (QS) Theorem** *(Artstein-Avidan–Giannopoulos–Milman, Ch. 7–8; Pisier)* — Covering-number ellipsoids, $M$-position, and Milman's reverse Brunn–Minkowski inequality.
-- **Aleksandrov–Fenchel & Surface Area Measures** *(Schneider, Ch. 7–8; Gruber)* — Aleksandrov–Fenchel inequalities, Minkowski's existence theorem via mixed volumes, and section and projection comparison (Busemann–Petty and Shephard).
-- **Shadow Systems** — Parallel line motions of convex hulls, projection and slice identities, and convexity of reciprocal Santaló polar volume. [Meyer & Reisner](https://doi.org/10.1112/S0025579300000061)
-- **Log-Concave Isoperimetry & Localization** — Relative outer Minkowski content for probability measures, Cheeger and Poincaré constants, one-dimensional log-concave inequalities, and needle decomposition. [Kannan, Lovász & Simonovits](https://doi.org/10.1007/BF02574061), [Bobkov](https://doi.org/10.1214/aop/1022874820), [Klartag & Lehec](https://arxiv.org/abs/2406.01324)
+- **Aleksandrov–Fenchel, Surface-Area Measures & Minkowski's Problem** *(Schneider, Ch. 7–8; Shenfeld & van Handel; Cordero-Erausquin, Klartag, Mérigot & Santambrogio)*
+  - **Aleksandrov–Fenchel:** finite-dimensional polytopal proof by induction on dimension (following either Cordero-Erausquin–Klartag–Mérigot–Santambrogio's algebraic-convexity proof on polytopes or Shenfeld–van Handel's Bochner method for simple strongly isomorphic polytopes), extended to general convex bodies by Hausdorff approximation, yielding Minkowski's second inequality and Brunn–Minkowski / isoperimetric inequalities for quermassintegrals.
+  - **Surface-area measures & Minkowski's problem:** define $S(K, \cdot)$ via Riesz–Markov–Kakutani; establish uniqueness directly from Minkowski's first inequality and Brunn–Minkowski equality, and existence via Schneider's variational argument on polytopes; then develop projection bodies, Petty's projection inequality, and Reisner's zonoid Mahler theorem.
+- **Asymptotic Local Theory: $\ell$-Position, $M$-Ellipsoid & Bourgain–Milman** *(Milman; Pisier; Artstein-Avidan–Giannopoulos–Milman, Ch. 7–8)*
+  - Organize the chain modularly behind **Pisier's Rademacher-projection estimate** $\|\mathrm{Rad}_X\| \le C \log d_{\mathrm{BM}}(X, \ell_2^n)$ as the explicit milestone: $\ell$-position existence and the Figiel–Tomczak-Jaegermann identity $\ell(K)\ell^*(K^\circ) \le n\|\mathrm{Rad}\|$, followed by Pisier's $\alpha$-regular $M$-position, Milman's $M$-ellipsoid, the Quotient-of-Subspace (QS) theorem, Milman's reverse Brunn–Minkowski inequality, and the Bourgain–Milman reverse Santaló bound $\mathcal{P}^*(K) \ge c^d\,\mathrm{vol}(B_2^d)^2$.
+- **Localization, Spectral Layer & Log-Concave Isoperimetry** *(Kannan, Lovász & Simonovits; Bobkov; Anttila, Ball & Perissinaki; Fradelizi & Guédon; Klartag; Artstein-Avidan, Klartag & Milman; Lehec; Eldan & Klartag; Brazitikos & Milman; `Probability.LogConcave`, `Affine.Isotropic`, `Metric.Legendre`)*
+  - **Localization & classical isoperimetry:** Lovász–Simonovits / Fradelizi–Guédon localization via hyperplane bisection and compactness; relative outer Minkowski content and one-dimensional log-concave isoperimetry; Payne–Weinberger ($\lambda_1 \ge \pi^2 / \mathrm{diam}^2$) and the KLS Cheeger bound $h(K) \ge c / \mathbb{E}\|X - \mathbb{E}X\|$.
+  - **Hypothesis-parametrized spectral layer:** explicit Poincaré-constant and thin-shell predicates with modular implications — Poincaré $\Rightarrow$ exponential concentration (Gromov–Milman), Poincaré $\Rightarrow$ thin shell, thin shell $\Rightarrow$ nearly-Gaussian one-dimensional marginals (Sudakov; Anttila–Ball–Perissinaki, using `Spherical.Concentration`), and thin shell $\Rightarrow$ slicing $L_K \le C\sigma$ (via deterministic central Gaussian tilts or log-Laplace tilting). Any proved spectral or thin-shell bound plugs cleanly into this layer without coupling the core library to unrefereed preprints or missing stochastic calculus.
+  - **Log-Laplace & functional Santaló:** Klartag's deterministic log-Laplace method ($L_K \le C\,n^{1/4}$ and isomorphic slicing) and the functional Blaschke–Santaló inequality via Lehec's direct proof, both built on `Metric.Legendre` and `Probability.LogConcave`.
+  - **Stochastic localization & frontier slicing/KLS results (infrastructure-gated):** Eldan's stochastic localization, Guan and Klartag–Lehec's resolution of Bourgain's slicing problem, Chen–Klartag's sharp thin-shell bound ($\operatorname{Var}(\|X\|^2) \le 8n$), deterministic Gaussian-transport slicing proofs, and the recent dimension-free KLS proofs (Song–Zhang; Bizeul–Klartag–Lehec; Balasubramanian–Kasiviswanathan). Stochastic-calculus routes remain gated on Itô integration in Mathlib; deterministic optimal-transport and variational routes build on `Metric.Legendre`, `Affine.Isotropic`, and the spectral layer.
 
 ---
 
-## Approximation, Covering & 3D Geometry
+## Three-Dimensional Geometry
 
-- **Polytopal approximation** — Radial formulas for symmetric-difference volume, and power cells and regular subdivisions via paraboloid lifting. [Aurenhammer](https://doi.org/10.1137/0216006)
-- **Weighted covering and illumination** — Affine invariance of weighted covers, covering–separation duality, and the relation between interior translates and fractional illumination. [Naszódi](https://doi.org/10.55016/ojs/cdm.v4i2.62022), [Artstein-Avidan & Slomka](https://doi.org/10.1007/s11856-015-1213-5)
-- **3D spherical geometry and polyhedral topology** — Port Girard's theorem, then build vertex links, cyclic angle sums, and Euler's formula for convex polyhedra in three dimensions. The scalar triple-product formula gives solid angles from vertex coordinates. [sphere-max-volume](https://github.com/egor1729/sphere-max-volume), [Van Oosterom & Strackee](https://doi.org/10.1109/TBME.1983.325207)
+- **Spherical Triangles & Solid Angles** *(van Oosterom & Strackee; `ThreeDimensional.SphericalTriangle`, `ThreeDimensional.Tetrahedron`)*
+  - Girard's spherical-excess area theorem for spherical triangles on $S^2$, signed orientation, and the van Oosterom–Strackee scalar triple-product formula for the solid angle of a tetrahedral cone from vertex coordinates.
+- **Convex Polyhedra & Combinatorial Topology** *(Gruber; Ziegler; Steinitz)*
+  - Vertex links, cyclic dihedral and face angle sums, Descartes' total angular defect theorem, and Euler's formula $V - E + F = 2$ for three-dimensional convex polyhedra.
+- **Classical 3D Extremal & Metric Geometry** *(Fejes Tóth; Schneider; Cauchy)*
+  - Volume and surface-area formulas for 3D polyhedra via facet cones and spherical triangles, Minkowski's 3D uniqueness and Cauchy's rigidity theorem for convex polyhedra, and classical 3D extremal polyhedron inequalities (Lindelöf's theorem on minimal-surface circumscribed polyhedra and Fejes Tóth's spherical-cap and inscribed-polytope bounds).
 
 ## References
 
