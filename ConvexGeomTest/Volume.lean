@@ -176,4 +176,35 @@ example {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
       (volume : Measure E).toSphere :=
   euclideanHausdorffMeasure_sphere_eq_toSphere
 
+/-- Parallel-volume right derivative (`HasDerivWithinAt`) upgrades `minkowskiSurfaceArea` from
+`liminf` to a genuine finite right limit. -/
+example {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
+    [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E] [Nontrivial E]
+    (K : ConvexBody E) (hK : volume (K : Set E) ≠ 0) :
+    HasDerivWithinAt (fun t : ℝ => volume.real ((K : Set E) + t • closedBall (0 : E) 1))
+      (minkowskiSurfaceArea (K : Set E)).toReal (Ioi 0) 0 ∧
+    minkowskiSurfaceArea (K : Set E) ≠ ⊤ ∧
+    Filter.Tendsto (fun t : ℝ =>
+        (volume ((K : Set E) + t • closedBall (0 : E) 1) - volume (K : Set E)) /
+          ENNReal.ofReal t)
+      (nhdsWithin (0 : ℝ) (Ioi 0)) (nhds (minkowskiSurfaceArea (K : Set E))) :=
+  hasDerivWithinAt_volume_real_add_smul_closedBall K hK
+
+/-- Centroid interior membership, affine equivariance, and Grünbaum's halfspace inequality
+(both sharp `(d / (d + 1))^d` and universal `e⁻¹` forms). -/
+example (K : ConvexBody ℝ) (hK : volume (K : Set ℝ) ≠ 0) (A : ℝ ≃ᵃ[ℝ] ℝ)
+    (K' : ConvexBody ℝ) (himg : (K' : Set ℝ) = A '' (K : Set ℝ)) :
+    centroid volume K ∈ interior (K : Set ℝ) ∧ centroid volume K' = A (centroid volume K) :=
+  ⟨centroid_mem_interior volume K hK, centroid_affineEquiv_eq volume A hK himg⟩
+
+example {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
+    [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E] [Nontrivial E]
+    (μ : Measure E) [μ.IsAddHaarMeasure] (K : ConvexBody E) (u : E) :
+    ((Module.finrank ℝ E : ℝ) / ((Module.finrank ℝ E + 1 : ℕ) : ℝ)) ^ Module.finrank ℝ E *
+        μ.real (K : Set E) ≤
+      μ.real {x ∈ (K : Set E) | 0 ≤ inner ℝ (x - centroid μ K) u} ∧
+    ENNReal.ofReal (Real.exp (-1)) * μ (K : Set E) ≤
+      μ {x ∈ (K : Set E) | 0 ≤ inner ℝ (x - centroid μ K) u} :=
+  ⟨grunbaum_inequality_addHaar μ K u, grunbaum_inequality_exp μ K u⟩
+
 end ConvexGeomChecks
