@@ -161,4 +161,46 @@ example {ι : Type*} [Fintype ι] {B : ι → ℝ →ₗ[ℝ] ℝ} {c : ι → �
     ∫⁻ x : ℝ, ∏ i, f i (B i x) ^ c i ≤ ∏ i, (∫⁻ y : ℝ, f i y) ^ c i :=
   brascamp_lieb_geometric h hf
 
+example {f : ℝ → EReal} (hf_prop : IsProper f) (hf_conv : Convex ℝ (epigraph f))
+    (hf_lsc : LowerSemicontinuous f) (x : ℝ) :
+    legendreTransform (legendreTransform f) x = f x :=
+  legendreTransform_legendreTransform hf_prop hf_conv hf_lsc x
+
+example : IsLogConcaveMeasure (ProbabilityTheory.stdGaussian ℝ) :=
+  isLogConcaveMeasure_stdGaussian
+
+example {μ : MeasureTheory.Measure ℝ} [MeasureTheory.IsProbabilityMeasure μ]
+    (hμ : IsLogConcaveMeasure μ) (u : ℝ)
+    (hint : MeasureTheory.Integrable (fun x : ℝ => |inner ℝ x u|) μ) {p : ℝ} (hp : 1 ≤ p) :
+    MeasureTheory.Integrable (fun x : ℝ => |inner ℝ x u| ^ p) μ ∧
+      (∫ x, |inner ℝ x u| ^ p ∂μ) ^ (1 / p) ≤ (24 / Real.log 2) * p * ∫ x, |inner ℝ x u| ∂μ :=
+  logConcave_lp_le_l1_inner hμ u hint hp
+
+example (K : ConvexBody ℝ) (u : ℝ) :
+    ENNReal.ofReal (Real.exp (-1)) * MeasureTheory.volume (K : Set ℝ) ≤
+      MeasureTheory.volume
+        {x ∈ (K : Set ℝ) | 0 ≤ inner ℝ (x - centroid MeasureTheory.volume K) u} :=
+  grunbaum_inequality_exp MeasureTheory.volume K u
+
+example (K : ConvexBody ℝ) (hK : MeasureTheory.volume (K : Set ℝ) ≠ 0) :
+    HasDerivWithinAt
+      (fun t : ℝ => MeasureTheory.volume.real ((K : Set ℝ) + t • Metric.closedBall (0 : ℝ) 1))
+      (minkowskiSurfaceArea (K : Set ℝ)).toReal (Set.Ioi 0) 0 :=
+  (hasDerivWithinAt_volume_real_add_smul_closedBall K hK).1
+
+example (K : ConvexBody ℝ) (hK : MeasureTheory.volume (K : Set ℝ) ≠ 0) :
+    isotropicConstant (bodyClosedBall (0 : ℝ) zero_le_one) ≤ isotropicConstant K :=
+  isotropicConstant_ball_le K hK
+
+example {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
+    [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E]
+    (K : ConvexBody E) (hiso : IsIsotropicPosition K)
+    {u : E} (hu : ‖u‖ = 1) (hd2 : 2 ≤ Module.finrank ℝ E) :
+    1 / (12 * Real.exp 2) ≤
+        (MeasureTheory.volume.real (slice (orthoSplitProd hu '' (K : Set E)) 0) *
+          isotropicConstant K) ^ 2 ∧
+      (MeasureTheory.volume.real (slice (orthoSplitProd hu '' (K : Set E)) 0) *
+          isotropicConstant K) ^ 2 ≤ 2 / 3 :=
+  hensley_isotropic_slice_bounds K hiso hu hd2
+
 end ConvexGeomChecks

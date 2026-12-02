@@ -20,3 +20,4 @@ public import ConvexGeom.Affine.MeyerPajorReflection
 public import ConvexGeom.Affine.BlaschkeSantalo
 public import ConvexGeom.Affine.BlaschkeSantaloEquality
 public import ConvexGeom.Affine.Intrinsic
+public import ConvexGeom.Affine.Isotropic

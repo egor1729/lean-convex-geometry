@@ -7,6 +7,7 @@ public import ConvexGeom.Affine.Ellipsoid
 public import ConvexGeom.Affine.EllipsoidCharacterization
 public import ConvexGeom.Affine.Equiv
 public import ConvexGeom.Affine.Intrinsic
+public import ConvexGeom.Affine.Isotropic
 public import ConvexGeom.Affine.JohnEllipsoid
 public import ConvexGeom.Affine.JohnPosition
 public import ConvexGeom.Affine.LoewnerEllipsoid
@@ -28,6 +29,7 @@ public import ConvexGeom.IntegralInequalities.GeometricBrascampLieb
 public import ConvexGeom.Metric
 public import ConvexGeom.Metric.Blaschke
 public import ConvexGeom.Metric.Intrinsic
+public import ConvexGeom.Metric.Legendre
 public import ConvexGeom.Metric.OriginSymmetric
 public import ConvexGeom.Metric.Polarity
 public import ConvexGeom.Metric.Projection
@@ -47,6 +49,7 @@ public import ConvexGeom.Probability.GaussianLinearCombination
 public import ConvexGeom.Probability.GaussianLinearMapConcentration
 public import ConvexGeom.Probability.GaussianMeasure
 public import ConvexGeom.Probability.HeatFlow
+public import ConvexGeom.Probability.LogConcave
 public import ConvexGeom.Spherical
 public import ConvexGeom.Spherical.Concentration
 public import ConvexGeom.Spherical.HausdorffMeasure

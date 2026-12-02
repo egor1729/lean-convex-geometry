@@ -179,4 +179,56 @@ example (μ : Measure ℝ) [μ.IsAddHaarMeasure] (K : ConvexBody ℝ) :
     ∃ (c : ℝ) (r : ℝ), 0 ≤ r ∧ (K : Set ℝ) = closedBall c r :=
   urysohn_inequality_eq_iff_exists_eq_closedBall_addHaar μ K
 
+/-- Unified affine ellipsoid API: `bodyAffineEllipsoid`, add-Haar volume formula, and
+translation-bridge characterization. -/
+example (μ : Measure ℝ) [μ.IsAddHaarMeasure] (A : ℝ ≃ᵃ[ℝ] ℝ) :
+    μ (bodyAffineEllipsoid A : Set ℝ) =
+        ENNReal.ofReal |LinearMap.det (A.linear : ℝ →ₗ[ℝ] ℝ)| * μ (closedBall (0 : ℝ) 1) ∧
+      IsAffineEllipsoid (affineEllipsoid A) :=
+  ⟨by rw [coe_bodyAffineEllipsoid]; exact addHaar_affineEllipsoid μ A,
+    isAffineEllipsoid_affineEllipsoid A⟩
+
+/-- Covariance operator, isotropic position existence & `O(E)`-uniqueness, and sharp lower / John
+upper bounds on `isotropicConstant`. -/
+example {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
+    [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E] [Nontrivial E]
+    (K : ConvexBody E) (hK : volume (K : Set E) ≠ 0) :
+    (∃ (A : E ≃ᵃ[ℝ] E) (K' : ConvexBody E), (K' : Set E) = A '' (K : Set E) ∧
+        IsIsotropicPosition K') ∧
+      isotropicConstant (bodyClosedBall (0 : E) zero_le_one) ≤ isotropicConstant K ∧
+      isotropicConstant K ≤ (Module.finrank ℝ E : ℝ) / 2 :=
+  ⟨exists_isotropicPosition K hK, isotropicConstant_ball_le K hK, isotropicConstant_le K hK⟩
+
+example {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
+    [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E] [Nontrivial E]
+    (K : ConvexBody E) (hsym : IsOriginSymmetric (K : Set E)) (hK : volume (K : Set E) ≠ 0) :
+    isotropicConstant K ≤ Real.sqrt (Module.finrank ℝ E : ℝ) / 2 :=
+  isotropicConstant_le_of_isOriginSymmetric K hsym hK
+
+/-- Fradelizi's central-section bound and Hensley's hyperplane-slice comparison (symmetric and
+general bodies in isotropic position). -/
+example {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
+    [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E]
+    (K : ConvexBody E) (hsym : IsOriginSymmetric (K : Set E)) (hiso : IsIsotropicPosition K)
+    {u : E} (hu : ‖u‖ = 1) (hd2 : 2 ≤ Module.finrank ℝ E) (t : ℝ) :
+    volume.real (slice (orthoSplitProd hu '' (-(centroid volume K) +ᵥ (K : Set E))) t) ≤
+        Real.exp 1 *
+          volume.real (slice (orthoSplitProd hu '' (-(centroid volume K) +ᵥ (K : Set E))) 0) ∧
+      1 / 12 ≤ (volume.real (slice (orthoSplitProd hu '' (K : Set E)) 0) *
+          isotropicConstant K) ^ 2 ∧
+      (volume.real (slice (orthoSplitProd hu '' (K : Set E)) 0) *
+          isotropicConstant K) ^ 2 ≤ 1 / 2 :=
+  ⟨fradelizi_central_section K hiso.volume_ne_zero hu hd2 t,
+    hensley_isotropic_slice_bounds_symmetric K hsym hiso hu hd2⟩
+
+example {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
+    [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E]
+    (K : ConvexBody E) (hiso : IsIsotropicPosition K)
+    {u : E} (hu : ‖u‖ = 1) (hd2 : 2 ≤ Module.finrank ℝ E) :
+    1 / (12 * Real.exp 2) ≤
+        (volume.real (slice (orthoSplitProd hu '' (K : Set E)) 0) * isotropicConstant K) ^ 2 ∧
+      (volume.real (slice (orthoSplitProd hu '' (K : Set E)) 0) * isotropicConstant K) ^ 2 ≤
+        2 / 3 :=
+  hensley_isotropic_slice_bounds K hiso hu hd2
+
 end ConvexGeomChecks
