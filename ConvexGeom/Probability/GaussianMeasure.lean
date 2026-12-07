@@ -48,11 +48,15 @@ Gaussian width.
 * `ConvexGeom.lintegral_stdGaussianDensity_eq_one`, `ConvexGeom.measure_preimage_inner_null`:
   Gaussian normalization and hyperplane null-set pullbacks.
 * `ConvexGeom.stdGaussian_eq_withDensity`, `ConvexGeom.measurePreserving_inner_stdGaussian`,
+  `ConvexGeom.measurePreserving_inner_pair_stdGaussian`,
   `ConvexGeom.measurePreserving_linearComb_stdGaussian`: density bridge and rotational/linear
   invariance of `stdGaussian E`.
 * `ConvexGeom.measurePreserving_homeomorphUnitSphereProd_stdGaussian`,
-  `ConvexGeom.stdGaussian_polar_cone`: polar factorization of `stdGaussian E`.
-* `ConvexGeom.integral_norm_sq_stdGaussian`, `ConvexGeom.integral_norm_pow_four_stdGaussian`,
+  `ConvexGeom.stdGaussian_polar_cone`, `ConvexGeom.integral_homog_stdGaussian`: polar factorization
+  of `stdGaussian E` and homogeneous integral factorization.
+* `ConvexGeom.integral_pow_add_two_gaussianReal`, `ConvexGeom.integral_pow_six_gaussianReal`,
+  `ConvexGeom.integrable_norm_pow_stdGaussian`, `ConvexGeom.integral_norm_sq_stdGaussian`,
+  `ConvexGeom.integral_norm_pow_four_stdGaussian`, `ConvexGeom.integral_norm_pow_six_stdGaussian`,
   `ConvexGeom.integral_norm_stdGaussian_le_sqrt`,
   `ConvexGeom.div_sqrt_le_integral_norm_stdGaussian`,
   `ConvexGeom.stdGaussian_norm_ge_sqrt_half_dim`: Euclidean norm moments and lower tail bound.
@@ -431,6 +435,80 @@ theorem measurePreserving_inner_stdGaussian {u : E} (hu : ‖u‖ = 1) :
     rw [h1, real_inner_comm]
   rwa [hfun] at hcomp
 
+/-- **2D Orthonormal Projection of Standard Gaussian:** for any orthonormal pair `e₁, e₂ ∈ E`,
+the linear map `x ↦ (⟪x, e₁⟫, ⟪x, e₂⟫)` pushes `stdGaussian E` forward to the independent product
+`(gaussianReal 0 1).prod (gaussianReal 0 1)`. -/
+theorem measurePreserving_inner_pair_stdGaussian {e₁ e₂ : E}
+    (h₁ : ‖e₁‖ = 1) (h₂ : ‖e₂‖ = 1) (h12 : ⟪e₁, e₂⟫ = 0) :
+    MeasurePreserving (fun x : E => (⟪x, e₁⟫, ⟪x, e₂⟫)) (stdGaussian E)
+      ((gaussianReal 0 1).prod (gaussianReal 0 1)) := by
+  classical
+  have hne12 : e₁ ≠ e₂ := by
+    intro h; subst h; rw [real_inner_self_eq_norm_sq, h₁, one_pow] at h12; norm_num at h12
+  let v : Set E := {e₁, e₂}
+  have hv : Orthonormal ℝ ((↑) : v → E) := by
+    rw [orthonormal_iff_ite]
+    rintro ⟨x, hx⟩ ⟨y, hy⟩
+    simp only [v, mem_insert_iff, mem_singleton_iff] at hx hy
+    rcases hx with rfl | rfl <;> rcases hy with rfl | rfl
+    · simp [h₁]
+    · simp [h12, hne12]
+    · simp only [Subtype.mk.injEq, hne12.symm, ↓reduceIte]; rw [real_inner_comm, h12]
+    · simp [h₂]
+  obtain ⟨u, b₀, hv_sub, hb₀⟩ := hv.exists_orthonormalBasis_extension
+  let eFin : ↥u ≃ Fin u.card := Fintype.equivFinOfCardEq (Fintype.card_coe u)
+  let b : OrthonormalBasis (Fin u.card) ℝ E := b₀.reindex eFin
+  have he₁u : e₁ ∈ u := hv_sub (mem_insert e₁ {e₂})
+  have he₂u : e₂ ∈ u := hv_sub (mem_insert_of_mem e₁ (mem_singleton e₂))
+  let i₁ : Fin u.card := eFin ⟨e₁, he₁u⟩
+  let i₂ : Fin u.card := eFin ⟨e₂, he₂u⟩
+  have hi_ne : i₁ ≠ i₂ := fun h => hne12 (congrArg Subtype.val (eFin.injective h))
+  have hbi₁ : b i₁ = e₁ := by
+    simp only [b, i₁, OrthonormalBasis.reindex_apply, Equiv.symm_apply_apply]
+    exact congrFun hb₀ ⟨e₁, he₁u⟩
+  have hbi₂ : b i₂ = e₂ := by
+    simp only [b, i₂, OrthonormalBasis.reindex_apply, Equiv.symm_apply_apply]
+    exact congrFun hb₀ ⟨e₂, he₂u⟩
+  have hmp_b := measurePreserving_orthonormalBasis_stdGaussian b
+  have hmp_pair : MeasurePreserving (fun f : Fin u.card → ℝ => (f i₁, f i₂))
+      (Measure.pi (fun _ : Fin u.card => gaussianReal 0 1))
+      ((gaussianReal 0 1).prod (gaussianReal 0 1)) := by
+    refine ⟨(measurable_pi_apply i₁).prodMk (measurable_pi_apply i₂), ?_⟩
+    symm
+    refine Measure.prod_eq fun s t hs ht => ?_
+    rw [Measure.map_apply ((measurable_pi_apply i₁).prodMk (measurable_pi_apply i₂)) (hs.prod ht)]
+    have hpre : (fun f : Fin u.card → ℝ => (f i₁, f i₂)) ⁻¹' (s ×ˢ t) =
+        Set.univ.pi (fun k => if k = i₁ then s else if k = i₂ then t else Set.univ) := by
+      ext f; simp only [mem_preimage, mem_prod, mem_univ_pi]
+      constructor
+      · rintro ⟨h1, h2⟩ k; split_ifs with hk1 hk2
+        · rwa [hk1]
+        · rwa [hk2]
+        · trivial
+      · intro hf
+        refine ⟨by simpa using hf i₁, by simpa [hi_ne.symm] using hf i₂⟩
+    rw [hpre, Measure.pi_pi]
+    rw [Finset.prod_eq_mul_prod_sdiff_singleton_of_mem (Finset.mem_univ i₁),
+      Finset.prod_eq_mul_prod_sdiff_singleton_of_mem
+        (Finset.mem_sdiff.mpr ⟨Finset.mem_univ i₂, by simp [hi_ne.symm]⟩)]
+    have hrest : ∏ k ∈ (Finset.univ \ {i₁}) \ {i₂},
+        gaussianReal 0 1 (if k = i₁ then s else if k = i₂ then t else Set.univ) = 1 :=
+      Finset.prod_eq_one fun k hk => by
+        simp only [Finset.mem_sdiff, Finset.mem_singleton] at hk
+        simp [hk.1.2, hk.2]
+    simp [hrest, hi_ne.symm]
+  have hcomp := hmp_pair.comp hmp_b
+  have hfun : (fun f : Fin u.card → ℝ => (f i₁, f i₂)) ∘ (fun x : E => WithLp.ofLp (b.repr x)) =
+      fun x : E => (⟪x, e₁⟫, ⟪x, e₂⟫) := by
+    ext x
+    · simp only [Function.comp_apply]
+      change (b.repr x) i₁ = ⟪x, e₁⟫
+      rw [b.repr_apply_apply, hbi₁, real_inner_comm]
+    · simp only [Function.comp_apply]
+      change (b.repr x) i₂ = ⟪x, e₂⟫
+      rw [b.repr_apply_apply, hbi₂, real_inner_comm]
+  rwa [hfun] at hcomp
+
 end StdGaussian
 
 /-! ### 3. Polar Factorization, Gaussian Norm Moments, and Gaussian Width -/
@@ -736,11 +814,11 @@ theorem integral_sq_gaussianReal :
   rw [variance_eq_integral (memLp_id_gaussianReal 2).aemeasurable] at hvar
   simpa [hmean] using hvar
 
-/-- Fourth moment of a standard 1D Gaussian: `∫ t, t⁴ ∂(gaussianReal 0 1) = 3`. -/
-theorem integral_pow_four_gaussianReal :
-    ∫ t : ℝ, t ^ 4 ∂(gaussianReal 0 1) = 3 := by
-  -- Use `d/dt (t^3 * γ(t)) = (3 t^2 - t^4) * γ(t)` and
-  -- `integral_eq_zero_of_hasDerivAt_of_integrable` .
+/-- **1D Gaussian Stein Moment Recurrence:** for every `m : ℕ`,
+`∫ t, t^(m + 2) ∂(gaussianReal 0 1) = (m + 1) * ∫ t, t^m ∂(gaussianReal 0 1)`. -/
+theorem integral_pow_add_two_gaussianReal (m : ℕ) :
+    ∫ t : ℝ, t ^ (m + 2) ∂(gaussianReal 0 1) =
+      ((m : ℝ) + 1) * ∫ t : ℝ, t ^ m ∂(gaussianReal 0 1) := by
   have hpdf : ∀ t : ℝ, gaussianPDFReal 0 1 t =
       (2 * Real.pi) ^ (-(1 : ℝ) / 2) * Real.exp (-(t ^ 2) / 2) := fun t => by
     rw [gaussianPDFReal_def]
@@ -749,10 +827,10 @@ theorem integral_pow_four_gaussianReal :
     rw [Real.sqrt_eq_rpow, ← Real.rpow_neg (by positivity : (0 : ℝ) ≤ 2 * Real.pi)]
     ring_nf
   have hderiv : ∀ t : ℝ,
-      HasDerivAt (fun x : ℝ => x ^ 3 * gaussianPDFReal 0 1 x)
-        ((3 * t ^ 2 - t ^ 4) * gaussianPDFReal 0 1 t) t := fun t => by
-    have h1 : HasDerivAt (fun x : ℝ => x ^ 3) (3 * t ^ 2) t := by
-      simpa using hasDerivAt_pow 3 t
+      HasDerivAt (fun x : ℝ => x ^ (m + 1) * gaussianPDFReal 0 1 x)
+        ((((m : ℝ) + 1) * t ^ m - t ^ (m + 2)) * gaussianPDFReal 0 1 t) t := fun t => by
+    have h1 : HasDerivAt (fun x : ℝ => x ^ (m + 1)) (((m : ℝ) + 1) * t ^ m) t := by
+      simpa [Nat.cast_add, Nat.cast_one] using hasDerivAt_pow (m + 1) t
     have h2 : HasDerivAt (fun x : ℝ => -(x ^ 2) / 2) (-t) t := by
       have hp : HasDerivAt (fun x : ℝ => x ^ 2) (2 * t) t := by simpa using hasDerivAt_pow 2 t
       simpa [neg_div] using (hp.neg.div_const 2)
@@ -764,32 +842,47 @@ theorem integral_pow_four_gaussianReal :
       dsimp only; ring
     convert h1.fun_mul h3 using 1
     ring
-  have hf_int : Integrable (fun t : ℝ => t ^ 3 * gaussianPDFReal 0 1 t) volume :=
-    integrable_pow_mul_gaussianPDFReal 3
-  have hf'_int : Integrable (fun t : ℝ => (3 * t ^ 2 - t ^ 4) * gaussianPDFReal 0 1 t) volume := by
-    have hsub : (fun t : ℝ => (3 * t ^ 2 - t ^ 4) * gaussianPDFReal 0 1 t) =
-        fun t : ℝ => 3 * (t ^ 2 * gaussianPDFReal 0 1 t) - t ^ 4 * gaussianPDFReal 0 1 t := by
+  have hf_int : Integrable (fun t : ℝ => t ^ (m + 1) * gaussianPDFReal 0 1 t) volume :=
+    integrable_pow_mul_gaussianPDFReal (m + 1)
+  have hf'_int : Integrable (fun t : ℝ =>
+      (((m : ℝ) + 1) * t ^ m - t ^ (m + 2)) * gaussianPDFReal 0 1 t) volume := by
+    have hsub : (fun t : ℝ => (((m : ℝ) + 1) * t ^ m - t ^ (m + 2)) * gaussianPDFReal 0 1 t) =
+        fun t : ℝ => ((m : ℝ) + 1) * (t ^ m * gaussianPDFReal 0 1 t) -
+          t ^ (m + 2) * gaussianPDFReal 0 1 t := by
       ext t; ring
     rw [hsub]
-    exact ((integrable_pow_mul_gaussianPDFReal 2).const_mul 3).sub
-      (integrable_pow_mul_gaussianPDFReal 4)
+    exact ((integrable_pow_mul_gaussianPDFReal m).const_mul ((m : ℝ) + 1)).sub
+      (integrable_pow_mul_gaussianPDFReal (m + 2))
   have hzero := integral_eq_zero_of_hasDerivAt_of_integrable hderiv hf'_int hf_int
-  have hsplit : ∫ t : ℝ, (3 * t ^ 2 - t ^ 4) * gaussianPDFReal 0 1 t =
-      3 * (∫ t : ℝ, t ^ 2 * gaussianPDFReal 0 1 t) - ∫ t : ℝ, t ^ 4 * gaussianPDFReal 0 1 t := by
-    have hfun : (fun t : ℝ => (3 * t ^ 2 - t ^ 4) * gaussianPDFReal 0 1 t) =
-        fun t : ℝ => 3 * (t ^ 2 * gaussianPDFReal 0 1 t) - t ^ 4 * gaussianPDFReal 0 1 t := by
+  have hsplit : ∫ t : ℝ, (((m : ℝ) + 1) * t ^ m - t ^ (m + 2)) * gaussianPDFReal 0 1 t =
+      ((m : ℝ) + 1) * (∫ t : ℝ, t ^ m * gaussianPDFReal 0 1 t) -
+        ∫ t : ℝ, t ^ (m + 2) * gaussianPDFReal 0 1 t := by
+    have hfun : (fun t : ℝ => (((m : ℝ) + 1) * t ^ m - t ^ (m + 2)) * gaussianPDFReal 0 1 t) =
+        fun t : ℝ => ((m : ℝ) + 1) * (t ^ m * gaussianPDFReal 0 1 t) -
+          t ^ (m + 2) * gaussianPDFReal 0 1 t := by
       ext t; ring
-    rw [hfun, integral_sub ((integrable_pow_mul_gaussianPDFReal 2).const_mul 3)
-      (integrable_pow_mul_gaussianPDFReal 4), integral_const_mul]
-  have hconv : ∀ m : ℕ, ∫ t : ℝ, t ^ m ∂(gaussianReal 0 1) =
-      ∫ t : ℝ, t ^ m * gaussianPDFReal 0 1 t := fun m => by
+    rw [hfun, integral_sub ((integrable_pow_mul_gaussianPDFReal m).const_mul ((m : ℝ) + 1))
+      (integrable_pow_mul_gaussianPDFReal (m + 2)), integral_const_mul]
+  have hconv : ∀ k : ℕ, ∫ t : ℝ, t ^ k ∂(gaussianReal 0 1) =
+      ∫ t : ℝ, t ^ k * gaussianPDFReal 0 1 t := fun k => by
     rw [integral_gaussianReal_eq_integral_smul one_ne_zero]
     refine integral_congr_ae (ae_of_all _ fun t => ?_)
     simp [smul_eq_mul, mul_comm]
-  rw [hconv 4]
-  have hsq : ∫ t : ℝ, t ^ 2 * gaussianPDFReal 0 1 t = 1 := by
-    rw [← hconv 2]; exact integral_sq_gaussianReal
+  rw [hconv (m + 2), hconv m]
   linarith
+
+/-- Fourth moment of a standard 1D Gaussian: `∫ t, t⁴ ∂(gaussianReal 0 1) = 3`. -/
+theorem integral_pow_four_gaussianReal :
+    ∫ t : ℝ, t ^ 4 ∂(gaussianReal 0 1) = 3 := by
+  rw [show (4 : ℕ) = 2 + 2 from rfl, integral_pow_add_two_gaussianReal, integral_sq_gaussianReal]
+  norm_num
+
+/-- Sixth moment of a standard 1D Gaussian: `∫ t, t⁶ ∂(gaussianReal 0 1) = 15`. -/
+theorem integral_pow_six_gaussianReal :
+    ∫ t : ℝ, t ^ 6 ∂(gaussianReal 0 1) = 15 := by
+  rw [show (6 : ℕ) = 4 + 2 from rfl, integral_pow_add_two_gaussianReal,
+    integral_pow_four_gaussianReal]
+  norm_num
 
 /-! #### `d`-Dimensional Gaussian Norm Moments and Paley–Zygmund Lower Bound -/
 
@@ -799,69 +892,82 @@ private lemma integrable_comp_mp {α β : Type*} [MeasurableSpace α] [Measurabl
   (integrable_map_measure (hmp.map_eq.symm ▸ hg.aestronglyMeasurable)
     hmp.measurable.aemeasurable).mp (hmp.map_eq.symm ▸ hg)
 
-/-- `x ↦ ‖x‖ ^ 2` is integrable under `stdGaussian E`. -/
-lemma integrable_norm_sq_stdGaussian :
-    Integrable (fun x : E => ‖x‖ ^ 2) (stdGaussian E) := by
+private lemma integrable_norm_pow_even_stdGaussian (m : ℕ) :
+    Integrable (fun x : E => ‖x‖ ^ (2 * m)) (stdGaussian E) := by
   let b := stdOrthonormalBasis ℝ E
   set d := Module.finrank ℝ E
-  have hmp := measurePreserving_orthonormalBasis_stdGaussian b
-  have hpi : Integrable (fun v : Fin d → ℝ => ∑ i : Fin d, v i ^ 2)
-      (Measure.pi (fun _ : Fin d => gaussianReal 0 1)) :=
-    integrable_finsetSum Finset.univ fun i _ =>
-      integrable_comp_mp (measurePreserving_eval (fun _ : Fin d => gaussianReal 0 1) i)
-        (integrable_pow_gaussianReal 2)
-  have hcomp := integrable_comp_mp hmp hpi
-  refine hcomp.congr (ae_of_all _ fun x => ?_)
-  dsimp only
-  have hnorm : ‖x‖ ^ 2 = ‖b.repr x‖ ^ 2 := by rw [b.repr.norm_map]
-  rw [hnorm, EuclideanSpace.norm_sq_eq]
-  simp [Real.norm_eq_abs, sq_abs]
+  rcases Nat.eq_zero_or_pos d with hd0 | hd_pos
+  · have : Subsingleton E := Module.finrank_zero_iff.mp hd0
+    have hconst : (fun x : E => ‖x‖ ^ (2 * m)) = fun _ => (0 : ℝ) ^ (2 * m) := by
+      ext x; rw [Subsingleton.elim x 0, norm_zero]
+    rw [hconst]; exact integrable_const _
+  · have : Nonempty (Fin d) := ⟨⟨0, hd_pos⟩⟩
+    have hmp := measurePreserving_orthonormalBasis_stdGaussian b
+    have hpi : Integrable (fun v : Fin d → ℝ => (∑ i : Fin d, v i ^ 2) ^ m)
+        (Measure.pi (fun _ : Fin d => gaussianReal 0 1)) := by
+      have hdom_int : Integrable (fun v : Fin d → ℝ => (d : ℝ) ^ m * ∑ i : Fin d, v i ^ (2 * m))
+          (Measure.pi (fun _ : Fin d => gaussianReal 0 1)) :=
+        (integrable_finsetSum Finset.univ fun i _ =>
+          integrable_comp_mp (measurePreserving_eval (fun _ : Fin d => gaussianReal 0 1) i)
+            (integrable_pow_gaussianReal (2 * m))).const_mul ((d : ℝ) ^ m)
+      have hmeas : Measurable (fun v : Fin d → ℝ => (∑ i : Fin d, v i ^ 2) ^ m) :=
+        (Finset.measurable_sum Finset.univ fun i _ => (measurable_pi_apply i).pow_const 2).pow_const
+          m
+      refine hdom_int.mono' hmeas.aestronglyMeasurable (ae_of_all _ fun v => ?_)
+      rw [Real.norm_eq_abs,
+        abs_of_nonneg (pow_nonneg (Finset.sum_nonneg fun i _ => sq_nonneg (v i)) m)]
+      obtain ⟨i₀, _, hi₀⟩ := Finset.exists_max_image Finset.univ (fun i : Fin d => v i ^ 2)
+        Finset.univ_nonempty
+      have hsum_le : ∑ i : Fin d, v i ^ 2 ≤ (d : ℝ) * v i₀ ^ 2 := by
+        calc
+          ∑ i : Fin d, v i ^ 2 ≤ ∑ _i : Fin d, v i₀ ^ 2 :=
+            Finset.sum_le_sum fun i _ => hi₀ i (Finset.mem_univ i)
+          _ = (d : ℝ) * v i₀ ^ 2 := by simp
+      calc
+        (∑ i : Fin d, v i ^ 2) ^ m ≤ ((d : ℝ) * v i₀ ^ 2) ^ m :=
+          pow_le_pow_left₀ (Finset.sum_nonneg fun i _ => sq_nonneg _) hsum_le m
+        _ = (d : ℝ) ^ m * v i₀ ^ (2 * m) := by rw [mul_pow, ← pow_mul]
+        _ ≤ (d : ℝ) ^ m * ∑ i : Fin d, v i ^ (2 * m) :=
+          mul_le_mul_of_nonneg_left
+            (Finset.single_le_sum (f := fun i : Fin d => v i ^ (2 * m))
+              (fun i _ => by rw [pow_mul]; exact pow_nonneg (sq_nonneg _) m)
+              (Finset.mem_univ i₀))
+            (by positivity)
+    refine (integrable_comp_mp hmp hpi).congr (ae_of_all _ fun x => ?_)
+    dsimp only
+    have hnorm : ‖x‖ ^ (2 * m) = (‖b.repr x‖ ^ 2) ^ m := by rw [b.repr.norm_map, pow_mul]
+    rw [hnorm, EuclideanSpace.norm_sq_eq]
+    simp [Real.norm_eq_abs, sq_abs]
+
+/-- `x ↦ ‖x‖ ^ k` is integrable under `stdGaussian E` for every `k : ℕ`. -/
+lemma integrable_norm_pow_stdGaussian (k : ℕ) :
+    Integrable (fun x : E => ‖x‖ ^ k) (stdGaussian E) := by
+  refine ((integrable_const (1 : ℝ)).add (integrable_norm_pow_even_stdGaussian k)).mono'
+    (continuous_norm.pow k).aestronglyMeasurable (ae_of_all _ fun x => ?_)
+  simp only [Pi.add_apply, Real.norm_eq_abs, abs_of_nonneg (pow_nonneg (norm_nonneg x) k)]
+  rcases le_total ‖x‖ 1 with hle | hle
+  · linarith [pow_le_one₀ (norm_nonneg x) hle (n := k), pow_nonneg (norm_nonneg x) (2 * k)]
+  · linarith [pow_le_pow_right₀ hle (show k ≤ 2 * k by omega)]
+
+/-- `x ↦ ‖x‖ ^ 2` is integrable under `stdGaussian E`. -/
+lemma integrable_norm_sq_stdGaussian :
+    Integrable (fun x : E => ‖x‖ ^ 2) (stdGaussian E) :=
+  integrable_norm_pow_stdGaussian 2
 
 /-- `x ↦ ‖x‖ ^ 4` is integrable under `stdGaussian E`. -/
 lemma integrable_norm_pow_four_stdGaussian :
-    Integrable (fun x : E => ‖x‖ ^ 4) (stdGaussian E) := by
-  let b := stdOrthonormalBasis ℝ E
-  set d := Module.finrank ℝ E
-  have hmp := measurePreserving_orthonormalBasis_stdGaussian b
-  have hpi : Integrable (fun v : Fin d → ℝ => (∑ i : Fin d, v i ^ 2) ^ 2)
-      (Measure.pi (fun _ : Fin d => gaussianReal 0 1)) := by
-    have hexpand : (fun v : Fin d → ℝ => (∑ i : Fin d, v i ^ 2) ^ 2) =
-        fun v => ∑ i : Fin d, ∑ j : Fin d, v i ^ 2 * v j ^ 2 := by
-      ext v; rw [sq, Finset.sum_mul_sum]
-    rw [hexpand]
-    refine integrable_finsetSum Finset.univ fun i _ =>
-      integrable_finsetSum Finset.univ fun j _ => ?_
-    have hdom : ∀ v : Fin d → ℝ, ‖v i ^ 2 * v j ^ 2‖ ≤ v i ^ 4 + v j ^ 4 := fun v => by
-      rw [Real.norm_eq_abs, abs_of_nonneg (by positivity)]
-      nlinarith [sq_nonneg (v i ^ 2 - v j ^ 2)]
-    have hi4 : Integrable (fun v : Fin d → ℝ => v i ^ 4)
-        (Measure.pi (fun _ : Fin d => gaussianReal 0 1)) :=
-      integrable_comp_mp (measurePreserving_eval (fun _ : Fin d => gaussianReal 0 1) i)
-        (integrable_pow_gaussianReal 4)
-    have hj4 : Integrable (fun v : Fin d → ℝ => v j ^ 4)
-        (Measure.pi (fun _ : Fin d => gaussianReal 0 1)) :=
-      integrable_comp_mp (measurePreserving_eval (fun _ : Fin d => gaussianReal 0 1) j)
-        (integrable_pow_gaussianReal 4)
-    have hsum_int : Integrable (fun v : Fin d → ℝ => v i ^ 4 + v j ^ 4)
-        (Measure.pi (fun _ : Fin d => gaussianReal 0 1)) := hi4.add hj4
-    exact hsum_int.mono'
-      (((measurable_pi_apply i).pow_const 2).mul
-        ((measurable_pi_apply j).pow_const 2)).aestronglyMeasurable
-      (ae_of_all _ hdom)
-  have hcomp := integrable_comp_mp hmp hpi
-  refine hcomp.congr (ae_of_all _ fun x => ?_)
-  dsimp only
-  have hnorm : ‖x‖ ^ 4 = (‖b.repr x‖ ^ 2) ^ 2 := by rw [b.repr.norm_map]; ring
-  rw [hnorm, EuclideanSpace.norm_sq_eq]
-  simp [Real.norm_eq_abs, sq_abs]
+    Integrable (fun x : E => ‖x‖ ^ 4) (stdGaussian E) :=
+  integrable_norm_pow_stdGaussian 4
+
+/-- `x ↦ ‖x‖ ^ 6` is integrable under `stdGaussian E`. -/
+lemma integrable_norm_pow_six_stdGaussian :
+    Integrable (fun x : E => ‖x‖ ^ 6) (stdGaussian E) :=
+  integrable_norm_pow_stdGaussian 6
 
 /-- `x ↦ ‖x‖` is integrable under `stdGaussian E`. -/
 lemma integrable_norm_stdGaussian :
     Integrable (fun x : E => ‖x‖) (stdGaussian E) := by
-  refine (integrable_norm_sq_stdGaussian.add (integrable_const (1 : ℝ))).mono'
-    continuous_norm.aestronglyMeasurable (ae_of_all _ fun x => ?_)
-  simp only [Pi.add_apply, Real.norm_eq_abs, abs_of_nonneg (norm_nonneg x)]
-  nlinarith [sq_nonneg (‖x‖ - 1)]
+  simpa using integrable_norm_pow_stdGaussian (E := E) 1
 
 /-- **Second Moment of Gaussian Norm:** `∫ ‖x‖² ∂stdGaussian E = finrank ℝ E`. -/
 theorem integral_norm_sq_stdGaussian :
@@ -996,6 +1102,160 @@ theorem integral_norm_pow_four_stdGaussian :
   simp_rw [hinner_sum]
   simp
   ring
+
+/-- **Sixth Moment of Gaussian Norm:** `∫ ‖x‖⁶ ∂stdGaussian E = d * (d + 2) * (d + 4)`. -/
+theorem integral_norm_pow_six_stdGaussian :
+    ∫ x : E, ‖x‖ ^ 6 ∂stdGaussian E =
+      (Module.finrank ℝ E : ℝ) * ((Module.finrank ℝ E : ℝ) + 2) *
+        ((Module.finrank ℝ E : ℝ) + 4) := by
+  set d := Module.finrank ℝ E
+  rcases Nat.eq_zero_or_pos d with hd0 | hd_pos
+  · have : Subsingleton E := Module.finrank_zero_iff.mp hd0
+    have hfun : (fun x : E => ‖x‖ ^ 6) = fun _ => (0 : ℝ) := by
+      ext x; rw [Subsingleton.elim x 0, norm_zero]; norm_num
+    rw [hfun, integral_zero, hd0]; norm_num
+  · obtain ⟨n, hn⟩ := Nat.exists_eq_succ_of_ne_zero hd_pos.ne'
+    let b : OrthonormalBasis (Fin (n + 1)) ℝ E :=
+      (stdOrthonormalBasis ℝ E).reindex (finCongr hn)
+    have hmp := measurePreserving_orthonormalBasis_stdGaussian b
+    have hfun : (fun x : E => ‖x‖ ^ 6) =
+        fun x : E => (∑ i : Fin (n + 1), (WithLp.ofLp (b.repr x) i) ^ 2) ^ 3 := by
+      ext x
+      have hnorm : ‖x‖ ^ 6 = (‖b.repr x‖ ^ 2) ^ 3 := by rw [b.repr.norm_map]; ring
+      rw [hnorm, EuclideanSpace.norm_sq_eq]
+      simp [Real.norm_eq_abs, sq_abs]
+    rw [hfun]
+    have hmeas6 : Measurable (fun v : Fin (n + 1) → ℝ => (∑ i : Fin (n + 1), v i ^ 2) ^ 3) :=
+      (Finset.measurable_sum Finset.univ fun i _ => (measurable_pi_apply i).pow_const 2).pow_const 3
+    have heq : ∫ x : E, (∑ i : Fin (n + 1), WithLp.ofLp (b.repr x) i ^ 2) ^ 3 ∂stdGaussian E =
+        ∫ v : Fin (n + 1) → ℝ, (∑ i : Fin (n + 1), v i ^ 2) ^ 3
+          ∂Measure.pi (fun _ : Fin (n + 1) => gaussianReal 0 1) := by
+      rw [← hmp.map_eq, integral_map hmp.measurable.aemeasurable hmeas6.aestronglyMeasurable]
+    rw [heq]
+    have hint_tot : Integrable (fun v : Fin (n + 1) → ℝ => (∑ i : Fin (n + 1), v i ^ 2) ^ 3)
+        (Measure.pi (fun _ : Fin (n + 1) => gaussianReal 0 1)) := by
+      have h6 : Integrable (fun x : E => (∑ i : Fin (n + 1), WithLp.ofLp (b.repr x) i ^ 2) ^ 3)
+          (stdGaussian E) := by
+        rw [← hfun]; exact integrable_norm_pow_six_stdGaussian
+      rw [← hmp.map_eq]
+      exact (integrable_map_measure hmeas6.aestronglyMeasurable hmp.measurable.aemeasurable).mpr h6
+    have hint_term : ∀ i : Fin (n + 1),
+        Integrable (fun v : Fin (n + 1) → ℝ => v i ^ 2 * (∑ j : Fin (n + 1), v j ^ 2) ^ 2)
+          (Measure.pi (fun _ : Fin (n + 1) => gaussianReal 0 1)) := fun i => by
+      have hm : Measurable (fun v : Fin (n + 1) → ℝ =>
+          v i ^ 2 * (∑ j : Fin (n + 1), v j ^ 2) ^ 2) :=
+        ((measurable_pi_apply i).pow_const 2).mul
+          ((Finset.measurable_sum Finset.univ fun j _ =>
+            (measurable_pi_apply j).pow_const 2).pow_const 2)
+      refine hint_tot.mono' hm.aestronglyMeasurable (ae_of_all _ fun v => ?_)
+      rw [Real.norm_eq_abs, abs_of_nonneg (mul_nonneg (sq_nonneg _) (sq_nonneg _))]
+      conv_rhs => rw [pow_succ']
+      exact mul_le_mul_of_nonneg_right
+        (Finset.single_le_sum (fun j _ => sq_nonneg (v j)) (Finset.mem_univ i)) (sq_nonneg _)
+    have hexpand : ∀ v : Fin (n + 1) → ℝ,
+        (∑ i : Fin (n + 1), v i ^ 2) ^ 3 =
+          ∑ i : Fin (n + 1), v i ^ 2 * (∑ j : Fin (n + 1), v j ^ 2) ^ 2 := fun v => by
+      rw [pow_succ', Finset.sum_mul]
+    simp_rw [hexpand]
+    rw [integral_finsetSum Finset.univ fun i _ => hint_term i]
+    have hsymm : ∀ i : Fin (n + 1),
+        ∫ v : Fin (n + 1) → ℝ, v i ^ 2 * (∑ j : Fin (n + 1), v j ^ 2) ^ 2
+          ∂Measure.pi (fun _ : Fin (n + 1) => gaussianReal 0 1) =
+        ∫ v : Fin (n + 1) → ℝ, v 0 ^ 2 * (∑ j : Fin (n + 1), v j ^ 2) ^ 2
+          ∂Measure.pi (fun _ : Fin (n + 1) => gaussianReal 0 1) := fun i => by
+      let σ := Equiv.swap (0 : Fin (n + 1)) i
+      have hmp_s := measurePreserving_piCongrLeft (fun _ : Fin (n + 1) => gaussianReal 0 1) σ
+      rw [← hmp_s.integral_comp (MeasurableEquiv.piCongrLeft _ σ).measurableEmbedding]
+      refine integral_congr_ae (ae_of_all _ fun v => ?_)
+      have hsum_eq : ∑ j : Fin (n + 1), v (σ j) ^ 2 = ∑ j : Fin (n + 1), v j ^ 2 :=
+        Equiv.sum_comp σ (fun j => v j ^ 2)
+      change (MeasurableEquiv.piCongrLeft (fun _ : Fin (n + 1) => ℝ) σ v i) ^ 2 *
+          (∑ j : Fin (n + 1),
+            (MeasurableEquiv.piCongrLeft (fun _ : Fin (n + 1) => ℝ) σ v j) ^ 2) ^ 2 = _
+      have happ : ∀ j : Fin (n + 1),
+          MeasurableEquiv.piCongrLeft (fun _ : Fin (n + 1) => ℝ) σ v j = v (σ j) := fun j => by
+        simpa [MeasurableEquiv.coe_piCongrLeft, σ] using
+          Equiv.piCongrLeft_apply_apply (fun _ : Fin (n + 1) => ℝ) σ v (σ j)
+      simp_rw [happ, hsum_eq]
+      simp [σ]
+    have h0_val :
+        ∫ v : Fin (n + 1) → ℝ, v 0 ^ 2 * (∑ j : Fin (n + 1), v j ^ 2) ^ 2
+          ∂Measure.pi (fun _ : Fin (n + 1) => gaussianReal 0 1) =
+        ((n : ℝ) + 3) * ((n : ℝ) + 5) := by
+      let μn := Measure.pi (fun _ : Fin n => gaussianReal 0 1)
+      let e := MeasurableEquiv.piFinSuccAbove (fun _ : Fin (n + 1) => ℝ) 0
+      have hmp_e := measurePreserving_piFinSuccAbove (fun _ : Fin (n + 1) => gaussianReal 0 1) 0
+      set S : (Fin n → ℝ) → ℝ := fun w => ∑ k : Fin n, w k ^ 2
+      have hpull : ∫ v : Fin (n + 1) → ℝ, v 0 ^ 2 * (∑ j : Fin (n + 1), v j ^ 2) ^ 2
+            ∂Measure.pi (fun _ : Fin (n + 1) => gaussianReal 0 1) =
+          ∫ p : ℝ × (Fin n → ℝ), p.1 ^ 2 * (p.1 ^ 2 + S p.2) ^ 2
+            ∂((gaussianReal 0 1).prod μn) := by
+        rw [← hmp_e.integral_comp e.measurableEmbedding]
+        refine integral_congr_ae (ae_of_all _ fun v => ?_)
+        dsimp only [S]
+        rw [Fin.sum_univ_succ]; rfl
+      rw [hpull]
+      have hmp_n := measurePreserving_ofLp_stdGaussian n
+      have hS_norm : ∀ x : EuclideanSpace ℝ (Fin n), S x.ofLp = ‖x‖ ^ 2 := fun x => by
+        rw [EuclideanSpace.norm_sq_eq]; simp [S, Real.norm_eq_abs, sq_abs]
+      have hS1_int : Integrable S μn := by
+        dsimp only [μn]; rw [← hmp_n.map_eq]
+        refine (integrable_map_measure
+          (Finset.measurable_sum Finset.univ fun k _ =>
+            (measurable_pi_apply k).pow_const 2).aestronglyMeasurable
+          hmp_n.measurable.aemeasurable).mpr ?_
+        exact integrable_norm_sq_stdGaussian.congr (ae_of_all _ fun x => (hS_norm x).symm)
+      have hS2_int : Integrable (fun w => S w ^ 2) μn := by
+        dsimp only [μn]; rw [← hmp_n.map_eq]
+        refine (integrable_map_measure
+          ((Finset.measurable_sum Finset.univ fun k _ =>
+            (measurable_pi_apply k).pow_const 2).pow_const 2).aestronglyMeasurable
+          hmp_n.measurable.aemeasurable).mpr ?_
+        exact integrable_norm_pow_four_stdGaussian.congr (ae_of_all _ fun x => by
+          change ‖x‖ ^ 4 = S x.ofLp ^ 2; rw [hS_norm]; ring)
+      have hS1_val : ∫ w, S w ∂μn = (n : ℝ) := by
+        dsimp only [μn]; rw [← hmp_n.map_eq, integral_map hmp_n.measurable.aemeasurable
+          (Finset.measurable_sum Finset.univ fun k _ =>
+            (measurable_pi_apply k).pow_const 2).aestronglyMeasurable]
+        rw [show (fun x : EuclideanSpace ℝ (Fin n) => S x.ofLp) = fun x => ‖x‖ ^ 2 from
+          funext hS_norm]
+        simpa using integral_norm_sq_stdGaussian (E := EuclideanSpace ℝ (Fin n))
+      have hS2_val : ∫ w, S w ^ 2 ∂μn = (n : ℝ) * ((n : ℝ) + 2) := by
+        dsimp only [μn]; rw [← hmp_n.map_eq, integral_map hmp_n.measurable.aemeasurable
+          ((Finset.measurable_sum Finset.univ fun k _ =>
+            (measurable_pi_apply k).pow_const 2).pow_const 2).aestronglyMeasurable]
+        have h4 : (fun x : EuclideanSpace ℝ (Fin n) => S x.ofLp ^ 2) = fun x => ‖x‖ ^ 4 := by
+          ext x; rw [hS_norm]; ring
+        rw [h4]
+        simpa using integral_norm_pow_four_stdGaussian (E := EuclideanSpace ℝ (Fin n))
+      have hexp : (fun p : ℝ × (Fin n → ℝ) => p.1 ^ 2 * (p.1 ^ 2 + S p.2) ^ 2) =
+          fun p => (p.1 ^ 6 * (1 : ℝ)) + 2 * (p.1 ^ 4 * S p.2) + (p.1 ^ 2 * S p.2 ^ 2) := by
+        ext p; ring
+      have ht6 : Integrable (fun p : ℝ × (Fin n → ℝ) => p.1 ^ 6 * (1 : ℝ))
+          ((gaussianReal 0 1).prod μn) :=
+        (integrable_pow_gaussianReal 6).mul_prod (integrable_const (1 : ℝ))
+      have ht4 : Integrable (fun p : ℝ × (Fin n → ℝ) => 2 * (p.1 ^ 4 * S p.2))
+          ((gaussianReal 0 1).prod μn) :=
+        ((integrable_pow_gaussianReal 4).mul_prod hS1_int).const_mul 2
+      have ht2 : Integrable (fun p : ℝ × (Fin n → ℝ) => p.1 ^ 2 * S p.2 ^ 2)
+          ((gaussianReal 0 1).prod μn) :=
+        (integrable_pow_gaussianReal 2).mul_prod hS2_int
+      rw [hexp,
+        integral_add (f := fun p : ℝ × (Fin n → ℝ) => p.1 ^ 6 * (1 : ℝ) + 2 * (p.1 ^ 4 * S p.2))
+          (g := fun p => p.1 ^ 2 * S p.2 ^ 2) (ht6.add ht4) ht2,
+        integral_add (f := fun p : ℝ × (Fin n → ℝ) => p.1 ^ 6 * (1 : ℝ))
+          (g := fun p => 2 * (p.1 ^ 4 * S p.2)) ht6 ht4,
+        integral_const_mul,
+        integral_prod_mul (f := fun t : ℝ => t ^ 6) (g := fun _ : Fin n → ℝ => (1 : ℝ)),
+        integral_prod_mul (f := fun t : ℝ => t ^ 4) (g := S),
+        integral_prod_mul (f := fun t : ℝ => t ^ 2) (g := fun w => S w ^ 2),
+        integral_pow_six_gaussianReal, integral_pow_four_gaussianReal, integral_sq_gaussianReal,
+        integral_const, probReal_univ, one_smul, hS1_val, hS2_val]
+      ring
+    simp_rw [hsymm, h0_val]
+    have hd_cast : (d : ℝ) = (n : ℝ) + 1 := by exact_mod_cast hn
+    rw [Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul, hd_cast]
+    push_cast; ring
 
 /-- Upper bound on the expected Euclidean norm of a standard Gaussian:
 `∫ ‖x‖ ∂stdGaussian E ≤ √(finrank ℝ E)`. -/
@@ -1158,11 +1418,16 @@ lemma integrable_supportFn_stdGaussian (K : ConvexBody E) :
     linarith [inner_le_supportFn hy₀ x]
   exact ⟨h2, h1⟩
 
-/-- **Exact Proportionality of Gaussian Width and Mean Width:**
-for every `K : ConvexBody E` in dimension `d ≥ 1`,
-$$w_G(K) = \left(\int_E \|x\|\,d\gamma_d(x)\right) \cdot w(K).$$ -/
-theorem gaussianWidth_eq_integral_norm_mul_meanWidth [Nontrivial E] (K : ConvexBody E) :
-    gaussianWidth K = (∫ x : E, ‖x‖ ∂stdGaussian E) * meanWidth K := by
+/-- **Polar Factorization of Homogeneous Gaussian Integrals:**
+for every function `f : E → ℝ` positively homogeneous of degree `k : ℕ`
+(`f (t • x) = t ^ k * f x` for `t ≥ 0`), in dimension `d ≥ 1`:
+$$\int_E f(x)\,d\gamma_d(x)
+  = \left(\int_E \|x\|^k\,d\gamma_d(x)\right) \int_{S^{d-1}} f(u)\,d\sigma_d(u).$$ -/
+theorem integral_homog_stdGaussian [Nontrivial E] {k : ℕ} {f : E → ℝ}
+    (hf_hom : ∀ (t : ℝ), 0 ≤ t → ∀ x : E, f (t • x) = t ^ k * f x) :
+    ∫ x : E, f x ∂stdGaussian E =
+      (∫ x : E, ‖x‖ ^ k ∂stdGaussian E) *
+        ∫ u : sphere (0 : E) 1, f u.1 ∂(sphereProb (volume : Measure E)) := by
   have hmp := measurePreserving_homeomorphUnitSphereProd_stdGaussian (E := E)
   have hzero : stdGaussian E ({0} : Set E) = 0 := by
     rw [stdGaussian_eq_withDensity, withDensity_apply _ (measurableSet_singleton 0),
@@ -1178,46 +1443,54 @@ theorem gaussianWidth_eq_integral_norm_mul_meanWidth [Nontrivial E] (K : ConvexB
       Measure.comap_apply _ Subtype.val_injective (fun u hu => hemb.measurableSet_image.mpr hu) _
         (ht.preimage continuous_subtype_val.measurable)]
     congr 1; ext y; simp [and_comm]
-  -- Helper: pull any integral over `stdGaussian E` to `sphere 0 1 × Ioi 0`.
-  have hpull : ∀ f : E → ℝ, Continuous f →
-      ∫ x : E, f x ∂stdGaussian E =
-        ∫ p : sphere (0 : E) 1 × Ioi (0 : ℝ), f ((p.2 : ℝ) • p.1.1)
-          ∂((sphereProb (volume : Measure E)).prod (stdGaussianRadial E)) := fun f _hf => by
+  have hpull : ∀ g : E → ℝ,
+      ∫ x : E, g x ∂stdGaussian E =
+        ∫ p : sphere (0 : E) 1 × Ioi (0 : ℝ), g ((p.2 : ℝ) • p.1.1)
+          ∂((sphereProb (volume : Measure E)).prod (stdGaussianRadial E)) := fun g => by
     have hres_eq : (stdGaussian E).restrict ({0}ᶜ : Set E) = stdGaussian E :=
       Measure.restrict_eq_self_of_ae_mem (by rw [ae_iff]; simpa using hzero)
-    have h1 : ∫ x : E, f x ∂stdGaussian E =
-        ∫ x : E, f x ∂((stdGaussian E).restrict ({0}ᶜ : Set E)) := by
+    have h1 : ∫ x : E, g x ∂stdGaussian E =
+        ∫ x : E, g x ∂((stdGaussian E).restrict ({0}ᶜ : Set E)) := by
       rw [hres_eq]
-    rw [h1, ← hmp_val.integral_comp hemb f]
+    rw [h1, ← hmp_val.integral_comp hemb g]
     have h2 := hmp.integral_comp (homeomorphUnitSphereProd E).toMeasurableEquiv.measurableEmbedding
-      (fun p : sphere (0 : E) 1 × Ioi (0 : ℝ) => f ((p.2 : ℝ) • p.1.1))
+      (fun p : sphere (0 : E) 1 × Ioi (0 : ℝ) => g ((p.2 : ℝ) • p.1.1))
     rw [← h2]
     refine integral_congr_ae (ae_of_all _ fun ⟨x, hx⟩ => ?_)
     simp only [homeomorphUnitSphereProd_apply_fst_coe, homeomorphUnitSphereProd_apply_snd_coe]
     have hx0 : x ≠ 0 := hx
     rw [smul_smul, mul_inv_cancel₀ (norm_ne_zero_iff.mpr hx0), one_smul]
-  have hG : gaussianWidth K =
-      ∫ p : sphere (0 : E) 1 × Ioi (0 : ℝ), (p.2 : ℝ) * supportFn K p.1.1
+  have hf_eq : ∫ x : E, f x ∂stdGaussian E =
+      ∫ p : sphere (0 : E) 1 × Ioi (0 : ℝ), f p.1.1 * (p.2 : ℝ) ^ k
         ∂((sphereProb (volume : Measure E)).prod (stdGaussianRadial E)) := by
-    rw [gaussianWidth, hpull (supportFn K) (continuous_supportFn K)]
+    rw [hpull f]
     refine integral_congr_ae (ae_of_all _ fun ⟨u, r⟩ => ?_)
-    exact supportFn_smul K r.2.out.le u.1
-  have hN : ∫ x : E, ‖x‖ ∂stdGaussian E =
-      ∫ r : Ioi (0 : ℝ), (r : ℝ) ∂stdGaussianRadial E := by
-    rw [hpull norm continuous_norm]
-    have hfun : (fun p : sphere (0 : E) 1 × Ioi (0 : ℝ) => ‖(p.2 : ℝ) • p.1.1‖) =
-        fun p => (1 : ℝ) * (p.2 : ℝ) := by
+    dsimp only
+    rw [hf_hom (r : ℝ) r.2.out.le u.1, mul_comm]
+  have hN_eq : ∫ x : E, ‖x‖ ^ k ∂stdGaussian E =
+      ∫ r : Ioi (0 : ℝ), (r : ℝ) ^ k ∂stdGaussianRadial E := by
+    rw [hpull (fun x => ‖x‖ ^ k)]
+    have hfun : (fun p : sphere (0 : E) 1 × Ioi (0 : ℝ) => ‖(p.2 : ℝ) • p.1.1‖ ^ k) =
+        fun p => (1 : ℝ) * (p.2 : ℝ) ^ k := by
       ext ⟨u, r⟩
       rw [norm_smul, Real.norm_eq_abs, abs_of_pos r.2.out, mem_sphere_zero_iff_norm.mp u.2,
         mul_one, one_mul]
     rw [hfun, integral_prod_mul (f := fun _ : sphere (0 : E) 1 => (1 : ℝ))
-      (g := fun r : Ioi (0 : ℝ) => (r : ℝ))]
+      (g := fun r : Ioi (0 : ℝ) => (r : ℝ) ^ k)]
     simp
-  rw [hG, hN, mul_comm, meanWidth]
-  have hmul := integral_prod_mul (μ := sphereProb (volume : Measure E))
-    (ν := stdGaussianRadial E) (f := fun u : sphere (0 : E) 1 => supportFn K u.1)
-    (g := fun r : Ioi (0 : ℝ) => (r : ℝ))
-  simpa [mul_comm] using hmul
+  rw [hf_eq, hN_eq, mul_comm]
+  exact integral_prod_mul (μ := sphereProb (volume : Measure E))
+    (ν := stdGaussianRadial E) (f := fun u : sphere (0 : E) 1 => f u.1)
+    (g := fun r : Ioi (0 : ℝ) => (r : ℝ) ^ k)
+
+/-- **Exact Proportionality of Gaussian Width and Mean Width:**
+for every `K : ConvexBody E` in dimension `d ≥ 1`,
+$$w_G(K) = \left(\int_E \|x\|\,d\gamma_d(x)\right) \cdot w(K).$$ -/
+theorem gaussianWidth_eq_integral_norm_mul_meanWidth [Nontrivial E] (K : ConvexBody E) :
+    gaussianWidth K = (∫ x : E, ‖x‖ ∂stdGaussian E) * meanWidth K := by
+  simpa [gaussianWidth, meanWidth, pow_one] using
+    integral_homog_stdGaussian (k := 1) (f := supportFn K)
+      (fun t ht x => by simpa [pow_one] using supportFn_smul K ht x)
 
 end PolarAndMoments
 
