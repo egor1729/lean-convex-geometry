@@ -207,4 +207,23 @@ example {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
       μ {x ∈ (K : Set E) | 0 ≤ inner ℝ (x - centroid μ K) u} :=
   ⟨grunbaum_inequality_addHaar μ K u, grunbaum_inequality_exp μ K u⟩
 
+/-- Exact second moment of the 1D unit ball `[-1, 1]` equals `2 / 3`. -/
+example : ∫ x in closedBall (0 : ℝ) 1, ‖x‖ ^ 2 = 2 / 3 := by
+  rw [setIntegral_norm_sq_closedBall zero_le_one, Module.finrank_self]
+  simp [Measure.real, Real.volume_closedBall]
+  norm_num
+
+/-- Bathtub ball second-moment lower bound and Graf–Luschgy finite quantization lower bound. -/
+example {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
+    [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E] [Nontrivial E]
+    {A : Set E} (hAm : MeasurableSet A) (hAfin : volume A ≠ ⊤)
+    (V : Finset E) (hV : V.Nonempty)
+    (hi : IntegrableOn (fun x : E => V.inf' hV fun v => ‖x - v‖ ^ 2) A volume) :
+    ((Module.finrank ℝ E : ℝ) / ((Module.finrank ℝ E : ℝ) + 2)) *
+        (volume.real (closedBall (0 : E) 1)) ^ (-(2 : ℝ) / (Module.finrank ℝ E : ℝ)) *
+        (V.card : ℝ) ^ (-(2 : ℝ) / (Module.finrank ℝ E : ℝ)) *
+        (volume.real A) ^ (1 + (2 : ℝ) / (Module.finrank ℝ E : ℝ)) ≤
+      ∫ x in A, (V.inf' hV fun v => ‖x - v‖ ^ 2) :=
+  setIntegral_inf_dist_sq_ge hAm hAfin V hV hi
+
 end ConvexGeomChecks

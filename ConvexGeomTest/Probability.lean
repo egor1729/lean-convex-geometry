@@ -51,4 +51,61 @@ example {μ : Measure ℝ} [IsProbabilityMeasure μ] (hμ : IsLogConcaveMeasure 
       (∫ x, |⟪x, u⟫| ^ p ∂μ) ^ (1 / p) ≤ (24 / Real.log 2) * p * ∫ x, |⟪x, u⟫| ∂μ :=
   logConcave_lp_le_l1_inner hμ u hint hp
 
+/-- Fourth and sixth moments of the 1D standard Gaussian equal `3` and `15`. -/
+example :
+    (∫ x : ℝ, ‖x‖ ^ 4 ∂stdGaussian ℝ) = 3 ∧
+      (∫ x : ℝ, ‖x‖ ^ 6 ∂stdGaussian ℝ) = 15 := by
+  refine ⟨?_, ?_⟩
+  · rw [integral_norm_pow_four_stdGaussian, Module.finrank_self]; norm_num
+  · rw [integral_norm_pow_six_stdGaussian, Module.finrank_self]; norm_num
+
+/-- Weak-topology closedness of log-concave probability measures (`LogConcaveWeak`). -/
+example {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] [FiniteDimensional ℝ E]
+    [MeasurableSpace E] [BorelSpace E] :
+    IsClosed {μ : ProbabilityMeasure E | IsLogConcaveMeasure (μ : Measure E)} :=
+  isClosed_setOf_isLogConcaveMeasure
+
+/-- Lovász–Simonovits / Fradelizi–Guédon needle localization (`Localization`). -/
+example {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] [FiniteDimensional ℝ E]
+    [MeasurableSpace E] [BorelSpace E]
+    {K : Set E} (hKc : IsCompact K) (hKconv : Convex ℝ K)
+    {f g : E → ℝ} (hf : Continuous f) (hg : Continuous g)
+    {μ₀ : Measure E} [IsProbabilityMeasure μ₀]
+    (hμ₀_lc : IsLogConcaveMeasure μ₀) (hμ₀_supp : μ₀ Kᶜ = 0)
+    (hμ₀_g : 0 ≤ ∫ x, g x ∂μ₀)
+    (hneedle : ∀ (x₀ v : E) (ν : Measure ℝ) [IsProbabilityMeasure ν] (a b : ℝ),
+      a ≤ b → IsLogConcaveMeasure ν → ν (Set.Icc a b)ᶜ = 0 →
+      (∀ t ∈ Set.Icc a b, x₀ + t • v ∈ K) →
+      0 ≤ ∫ t, g (x₀ + t • v) ∂ν →
+      ∫ t, f (x₀ + t • v) ∂ν ≤ 0) :
+    ∫ x, f x ∂μ₀ ≤ 0 :=
+  localization_theorem_nonpos hKc hKconv hf hg hμ₀_lc hμ₀_supp hμ₀_g hneedle
+
+/-- One-dimensional Remez polynomial inequality (`Remez`). -/
+example {k : ℕ} (hk : 1 ≤ k) (P : Polynomial ℝ) (hdeg : P.natDegree ≤ k)
+    {a b : ℝ} (hab : a < b) {S : Set ℝ} (hSm : MeasurableSet S) (hSsub : S ⊆ Set.Icc a b)
+    (hSpos : 0 < volume.real S) {M : ℝ} (hM : ∀ y ∈ S, |P.eval y| ≤ M)
+    {x : ℝ} (hx : x ∈ Set.Icc a b) :
+    |P.eval x| ≤ (6 * Real.exp 1 * (b - a) / volume.real S) ^ k * M :=
+  remez_inequality_1d hk P hdeg hab hSm hSsub hSpos hM x hx
+
+/-- Multivariate Carbery–Wright anticoncentration in `L¹` and `L²` forms (`CarberyWright`). -/
+example {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] [FiniteDimensional ℝ E]
+    [MeasurableSpace E] [BorelSpace E]
+    {μ : Measure E} [IsProbabilityMeasure μ] (hμ_lc : IsLogConcaveMeasure μ)
+    {p : E → ℝ} (hp_cont : Continuous p) (hp_int : Integrable p μ)
+    {k : ℕ} (hk : 1 ≤ k) (hp_deg : HasLineDegreeLe p k) {t : ℝ} (ht : 0 ≤ t) :
+    μ.real {x : E | |p x| ≤ t} * (∫ x, |p x| ∂μ) ^ (1 / (k : ℝ)) ≤
+      carberyWrightConst * k * t ^ (1 / (k : ℝ)) :=
+  carbery_wright hμ_lc hp_cont hp_int hk hp_deg ht
+
+example {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] [FiniteDimensional ℝ E]
+    [MeasurableSpace E] [BorelSpace E]
+    {μ : Measure E} [IsProbabilityMeasure μ] (hμ_lc : IsLogConcaveMeasure μ)
+    {p : E → ℝ} (hp_cont : Continuous p) (hp2_int : Integrable (fun x => p x ^ 2) μ)
+    {k : ℕ} (hk : 1 ≤ k) (hp_deg : HasLineDegreeLe p k) {t : ℝ} (ht : 0 ≤ t) :
+    μ.real {x : E | |p x| ≤ t} * (∫ x, p x ^ 2 ∂μ) ^ (1 / (2 * (k : ℝ))) ≤
+      2 * carberyWrightConst * k * t ^ (1 / (k : ℝ)) :=
+  carbery_wright_l2 hμ_lc hp_cont hp2_int hk hp_deg ht
+
 end ConvexGeomChecks

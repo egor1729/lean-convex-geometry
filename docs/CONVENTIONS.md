@@ -64,3 +64,22 @@ This document highlights non-standard or non-trivial mathematical conventions an
   - Proved by the Meyer–Pajor method: arbitrary-direction Steiner symmetrization never decreases the Santaló Mahler volume while strictly decreasing the second moment $\int_K \|x\|^2\,dx$ unless the body is already symmetric; compactness in John position forces any extremal body to be a Euclidean ball.
   - Equality in Meyer–Pajor forces opposite polar slices to be translates, implying invariance under an affine oblique reflection in every direction and characterizing affine ellipsoids.
   - Urysohn's inequality and its closed-ball equality characterization follow directly from Blaschke–Santaló (with degenerate empty-interior bodies handled directly).
+
+- **Finite quantization and simplex analysis** *(`Volume.Quantization`, `Polytope.SimplexAnalysis`)*
+  - The exact second moment of a Euclidean ball and a bathtub swap argument yield ball second-moment minimization over measurable sets of given volume; partitioning a domain into tie-broken Voronoi cells and applying Jensen's inequality gives the Graf–Luschgy finite quantization lower bound.
+  - Uniform probability on the standard simplex is established via coordinate-permutation invariance and affine pushforward; iterated Beta/Gamma integration gives exact Dirichlet monomial integrals, quadratic-interpolation gap moments, and the sharp simplex covariance-trace isoperimetric bound via spectral AM–GM on the centered vertex Gram matrix.
+
+- **Minkowski–Weyl $H \to V$ duality, pulling triangulations, and Laguerre subdivisions** *(`Polytope.Polyhedral`, `Polytope.Triangulation`, `Polytope.Laguerre`)*
+  - Extreme points of a finite halfspace intersection are uniquely determined by their tight-constraint subsets, proving finiteness of extreme points and $H \to V$ duality via Krein–Milman.
+  - Recursive pulling triangulations (De Loera–Rambau–Santos) triangulate arbitrary polytopes without adding vertices, restrict hereditarily to exposed faces, conform face-to-face across any polyhedral subdivision, and decompose piecewise-affine convex maxima (equivalently Laguerre/power diagrams) into conforming simplicial meshes with Lebesgue volume additivity.
+
+- **Spherical caps, facet cones, higher moments, and Blaschke–Petkantschin** *(`Spherical.Caps`, `Spherical.FacetCone`, `Spherical.Moments`, `Spherical.Gnomonic`, `Spherical.BlaschkePetkantschin`, `Spherical.ThinShell`, `Spherical.SphericalBlaschkePetkantschin`)*
+  - Polar-coordinate slicing yields exact cylindrical coarea on $S^{d-1}$, cap and slab probability formulas and derivatives, Gautschi bounds for the ball-volume ratio $A_d$, two-sided cap estimates, and Ball's dimension-free exponential cap bound $e^{-dh^2/2}$.
+  - Polar symmetric-difference integration yields radial measure domination (including the standard Gaussian comparison), hyperplane-slice cone Jacobians ($p t^{d-1}$), and polytope facet-cone symmetric-difference decompositions.
+  - Gaussian polar factorization yields 4th- and 6th-order spherical moments and Miles's exact second moment $\frac{d+1}{d!\,d^d}$ of a random spherical simplex directly via determinant expansion.
+  - Householder hyperplane parametrization and gnomonic coordinates establish the affine Blaschke–Petkantschin formula; thin-shell polar disintegration lifts it to the spherical Blaschke–Petkantschin formula for `toSphere` and `sphereProb`.
+
+- **Needle localization and Carbery–Wright anticoncentration** *(`Probability.LogConcaveWeak`, `Probability.Localization`, `Probability.Remez`, `Probability.CarberyWright1D`, `Probability.CarberyWright`)*
+  - Weak-limit closure of `IsLogConcaveMeasure` and hyperplane nullity combine with hyperplane bisection and Prokhorov compactness to prove Lovász–Simonovits / Fradelizi–Guédon deterministic needle localization on arbitrary compact convex sets.
+  - Quantile-spaced Lagrange interpolation gives the 1D Remez and exterior polynomial growth inequalities; exponential tail decay of log-concave densities, a core-width grid Remez partition, and uniform-kernel smoothing establish 1D Carbery–Wright for arbitrary compactly supported log-concave probability measures.
+  - Lifting through needle localization and truncating to increasing balls yields multivariate Carbery–Wright polynomial anticoncentration (in $L^1$, normalized, and $L^2$ forms) for all log-concave probability measures.
