@@ -1029,50 +1029,65 @@ theorem pullTriang_hereditary {rank : E → ℕ} {V : Finset E}
       ∃ τ ∈ pullTriang rank (faceVertices V G), α ⊆ τ :=
   (pullTriang_spec_aux _ V rank rfl hinj).2.2.2 G hG_ne hG_conv hG_ext α
 
-/-- Distinct simplices in a full-dimensional pulling triangulation intersect in a lower-dimensional
-simplex, hence are pairwise `AEDisjoint` for Lebesgue measure. -/
-theorem pullTriang_pairwise_aedisjoint [MeasurableSpace E] [BorelSpace E]
-    {rank : E → ℕ} {V : Finset E} (hV : V.Nonempty)
-    (hfull : Module.finrank ℝ (vectorSpan ℝ (V : Set E)) = Module.finrank ℝ E)
-    (hinj : Set.InjOn rank (polytopeVertices V : Set E)) :
-    (pullTriang rank V : Set (Finset E)).Pairwise
+/-- Any two distinct affinely independent simplices meeting face-to-face are `AEDisjoint` for
+Lebesgue measure. -/
+theorem pairwise_aedisjoint_of_conforming [MeasurableSpace E] [BorelSpace E]
+    {T : Finset (Finset E)}
+    (hind : ∀ σ ∈ T, AffineIndependent ℝ ((↑) : σ → E))
+    (hinter : ∀ σ₁ ∈ T, ∀ σ₂ ∈ T,
+      convexHull ℝ (σ₁ : Set E) ∩ convexHull ℝ (σ₂ : Set E) =
+        convexHull ℝ ((σ₁ : Set E) ∩ (σ₂ : Set E))) :
+    (T : Set (Finset E)).Pairwise
       (Function.onFun (AEDisjoint (volume : Measure E))
         (fun σ : Finset E => convexHull ℝ (σ : Set E))) := by
   classical
   intro σ₁ hσ₁ σ₂ hσ₂ hne
   change volume (convexHull ℝ (σ₁ : Set E) ∩ convexHull ℝ (σ₂ : Set E)) = 0
-  rw [pullTriang_inter_eq hinj hσ₁ hσ₂, ← Finset.coe_inter]
-  have hcard1 : σ₁.card = Module.finrank ℝ E + 1 := hfull ▸ pullTriang_card hV hinj hσ₁
+  rw [hinter σ₁ hσ₁ σ₂ hσ₂, ← Finset.coe_inter]
+  have hcard_le : ∀ σ ∈ T, σ.card ≤ Module.finrank ℝ E + 1 := by
+    intro σ hσ
+    rcases σ.eq_empty_or_nonempty with rfl | hneσ
+    · simp
+    · have hpos := hneσ.card_pos
+      have h1 := (hind σ hσ).finrank_vectorSpan
+        (by rw [Fintype.card_coe]; exact (Nat.sub_add_cancel hpos).symm)
+      have hrange : Set.range (Subtype.val : ↥σ → E) = (σ : Set E) := by
+        ext x; simp
+      rw [hrange] at h1
+      have h2 := Submodule.finrank_le (vectorSpan ℝ (σ : Set E))
+      omega
+  have hcard1 := hcard_le σ₁ hσ₁
+  have hcard2 := hcard_le σ₂ hσ₂
   have hcard_lt : (σ₁ ∩ σ₂).card ≤ Module.finrank ℝ E := by
-    have hlt : (σ₁ ∩ σ₂).card < σ₁.card := by
-      refine Finset.card_lt_card (Finset.ssubset_iff_subset_ne.mpr ⟨Finset.inter_subset_left, ?_⟩)
-      intro heq
-      have hsub : σ₁ ⊆ σ₂ := heq ▸ Finset.inter_subset_right
-      have hcard2 : σ₂.card = Module.finrank ℝ E + 1 := hfull ▸ pullTriang_card hV hinj hσ₂
-      exact hne (Finset.eq_of_subset_of_card_le hsub (by omega))
-    omega
+    by_contra hgt; push Not at hgt
+    have hle1 : (σ₁ ∩ σ₂).card ≤ σ₁.card := Finset.card_le_card Finset.inter_subset_left
+    have hle2 : (σ₁ ∩ σ₂).card ≤ σ₂.card := Finset.card_le_card Finset.inter_subset_right
+    have heq1 : σ₁ ∩ σ₂ = σ₁ :=
+      Finset.eq_of_subset_of_card_le Finset.inter_subset_left (by omega)
+    have heq2 : σ₁ ∩ σ₂ = σ₂ :=
+      Finset.eq_of_subset_of_card_le Finset.inter_subset_right (by omega)
+    exact hne (heq1.symm.trans heq2)
   rcases (σ₁ ∩ σ₂).eq_empty_or_nonempty with hemp | ⟨x₀, hx₀⟩
   · rw [hemp, Finset.coe_empty, convexHull_empty, measure_empty]
   · have hvs_ne : vectorSpan ℝ ((σ₁ ∩ σ₂ : Finset E) : Set E) ≠ ⊤ := by
       intro htop
-      have hpos : 0 < (σ₁ ∩ σ₂).card := Finset.Nonempty.card_pos ⟨x₀, hx₀⟩
-      have h2 : Module.finrank ℝ (vectorSpan ℝ ((σ₁ ∩ σ₂ : Finset E) : Set E)) ≤
-          (σ₁ ∩ σ₂).card - 1 := by
-        have hind_sub : AffineIndependent ℝ (Subtype.val : ↥(σ₁ ∩ σ₂ : Finset E) → E) :=
-          (pullTriang_affineIndependent hinj hσ₁).comp_embedding
-            ⟨fun v : ↥(σ₁ ∩ σ₂ : Finset E) => (⟨v.1, Finset.inter_subset_left v.2⟩ : ↥σ₁),
-              fun _ _ h => Subtype.ext (congrArg (fun x : ↥σ₁ => (x : E)) h)⟩
-        have hdim_eq := hind_sub.finrank_vectorSpan
-          (by rw [Fintype.card_coe]; exact (Nat.sub_add_cancel hpos).symm)
-        rw [Subtype.range_coe_subtype] at hdim_eq
-        simpa using hdim_eq.le
-      rw [htop, finrank_top] at h2
+      have hind_sub : AffineIndependent ℝ (Subtype.val : ↥(σ₁ ∩ σ₂ : Finset E) → E) :=
+        (hind σ₁ hσ₁).comp_embedding
+          ⟨fun v : ↥(σ₁ ∩ σ₂ : Finset E) => (⟨v.1, Finset.inter_subset_left v.2⟩ : ↥σ₁),
+            fun _ _ h => Subtype.ext (congrArg (fun x : ↥σ₁ => (x : E)) h)⟩
+      have hpos := Finset.Nonempty.card_pos ⟨x₀, hx₀⟩
+      have hdim_eq := hind_sub.finrank_vectorSpan
+        (by rw [Fintype.card_coe]; exact (Nat.sub_add_cancel hpos).symm)
+      have hrange : Set.range (Subtype.val : ↥(σ₁ ∩ σ₂ : Finset E) → E) =
+          ((σ₁ ∩ σ₂ : Finset E) : Set E) := by ext x; simp
+      rw [hrange, htop, finrank_top] at hdim_eq
       omega
     have hsub : convexHull ℝ ((σ₁ ∩ σ₂ : Finset E) : Set E) ⊆
         (fun v : E => x₀ + v) '' (vectorSpan ℝ ((σ₁ ∩ σ₂ : Finset E) : Set E) : Set E) := by
       intro y hy
       have hy' : y - x₀ ∈ vectorSpan ℝ ((σ₁ ∩ σ₂ : Finset E) : Set E) := by
-        rw [← vectorSpan_convexHull_eq]; exact vsub_mem_vectorSpan ℝ hy (subset_convexHull ℝ _ hx₀)
+        rw [← vectorSpan_convexHull_eq]
+        exact vsub_mem_vectorSpan ℝ hy (subset_convexHull ℝ _ hx₀)
       exact ⟨y - x₀, hy', add_sub_cancel x₀ y⟩
     have hpre : (fun v : E => x₀ + v) '' (vectorSpan ℝ ((σ₁ ∩ σ₂ : Finset E) : Set E) : Set E) =
         (fun y : E => -x₀ + y) ⁻¹' (vectorSpan ℝ ((σ₁ ∩ σ₂ : Finset E) : Set E) : Set E) := by
@@ -1081,6 +1096,19 @@ theorem pullTriang_pairwise_aedisjoint [MeasurableSpace E] [BorelSpace E]
       · intro hy; exact ⟨-x₀ + y, hy, by simp⟩
     refine measure_mono_null hsub ?_
     rw [hpre, measure_preimage_add, Measure.addHaar_submodule volume _ hvs_ne]
+
+/-- Distinct simplices in a full-dimensional pulling triangulation intersect in a lower-dimensional
+simplex, hence are pairwise `AEDisjoint` for Lebesgue measure. -/
+theorem pullTriang_pairwise_aedisjoint [MeasurableSpace E] [BorelSpace E]
+    {rank : E → ℕ} {V : Finset E} (_hV : V.Nonempty)
+    (_hfull : Module.finrank ℝ (vectorSpan ℝ (V : Set E)) = Module.finrank ℝ E)
+    (hinj : Set.InjOn rank (polytopeVertices V : Set E)) :
+    (pullTriang rank V : Set (Finset E)).Pairwise
+      (Function.onFun (AEDisjoint (volume : Measure E))
+        (fun σ : Finset E => convexHull ℝ (σ : Set E))) :=
+  pairwise_aedisjoint_of_conforming
+    (fun _ hσ => pullTriang_affineIndependent hinj hσ)
+    (fun _ hσ₁ _ hσ₂ => pullTriang_inter_eq hinj hσ₁ hσ₂)
 
 /-- **Volume Additivity for Pulling Triangulations:**
 for a full-dimensional polytope `convexHull ℝ V`, its volume is the sum of the volumes of the

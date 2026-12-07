@@ -432,20 +432,8 @@ theorem unique_min_det_enclosing_ellipsoid [FiniteDimensional ℝ E] [Nontrivial
   let B : E ≃ᵃ[ℝ] E := (T₁.toAffineEquiv).trans (AffineEquiv.vaddConst ℝ c₁)
   let A : E ≃ᵃ[ℝ] E := B.symm
   have hB_apply : ∀ x : E, B x = T₁ x + c₁ := fun x => by simp [B, vadd_eq_add, add_comm]
-  let KA : ConvexBody E := mapLinear A.linear.toContinuousLinearMap K + bodySingleton (A 0)
-  have hKA_coe : (KA : Set E) = A '' (K : Set E) := by
-    ext y
-    simp only [KA, ConvexBody.coe_add, coe_mapLinear, coe_bodySingleton, Set.mem_add,
-      Set.mem_image, Set.mem_singleton_iff]
-    constructor
-    · rintro ⟨_, ⟨x, hx, rfl⟩, _, rfl, rfl⟩
-      refine ⟨x, hx, ?_⟩
-      have h := A.map_vadd 0 x; simp only [vadd_eq_add, add_zero] at h
-      change A x = A.linear x + A 0; rw [h, add_comm]
-    · rintro ⟨x, hx, rfl⟩
-      refine ⟨A.linear x, ⟨x, hx, rfl⟩, A 0, rfl, ?_⟩
-      have h := A.map_vadd 0 x; simp only [vadd_eq_add, add_zero] at h
-      change A.linear x + A 0 = A x; rw [h, add_comm]
+  let KA : ConvexBody E := mapAffineEquiv A K
+  have hKA_coe : (KA : Set E) = A '' (K : Set E) := coe_mapAffineEquiv A K
   have hKA_int : (interior (KA : Set E)).Nonempty := by
     rw [hKA_coe]
     let hA : E ≃ₜ E := A.toContinuousAffineEquiv.toHomeomorph
@@ -627,132 +615,16 @@ theorem john_decomposition_of_loewner_position [FiniteDimensional ℝ E] [Nontri
       IsJohnDecomposition u c ∧
       (∑ i, c i • u i = 0) ∧
       (∀ i, u i ∈ (K : Set E)) := by
-  set d := Module.finrank ℝ E
-  have hd_pos : (0 : ℝ) < d := Nat.cast_pos.mpr Module.finrank_pos
   let C : Set E := {u : E | u ∈ (K : Set E) ∧ ‖u‖ = 1}
   have hC_compact : IsCompact C :=
     K.isCompact.of_isClosed_subset
       (K.isClosed.inter (isClosed_eq continuous_norm continuous_const)) (fun _ h => h.1)
-  let φ : E → (E →L[ℝ] E) × E := fun u => (InnerProductSpace.rankOne ℝ u u, u)
-  have hφ_cont : Continuous φ :=
-    ((InnerProductSpace.rankOne ℝ).continuous.clm_apply continuous_id).prodMk continuous_id
-  let M : Set ((E →L[ℝ] E) × E) := φ '' C
-  have hconvM_compact : IsCompact (convexHull ℝ M) :=
-    isCompact_convexHull_of_isCompact (hC_compact.image hφ_cont)
-  let target : (E →L[ℝ] E) × E := ((d : ℝ)⁻¹ • ContinuousLinearMap.id ℝ E, 0)
-  have htarget : target ∈ convexHull ℝ M := by
-    by_contra hnot
-    obtain ⟨f, s, hMs, hst⟩ :=
-      geometric_hahn_banach_closed_point (convex_convexHull ℝ M) hconvM_compact.isClosed hnot
-    let f₁ : (E →L[ℝ] E) →L[ℝ] ℝ := f.comp (ContinuousLinearMap.inl ℝ (E →L[ℝ] E) E)
-    let f₂ : E →L[ℝ] ℝ := f.comp (ContinuousLinearMap.inr ℝ (E →L[ℝ] E) E)
-    obtain ⟨H, hH_symm, hH_rankOne, hH_trace⟩ := exists_symmetric_representing_clm f₁
-    let v : E := (InnerProductSpace.toDual ℝ E).symm f₂
-    have hv : ∀ w : E, f₂ w = ⟪v, w⟫ := fun w => by
-      dsimp only [v]; rw [InnerProductSpace.toDual_symm_apply]
-    have hf_split : ∀ (A : E →L[ℝ] E) (w : E), f (A, w) = f₁ A + f₂ w := fun A w => by
-      have hpair : (A, w) = ContinuousLinearMap.inl ℝ (E →L[ℝ] E) E A +
-          ContinuousLinearMap.inr ℝ (E →L[ℝ] E) E w := by ext <;> simp
-      rw [hpair, map_add]; rfl
-    have hf_u : ∀ u : E, f (φ u) = ⟪H u, u⟫ + ⟪v, u⟫ := fun u => by
-      rw [hf_split, hH_rankOne, hv]
-    have hf_target : f target = (d : ℝ)⁻¹ * LinearMap.trace ℝ E H := by
-      dsimp only [target]
-      rw [hf_split, map_smul, map_zero, add_zero, smul_eq_mul, hH_trace]
-    let H' : E →ₗ[ℝ] E := H - s • LinearMap.id
-    have hH'_symm : H'.IsSymmetric := by
-      intro x y
-      simp only [H', LinearMap.sub_apply, LinearMap.smul_apply, LinearMap.id_apply,
-        inner_sub_left, inner_sub_right, inner_smul_left, inner_smul_right, RCLike.conj_to_real]
-      rw [hH_symm x y]
-    have hH'_trace : 0 < LinearMap.trace ℝ E H' := by
-      simp only [H', map_sub, map_smul, LinearMap.trace_id, smul_eq_mul]
-      rw [hf_target] at hst
-      have h1 : s * (d : ℝ) < LinearMap.trace ℝ E H := by
-        have := mul_lt_mul_of_pos_left hst hd_pos
-        rw [← mul_assoc, mul_inv_cancel₀ hd_pos.ne', one_mul] at this
-        linarith
-      linarith
-    have hH'_neg_C : ∀ u : E, u ∈ (K : Set E) → ‖u‖ = 1 → ⟪H' u, u⟫ + ⟪v, u⟫ < 0 :=
-      fun u hu1 hu2 => by
-        have h1 : f (φ u) < s := hMs (φ u) (subset_convexHull ℝ M ⟨u, ⟨hu1, hu2⟩, rfl⟩)
-        rw [hf_u u] at h1
-        have hval : ⟪H' u, u⟫ = ⟪H u, u⟫ - s := by
-          simp only [H', LinearMap.sub_apply, LinearMap.smul_apply, LinearMap.id_apply,
-            inner_sub_left, inner_smul_left, RCLike.conj_to_real, real_inner_self_eq_norm_sq,
-            hu2, one_pow, mul_one]
-        linarith
-    obtain ⟨A, b, hsubK, hlt1⟩ :=
-      exists_enclosing_det_lt_one_of_neg_on_contact K hL.1 hH'_symm hH'_trace v hH'_neg_C
-    have hge1 := hL.2 A b hsubK
-    linarith
-  rw [convexHull_eq_union] at htarget
-  rcases Set.mem_iUnion.mp htarget with ⟨t, ht⟩
-  rcases Set.mem_iUnion.mp ht with ⟨htM, hmem⟩
-  rcases Set.mem_iUnion.mp hmem with ⟨_, hmem_t⟩
-  rw [Finset.convexHull_eq] at hmem_t
-  rcases hmem_t with ⟨w, hw_nn, hw_sum, hw_comb⟩
-  classical
-  let s : Finset ((E →L[ℝ] E) × E) := t.filter (fun p => 0 < w p)
-  have hsum_s : ∑ p ∈ s, w p • p = target := by
-    rw [← hw_comb, Finset.centerMass_eq_of_sum_1 t id hw_sum]
-    refine Finset.sum_subset (Finset.filter_subset _ t) fun p hp hnot => ?_
-    have hw0 : w p = 0 := le_antisymm (not_lt.mp (by simpa [s, hp] using hnot)) (hw_nn p hp)
-    simp [hw0]
-  have hs_sub : (s : Set ((E →L[ℝ] E) × E)) ⊆ M :=
-    (Finset.coe_subset.mpr (Finset.filter_subset _ t)).trans htM
-  have hex_u : ∀ p : s, ∃ u : E, u ∈ C ∧ φ u = p.1 := fun p => hs_sub p.2
-  choose u₀ hu₀_C hu₀_eq using hex_u
-  let e : Fin (Fintype.card s) ≃ s := (Fintype.equivFin s).symm
-  let u : Fin (Fintype.card s) → E := fun i => u₀ (e i)
-  let c : Fin (Fintype.card s) → ℝ := fun i => (d : ℝ) * w (e i).1
-  refine ⟨Fintype.card s, u, c, ⟨?_, ?_, ?_⟩, ?_, ?_⟩
-  · intro i; exact (hu₀_C (e i)).2
-  · intro i
-    have hwi : 0 < w (e i).1 := (Finset.mem_filter.mp (e i).2).2
-    exact mul_pos hd_pos hwi
-  · have h1 := congrArg Prod.fst hsum_s
-    simp only [Prod.fst_sum, Prod.smul_fst, target] at h1
-    have h1_fin : ∑ i : Fin (Fintype.card s),
-        w (e i).1 • InnerProductSpace.rankOne ℝ (u i) (u i) =
-        (d : ℝ)⁻¹ • ContinuousLinearMap.id ℝ E := by
-      have hsum_coe : ∑ p : s, w p.1 • p.1.1 = (d : ℝ)⁻¹ • ContinuousLinearMap.id ℝ E := by
-        rw [← h1]
-        exact Finset.sum_coe_sort s (fun p => w p • p.1)
-      rw [← hsum_coe, ← e.sum_comp]
-      refine Finset.sum_congr rfl fun i _ => ?_
-      have hfst := congrArg Prod.fst (hu₀_eq (e i))
-      dsimp only [φ, u] at hfst ⊢
-      rw [hfst]
-    ext x
-    have h1x := congrArg (fun L : E →L[ℝ] E => L x) h1_fin
-    simp only [sum_apply, smul_apply,
-      ContinuousLinearMap.id_apply, InnerProductSpace.rankOne_apply] at h1x
-    have h2x := congrArg (fun y : E => (d : ℝ) • y) h1x
-    rw [Finset.smul_sum, smul_smul, mul_inv_cancel₀ hd_pos.ne', one_smul] at h2x
-    simp only [LinearMap.sum_apply, LinearMap.smul_apply, rankOne_apply, LinearMap.id_apply]
-    conv_rhs => rw [← h2x]
-    refine Finset.sum_congr rfl fun i _ => ?_
-    dsimp only [c]
-    rw [smul_smul, smul_smul, smul_smul, real_inner_comm]
-  · have h2 := congrArg Prod.snd hsum_s
-    simp only [Prod.snd_sum, Prod.smul_snd, target] at h2
-    have h2_fin : ∑ i : Fin (Fintype.card s), w (e i).1 • u i = 0 := by
-      have hsum_coe : ∑ p : s, w p.1 • p.1.2 = 0 := by
-        rw [← h2]
-        exact Finset.sum_coe_sort s (fun p => w p • p.2)
-      rw [← hsum_coe, ← e.sum_comp]
-      refine Finset.sum_congr rfl fun i _ => ?_
-      have hsnd := congrArg Prod.snd (hu₀_eq (e i))
-      dsimp only [φ, u] at hsnd ⊢
-      rw [hsnd]
-    calc
-      ∑ i, c i • u i = (d : ℝ) • ∑ i, w (e i).1 • u i := by
-        rw [Finset.smul_sum]
-        refine Finset.sum_congr rfl fun i _ => ?_
-        dsimp only [c]; rw [smul_smul]
-      _ = 0 := by rw [h2_fin, smul_zero]
-  · intro i; exact (hu₀_C (e i)).1
+  obtain ⟨m, u, c, hJD, hsum0, huC⟩ := exists_johnDecomposition_of_no_strict_separator
+    hC_compact (fun _ h => h.2) fun H hH_symm hH_tr v hneg => by
+      obtain ⟨A, b, hsubK, hlt1⟩ := exists_enclosing_det_lt_one_of_neg_on_contact K hL.1 hH_symm
+        hH_tr v (fun u hu1 hu2 => hneg u ⟨hu1, hu2⟩)
+      linarith [hL.2 A b hsubK]
+  exact ⟨m, u, c, hJD, hsum0, fun i => (huC i).1⟩
 
 /-- **Löwner Sandwich Inclusion:**
 if `K : ConvexBody E` has a Löwner contact-point decomposition (`u i ∈ K`,
@@ -1007,21 +879,8 @@ theorem loewner_theorem [FiniteDimensional ℝ E] [Nontrivial E]
       (Module.finrank ℝ E : ℝ)⁻¹ • closedBall (0 : E) 1 ⊆ A '' (K : Set E) ∧
       A '' (K : Set E) ⊆ closedBall (0 : E) 1 := by
   obtain ⟨A, hL⟩ := exists_affineEquiv_isLoewnerPosition K hint
-  let KA : ConvexBody E :=
-    mapLinear A.linear.toContinuousLinearMap K + bodySingleton (A 0)
-  have hKA_coe : (KA : Set E) = A '' (K : Set E) := by
-    ext y
-    simp only [KA, ConvexBody.coe_add, coe_mapLinear, coe_bodySingleton, Set.mem_add,
-      Set.mem_image, Set.mem_singleton_iff]
-    constructor
-    · rintro ⟨_, ⟨x, hx, rfl⟩, _, rfl, rfl⟩
-      refine ⟨x, hx, ?_⟩
-      have h := A.map_vadd 0 x; simp only [vadd_eq_add, add_zero] at h
-      change A x = A.linear x + A 0; rw [h, add_comm]
-    · rintro ⟨x, hx, rfl⟩
-      refine ⟨A.linear x, ⟨x, hx, rfl⟩, A 0, rfl, ?_⟩
-      have h := A.map_vadd 0 x; simp only [vadd_eq_add, add_zero] at h
-      change A.linear x + A 0 = A x; rw [h, add_comm]
+  let KA : ConvexBody E := mapAffineEquiv A K
+  have hKA_coe : (KA : Set E) = A '' (K : Set E) := coe_mapAffineEquiv A K
   have hKA_L : IsLoewnerPosition (KA : Set E) := hKA_coe.symm ▸ hL
   obtain ⟨_, _, _, hJD, hsum0, hmem⟩ := john_decomposition_of_loewner_position KA hKA_L
   have hsub := inv_finrank_smul_subset_of_john_decomposition KA hJD hsum0 hmem

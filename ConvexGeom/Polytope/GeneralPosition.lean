@@ -174,6 +174,26 @@ private lemma exists_avoiding_affineSpans {m : ℕ} (w : Fin m → E) (p : E) {�
   exact Set.mem_biUnion (x := t)
     (Finset.mem_filter.mpr ⟨Finset.mem_powerset.mpr (Finset.subset_univ t), ht⟩) hmem
 
+private lemma finset_preimage_castSucc_of_notMem_last {m : ℕ}
+    (s' : Finset (Fin (m + 1))) (hlast : Fin.last m ∉ s') :
+    let t := s'.preimage Fin.castSucc (Fin.castSucc_injective m).injOn
+    t.card = s'.card ∧
+      (Fin.castSucc : Fin m → Fin (m + 1)) '' (t : Set (Fin m)) = (s' : Set (Fin (m + 1))) := by
+  classical
+  set t := s'.preimage Fin.castSucc (Fin.castSucc_injective m).injOn
+  have himg : t.image Fin.castSucc = s' := by
+    ext i
+    simp only [Finset.mem_image, t, Finset.mem_preimage]
+    constructor
+    · rintro ⟨j, hj, rfl⟩; exact hj
+    · intro hi
+      revert hi
+      refine Fin.lastCases ?_ (fun j hj => ⟨j, hj, rfl⟩) i
+      exact fun h => (hlast h).elim
+  refine ⟨?_, ?_⟩
+  · rw [← himg, Finset.card_image_of_injective _ (Fin.castSucc_injective m)]
+  · rw [← Finset.coe_image, himg]
+
 omit [FiniteDimensional ℝ E] in
 /-- Helper: appending a point `q` outside every affine span of at most `finrank ℝ E` points of `w`
 preserves affine general position. -/
@@ -185,29 +205,11 @@ private lemma inGeneralPosition_snoc_of_notMem_affineSpan {m : ℕ} {w : Fin m �
   classical
   set d := Module.finrank ℝ E
   let w' : Fin (m + 1) → E := Fin.snoc (α := fun _ => E) w q
-  have hpull : ∀ s' : Finset (Fin (m + 1)), Fin.last m ∉ s' →
-      let t := s'.preimage Fin.castSucc (Fin.castSucc_injective m).injOn
-      t.card = s'.card ∧
-      (Fin.castSucc : Fin m → Fin (m + 1)) '' (t : Set (Fin m)) = (s' : Set (Fin (m + 1))) := by
-    intro s' hlast
-    set t := s'.preimage Fin.castSucc (Fin.castSucc_injective m).injOn
-    have himg : t.image Fin.castSucc = s' := by
-      ext i
-      simp only [Finset.mem_image, t, Finset.mem_preimage]
-      constructor
-      · rintro ⟨j, hj, rfl⟩; exact hj
-      · intro hi
-        revert hi
-        refine Fin.lastCases ?_ (fun j hj => ⟨j, hj, rfl⟩) i
-        exact fun h => (hlast h).elim
-    refine ⟨?_, ?_⟩
-    · rw [← himg, Finset.card_image_of_injective _ (Fin.castSucc_injective m)]
-    · rw [← Finset.coe_image, himg]
   have hind_no_last : ∀ s' : Finset (Fin (m + 1)), Fin.last m ∉ s' → s'.card ≤ d + 1 →
       AffineIndepOn ℝ w' (s' : Set (Fin (m + 1))) := by
     intro s' hlast hcard
     set t := s'.preimage Fin.castSucc (Fin.castSucc_injective m).injOn
-    obtain ⟨ht_card, ht_img⟩ := hpull s' hlast
+    obtain ⟨ht_card, ht_img⟩ := finset_preimage_castSucc_of_notMem_last s' hlast
     have hwt : AffineIndepOn ℝ w (t : Set (Fin m)) := hw t (ht_card.trans_le hcard)
     have hcomp : AffineIndepOn ℝ (w' ∘ Fin.castSucc) (t : Set (Fin m)) := by
       have hfun : (w' ∘ Fin.castSucc : Fin m → E) = w := by
@@ -225,7 +227,7 @@ private lemma inGeneralPosition_snoc_of_notMem_affineSpan {m : ℕ} {w : Fin m �
     have hind' : AffineIndepOn ℝ w' (s' : Set (Fin (m + 1))) :=
       hind_no_last s' hlast' (Nat.le_succ_of_le hs'_card)
     set t := s'.preimage Fin.castSucc (Fin.castSucc_injective m).injOn
-    obtain ⟨ht_card, ht_img⟩ := hpull s' hlast'
+    obtain ⟨ht_card, ht_img⟩ := finset_preimage_castSucc_of_notMem_last s' hlast'
     have himg_eq : w' '' (s' : Set (Fin (m + 1))) = w '' (t : Set (Fin m)) := by
       rw [← ht_img, ← Set.image_comp]
       congr 1; ext j; exact Fin.snoc_castSucc (α := fun _ => E) q w j
@@ -736,29 +738,11 @@ private lemma linearIndepOn_snoc_of_notMem_span {m : ℕ} {w : Fin m → E}
   classical
   set d := Module.finrank ℝ E
   let w' : Fin (m + 1) → E := Fin.snoc (α := fun _ => E) w q
-  have hpull : ∀ s' : Finset (Fin (m + 1)), Fin.last m ∉ s' →
-      let t := s'.preimage Fin.castSucc (Fin.castSucc_injective m).injOn
-      t.card = s'.card ∧
-      (Fin.castSucc : Fin m → Fin (m + 1)) '' (t : Set (Fin m)) = (s' : Set (Fin (m + 1))) := by
-    intro s' hlast
-    set t := s'.preimage Fin.castSucc (Fin.castSucc_injective m).injOn
-    have himg : t.image Fin.castSucc = s' := by
-      ext i
-      simp only [Finset.mem_image, t, Finset.mem_preimage]
-      constructor
-      · rintro ⟨j, hj, rfl⟩; exact hj
-      · intro hi
-        revert hi
-        refine Fin.lastCases ?_ (fun j hj => ⟨j, hj, rfl⟩) i
-        exact fun h => (hlast h).elim
-    refine ⟨?_, ?_⟩
-    · rw [← himg, Finset.card_image_of_injective _ (Fin.castSucc_injective m)]
-    · rw [← Finset.coe_image, himg]
   have hind_no_last : ∀ s' : Finset (Fin (m + 1)), Fin.last m ∉ s' → s'.card ≤ d →
       LinearIndepOn ℝ w' (s' : Set (Fin (m + 1))) := by
     intro s' hlast hcard
     set t := s'.preimage Fin.castSucc (Fin.castSucc_injective m).injOn
-    obtain ⟨ht_card, ht_img⟩ := hpull s' hlast
+    obtain ⟨ht_card, ht_img⟩ := finset_preimage_castSucc_of_notMem_last s' hlast
     have hwt : LinearIndepOn ℝ w (t : Set (Fin m)) := hw t (ht_card.trans_le hcard)
     have hcomp : LinearIndepOn ℝ (w' ∘ Fin.castSucc) (t : Set (Fin m)) := by
       have hfun : (w' ∘ Fin.castSucc : Fin m → E) = w := by
@@ -776,7 +760,7 @@ private lemma linearIndepOn_snoc_of_notMem_span {m : ℕ} {w : Fin m → E}
     have hind' : LinearIndepOn ℝ w' (s' : Set (Fin (m + 1))) :=
       hind_no_last s' hlast' (by omega)
     set t := s'.preimage Fin.castSucc (Fin.castSucc_injective m).injOn
-    obtain ⟨ht_card, ht_img⟩ := hpull s' hlast'
+    obtain ⟨ht_card, ht_img⟩ := finset_preimage_castSucc_of_notMem_last s' hlast'
     have himg_eq : w' '' (s' : Set (Fin (m + 1))) = w '' (t : Set (Fin m)) := by
       rw [← ht_img, ← Set.image_comp]
       congr 1; ext j; exact Fin.snoc_castSucc (α := fun _ => E) q w j

@@ -516,47 +516,48 @@ theorem legendreTransform_legendreTransform [CompleteSpace E] {f : E → EReal}
 
 /-! ### 3. Algebraic, Affine, and Infimal Convolution Rules -/
 
+private lemma ereal_coe_sub_add_coe (a c : ℝ) (u : EReal) :
+    (a : EReal) - (u + (c : EReal)) = ((a - c : ℝ) : EReal) - u := by
+  cases u with
+  | top => simp [EReal.sub_top]
+  | bot => rw [EReal.bot_add, EReal.coe_sub_bot, EReal.coe_sub_bot]
+  | coe r =>
+    rw [← EReal.coe_add, ← EReal.coe_sub, ← EReal.coe_sub]
+    congr 1; ring
+
+private lemma ereal_sub_le_add_of_sub_le {a b d : ℝ} {u v : EReal}
+    (h : (a : EReal) - u ≤ v) (hab : b = a + d) :
+    (b : EReal) - u ≤ v + (d : EReal) := by
+  subst hab
+  cases u with
+  | top => simp [EReal.sub_top]
+  | bot =>
+    rw [EReal.coe_sub_bot, top_le_iff] at h
+    simp [h]
+  | coe r =>
+    cases v with
+    | top => simp
+    | bot =>
+      rw [← EReal.coe_sub] at h
+      exact absurd h (not_le_of_gt (EReal.bot_lt_coe _))
+    | coe s =>
+      rw [← EReal.coe_sub, EReal.coe_le_coe_iff] at h
+      rw [← EReal.coe_sub, ← EReal.coe_add, EReal.coe_le_coe_iff]
+      linarith
+
 /-- Shifting the value of `f` by a constant `c : ℝ` shifts `f*` by `-c`. -/
 theorem legendreTransform_add_const (f : E → EReal) (c : ℝ) (y : E) :
     legendreTransform (fun x => f x + (c : EReal)) y = legendreTransform f y - (c : EReal) := by
   refine le_antisymm ?_ ?_
   · refine legendreTransform_le_iff.mpr fun x => ?_
-    have h := sub_le_legendreTransform f x y
-    cases hfx : f x with
-    | top => simp [EReal.sub_top]
-    | bot =>
-      rw [hfx, EReal.coe_sub_bot, top_le_iff] at h
-      simp [h]
-    | coe r =>
-      rw [hfx] at h
-      cases hfy : legendreTransform f y with
-      | top => simp
-      | bot =>
-        rw [hfy, ← EReal.coe_sub] at h
-        exact absurd h (not_le_of_gt (EReal.bot_lt_coe _))
-      | coe s =>
-        rw [hfy, ← EReal.coe_sub, EReal.coe_le_coe_iff] at h
-        rw [← EReal.coe_add, ← EReal.coe_sub, ← EReal.coe_sub, EReal.coe_le_coe_iff]
-        linarith
+    rw [ereal_coe_sub_add_coe]
+    conv_rhs => rw [sub_eq_add_neg, ← EReal.coe_neg]
+    exact ereal_sub_le_add_of_sub_le (sub_le_legendreTransform f x y) (by ring)
   · rw [EReal.sub_le_iff_le_add (.inl (EReal.coe_ne_bot c)) (.inl (EReal.coe_ne_top c))]
     refine legendreTransform_le_iff.mpr fun x => ?_
     have h := sub_le_legendreTransform (fun z => f z + (c : EReal)) x y
-    cases hfx : f x with
-    | top => simp [EReal.sub_top]
-    | bot =>
-      rw [hfx, EReal.bot_add, EReal.coe_sub_bot, top_le_iff] at h
-      simp [h]
-    | coe r =>
-      rw [hfx] at h
-      cases hfy : legendreTransform (fun z => f z + (c : EReal)) y with
-      | top => simp
-      | bot =>
-        rw [hfy, ← EReal.coe_add, ← EReal.coe_sub] at h
-        exact absurd h (not_le_of_gt (EReal.bot_lt_coe _))
-      | coe s =>
-        rw [hfy, ← EReal.coe_add, ← EReal.coe_sub, EReal.coe_le_coe_iff] at h
-        rw [← EReal.coe_sub, ← EReal.coe_add, EReal.coe_le_coe_iff]
-        linarith
+    rw [ereal_coe_sub_add_coe] at h
+    exact ereal_sub_le_add_of_sub_le h (by ring)
 
 /-- Translating the domain of `f` adds a linear term to `f*`:
 `(x ↦ f (x - a))*(y) = f*(y) + ⟪a, y⟫`. -/
@@ -565,43 +566,14 @@ theorem legendreTransform_comp_sub (f : E → EReal) (a y : E) :
       legendreTransform f y + ((⟪a, y⟫ : ℝ) : EReal) := by
   refine le_antisymm ?_ ?_
   · refine legendreTransform_le_iff.mpr fun x => ?_
-    have h := sub_le_legendreTransform f (x - a) y
-    cases hfx : f (x - a) with
-    | top => simp [EReal.sub_top]
-    | bot =>
-      rw [hfx, EReal.coe_sub_bot, top_le_iff] at h
-      simp [h]
-    | coe r =>
-      rw [hfx] at h
-      cases hfy : legendreTransform f y with
-      | top => simp
-      | bot =>
-        rw [hfy, ← EReal.coe_sub] at h
-        exact absurd h (not_le_of_gt (EReal.bot_lt_coe _))
-      | coe s =>
-        rw [hfy, ← EReal.coe_sub, EReal.coe_le_coe_iff, inner_sub_left] at h
-        rw [← EReal.coe_sub, ← EReal.coe_add, EReal.coe_le_coe_iff]
-        linarith
+    exact ereal_sub_le_add_of_sub_le (sub_le_legendreTransform f (x - a) y)
+      (by rw [inner_sub_left]; ring)
   · rw [← EReal.le_sub_iff_add_le (.inl (EReal.coe_ne_bot _)) (.inl (EReal.coe_ne_top _))]
     refine legendreTransform_le_iff.mpr fun z => ?_
     have h := sub_le_legendreTransform (fun x => f (x - a)) (z + a) y
     simp only [add_sub_cancel_right] at h
-    cases hfz : f z with
-    | top => simp [EReal.sub_top]
-    | bot =>
-      rw [hfz, EReal.coe_sub_bot, top_le_iff] at h
-      simp [h]
-    | coe r =>
-      rw [hfz] at h
-      cases hfy : legendreTransform (fun x => f (x - a)) y with
-      | top => simp
-      | bot =>
-        rw [hfy, ← EReal.coe_sub] at h
-        exact absurd h (not_le_of_gt (EReal.bot_lt_coe _))
-      | coe s =>
-        rw [hfy, ← EReal.coe_sub, EReal.coe_le_coe_iff, inner_add_left] at h
-        rw [← EReal.coe_sub, ← EReal.coe_sub, EReal.coe_le_coe_iff]
-        linarith
+    conv_rhs => rw [sub_eq_add_neg, ← EReal.coe_neg]
+    exact ereal_sub_le_add_of_sub_le h (by rw [inner_add_left]; ring)
 
 /-- Linear-equivalence covariance of the Legendre–Fenchel transform (functional analogue of
 `polarBody_linearEquiv_image`): `(f ∘ T)* y = f* ((T⁻¹)† y)`. -/

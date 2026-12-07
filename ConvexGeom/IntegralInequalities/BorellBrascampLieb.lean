@@ -875,45 +875,12 @@ private lemma borell_brascamp_lieb_one_dim_bounded {p : EReal} (hp : (-1 : EReal
       exact (ENNReal.ofReal_lt_ofReal_iff (by
         by_contra hle; push Not at hle
         rw [ENNReal.ofReal_of_nonpos hle] at hmin; exact not_lt_zero hmin)).mp hmin
-    calc
-      ENNReal.ofReal (1 - t) * volume As + ENNReal.ofReal t * volume Bs
-        = volume ((1 - t) • As) + volume (t • Bs) := by
-            rw [Measure.addHaar_smul, Measure.addHaar_smul]
-            simp [abs_of_nonneg h1t.le, abs_of_nonneg ht0.le]
-      _ ≤ volume ((1 - t) • As + t • Bs) :=
-            brunn_minkowski_one_dim (hAs_m.const_smul₀ (1 - t)) hAs_ne.smul_set
-              (hBs_m.const_smul₀ t) hBs_ne.smul_set
-      _ ≤ volume Cs := measure_mono hsub
-  have hlc_unit : ∀ {u : ℝ → ℝ}, Measurable u → (∀ x, 0 ≤ u x) → (∀ x, u x ≤ 1) →
-      ∫⁻ s in Ioo (0 : ℝ) 1, volume {x : ℝ | s < u x} = ∫⁻ x, ENNReal.ofReal (u x) := by
-    intro u hum hunn hule1
-    rw [lintegral_eq_lintegral_meas_lt (μ := volume) (Filter.Eventually.of_forall hunn)
-      hum.aemeasurable]
-    have hsplit : Ioi (0 : ℝ) = Ioo 0 1 ∪ Ici 1 := by
-      ext s; simp only [mem_Ioi, mem_union, mem_Ioo, mem_Ici]
-      constructor
-      · intro hs
-        rcases lt_or_ge s 1 with h1 | h1
-        · exact Or.inl ⟨hs, h1⟩
-        · exact Or.inr h1
-      · rintro (⟨hs, _⟩ | h1)
-        · exact hs
-        · linarith
-    have hdisj : Disjoint (Ioo (0 : ℝ) 1) (Ici 1) :=
-      Set.disjoint_left.mpr fun s ⟨_, h1⟩ h2 => not_lt_of_ge h2 h1
-    rw [hsplit, lintegral_union measurableSet_Ici hdisj]
-    have hzero : ∫⁻ s in Ici (1 : ℝ), volume {x : ℝ | s < u x} = 0 := by
-      refine setLIntegral_eq_zero measurableSet_Ici fun s hs => ?_
-      have hemp : {x : ℝ | s < u x} = ∅ := by
-        ext x; simp only [mem_ofPred_eq, mem_empty_iff_false, iff_false, not_lt]
-        exact (hule1 x).trans hs
-      simp [hemp]
-    rw [hzero, add_zero]
+    exact brunn_minkowski_one_dim_convexComb ht0 ht1 hAs_m hAs_ne hBs_m hBs_ne hsub
   have hIoo_f : ∫⁻ s in Ioo (0 : ℝ) 1, volume {x : ℝ | s < f' x} = a⁻¹ * ∫⁻ x, f x := by
-    rw [hlc_unit hf'_m (fun _ => ENNReal.toReal_nonneg) hf'_le1]
+    rw [lintegral_Ioo_meas_lt_eq hf'_m (fun _ => ENNReal.toReal_nonneg) hf'_le1]
     simp_rw [hf'_ofReal]; exact lintegral_const_mul _ hf
   have hIoo_g : ∫⁻ s in Ioo (0 : ℝ) 1, volume {y : ℝ | s < g' y} = b⁻¹ * ∫⁻ y, g y := by
-    rw [hlc_unit hg'_m (fun _ => ENNReal.toReal_nonneg) hg'_le1]
+    rw [lintegral_Ioo_meas_lt_eq hg'_m (fun _ => ENNReal.toReal_nonneg) hg'_le1]
     simp_rw [hg'_ofReal]; exact lintegral_const_mul _ hg
   have hIoo_h : ∫⁻ s in Ioo (0 : ℝ) 1, volume {z : ℝ | s < h' z} ≤ C⁻¹ * ∫⁻ z, h z := by
     have hlc := lintegral_eq_lintegral_meas_lt (μ := volume) (f := h')

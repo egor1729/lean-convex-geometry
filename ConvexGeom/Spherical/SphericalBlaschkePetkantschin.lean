@@ -876,48 +876,47 @@ private lemma tendsto_rhs_interior {m : ℕ}
 
 /-! ### 2. Main Spherical Blaschke–Petkantschin Theorems -/
 
+private noncomputable def sphericalBPIntegralRHS {m : ℕ}
+    (g : (Fin (m + 2) → EuclideanSpace ℝ (Fin (m + 2))) → ℝ) : ℝ :=
+  let E := EuclideanSpace ℝ (Fin (m + 2))
+  let F := EuclideanSpace ℝ (Fin (m + 1))
+  (2 : ℝ)⁻¹ *
+    ∫ u : sphere (0 : E) 1,
+      ∫ p in Ioo (-1 : ℝ) 1,
+        (1 - p ^ 2) ^ (((m + 1 : ℝ) ^ 2 - 2) / 2) *
+          (∫ v : Fin (m + 2) → sphere (0 : F) 1,
+            |(simplexEdgeMatrix (fun i => (v i).1.ofLp)).det| * g (sphericalBPMap u p v)
+          ∂Measure.pi (fun _ => (volume : Measure F).toSphere))
+      ∂volume ∂(volume : Measure E).toSphere
+
 private lemma integral_sphericalBlaschkePetkantschin_toSphere_of_nonneg {m : ℕ}
     {g : (Fin (m + 2) → EuclideanSpace ℝ (Fin (m + 2))) → ℝ}
     (hg : Continuous g) (hg0 : ∀ x, 0 ≤ g x) :
     let E := EuclideanSpace ℝ (Fin (m + 2))
-    let F := EuclideanSpace ℝ (Fin (m + 1))
     ∫ w : Fin (m + 2) → sphere (0 : E) 1, g (fun i => (w i).1)
         ∂Measure.pi (fun _ => (volume : Measure E).toSphere) =
-      (2 : ℝ)⁻¹ *
-        ∫ u : sphere (0 : E) 1,
-          ∫ p in Ioo (-1 : ℝ) 1,
-            (1 - p ^ 2) ^ (((m + 1 : ℝ) ^ 2 - 2) / 2) *
-              (∫ v : Fin (m + 2) → sphere (0 : F) 1,
-                |(simplexEdgeMatrix (fun i => (v i).1.ofLp)).det| * g (sphericalBPMap u p v)
-              ∂Measure.pi (fun _ => (volume : Measure F).toSphere))
-          ∂volume ∂(volume : Measure E).toSphere := by
-  intro E F
+      sphericalBPIntegralRHS g := by
+  intro E
   let ε : ℕ → ℝ := fun k => ((k : ℝ) + 1)⁻¹
   have hlhs := tendsto_lhs_thinShell hg hg0
   obtain ⟨hcap_fin, hcap_lim⟩ := tendsto_rhs_caps_zero hg
   obtain ⟨hint_fin, hint_lim⟩ := tendsto_rhs_interior hg hg0
+  let bpSlice : ℕ → Set ℝ → ℝ := fun k S =>
+    (((ε k) ^ (m + 2))⁻¹) *
+      (∫⁻ u : sphere (0 : E) 1,
+        (∫⁻ p in S,
+          ∫⁻ y : Fin (m + 2) → Fin (m + 1) → ℝ,
+            ENNReal.ofReal |(simplexEdgeMatrix y).det| *
+              ({x : Fin (m + 2) → E | ∀ i, 1 < ‖x i‖ ∧ ‖x i‖ < 1 + ε k}).indicator
+                (fun x => ENNReal.ofReal (g x)) (bpHyperplaneMap u p y))
+        ∂(volume : Measure E).toSphere).toReal
+  let rhsSeq : ℕ → ℝ := fun k =>
+    (2 : ℝ)⁻¹ * (bpSlice k (Ioo (-1 : ℝ) 1) + bpSlice k (Ioo (-1 : ℝ) 1)ᶜ)
   have heq : ∀ k : ℕ,
       (((ε k) ^ (m + 2))⁻¹) *
         (∫⁻ x : Fin (m + 2) → E,
           ({x | ∀ i, 1 < ‖x i‖ ∧ ‖x i‖ < 1 + ε k}).indicator
-            (fun x => ENNReal.ofReal (g x)) x).toReal =
-      (2 : ℝ)⁻¹ *
-        ((((ε k) ^ (m + 2))⁻¹) *
-          (∫⁻ u : sphere (0 : E) 1,
-            (∫⁻ p in Ioo (-1 : ℝ) 1,
-              ∫⁻ y : Fin (m + 2) → Fin (m + 1) → ℝ,
-                ENNReal.ofReal |(simplexEdgeMatrix y).det| *
-                  ({x : Fin (m + 2) → E | ∀ i, 1 < ‖x i‖ ∧ ‖x i‖ < 1 + ε k}).indicator
-                    (fun x => ENNReal.ofReal (g x)) (bpHyperplaneMap u p y))
-            ∂(volume : Measure E).toSphere).toReal +
-         (((ε k) ^ (m + 2))⁻¹) *
-          (∫⁻ u : sphere (0 : E) 1,
-            (∫⁻ p in (Ioo (-1 : ℝ) 1)ᶜ,
-              ∫⁻ y : Fin (m + 2) → Fin (m + 1) → ℝ,
-                ENNReal.ofReal |(simplexEdgeMatrix y).det| *
-                  ({x : Fin (m + 2) → E | ∀ i, 1 < ‖x i‖ ∧ ‖x i‖ < 1 + ε k}).indicator
-                    (fun x => ENNReal.ofReal (g x)) (bpHyperplaneMap u p y))
-            ∂(volume : Measure E).toSphere).toReal) := fun k => by
+            (fun x => ENNReal.ofReal (g x)) x).toReal = rhsSeq k := fun k => by
     let shell : Set (Fin (m + 2) → E) := {x | ∀ i, 1 < ‖x i‖ ∧ ‖x i‖ < 1 + ε k}
     have hshell_m : MeasurableSet shell := by
       have h1 : shell = Set.univ.pi fun _ => {z : E | 1 < ‖z‖ ∧ ‖z‖ < 1 + ε k} := by
@@ -961,6 +960,7 @@ private lemma integral_sphericalBlaschkePetkantschin_toSphere_of_nonneg {m : ℕ
         ext ⟨⟨u, p⟩, y⟩; rfl
       exact (hcur.lintegral_prod_right' (ν := volume)).lintegral_prod_right'
         (ν := volume.restrict (Ioo (-1 : ℝ) 1))
+    dsimp only [rhsSeq, bpSlice]
     rw [hbp]
     simp_rw [hsplit_u]
     rw [lintegral_add_left hmeas_int, ENNReal.toReal_mul,
@@ -968,31 +968,7 @@ private lemma integral_sphericalBlaschkePetkantschin_toSphere_of_nonneg {m : ℕ
     have h2 : ((2 : ℝ≥0∞)⁻¹).toReal = (2 : ℝ)⁻¹ := by
       rw [ENNReal.toReal_inv]; norm_num
     rw [h2]; ring
-  have hrhs : Tendsto (fun k => (2 : ℝ)⁻¹ *
-        ((((ε k) ^ (m + 2))⁻¹) *
-          (∫⁻ u : sphere (0 : E) 1,
-            (∫⁻ p in Ioo (-1 : ℝ) 1,
-              ∫⁻ y : Fin (m + 2) → Fin (m + 1) → ℝ,
-                ENNReal.ofReal |(simplexEdgeMatrix y).det| *
-                  ({x : Fin (m + 2) → E | ∀ i, 1 < ‖x i‖ ∧ ‖x i‖ < 1 + ε k}).indicator
-                    (fun x => ENNReal.ofReal (g x)) (bpHyperplaneMap u p y))
-            ∂(volume : Measure E).toSphere).toReal +
-         (((ε k) ^ (m + 2))⁻¹) *
-          (∫⁻ u : sphere (0 : E) 1,
-            (∫⁻ p in (Ioo (-1 : ℝ) 1)ᶜ,
-              ∫⁻ y : Fin (m + 2) → Fin (m + 1) → ℝ,
-                ENNReal.ofReal |(simplexEdgeMatrix y).det| *
-                  ({x : Fin (m + 2) → E | ∀ i, 1 < ‖x i‖ ∧ ‖x i‖ < 1 + ε k}).indicator
-                    (fun x => ENNReal.ofReal (g x)) (bpHyperplaneMap u p y))
-            ∂(volume : Measure E).toSphere).toReal)) atTop
-      (𝓝 ((2 : ℝ)⁻¹ *
-        ∫ u : sphere (0 : E) 1,
-          ∫ p in Ioo (-1 : ℝ) 1,
-            (1 - p ^ 2) ^ (((m + 1 : ℝ) ^ 2 - 2) / 2) *
-              (∫ v : Fin (m + 2) → sphere (0 : F) 1,
-                |(simplexEdgeMatrix (fun i => (v i).1.ofLp)).det| * g (sphericalBPMap u p v)
-              ∂Measure.pi (fun _ => (volume : Measure F).toSphere))
-          ∂volume ∂(volume : Measure E).toSphere)) := by
+  have hrhs : Tendsto rhsSeq atTop (𝓝 (sphericalBPIntegralRHS g)) := by
     have hsum := hint_lim.add hcap_lim
     rw [add_zero] at hsum
     exact (tendsto_const_nhds (x := (2 : ℝ)⁻¹)).mul hsum
@@ -1000,7 +976,7 @@ private lemma integral_sphericalBlaschkePetkantschin_toSphere_of_nonneg {m : ℕ
   rw [show (fun k => (((ε k) ^ (m + 2))⁻¹) *
         (∫⁻ x : Fin (m + 2) → E,
           ({x | ∀ i, 1 < ‖x i‖ ∧ ‖x i‖ < 1 + ε k}).indicator
-            (fun x => ENNReal.ofReal (g x)) x).toReal) = _ from funext heq] at hlhs'
+            (fun x => ENNReal.ofReal (g x)) x).toReal) = rhsSeq from funext heq] at hlhs'
   exact tendsto_nhds_unique hlhs' hrhs
 
 /-- Integrability of the iterated spherical Blaschke–Petkantschin RHS for any continuous `f`. -/
@@ -1188,6 +1164,7 @@ theorem integral_sphericalBlaschkePetkantschin_toSphere {m : ℕ}
     integral_sphericalBlaschkePetkantschin_toSphere_of_nonneg hgPos_c (fun _ => le_max_right _ _)
   have h2 :=
     integral_sphericalBlaschkePetkantschin_toSphere_of_nonneg hgNeg_c (fun _ => le_max_right _ _)
+  dsimp only [sphericalBPIntegralRHS] at h1 h2
   let σE : Measure (Fin (m + 2) → sphere (0 : E) 1) :=
     Measure.pi fun _ => (volume : Measure E).toSphere
   let σF : Measure (Fin (m + 2) → sphere (0 : F) 1) :=

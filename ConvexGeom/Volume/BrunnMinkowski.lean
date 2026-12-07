@@ -218,6 +218,24 @@ theorem brunn_minkowski_one_dim {A B : Set ℝ}
         _ ≤ volume (K + L) := brunn_minkowski_one_dim_compact hKc hKne hLc hLne
         _ ≤ volume (A + B) := measure_mono (Set.add_subset_add hKA hLB)
 
+/-- One-dimensional weighted Brunn–Minkowski bound for measurable nonempty sets `A, B ⊆ ℝ`
+satisfying `(1 - t) • A + t • B ⊆ C` with `t ∈ (0, 1)`. -/
+lemma brunn_minkowski_one_dim_convexComb {t : ℝ} (ht0 : 0 < t) (ht1 : t < 1)
+    {A B C : Set ℝ} (hAm : MeasurableSet A) (hAne : A.Nonempty)
+    (hBm : MeasurableSet B) (hBne : B.Nonempty)
+    (hsub : (1 - t) • A + t • B ⊆ C) :
+    ENNReal.ofReal (1 - t) * volume A + ENNReal.ofReal t * volume B ≤ volume C := by
+  have h1t : 0 < 1 - t := sub_pos.mpr ht1
+  calc
+    ENNReal.ofReal (1 - t) * volume A + ENNReal.ofReal t * volume B
+      = volume ((1 - t) • A) + volume (t • B) := by
+          rw [Measure.addHaar_smul, Measure.addHaar_smul]
+          simp [abs_of_nonneg h1t.le, abs_of_nonneg ht0.le]
+    _ ≤ volume ((1 - t) • A + t • B) :=
+          brunn_minkowski_one_dim (hAm.const_smul₀ (1 - t)) hAne.smul_set
+            (hBm.const_smul₀ t) hBne.smul_set
+    _ ≤ volume C := measure_mono hsub
+
 /-! ### 2. One-Dimensional Prékopa–Leindler Inequality -/
 
 /-- Helper: normalizing `f` by its finite nonzero supremum `A = ⨆ x, f x` makes every strict
@@ -246,8 +264,8 @@ private lemma nonempty_superlevel_of_lt_one {f : ℝ → ℝ≥0∞} {A : ℝ≥
     by_contra hle; push Not at hle
     rw [ENNReal.ofReal_of_nonpos hle] at hmul; exact not_lt_zero hmul)).mp hmul
 
-/-- Helper: layer-cake integral on `(0, 1)` for a measurable `[0, 1]`-valued real function. -/
-private lemma lintegral_Ioo_meas_lt_eq {f : ℝ → ℝ} (hf_m : Measurable f)
+/-- Layer-cake integral on `(0, 1)` for a measurable `[0, 1]`-valued real function. -/
+lemma lintegral_Ioo_meas_lt_eq {f : ℝ → ℝ} (hf_m : Measurable f)
     (hf_nn : ∀ x, 0 ≤ f x) (hf_le1 : ∀ x, f x ≤ 1) :
     ∫⁻ s in Ioo (0 : ℝ) 1, volume {x : ℝ | s < f x} = ∫⁻ x, ENNReal.ofReal (f x) := by
   have hlc := lintegral_eq_lintegral_meas_lt (μ := volume) (f := f)
@@ -375,15 +393,7 @@ private lemma prekopa_leindler_one_dim_bounded {t : ℝ} (ht0 : 0 < t) (ht1 : t 
       exact (ENNReal.ofReal_lt_ofReal_iff (by
         by_contra hle; push Not at hle
         rw [ENNReal.ofReal_of_nonpos hle] at hmin; exact not_lt_zero hmin)).mp hmin
-    calc
-      ENNReal.ofReal (1 - t) * volume As + ENNReal.ofReal t * volume Bs
-        = volume ((1 - t) • As) + volume (t • Bs) := by
-            rw [Measure.addHaar_smul, Measure.addHaar_smul]
-            simp [abs_of_nonneg h1t.le, abs_of_nonneg ht0.le]
-      _ ≤ volume ((1 - t) • As + t • Bs) :=
-            brunn_minkowski_one_dim (hAs_m.const_smul₀ (1 - t)) hAs_ne.smul_set
-              (hBs_m.const_smul₀ t) hBs_ne.smul_set
-      _ ≤ volume Cs := measure_mono hsub
+    exact brunn_minkowski_one_dim_convexComb ht0 ht1 hAs_m hAs_ne hBs_m hBs_ne hsub
   -- Integrate `hlevel` over `s ∈ Ioo 0 1` using layer-cake!
   have hIoo_f : ∫⁻ s in Ioo (0 : ℝ) 1, volume {x : ℝ | s < f' x} = ∫⁻ x, A⁻¹ * f x := by
     rw [lintegral_Ioo_meas_lt_eq hf'_m (fun _ => ENNReal.toReal_nonneg) hf'_le1]

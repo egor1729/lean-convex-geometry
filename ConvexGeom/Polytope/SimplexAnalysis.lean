@@ -269,6 +269,32 @@ theorem setAverage_convexHull_simplex_eq_integral_stdSimplexProb {d : ℕ}
 
 /-! ### 2. Coordinate-Permutation Invariance on `stdSimplexProb m` -/
 
+private def baryPermLinearMap (m : ℕ) (σ : Equiv.Perm (Fin (m + 1))) :
+    (Fin m → ℝ) →ₗ[ℝ] (Fin m → ℝ) where
+  toFun z j := baryCoords m z (σ j.succ) - baryCoords m 0 (σ j.succ)
+  map_add' x y := by
+    ext j
+    have hcase : ∀ i : Fin (m + 1),
+        baryCoords m (x + y) i - baryCoords m 0 i =
+          (baryCoords m x i - baryCoords m 0 i) + (baryCoords m y i - baryCoords m 0 i) := by
+      intro i
+      refine Fin.cases ?_ (fun k => by simp [baryCoords]) i
+      simp only [baryCoords_zero, Pi.add_apply, Finset.sum_add_distrib, Pi.zero_apply,
+        Finset.sum_const_zero, sub_zero]
+      ring
+    exact hcase (σ j.succ)
+  map_smul' c x := by
+    ext j
+    have hcase : ∀ i : Fin (m + 1),
+        baryCoords m (c • x) i - baryCoords m 0 i =
+          c * (baryCoords m x i - baryCoords m 0 i) := by
+      intro i
+      refine Fin.cases ?_ (fun k => by simp [baryCoords]) i
+      simp only [baryCoords_zero, Pi.smul_apply, smul_eq_mul, ← Finset.mul_sum,
+        Pi.zero_apply, Finset.sum_const_zero, sub_zero]
+      ring
+    exact hcase (σ j.succ)
+
 /-- The affine automorphism of `Fin m → ℝ` induced by a permutation `σ` of the `m + 1`
 barycentric coordinates. -/
 noncomputable def baryPerm (m : ℕ) (σ : Equiv.Perm (Fin (m + 1))) :
@@ -297,54 +323,8 @@ noncomputable def baryPerm (m : ℕ) (σ : Equiv.Perm (Fin (m + 1))) :
         Finset.sum_const_zero, sub_zero]
       ring
     exact hcase (σ j.succ)
-  let L : (Fin m → ℝ) →ₗ[ℝ] (Fin m → ℝ) :=
-    { toFun := fun z j => baryCoords m z (σ j.succ) - baryCoords m 0 (σ j.succ)
-      map_add' := fun x y => by
-        ext j
-        have hcase : ∀ i : Fin (m + 1),
-            baryCoords m (x + y) i - baryCoords m 0 i =
-              (baryCoords m x i - baryCoords m 0 i) + (baryCoords m y i - baryCoords m 0 i) := by
-          intro i
-          refine Fin.cases ?_ (fun k => by simp [baryCoords]) i
-          simp only [baryCoords_zero, Pi.add_apply, Finset.sum_add_distrib, Pi.zero_apply,
-            Finset.sum_const_zero, sub_zero]
-          ring
-        exact hcase (σ j.succ)
-      map_smul' := fun c x => by
-        ext j
-        have hcase : ∀ i : Fin (m + 1),
-            baryCoords m (c • x) i - baryCoords m 0 i =
-              c * (baryCoords m x i - baryCoords m 0 i) := by
-          intro i
-          refine Fin.cases ?_ (fun k => by simp [baryCoords]) i
-          simp only [baryCoords_zero, Pi.smul_apply, smul_eq_mul, ← Finset.mul_sum,
-            Pi.zero_apply, Finset.sum_const_zero, sub_zero]
-          ring
-        exact hcase (σ j.succ) }
-  let L_inv : (Fin m → ℝ) →ₗ[ℝ] (Fin m → ℝ) :=
-    { toFun := fun z j => baryCoords m z (σ.symm j.succ) - baryCoords m 0 (σ.symm j.succ)
-      map_add' := fun x y => by
-        ext j
-        have hcase : ∀ i : Fin (m + 1),
-            baryCoords m (x + y) i - baryCoords m 0 i =
-              (baryCoords m x i - baryCoords m 0 i) + (baryCoords m y i - baryCoords m 0 i) := by
-          intro i
-          refine Fin.cases ?_ (fun k => by simp [baryCoords]) i
-          simp only [baryCoords_zero, Pi.add_apply, Finset.sum_add_distrib, Pi.zero_apply,
-            Finset.sum_const_zero, sub_zero]
-          ring
-        exact hcase (σ.symm j.succ)
-      map_smul' := fun c x => by
-        ext j
-        have hcase : ∀ i : Fin (m + 1),
-            baryCoords m (c • x) i - baryCoords m 0 i =
-              c * (baryCoords m x i - baryCoords m 0 i) := by
-          intro i
-          refine Fin.cases ?_ (fun k => by simp [baryCoords]) i
-          simp only [baryCoords_zero, Pi.smul_apply, smul_eq_mul, ← Finset.mul_sum,
-            Pi.zero_apply, Finset.sum_const_zero, sub_zero]
-          ring
-        exact hcase (σ.symm j.succ) }
+  let L : (Fin m → ℝ) →ₗ[ℝ] (Fin m → ℝ) := baryPermLinearMap m σ
+  let L_inv : (Fin m → ℝ) →ₗ[ℝ] (Fin m → ℝ) := baryPermLinearMap m σ.symm
   have hfg : ∀ y, f (g y) = y := fun y => by
     ext j
     change baryCoords m (fun k => baryCoords m y (σ.symm k.succ)) (σ j.succ) = y j
@@ -359,7 +339,7 @@ noncomputable def baryPerm (m : ℕ) (σ : Equiv.Perm (Fin (m + 1))) :
     have h1 : f (z + 0) = L z + f 0 := hlin_f 0 z
     have h2 : g (L z + f 0) = L_inv (L z) + g (f 0) := by
       ext j
-      simp only [g, L_inv, LinearMap.coe_mk, AddHom.coe_mk, Pi.add_apply]
+      simp only [g, L_inv, Pi.add_apply]
       have hcase : ∀ i : Fin (m + 1),
           baryCoords m (L z + f 0) i =
             baryCoords m (L z) i - baryCoords m 0 i + baryCoords m (f 0) i := by
@@ -375,7 +355,7 @@ noncomputable def baryPerm (m : ℕ) (σ : Equiv.Perm (Fin (m + 1))) :
   have hlin_fg : ∀ z, L (L_inv z) = z := fun z => by
     have h1 : g (z + 0) = L_inv z + g 0 := by
       ext j
-      simp only [g, L_inv, LinearMap.coe_mk, AddHom.coe_mk, Pi.add_apply]
+      simp only [g, L_inv, Pi.add_apply]
       have hcase : ∀ i : Fin (m + 1),
           baryCoords m (z + 0) i =
             baryCoords m z i - baryCoords m 0 i + baryCoords m 0 i := by

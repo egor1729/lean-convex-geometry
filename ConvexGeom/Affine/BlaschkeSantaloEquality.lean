@@ -180,22 +180,9 @@ theorem santaloMahlerVolume_eq_iff_exists_eq_affine_ellipsoid_addHaar
     santaloMahlerVolume μ (K : Set E) = μ (closedBall (0 : E) 1) ^ 2 ↔
       IsAffineEllipsoid (K : Set E) := by
   obtain ⟨c, hc0, hc_top, hμ⟩ := addHaar_eq_smul_volume μ
-  have hc2_0 : c ^ 2 ≠ 0 := pow_ne_zero 2 hc0
-  have hc2_top : c ^ 2 ≠ ⊤ := ENNReal.pow_ne_top hc_top
-  have hsant : santaloMahlerVolume (c • (volume : Measure E)) (K : Set E) =
-      c ^ 2 * santaloMahlerVolume (volume : Measure E) (K : Set E) := by
-    unfold santaloMahlerVolume mahlerVolumeAt mahlerVolume
-    have hfun : ∀ z : E,
-        (c • (volume : Measure E)) ((fun x => x - z) '' (K : Set E)) *
-          (c • (volume : Measure E)) (polarBody ((fun x => x - z) '' (K : Set E))) =
-        c ^ 2 * (volume ((fun x => x - z) '' (K : Set E)) *
-          volume (polarBody ((fun x => x - z) '' (K : Set E)))) := fun z => by
-      simp only [smul_apply, smul_eq_mul]; ring
-    simp_rw [hfun]
-    rw [← ENNReal.mul_iInf_of_ne hc2_0 hc2_top]
-  rw [hμ, hsant]
+  rw [hμ, santaloMahlerVolume_smul_measure _ _ hc0 hc_top]
   simp only [smul_apply, smul_eq_mul, mul_pow]
-  rw [ENNReal.mul_right_inj hc2_0 hc2_top]
+  rw [ENNReal.mul_right_inj (pow_ne_zero 2 hc0) (ENNReal.pow_ne_top hc_top)]
   exact santaloMahlerVolume_eq_iff_exists_eq_affine_ellipsoid K hne
 
 /-- **Blaschke–Santaló Equality Characterization (origin-symmetric bodies):**

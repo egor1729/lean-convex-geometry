@@ -1112,18 +1112,8 @@ theorem isotropicConstant_le [Nontrivial E]
   have hint : (interior (K : Set E)).Nonempty :=
     ⟨centroid volume K, centroid_mem_interior volume K hK⟩
   obtain ⟨A, _, hB_sub, hA_sub⟩ := john_theorem K hint
-  let KA : ConvexBody E := mapLinear A.linear.toContinuousLinearMap K + bodySingleton (A 0)
-  have hKA_coe : (KA : Set E) = A '' (K : Set E) := by
-    ext y
-    simp only [KA, ConvexBody.coe_add, coe_mapLinear, coe_bodySingleton, Set.mem_add,
-      Set.mem_image, Set.mem_singleton_iff]
-    constructor
-    · rintro ⟨_, ⟨x, hx, rfl⟩, _, rfl, rfl⟩
-      refine ⟨x, hx, ?_⟩
-      simpa [vadd_eq_add, add_comm] using A.map_vadd (0 : E) x
-    · rintro ⟨x, hx, rfl⟩
-      refine ⟨A.linear x, ⟨x, hx, rfl⟩, A 0, rfl, ?_⟩
-      simpa [vadd_eq_add, add_comm] using (A.map_vadd (0 : E) x).symm
+  let KA : ConvexBody E := mapAffineEquiv A K
+  have hKA_coe : (KA : Set E) = A '' (K : Set E) := coe_mapAffineEquiv A K
   rw [← isotropicConstant_affineEquiv_eq A hK hKA_coe]
   exact isotropicConstant_le_of_sandwich KA (Nat.cast_pos.mpr Module.finrank_pos)
     (hKA_coe ▸ hB_sub) (hKA_coe ▸ hA_sub)
