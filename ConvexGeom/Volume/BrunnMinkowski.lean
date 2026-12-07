@@ -245,16 +245,6 @@ private lemma nonempty_superlevel_of_lt_one {f : ℝ → ℝ≥0∞} {A : ℝ≥
     by_contra hle; push Not at hle
     rw [ENNReal.ofReal_of_nonpos hle] at hmul; exact not_lt_zero hmul)).mp hmul
 
-/-- Helper: nonzero scalar multiplication preserves measurability of subsets of `ℝ`. -/
-private lemma measurableSet_smul_real {A : Set ℝ} (hAm : MeasurableSet A) {c : ℝ} (hc : c ≠ 0) :
-    MeasurableSet (c • A) := by
-  have heq : c • A = (fun x => c⁻¹ * x) ⁻¹' A := by
-    ext x; simp only [Set.mem_smul_set, smul_eq_mul, mem_preimage]
-    exact ⟨fun ⟨a, ha, hax⟩ => by rw [← hax, inv_mul_cancel_left₀ hc]; exact ha,
-      fun hx => ⟨c⁻¹ * x, hx, mul_inv_cancel_left₀ hc x⟩⟩
-  rw [heq]
-  exact (measurable_const_mul c⁻¹) hAm
-
 /-- Helper: layer-cake integral on `(0, 1)` for a measurable `[0, 1]`-valued real function. -/
 private lemma lintegral_Ioo_meas_lt_eq {f : ℝ → ℝ} (hf_m : Measurable f)
     (hf_nn : ∀ x, 0 ≤ f x) (hf_le1 : ∀ x, f x ≤ 1) :
@@ -390,8 +380,8 @@ private lemma prekopa_leindler_one_dim_bounded {t : ℝ} (ht0 : 0 < t) (ht1 : t 
             rw [Measure.addHaar_smul, Measure.addHaar_smul]
             simp [abs_of_nonneg h1t.le, abs_of_nonneg ht0.le]
       _ ≤ volume ((1 - t) • As + t • Bs) :=
-            brunn_minkowski_one_dim (measurableSet_smul_real hAs_m h1t.ne') hAs_ne.smul_set
-              (measurableSet_smul_real hBs_m ht0.ne') hBs_ne.smul_set
+            brunn_minkowski_one_dim (hAs_m.const_smul₀ (1 - t)) hAs_ne.smul_set
+              (hBs_m.const_smul₀ t) hBs_ne.smul_set
       _ ≤ volume Cs := measure_mono hsub
   -- Integrate `hlevel` over `s ∈ Ioo 0 1` using layer-cake!
   have hIoo_f : ∫⁻ s in Ioo (0 : ℝ) 1, volume {x : ℝ | s < f' x} = ∫⁻ x, A⁻¹ * f x := by

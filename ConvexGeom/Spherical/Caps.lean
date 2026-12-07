@@ -273,17 +273,6 @@ private lemma measurable_one_sub_sq_rpow (p : ℝ) :
     Measurable (fun t : ℝ => (1 - t ^ 2) ^ p) :=
   (continuous_const.sub (continuous_pow 2)).measurable.pow_const p
 
-private lemma measurePreserving_subtype_comap {α : Type*} [MeasurableSpace α]
-    (μ : Measure α) {s : Set α} (hs : MeasurableSet s) :
-    MeasurePreserving (Subtype.val : s → α) (μ.comap Subtype.val) (μ.restrict s) := by
-  have hemb : MeasurableEmbedding (Subtype.val : s → α) := MeasurableEmbedding.subtype_coe hs
-  refine ⟨measurable_subtype_coe, ?_⟩
-  ext t ht
-  rw [Measure.map_apply measurable_subtype_coe ht, Measure.restrict_apply ht,
-    Measure.comap_apply _ Subtype.val_injective (fun u hu => hemb.measurableSet_image.mpr hu) _
-      (ht.preimage measurable_subtype_coe)]
-  congr 1; ext y; simp [and_comm]
-
 private lemma lintegral_neg_Ioo_one_sub_sq_rpow (d : ℕ) (h : ℝ) :
     ∫⁻ t in Ioo (-h) 0, ENNReal.ofReal ((1 - t ^ 2) ^ (((d : ℝ) - 3) / 2)) =
       ∫⁻ t in Ioo (0 : ℝ) h, ENNReal.ofReal ((1 - t ^ 2) ^ (((d : ℝ) - 3) / 2)) := by
@@ -381,25 +370,6 @@ private lemma integrableOn_one_sub_sq_rpow {d : ℕ} (hd : 2 ≤ d) :
   rw [lintegral_Ioo_one_sub_sq_rpow hd] at hle
   exact lt_of_le_of_lt hle ENNReal.ofReal_lt_top
 
-/-- Helper: `stdGaussianRadial E univ = 1` for nontrivial `E`. -/
-private lemma stdGaussianRadial_univ [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E]
-    [Nontrivial E] :
-    stdGaussianRadial E Set.univ = 1 := by
-  have hmp := measurePreserving_homeomorphUnitSphereProd_stdGaussian (E := E)
-  have h1 := hmp.measure_preimage MeasurableSet.univ.nullMeasurableSet
-  rw [← Set.univ_prod_univ, Measure.prod_prod, measure_univ, one_mul, Set.univ_prod_univ,
-    Set.preimage_univ] at h1
-  have hemb : MeasurableEmbedding (Subtype.val : ({0}ᶜ : Set E) → E) :=
-    MeasurableEmbedding.subtype_coe (measurableSet_singleton (0 : E)).compl
-  rw [Measure.comap_apply _ Subtype.val_injective (fun t ht => hemb.measurableSet_image.mpr ht) _
-    MeasurableSet.univ, Subtype.coe_image_univ] at h1
-  have hzero : stdGaussian E {0} = 0 := by
-    rw [stdGaussian_eq_withDensity, withDensity_apply _ (measurableSet_singleton 0),
-      setLIntegral_measure_zero _ _ (measure_singleton 0)]
-  rw [measure_compl (measurableSet_singleton 0) (measure_ne_top _ _), measure_univ, hzero,
-    tsub_zero] at h1
-  exact h1.symm
-
 /-- **Spherical Slice Formula (`ℝ≥0∞` form) on `EuclideanSpace ℝ (Fin (k + 2))`:**
 for every measurable `g : ℝ → ℝ≥0∞`, the uniform spherical integral of `g (u 0)` equals
 `((k + 1) / A_{k + 2}) ∫⁻_{(-1, 1)} g(t) (1 - t²)^((k - 1)/2) dt`. -/
@@ -427,14 +397,14 @@ private lemma lintegral_comp_coord_sphereProb_euclidean (k : ℕ)
         hf.comp (((PiLp.continuous_apply 2 (fun _ : Fin (k + 2) => ℝ) 0).comp
           continuous_subtype_val).comp continuous_fst).measurable
       rw [lintegral_prod _ hf1.aemeasurable]
-      simp_rw [lintegral_const, stdGaussianRadial_univ, mul_one]
+      simp_rw [lintegral_const, measure_univ, mul_one]
     rw [hrhs] at hcomp; rw [← hcomp]
     have hemb : MeasurableEmbedding (Subtype.val : ({0}ᶜ : Set E2) → E2) :=
       MeasurableEmbedding.subtype_coe (measurableSet_singleton (0 : E2)).compl
     have hzero : stdGaussian E2 {0} = 0 := by
       rw [stdGaussian_eq_withDensity, withDensity_apply _ (measurableSet_singleton 0),
         setLIntegral_measure_zero _ _ (measure_singleton 0)]
-    have hres := (measurePreserving_subtype_comap (stdGaussian E2)
+    have hres := (measurePreserving_subtype_coe (μa := stdGaussian E2)
       (measurableSet_singleton (0 : E2)).compl).lintegral_comp_emb hemb
       (fun x : E2 => f (x.ofLp 0 / ‖x‖))
     have hpt : ∀ x : ({0}ᶜ : Set E2),
@@ -536,7 +506,7 @@ private lemma lintegral_comp_coord_sphereProb_euclidean (k : ℕ)
           Measure.restrict_eq_self_of_ae_mem
             (by rw [ae_iff]; simp)
         conv_lhs => rw [← hres1]
-        exact ((measurePreserving_subtype_comap (volume : Measure E1)
+        exact ((measurePreserving_subtype_coe (μa := (volume : Measure E1))
           (measurableSet_singleton (0 : E1)).compl).lintegral_comp_emb
           (MeasurableEmbedding.subtype_coe (measurableSet_singleton (0 : E1)).compl)
           (fun x' : E1 => h_rad ‖x'‖)).symm
@@ -557,7 +527,7 @@ private lemma lintegral_comp_coord_sphereProb_euclidean (k : ℕ)
       rw [finrank_euclideanSpace_fin, Nat.add_sub_cancel, Measure.volumeIoiPow,
         lintegral_withDensity_eq_lintegral_mul _ (by fun_prop) h_rad_m]
       simp only [Pi.mul_apply]
-      have hcomp_Ioi := (measurePreserving_subtype_comap (volume : Measure ℝ)
+      have hcomp_Ioi := (measurePreserving_subtype_coe (μa := (volume : Measure ℝ))
         (measurableSet_Ioi (a := (0 : ℝ)))).lintegral_comp_emb
         (MeasurableEmbedding.subtype_coe (measurableSet_Ioi (a := (0 : ℝ))))
         (fun ρ : ℝ => ENNReal.ofReal (ρ ^ k) * h_rad ρ)

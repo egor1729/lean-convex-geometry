@@ -306,13 +306,6 @@ end PolarSymmDiff
 
 section RadialComparison
 
-private lemma sdiff_ae_eq_self {α : Type*} [MeasurableSpace α] {μ : Measure α}
-    {s t : Set α} (ht : μ t = 0) : (s \ t : Set α) =ᵐ[μ] s :=
-  MeasureTheory.ae_eq_set.mpr
-    ⟨by rw [Set.sdiff_eq_empty.mpr sdiff_subset, measure_empty],
-      measure_mono_null (fun _ hx => by
-        simp only [mem_sdiff, not_and, not_not] at hx; exact hx.2 hx.1) ht⟩
-
 private lemma lintegral_Ioo_split (f : ℝ → ℝ≥0∞) {a b : ℝ} (ha : 0 ≤ a) (hab : a ≤ b) :
     ∫⁻ t in Ioo (0 : ℝ) b, f t =
       (∫⁻ t in Ioo (0 : ℝ) a, f t) + ∫⁻ t in Ioo a b, f t := by
@@ -340,17 +333,6 @@ private lemma volume_real_closedBall_one_pos :
     (lt_of_lt_of_le (isOpen_ball.measure_pos volume ⟨0, mem_ball_self zero_lt_one⟩)
       (measure_mono ball_subset_closedBall)).ne'
     (isCompact_closedBall (0 : E) 1).measure_lt_top.ne
-
-private lemma measurePreserving_subtype_comap_fc {α : Type*} [MeasurableSpace α]
-    (μ : Measure α) {s : Set α} (hs : MeasurableSet s) :
-    MeasurePreserving (Subtype.val : s → α) (μ.comap Subtype.val) (μ.restrict s) := by
-  have hemb : MeasurableEmbedding (Subtype.val : s → α) := MeasurableEmbedding.subtype_coe hs
-  refine ⟨measurable_subtype_coe, ?_⟩
-  ext t ht
-  rw [Measure.map_apply measurable_subtype_coe ht, Measure.restrict_apply ht,
-    Measure.comap_apply _ Subtype.val_injective (fun u hu => hemb.measurableSet_image.mpr hu) _
-      (ht.preimage measurable_subtype_coe)]
-  congr 1; ext y; simp [and_comm]
 
 private lemma lintegral_Ioo_pow_pred {d : ℕ} (hd : 1 ≤ d) {a b : ℝ} (ha : 0 ≤ a) (hab : a ≤ b) :
     ∫⁻ t in Ioo a b, ENNReal.ofReal (t ^ (d - 1)) = ENNReal.ofReal ((b ^ d - a ^ d) / (d : ℝ)) := by
@@ -428,7 +410,7 @@ private lemma withDensity_radial_eq_polar [Nontrivial E] {ψ : ℝ → ℝ}
   have hS0 : (volume.withDensity (fun x : E => ENNReal.ofReal (ψ ‖x‖))) S =
       ∫⁻ x in S \ {0}, ENNReal.ofReal (ψ ‖x‖) := by
     rw [withDensity_apply _ hS]
-    exact setLIntegral_congr (sdiff_ae_eq_self (measure_singleton (0 : E))).symm
+    exact setLIntegral_congr (sdiff_null_ae_eq_self (measure_singleton (0 : E))).symm
   rw [hS0]
   let A : Set (sphere (0 : E) 1 × Ioi (0 : ℝ)) := {p | (p.2 : ℝ) • p.1.1 ∈ S}
   have hAm : MeasurableSet A :=
@@ -445,7 +427,7 @@ private lemma withDensity_radial_eq_polar [Nontrivial E] {ψ : ℝ → ℝ}
       ∫⁻ x : ({0}ᶜ : Set E), (A.indicator (fun p : sphere (0 : E) 1 × Ioi (0 : ℝ) =>
         ENNReal.ofReal (ψ (p.2 : ℝ)))) (homeomorphUnitSphereProd E x)
         ∂((volume : Measure E).comap Subtype.val) := by
-    have hcomp := (measurePreserving_subtype_comap_fc (volume : Measure E)
+    have hcomp := (measurePreserving_subtype_coe (μa := (volume : Measure E))
       (measurableSet_singleton (0 : E)).compl).lintegral_comp_emb
       (MeasurableEmbedding.subtype_coe (measurableSet_singleton (0 : E)).compl)
       (S.indicator (fun x : E => ENNReal.ofReal (ψ ‖x‖)))
@@ -473,7 +455,7 @@ private lemma withDensity_radial_eq_polar [Nontrivial E] {ψ : ℝ → ℝ}
     hind_m.comp (measurable_const.prodMk measurable_id)
   rw [Measure.volumeIoiPow, lintegral_withDensity_eq_lintegral_mul _ (by fun_prop) hfiber_m]
   simp only [Pi.mul_apply]
-  have hcomp_Ioi := (measurePreserving_subtype_comap_fc (volume : Measure ℝ)
+  have hcomp_Ioi := (measurePreserving_subtype_coe (μa := (volume : Measure ℝ))
     (measurableSet_Ioi (a := (0 : ℝ)))).lintegral_comp_emb
     (MeasurableEmbedding.subtype_coe (measurableSet_Ioi (a := (0 : ℝ))))
     ({t : ℝ | 0 < t ∧ t • u.1 ∈ S}.indicator
@@ -1464,7 +1446,7 @@ theorem volume_symmDiff_convexHull_closedBall_eq_sum [Nontrivial E] {S : Finset 
         · have hx0 := hx0_not hxF
           exact ⟨Or.inr ⟨⟨hxB, hxF⟩, fun h => hnotP ((hC_iff hx0).mp h).1⟩, hx0⟩
     rw [← hdiff0]
-    exact sdiff_ae_eq_self (measure_singleton (0 : E))
+    exact sdiff_null_ae_eq_self (measure_singleton (0 : E))
   exact measure_congr hae
 
 end PolytopeFacetCones

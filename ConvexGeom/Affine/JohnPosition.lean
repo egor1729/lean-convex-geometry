@@ -325,22 +325,10 @@ theorem exists_posSemidef_ellipsoid_eq [FiniteDimensional ℝ E] (T : E →ₗ[�
     nlinarith [sq_abs (LinearMap.det T), abs_nonneg (LinearMap.det T)]
   exact ⟨P, hP_symm, hP_nn, himg_eq, hdet_eq⟩
 
-/-- The determinant is continuous on `E →L[ℝ] E` in finite dimensions. -/
-lemma continuous_det_clm [FiniteDimensional ℝ E] :
-    Continuous (fun T : E →L[ℝ] E => LinearMap.det (T : E →ₗ[ℝ] E)) := by
-  let b := stdOrthonormalBasis ℝ E
-  have heq : (fun T : E →L[ℝ] E => LinearMap.det (T : E →ₗ[ℝ] E)) =
-      fun T => Matrix.det (fun i j => ⟪T (b j), b i⟫) := by
-    ext T
-    rw [← LinearMap.det_toMatrix b.toBasis]
-    congr 1
-    ext i j
-    rw [LinearMap.toMatrix_apply, OrthonormalBasis.coe_toBasis_repr_apply,
-      OrthonormalBasis.repr_apply_apply, real_inner_comm]
-    rfl
-  rw [heq]
-  refine Continuous.matrix_det (continuous_pi fun i => continuous_pi fun j => ?_)
-  exact ((ContinuousLinearMap.apply ℝ E (b j)).continuous).inner continuous_const
+/-- The determinant is continuous on `E →L[ℝ] E`. -/
+lemma continuous_det_clm :
+    Continuous (fun T : E →L[ℝ] E => LinearMap.det (T : E →ₗ[ℝ] E)) :=
+  ContinuousLinearMap.continuous_det
 
 end RankOneAndSpectrum
 

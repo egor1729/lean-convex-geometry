@@ -431,20 +431,6 @@ theorem lintegral_shell_pi {n k : ℕ} {a b : ℝ} (ha : 0 < a) (hab : a < b)
 
 /-! ### 3. Analytic Bounds and Thin-Shell Convergence -/
 
-private lemma finset_prod_le_prod_of_nonneg {ι : Type*} (s : Finset ι)
-    {f g : ι → ℝ} (hf : ∀ i ∈ s, 0 ≤ f i) (hfg : ∀ i ∈ s, f i ≤ g i) :
-    ∏ i ∈ s, f i ≤ ∏ i ∈ s, g i := by
-  classical
-  induction s using Finset.induction_on with
-  | empty => simp
-  | insert a s ha ih =>
-    rw [Finset.prod_insert ha, Finset.prod_insert ha]
-    exact mul_le_mul (hfg a (Finset.mem_insert_self a s))
-      (ih (fun i hi => hf i (Finset.mem_insert_of_mem hi))
-        (fun i hi => hfg i (Finset.mem_insert_of_mem hi)))
-      (Finset.prod_nonneg fun i hi => hf i (Finset.mem_insert_of_mem hi))
-      ((hf a (Finset.mem_insert_self a s)).trans (hfg a (Finset.mem_insert_self a s)))
-
 lemma abs_det_simplexEdgeMatrix_le {n : ℕ} {R : ℝ} (_hR : 0 ≤ R)
     (y : Fin (n + 1) → Fin n → ℝ) (hy : ∀ i j, |y i j| ≤ R) :
     |(simplexEdgeMatrix y).det| ≤ (n.factorial : ℝ) * (2 * R) ^ n := by
@@ -463,7 +449,7 @@ lemma abs_det_simplexEdgeMatrix_le {n : ℕ} {R : ℝ} (_hR : 0 ≤ R)
         calc
           ∏ i : Fin n, |simplexEdgeMatrix y (σ i) i|
             ≤ ∏ _i : Fin n, (2 * R) := by
-              refine finset_prod_le_prod_of_nonneg Finset.univ
+              refine Finset.prod_le_prod₀
                 (fun i _ => abs_nonneg _) fun i _ => ?_
               rw [simplexEdgeMatrix_apply]
               calc
@@ -477,12 +463,7 @@ lemma abs_det_simplexEdgeMatrix_le {n : ℕ} {R : ℝ} (_hR : 0 ≤ R)
 
 lemma abs_coord_le_norm_euclidean {n : ℕ} (v : EuclideanSpace ℝ (Fin n)) (j : Fin n) :
     |v.ofLp j| ≤ ‖v‖ := by
-  have h1 : |v.ofLp j| ^ 2 ≤ ‖v‖ ^ 2 := by
-    rw [EuclideanSpace.norm_sq_eq, sq_abs]
-    refine (Finset.single_le_sum (f := fun k => ‖v.ofLp k‖ ^ 2) (fun k _ => sq_nonneg _)
-      (Finset.mem_univ j)).trans_eq' ?_
-    simp [Real.norm_eq_abs, sq_abs]
-  nlinarith [abs_nonneg (v.ofLp j), norm_nonneg v]
+  simpa [Real.norm_eq_abs] using PiLp.norm_apply_le v j
 
 /-- `(1 - p²)^{-1/2}` is Lebesgue integrable on `(-1, 1)` (with integral `≤ π`). -/
 theorem integrableOn_one_sub_sq_inv_sqrt :
@@ -681,7 +662,7 @@ theorem tendsto_lhs_thinShell {m : ℕ}
       calc
         ∏ i : Fin (m + 2), (1 + ε k * ws.2 i) ^ (m + 1)
           ≤ ∏ _i : Fin (m + 2), (2 : ℝ) ^ (m + 1) :=
-            finset_prod_le_prod_of_nonneg Finset.univ
+            Finset.prod_le_prod₀
               (fun i _ => pow_nonneg (hr i).1 (m + 1))
               (fun i _ => pow_le_pow_left₀ (hr i).1 (hr i).2 (m + 1))
         _ = (2 : ℝ) ^ ((m + 1) * (m + 2)) := by
@@ -819,7 +800,7 @@ lemma interior_integrand_bound {m : ℕ} {p ε : ℝ} (hp : p ∈ Ioo (-1 : ℝ)
     calc
       ∏ i : Fin (m + 2), (ρ i) ^ m
         ≤ ∏ _i : Fin (m + 2), b ^ m :=
-          finset_prod_le_prod_of_nonneg Finset.univ
+          Finset.prod_le_prod₀
             (fun i _ => pow_nonneg (hρ_le i).1 m)
             (fun i _ => pow_le_pow_left₀ (hρ_le i).1 (hρ_le i).2 m)
       _ = b ^ (m * (m + 2)) := by

@@ -61,15 +61,8 @@ noncomputable abbrev orthoHyperplane (u : E) : Submodule ℝ E :=
   (Submodule.span ℝ ({u} : Set E))ᗮ
 
 lemma mem_orthoHyperplane_iff {u x : E} :
-    x ∈ orthoHyperplane u ↔ ⟪x, u⟫ = 0 := by
-  rw [Submodule.mem_orthogonal]
-  constructor
-  · intro h
-    rw [real_inner_comm]
-    exact h u (Submodule.subset_span (mem_singleton u))
-  · intro h y hy
-    rcases Submodule.mem_span_singleton.mp hy with ⟨c, rfl⟩
-    rw [inner_smul_left, RCLike.conj_to_real, real_inner_comm, h, mul_zero]
+    x ∈ orthoHyperplane u ↔ ⟪x, u⟫ = 0 :=
+  Submodule.mem_orthogonal_singleton_iff_inner_left
 
 /-- Explicit linear isometry splitting `E ≃ₗᵢ[ℝ] WithLp 2 (ℝ × (ℝ ∙ u)ᗮ)` along a unit vector
 `u : E` (`‖u‖ = 1`). -/

@@ -13,8 +13,10 @@ import ConvexGeom.Volume.DirectionalSteiner
 import Mathlib.Analysis.Complex.ExponentialBounds
 import Mathlib.Analysis.MeanInequalities
 import Mathlib.Analysis.SpecialFunctions.Integrals.Basic
+import Mathlib.MeasureTheory.Group.Integral
 import Mathlib.MeasureTheory.Integral.IntervalIntegral.FundThmCalculus
 import Mathlib.MeasureTheory.Integral.Prod
+import Mathlib.MeasureTheory.Measure.Haar.Unique
 import Mathlib.MeasureTheory.Measure.OpenPos
 import Mathlib.MeasureTheory.Measure.Prod
 
@@ -289,18 +291,8 @@ theorem covarianceOp_affineEquiv_eq (μ : Measure E) [μ.IsAddHaarMeasure]
   rw [hrew, ← inner_covarianceOp, LinearMap.comp_apply, LinearMap.comp_apply,
     LinearMap.adjoint_inner_right]
 
-omit [MeasurableSpace E] [BorelSpace E] in
-/-- In a real finite-dimensional inner product space, `det (L†) = det L`. -/
-theorem det_adjoint_real (L : E →ₗ[ℝ] E) :
-    LinearMap.det (LinearMap.adjoint L) = LinearMap.det L := by
-  let b := stdOrthonormalBasis ℝ E
-  rw [← LinearMap.det_toMatrix b.toBasis, ← LinearMap.det_toMatrix b.toBasis,
-    ← Matrix.det_transpose]
-  congr 1
-  ext i j
-  simp only [Matrix.transpose_apply, LinearMap.toMatrix_apply, OrthonormalBasis.coe_toBasis,
-    OrthonormalBasis.coe_toBasis_repr_apply, OrthonormalBasis.repr_apply_apply]
-  rw [LinearMap.adjoint_inner_right, real_inner_comm]
+@[deprecated det_adjoint_eq_det (since := "2026-12-07")]
+alias det_adjoint_real := det_adjoint_eq_det
 
 /-- Determinant of the covariance operator is strictly positive when `μ K ≠ 0`. -/
 theorem det_covarianceOp_pos (μ : Measure E) [μ.IsAddHaarMeasure]
@@ -328,7 +320,7 @@ theorem det_covarianceOp_affineEquiv (μ : Measure E) [μ.IsAddHaarMeasure]
     LinearMap.det (covarianceOp μ K') =
       LinearMap.det (A.linear : E →ₗ[ℝ] E) ^ 2 * LinearMap.det (covarianceOp μ K) := by
   rw [covarianceOp_affineEquiv_eq μ A hK hK', LinearMap.det_comp, LinearMap.det_comp,
-    det_adjoint_real]
+    det_adjoint_eq_det]
   ring
 
 end CovarianceOperator
@@ -1155,21 +1147,6 @@ end IsotropicBounds
 
 section OneDimLogConcave
 
-private lemma measurePreserving_neg_real :
-    MeasurePreserving (fun s : ℝ => -s) (volume : Measure ℝ) (volume : Measure ℝ) :=
-  let negIso : ℝ ≃ₗᵢ[ℝ] ℝ := { LinearEquiv.neg ℝ with norm_map' := fun x => norm_neg x }
-  negIso.measurePreserving
-
-private lemma integrable_comp_neg_real {ϕ : ℝ → ℝ} (hϕ : Integrable ϕ volume) :
-    Integrable (fun s : ℝ => ϕ (-s)) volume :=
-  (measurePreserving_neg_real.integrable_comp_emb
-    (MeasurableEquiv.neg ℝ).measurableEmbedding).mpr hϕ
-
-private lemma integral_comp_neg_real (ϕ : ℝ → ℝ) :
-    (∫ s : ℝ, ϕ (-s)) = ∫ u : ℝ, ϕ u :=
-  measurePreserving_neg_real.integral_comp
-    (MeasurableEquiv.neg ℝ).measurableEmbedding ϕ
-
 /-- **Fradelizi's One-Dimensional Inequality (1997):**
 if `f : ℝ → ℝ` is nonnegative, vanishes outside `[a, b]` (`a < 0 < b`), is log-concave on
 `[a, b]`, integrable, satisfies `∫ t * f t = 0`, and `f 0 > 0`, then `f t ≤ e * f 0` for all
@@ -1362,11 +1339,11 @@ theorem fradelizi_one_dim {a b : ℝ} (ha : a < 0) (hb : 0 < b) {f : ℝ → ℝ
         (-y) ⟨by linarith [hy.2], by linarith [hy.1]⟩ θ hθ0 hθ1
       have harg : (1 - θ) * -x + θ * -y = -((1 - θ) * x + θ * y) := by ring
       simpa only [g, harg] using h1
-    have hg_int : Integrable g volume := integrable_comp_neg_real hf_int
+    have hg_int : Integrable g volume := hf_int.comp_neg
     have hg0 : 0 < g 0 := by simpa [g] using hf0
     have hg_cent : ∫ s, s * g s = 0 := by
       have h1 : ∫ s : ℝ, s * f (-s) = ∫ u : ℝ, (-u) * f u := by
-        simpa only [neg_neg] using integral_comp_neg_real (fun u : ℝ => (-u) * f u)
+        simpa only [neg_neg] using integral_neg_eq_self (fun u : ℝ => (-u) * f u) volume
       rw [show (∫ s, s * g s) = ∫ s, s * f (-s) from rfl, h1]
       have h2 : (fun u : ℝ => (-u) * f u) = fun u => -(u * f u) := by ext u; ring
       rw [h2, integral_neg, hf_cent, neg_zero]
@@ -2098,7 +2075,7 @@ theorem hensley_slice_bounds_symmetric
   have hneg_eq_pos : ∀ {ϕ : ℝ → ℝ}, (∀ t, ϕ (-t) = ϕ t) →
       ∫ t in Iio (0 : ℝ), ϕ t = ∫ t in Ioi (0 : ℝ), ϕ t := fun {ϕ} hev => by
     rw [← integral_indicator measurableSet_Iio, ← integral_indicator measurableSet_Ioi,
-      ← integral_comp_neg_real ((Ioi (0 : ℝ)).indicator ϕ)]
+      ← integral_neg_eq_self ((Ioi (0 : ℝ)).indicator ϕ) volume]
     congr 1; ext t
     by_cases ht : t < 0
     · rw [indicator_of_mem ht, indicator_of_mem (neg_pos.mpr ht), hev]
@@ -2197,20 +2174,20 @@ theorem hensley_slice_bounds
     simpa only [g, harg] using h1
   have hneg_Ioi : ∫ s in Ioi (0 : ℝ), g s = ∫ t in Iio (0 : ℝ), f t := by
     rw [← integral_indicator measurableSet_Ioi, ← integral_indicator measurableSet_Iio,
-      ← integral_comp_neg_real ((Iio (0 : ℝ)).indicator f)]
+      ← integral_neg_eq_self ((Iio (0 : ℝ)).indicator f) volume]
     congr 1; ext s
     by_cases hs : 0 < s
     · rw [indicator_of_mem hs, indicator_of_mem (neg_lt_zero.mpr hs)]
     · rw [indicator_of_notMem hs, indicator_of_notMem (by linarith : ¬ -s < 0)]
   have hneg_sq_Ioi : ∫ s in Ioi (0 : ℝ), s ^ 2 * g s = ∫ t in Iio (0 : ℝ), t ^ 2 * f t := by
     rw [← integral_indicator measurableSet_Ioi, ← integral_indicator measurableSet_Iio,
-      ← integral_comp_neg_real ((Iio (0 : ℝ)).indicator fun t => t ^ 2 * f t)]
+      ← integral_neg_eq_self ((Iio (0 : ℝ)).indicator fun t => t ^ 2 * f t) volume]
     congr 1; ext s
     by_cases hs : 0 < s
     · rw [indicator_of_mem hs, indicator_of_mem (neg_lt_zero.mpr hs), neg_sq]
     · rw [indicator_of_notMem hs, indicator_of_notMem (by linarith : ¬ -s < 0)]
   have hneg_up := hensley_upper_half_one_dim (neg_lt_zero.mpr hb) (neg_pos.mpr ha)
-    hg_nn hg_zero hg_lc (integrable_comp_neg_real hf_int) (by simpa [g] using hf0)
+    hg_nn hg_zero hg_lc hf_int.comp_neg (by simpa [g] using hf0)
     (by rwa [hneg_Ioi])
   rw [hneg_sq_Ioi, hneg_Ioi] at hneg_up
   simp only [g, neg_zero] at hneg_up
