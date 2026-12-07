@@ -43,6 +43,7 @@ public import ConvexGeom.Polytope.GeneralPosition
 public import ConvexGeom.Polytope.Laguerre
 public import ConvexGeom.Polytope.Polyhedral
 public import ConvexGeom.Polytope.SimplexAnalysis
+public import ConvexGeom.Polytope.SimplexHaar
 public import ConvexGeom.Polytope.SimplexVolume
 public import ConvexGeom.Polytope.Triangulation
 public import ConvexGeom.Probability
@@ -69,6 +70,7 @@ public import ConvexGeom.Spherical.Gnomonic
 public import ConvexGeom.Spherical.HausdorffMeasure
 public import ConvexGeom.Spherical.Integration
 public import ConvexGeom.Spherical.Moments
+public import ConvexGeom.Spherical.RadialProjection
 public import ConvexGeom.Spherical.SphericalBlaschkePetkantschin
 public import ConvexGeom.Spherical.ThinShell
 public import ConvexGeom.Spherical.Trigonometry
