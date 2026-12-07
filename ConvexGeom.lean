@@ -59,6 +59,7 @@ public import ConvexGeom.Probability.Localization
 public import ConvexGeom.Probability.LogConcave
 public import ConvexGeom.Probability.LogConcaveWeak
 public import ConvexGeom.Probability.Remez
+public import ConvexGeom.Probability.Wendel
 public import ConvexGeom.Spherical
 public import ConvexGeom.Spherical.BlaschkePetkantschin
 public import ConvexGeom.Spherical.Caps
@@ -71,6 +72,7 @@ public import ConvexGeom.Spherical.Moments
 public import ConvexGeom.Spherical.SphericalBlaschkePetkantschin
 public import ConvexGeom.Spherical.ThinShell
 public import ConvexGeom.Spherical.Trigonometry
+public import ConvexGeom.Spherical.Wendel
 public import ConvexGeom.ThreeDimensional
 public import ConvexGeom.ThreeDimensional.SphericalTriangle
 public import ConvexGeom.ThreeDimensional.Tetrahedron
