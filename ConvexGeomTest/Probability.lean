@@ -108,4 +108,12 @@ example {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] [FiniteDime
       2 * carberyWrightConst * k * t ^ (1 / (k : ℝ)) :=
   carbery_wright_l2 hμ_lc hp_cont hp2_int hk hp_deg ht
 
+/-- Wendel's theorem for uniform points on the sphere. -/
+example {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] [FiniteDimensional ℝ E]
+    [MeasurableSpace E] [BorelSpace E] (hd : 1 ≤ Module.finrank ℝ E) (N : ℕ) :
+    (Measure.pi fun _ : Fin N => sphereProb (volume : Measure E)).real
+        {x | (0 : E) ∉ interior (convexHull ℝ (Set.range fun i => (x i : E)))} =
+      wendelProb (Module.finrank ℝ E) N :=
+  measureReal_zero_notMem_interior_convexHull_sphereProb volume hd N
+
 end ConvexGeomChecks

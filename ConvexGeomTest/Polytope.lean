@@ -185,4 +185,10 @@ example {E ι : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] [FiniteD
         ∀ x ∈ convexHull ℝ (σ : Set E), piecewiseAffineMax p b x = inner ℝ (p i) x + b i) :=
   exists_conforming_triangulation_piecewiseAffineMax hb p b
 
+/-- The uniform law on a simplex is the pushforward of `stdSimplexProb` under `simplexBaryMap`. -/
+example {d : ℕ} (v : Fin (d + 1) → EuclideanSpace ℝ (Fin d)) (hv : AffineIndependent ℝ v) :
+    (stdSimplexProb d).map (simplexBaryMap v) =
+      (volume (convexHull ℝ (Set.range v)))⁻¹ • volume.restrict (convexHull ℝ (Set.range v)) :=
+  map_simplexBaryMap_stdSimplexProb volume (finrank_euclideanSpace_fin) hv
+
 end ConvexGeomChecks

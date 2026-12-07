@@ -27,7 +27,8 @@ dimension:
 
 1. **Uniform barycentric probability measure `stdSimplexProb m`:**
    normalized Lebesgue measure `m! • volume.restrict (solidSimplex m)` on `Fin m → ℝ`, its
-   coordinate-permutation invariance, and its affine pushforward onto any nondegenerate simplex.
+   coordinate-permutation invariance, and its affine pushforward onto any nondegenerate simplex in
+   any finite-dimensional real normed space, which is the uniform law for every Haar measure.
 2. **Dirichlet monomial integral formula:**
    exact Gamma/Beta and factorial evaluations of
    $$\int \prod_{i=0}^m \Lambda_i^{r_i} \, d(\mathrm{stdSimplexProb}\,m)
@@ -44,6 +45,14 @@ dimension:
 * `ConvexGeom.stdSimplexProb`: uniform probability measure on `solidSimplex m`.
 * `ConvexGeom.simplexBaryMap`: barycentric parametrization `y ↦ ∑ i, baryCoords m y i • v i`.
 * `ConvexGeom.simplexQuadGap`: quadratic interpolation gap `∑ w_i ‖v_i‖² - ‖∑ w_i v_i‖²`.
+
+## Main statements
+
+* `ConvexGeom.map_simplexBaryMap_stdSimplexProb`: for an affinely independent `v_0, …, v_m` in an
+  `m`-dimensional real normed space and any additive Haar measure `μ`, the pushforward of
+  `stdSimplexProb m` under `simplexBaryMap v` is the uniform law `μ(conv v)⁻¹ • μ|_{conv v}`.
+* `ConvexGeom.setAverage_convexHull_simplex_eq_integral_stdSimplexProb`: the corresponding
+  identity `⨍_{conv v} f dμ = E f(simplexBaryMap v Λ)`, `Λ ∼ stdSimplexProb m`, for any `f`.
 
 ## References
 
@@ -212,59 +221,80 @@ lemma image_solidSimplex_simplexBaryMap {E : Type*} [AddCommGroup E] [Module ℝ
     have hw0_eq : 1 - ∑ j : Fin m, y j = w' 0 := by linarith
     simp [baryCoords, hw0_eq]
 
-/-- **Ambient Simplex Uniform Pushforward:**
-for any nondegenerate `d`-simplex in `Fin d → ℝ` (`det (simplexEdgeMap v) ≠ 0`), the average of
-any function `f` over `convexHull ℝ (Set.range v)` equals its expectation under `stdSimplexProb d`
-composed with `simplexBaryMap v`. -/
-theorem setAverage_convexHull_simplex_eq_integral_stdSimplexProb {d : ℕ}
-    {v : Fin (d + 1) → (Fin d → ℝ)} (hdet : (simplexEdgeMap v).det ≠ 0)
-    (f : (Fin d → ℝ) → ℝ) :
-    ⨍ x in convexHull ℝ (Set.range v), f x ∂volume =
-      ∫ y, f (simplexBaryMap v y) ∂(stdSimplexProb d) := by
-  let L : (Fin d → ℝ) ≃ₗ[ℝ] (Fin d → ℝ) :=
-    LinearMap.equivOfIsUnitDet (isUnit_iff_ne_zero.mpr hdet)
-  have hL : (L : (Fin d → ℝ) →ₗ[ℝ] (Fin d → ℝ)) = simplexEdgeMap v :=
-    LinearMap.ext fun x => LinearMap.equivOfIsUnitDet_apply (isUnit_iff_ne_zero.mpr hdet) x
-  have himg : convexHull ℝ (Set.range v) = (fun x => v 0 + x) '' (L '' solidSimplex d) := by
-    rw [convexHull_range_eq_image_solidSimplex]
-    congr 1
-    ext y
-    simp only [Set.mem_image]
-    refine exists_congr fun x => and_congr_right fun _ => ?_
-    have hLx : L x = simplexEdgeMap v x := LinearMap.equivOfIsUnitDet_apply _ x
-    rw [hLx]
-  have hpre : (fun x => v 0 + x) '' (L '' solidSimplex d) =
-      (fun x => -v 0 + x) ⁻¹' (L '' solidSimplex d) := by
-    ext x
-    simp only [Set.mem_image, Set.mem_preimage]
-    exact ⟨fun ⟨y, hy, hyx⟩ => by rw [← hyx]; simpa using hy,
-      fun hx => ⟨-v 0 + x, hx, by abel⟩⟩
-  have hstep1 : ∫ x in convexHull ℝ (Set.range v), f x =
-      ∫ y in L '' solidSimplex d, f (v 0 + y) := by
-    rw [himg, hpre]
-    have hmp := measurePreserving_add_left (volume : Measure (Fin d → ℝ)) (-v 0)
-    simpa using hmp.setIntegral_preimage_emb (measurableEmbedding_addLeft (-v 0))
-      (fun y => f (v 0 + y)) (L '' solidSimplex d)
-  have hstep2 : ∫ y in L '' solidSimplex d, f (v 0 + y) =
-      |(simplexEdgeMap v).det| * ∫ y in solidSimplex d, f (simplexBaryMap v y) := by
-    have hlin := setIntegral_image_linearEquiv (volume : Measure (Fin d → ℝ)) L
-      (measurableSet_solidSimplex d) (fun y => f (v 0 + y))
-    rw [hlin, hL]
-    congr 1
-    refine setIntegral_congr_fun (measurableSet_solidSimplex d) fun y _ => ?_
-    rw [simplexBaryMap_eq_vadd]
-    have hLy : L y = simplexEdgeMap v y := LinearMap.equivOfIsUnitDet_apply _ y
-    rw [hLy, simplexEdgeMap_apply]
-  rw [setAverage_eq, smul_eq_mul, hstep1, hstep2,
-    integral_stdSimplexProb_eq_factorial_mul_setIntegral, smul_eq_mul]
-  have hvol : volume.real (convexHull ℝ (Set.range v)) =
-      |(simplexEdgeMap v).det| / (d.factorial : ℝ) := by
-    rw [Measure.real, volume_convexHull_simplex,
-      ENNReal.toReal_ofReal (div_nonneg (abs_nonneg _) (Nat.cast_nonneg _))]
-  rw [hvol]
-  have habs_ne : |(simplexEdgeMap v).det| ≠ 0 := abs_ne_zero.mpr hdet
-  have hfact_ne : (d.factorial : ℝ) ≠ 0 := Nat.cast_ne_zero.mpr (Nat.factorial_ne_zero d)
-  field_simp [habs_ne, hfact_ne]
+/-- For affinely independent `v_0, …, v_m` in an `m`-dimensional space, `simplexBaryMap v` is a
+translate of a continuous linear equivalence `(Fin m → ℝ) ≃L[ℝ] F` (the edge map). -/
+private lemma exists_simplexBaryMap_eq_add_continuousLinearEquiv {F : Type*}
+    [NormedAddCommGroup F] [NormedSpace ℝ F] [FiniteDimensional ℝ F] {m : ℕ}
+    (hm : Module.finrank ℝ F = m) {v : Fin (m + 1) → F} (hv : AffineIndependent ℝ v) :
+    ∃ e : (Fin m → ℝ) ≃L[ℝ] F, ∀ y, simplexBaryMap v y = v 0 + e y := by
+  let L : (Fin m → ℝ) →ₗ[ℝ] F := Fintype.linearCombination ℝ fun j : Fin m => v j.succ - v 0
+  have hli : LinearIndependent ℝ fun j : Fin m => v j.succ - v 0 := by
+    have h := ((affineIndependent_iff_linearIndependent_vsub ℝ v 0).mp hv).comp
+      (finSuccAboveEquiv 0) (finSuccAboveEquiv 0).injective
+    convert h using 1
+    funext j
+    simp [finSuccAboveEquiv_apply]
+  have hinj : Function.Injective L :=
+    linearIndependent_iff_injective_fintypeLinearCombination.mp hli
+  have hsurj : Function.Surjective L :=
+    (LinearMap.injective_iff_surjective_of_finrank_eq_finrank (by simp [hm])).mp hinj
+  refine ⟨(LinearEquiv.ofBijective L ⟨hinj, hsurj⟩).toContinuousLinearEquiv, fun y => ?_⟩
+  rw [simplexBaryMap_eq_vadd]
+  change _ = v 0 + L y
+  simp [L, Fintype.linearCombination_apply]
+
+/-- **Uniform measure on a simplex**: for affinely independent `v_0, …, v_m` in an `m`-dimensional
+real normed space and any additive Haar measure `μ`, the pushforward of `stdSimplexProb m` under
+the barycentric map `simplexBaryMap v` is the normalized restriction of `μ` to `conv v`. -/
+theorem map_simplexBaryMap_stdSimplexProb {F : Type*} [NormedAddCommGroup F] [NormedSpace ℝ F]
+    [FiniteDimensional ℝ F] [MeasurableSpace F] [BorelSpace F] (μ : Measure F)
+    [μ.IsAddHaarMeasure] {m : ℕ} (hm : Module.finrank ℝ F = m) {v : Fin (m + 1) → F}
+    (hv : AffineIndependent ℝ v) :
+    (stdSimplexProb m).map (simplexBaryMap v) =
+      (μ (convexHull ℝ (range v)))⁻¹ • μ.restrict (convexHull ℝ (range v)) := by
+  obtain ⟨e, he⟩ := exists_simplexBaryMap_eq_add_continuousLinearEquiv hm hv
+  let Tm : (Fin m → ℝ) ≃ᵐ F := (e.toHomeomorph.trans (Homeomorph.addLeft (v 0))).toMeasurableEquiv
+  have hT : (Tm : (Fin m → ℝ) → F) = simplexBaryMap v := funext fun y => (he y).symm
+  -- `Tm` pushes Lebesgue measure to a multiple of `μ`
+  have hmap : volume.map Tm = volume.map (e : (Fin m → ℝ) → F) := by
+    have hm' : volume.map Tm = (volume.map (e : (Fin m → ℝ) → F)).map (v 0 + ·) := by
+      rw [Measure.map_map (measurable_const_add _) e.continuous.measurable]
+      rfl
+    rw [hm', map_add_left_eq_self]
+  obtain ⟨c, hc⟩ : ∃ c : ℝ≥0∞, volume.map Tm = c • μ :=
+    ⟨_, hmap.trans (Measure.isAddLeftInvariant_eq_smul (volume.map (e : (Fin m → ℝ) → F)) μ)⟩
+  have hpre : Tm ⁻¹' convexHull ℝ (range v) = solidSimplex m := by
+    rw [← image_solidSimplex_simplexBaryMap, ← hT, Tm.preimage_image]
+  have hrestr : (volume.restrict (solidSimplex m)).map Tm =
+      c • μ.restrict (convexHull ℝ (range v)) := by
+    rw [← hpre, ← Tm.restrict_map, hc, Measure.restrict_smul]
+  -- normalization: `m! · c · μ(conv v) = m! · vol(solid) = 1`
+  have hone : (m.factorial : ℝ≥0∞) * c * μ (convexHull ℝ (range v)) = 1 := by
+    have h1 := (instIsProbabilityMeasure_stdSimplexProb m).measure_univ
+    rw [stdSimplexProb, smul_apply, smul_eq_mul, Measure.restrict_apply_univ, ← hpre,
+      ← Tm.map_apply, hc, smul_apply, smul_eq_mul] at h1
+    rw [mul_assoc, h1]
+  rw [stdSimplexProb, ← hT, Measure.map_smul, hrestr, smul_smul,
+    ← ENNReal.eq_inv_of_mul_eq_one_left hone]
+  exact Tm.measurable.aemeasurable
+
+/-- **Averages over a simplex**: for affinely independent `v_0, …, v_m` in an `m`-dimensional real
+normed space and any additive Haar measure `μ`, the average of any `f` over `conv v` is the
+expectation of `f (simplexBaryMap v Λ)` for `Λ ∼ stdSimplexProb m`. -/
+theorem setAverage_convexHull_simplex_eq_integral_stdSimplexProb {F G : Type*}
+    [NormedAddCommGroup F] [NormedSpace ℝ F] [FiniteDimensional ℝ F] [MeasurableSpace F]
+    [BorelSpace F] [NormedAddCommGroup G] [NormedSpace ℝ G] (μ : Measure F) [μ.IsAddHaarMeasure]
+    {m : ℕ} (hm : Module.finrank ℝ F = m) {v : Fin (m + 1) → F} (hv : AffineIndependent ℝ v)
+    (f : F → G) :
+    ⨍ x in convexHull ℝ (range v), f x ∂μ = ∫ y, f (simplexBaryMap v y) ∂(stdSimplexProb m) := by
+  obtain ⟨e, he⟩ := exists_simplexBaryMap_eq_add_continuousLinearEquiv hm hv
+  have hemb : MeasurableEmbedding (simplexBaryMap v) := by
+    have hT : simplexBaryMap v =
+        (e.toHomeomorph.trans (Homeomorph.addLeft (v 0))).toMeasurableEquiv :=
+      funext fun y => he y
+    rw [hT]
+    exact MeasurableEquiv.measurableEmbedding _
+  rw [setAverage_eq', ← map_simplexBaryMap_stdSimplexProb μ hm hv, hemb.integral_map]
 
 /-! ### 2. Coordinate-Permutation Invariance on `stdSimplexProb m` -/
 
