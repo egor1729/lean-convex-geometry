@@ -5,6 +5,7 @@ Authors: Yegor Gorodzha
 -/
 module
 
+public import ConvexGeom.Util.Measure
 public import Mathlib.Analysis.Convex.Body
 public import Mathlib.Analysis.InnerProductSpace.PiL2
 public import Mathlib.MeasureTheory.Measure.Haar.InnerProductSpace
@@ -597,22 +598,15 @@ theorem prekopa_leindler {E : Type*} [NormedAddCommGroup E] [InnerProductSpace �
     (hcond : ∀ x y : E, f x ^ (1 - t) * g y ^ t ≤ h ((1 - t) • x + t • y)) :
     (∫⁻ x, f x) ^ (1 - t) * (∫⁻ y, g y) ^ t ≤ ∫⁻ z, h z := by
   set d := Module.finrank ℝ E
-  let b := stdOrthonormalBasis ℝ E
-  let φ : (Fin d → ℝ) ≃ᵐ E :=
-    (MeasurableEquiv.toLp 2 (Fin d → ℝ)).trans b.repr.symm.toMeasurableEquiv
-  have hφ : MeasurePreserving φ volume volume :=
-    (PiLp.volume_preserving_toLp (Fin d)).trans b.repr.symm.measurePreserving
-  have hφ_lin : ∀ (a b' : ℝ) (x y : Fin d → ℝ),
-      φ (a • x + b' • y) = a • φ x + b' • φ y := fun a b' x y => by
-    change b.repr.symm (WithLp.toLp 2 (a • x + b' • y)) =
-      a • b.repr.symm (WithLp.toLp 2 x) + b' • b.repr.symm (WithLp.toLp 2 y)
-    rw [WithLp.toLp_add, WithLp.toLp_smul, WithLp.toLp_smul, map_add, map_smul, map_smul]
+  let φ := orthonormalBasisPiMeasEquiv (stdOrthonormalBasis ℝ E)
+  have hφ := measurePreserving_orthonormalBasisPiMeasEquiv (stdOrthonormalBasis ℝ E)
   rw [← hφ.lintegral_comp_emb φ.measurableEmbedding,
     ← hφ.lintegral_comp_emb φ.measurableEmbedding,
     ← hφ.lintegral_comp_emb φ.measurableEmbedding]
   refine prekopa_leindler_pi d ht0 ht1 (hf.comp φ.measurable) (hg.comp φ.measurable)
     (hh.comp φ.measurable) fun x y => ?_
-  rw [hφ_lin]
+  rw [orthonormalBasisPiMeasEquiv_add, orthonormalBasisPiMeasEquiv_smul,
+    orthonormalBasisPiMeasEquiv_smul]
   exact hcond (φ x) (φ y)
 
 /-! ### 4. Brunn–Minkowski Inequality (Multiplicative and Additive Forms) -/
@@ -904,23 +898,6 @@ section AddHaar
 
 variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] [FiniteDimensional ℝ E]
   [MeasurableSpace E] [BorelSpace E]
-
-/-- Every additive Haar measure `μ` on `E` is a positive finite `ℝ≥0∞`-multiple of `volume`. -/
-lemma addHaar_eq_smul_volume (μ : Measure E) [μ.IsAddHaarMeasure] :
-    ∃ c : ℝ≥0∞, c ≠ 0 ∧ c ≠ ⊤ ∧ μ = c • (volume : Measure E) := by
-  let c : ℝ≥0∞ := (Measure.addHaarScalarFactor μ (volume : Measure E) : ℝ≥0∞)
-  have hμ : μ = c • (volume : Measure E) := by
-    have h := Measure.isAddLeftInvariant_eq_smul μ (volume : Measure E)
-    ext s _
-    rw [congrArg (fun m : Measure E => m s) h, smul_apply, smul_apply, ENNReal.smul_def,
-      smul_eq_mul]
-  have hc0 : c ≠ 0 := by
-    intro h0
-    have hpos : 0 < μ (Metric.ball (0 : E) 1) :=
-      Metric.isOpen_ball.measure_pos μ ⟨0, Metric.mem_ball_self zero_lt_one⟩
-    rw [hμ, h0, zero_smul] at hpos
-    exact lt_irrefl 0 hpos
-  exact ⟨c, hc0, ENNReal.coe_ne_top, hμ⟩
 
 /-- **Prékopa–Leindler Inequality (arbitrary additive Haar measure `μ`):**
 for any additive Haar measure `μ` on a finite-dimensional real inner product space `E`,

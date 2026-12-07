@@ -7,6 +7,7 @@ module
 
 public import ConvexGeom.Spherical.BlaschkePetkantschin
 
+import ConvexGeom.Util.Measure
 import Mathlib.Analysis.SpecialFunctions.Integrals.Basic
 import Mathlib.Analysis.SpecialFunctions.Trigonometric.InverseDeriv
 import Mathlib.MeasureTheory.Integral.DominatedConvergence
@@ -309,39 +310,6 @@ private lemma measurePreserving_shell_one (n : ℕ) {a b : ℝ} (ha : 0 < a) (ha
       ← ENNReal.ofReal_mul (sub_pos.mpr hab).le]
     rfl
   · rw [indicator_of_notMem hs, indicator_of_notMem (mt hiff.mpr hs), mul_zero]
-
-/-- Product of measurable non-negative functions integrates to the product of integrals
-under `Measure.pi`. -/
-private lemma lintegral_pi_prod_fin {α : Type*} [MeasurableSpace α] :
-    ∀ {k : ℕ} (μ : Fin k → Measure α) [∀ i, SigmaFinite (μ i)]
-      {f : Fin k → α → ℝ≥0∞}, (∀ i, Measurable (f i)) →
-      ∫⁻ s : Fin k → α, ∏ i : Fin k, f i (s i) ∂Measure.pi μ =
-        ∏ i : Fin k, ∫⁻ x : α, f i x ∂μ i
-  | 0, μ, _, f, _ => by
-      simp [lintegral_const]
-  | k + 1, μ, _, f, hf => by
-      have hmp := measurePreserving_piFinSuccAbove (α := fun _ : Fin (k + 1) => α) μ 0
-      let g : α × (Fin k → α) → ℝ≥0∞ := fun p => f 0 p.1 * ∏ j : Fin k, f j.succ (p.2 j)
-      have heq : ∫⁻ s : Fin (k + 1) → α, ∏ i : Fin (k + 1), f i (s i) ∂Measure.pi μ =
-          ∫⁻ s : Fin (k + 1) → α,
-            g ((MeasurableEquiv.piFinSuccAbove (fun _ : Fin (k + 1) => α) 0) s) ∂Measure.pi μ :=
-        lintegral_congr fun s => by
-          simp [g, Fin.prod_univ_succ, MeasurableEquiv.piFinSuccAbove, Fin.tail]
-      rw [heq, hmp.lintegral_comp_emb (MeasurableEquiv.piFinSuccAbove _ 0).measurableEmbedding]
-      dsimp only [g]
-      have hmeas_tail : Measurable (fun g : Fin k → α => ∏ j : Fin k, f j.succ (g j)) :=
-        Finset.measurable_prod Finset.univ fun j _ => (hf j.succ).comp (measurable_pi_apply j)
-      have hmeas_p : Measurable (fun p : α × (Fin k → α) =>
-          f 0 p.1 * ∏ j : Fin k, f j.succ (p.2 j)) :=
-        ((hf 0).comp measurable_fst).mul (hmeas_tail.comp measurable_snd)
-      rw [lintegral_prod _ hmeas_p.aemeasurable]
-      simp_rw [lintegral_const_mul _ hmeas_tail]
-      rw [lintegral_mul_const _ (hf 0), Fin.prod_univ_succ]
-      congr 1
-      have hsucc : (fun j : Fin k => μ ((0 : Fin (k + 1)).succAbove j)) =
-          (fun j : Fin k => μ j.succ) := funext fun j => by rw [Fin.succAbove_zero]
-      rw [hsucc]
-      exact lintegral_pi_prod_fin (fun j => μ j.succ) (fun j => hf j.succ)
 
 /-- Product of `k` identical `shellRadial` measures equals `withDensity` of the product cube. -/
 private lemma measure_pi_shellRadial (n k : ℕ) {a b : ℝ} (ha : 0 < a) (hab : a < b) :

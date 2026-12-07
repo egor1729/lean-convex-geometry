@@ -9,6 +9,7 @@ public import ConvexGeom.Polytope.Basic
 public import ConvexGeom.Polytope.SimplexVolume
 public import ConvexGeom.Polytope.GeneralPosition
 public import ConvexGeom.Polytope.Combinatorial
+public import ConvexGeom.Polytope.HPolyhedron
 public import ConvexGeom.Polytope.Faces
 public import ConvexGeom.Polytope.SimplexAnalysis
 public import ConvexGeom.Polytope.Polyhedral

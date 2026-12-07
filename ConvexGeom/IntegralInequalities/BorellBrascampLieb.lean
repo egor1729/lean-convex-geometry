@@ -1079,22 +1079,15 @@ theorem borell_brascamp_lieb {p : EReal}
     powerMean (bblExponent p (Module.finrank ℝ E)) t (∫⁻ x : E, f x) (∫⁻ y : E, g y) ≤
       ∫⁻ z : E, h z := by
   set d := Module.finrank ℝ E
-  let b := stdOrthonormalBasis ℝ E
-  let φ : (Fin d → ℝ) ≃ᵐ E :=
-    (MeasurableEquiv.toLp 2 (Fin d → ℝ)).trans b.repr.symm.toMeasurableEquiv
-  have hφ : MeasurePreserving φ volume volume :=
-    (PiLp.volume_preserving_toLp (Fin d)).trans b.repr.symm.measurePreserving
-  have hφ_lin : ∀ (u v : Fin d → ℝ),
-      φ ((1 - t) • u + t • v) = (1 - t) • φ u + t • φ v := fun u v => by
-    change b.repr.symm (WithLp.toLp 2 ((1 - t) • u + t • v)) =
-      (1 - t) • b.repr.symm (WithLp.toLp 2 u) + t • b.repr.symm (WithLp.toLp 2 v)
-    rw [WithLp.toLp_add, WithLp.toLp_smul, WithLp.toLp_smul, map_add, map_smul, map_smul]
+  let φ := orthonormalBasisPiMeasEquiv (stdOrthonormalBasis ℝ E)
+  have hφ := measurePreserving_orthonormalBasisPiMeasEquiv (stdOrthonormalBasis ℝ E)
   rw [← hφ.lintegral_comp_emb φ.measurableEmbedding,
     ← hφ.lintegral_comp_emb φ.measurableEmbedding,
     ← hφ.lintegral_comp_emb φ.measurableEmbedding]
   refine borell_brascamp_lieb_pi (Or.inr hp) ht0 ht1
     (hf.comp φ.measurable) (hg.comp φ.measurable) (hh.comp φ.measurable) fun u v => ?_
-  rw [hφ_lin]
+  rw [orthonormalBasisPiMeasEquiv_add, orthonormalBasisPiMeasEquiv_smul,
+    orthonormalBasisPiMeasEquiv_smul]
   exact hcond (φ u) (φ v)
 
 /-- **Borell–Brascamp–Lieb Inequality (arbitrary additive Haar measure `μ`):**
@@ -1108,21 +1101,10 @@ theorem borell_brascamp_lieb_addHaar (μ : Measure E) [μ.IsAddHaarMeasure]
     (hcond : ∀ x y : E, powerMean p t (f x) (g y) ≤ h ((1 - t) • x + t • y)) :
     powerMean (bblExponent p (Module.finrank ℝ E)) t (∫⁻ x : E, f x ∂μ) (∫⁻ y : E, g y ∂μ) ≤
       ∫⁻ z : E, h z ∂μ := by
-  let c : ℝ≥0∞ := (Measure.addHaarScalarFactor μ (volume : Measure E) : ℝ≥0∞)
-  have hμ : μ = c • (volume : Measure E) := by
-    have h := Measure.isAddLeftInvariant_eq_smul μ (volume : Measure E)
-    ext s _
-    rw [congrArg (fun m : Measure E => m s) h, smul_apply, smul_apply, ENNReal.smul_def,
-      smul_eq_mul]
-  have hc0 : c ≠ 0 := by
-    intro h0
-    have hpos : 0 < μ (Metric.ball (0 : E) 1) :=
-      Metric.isOpen_ball.measure_pos μ ⟨0, Metric.mem_ball_self zero_lt_one⟩
-    rw [hμ, h0, zero_smul] at hpos
-    exact lt_irrefl 0 hpos
+  obtain ⟨c, hc0, hc_top, hμ⟩ := addHaar_eq_smul_volume μ
   rw [hμ]
   simp only [lintegral_smul_measure, smul_eq_mul]
-  rw [powerMean_mul_left ht0 ht1 hc0 ENNReal.coe_ne_top]
+  rw [powerMean_mul_left ht0 ht1 hc0 hc_top]
   gcongr
   exact borell_brascamp_lieb hp ht0 ht1 hf hg hh hcond
 

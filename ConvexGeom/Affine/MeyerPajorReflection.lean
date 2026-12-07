@@ -105,33 +105,19 @@ theorem exists_oblique_reflection_of_santaloMahlerVolume_eq_bodySteinerSymmDir
     exact max_lt hε hy
   have hU_open : IsOpen U := isOpen_interior
   have hU_conv : Convex ℝ U := (hS₀_conv.linear_image (LinearMap.snd ℝ ℝ H)).interior
-  let b : H → ℝ := fun x => sSup {s : ℝ | (s, x) ∈ S₀}
-  let a : H → ℝ := fun x => sInf {s : ℝ | (s, x) ∈ S₀}
+  let b : H → ℝ := steinerUpper S₀
+  let a : H → ℝ := steinerLower S₀
   let L : H → ℝ := fun x => (b x - a x) / 2
   let m : H → ℝ := fun x => (b x + a x) / 2
   -- Show `(b x, x) ∈ S₀`, `(a x, x) ∈ S₀`, `(L x, x) ∈ S₁`, and `∀ s, (s, x) ∈ S₁ ↔ |s| ≤ L x`.
   have hfib_S₀ : ∀ x ∈ Prod.snd '' S₀,
       (b x, x) ∈ S₀ ∧ (a x, x) ∈ S₀ ∧ ∀ s : ℝ, (s, x) ∈ S₀ ↔ a x ≤ s ∧ s ≤ b x := by
     intro x hx
-    let F : Set ℝ := {s : ℝ | (s, x) ∈ S₀}
-    have hF_ne : F.Nonempty := by rcases hx with ⟨⟨s, _⟩, hs, rfl⟩; exact ⟨s, hs⟩
-    have hF_c : IsCompact F := by
-      have hcl : IsClosed F := hS₀_c.isClosed.preimage (continuous_id.prodMk continuous_const)
-      obtain ⟨R, hR⟩ := hS₀_c.isBounded.subset_closedBall ((0 : ℝ), (0 : H))
-      refine (isCompact_Icc (a := -R) (b := R)).of_isClosed_subset hcl fun s hs => ?_
-      have h1 := hR hs
-      rw [mem_closedBall, dist_eq_norm, Prod.mk_sub_mk, sub_zero, sub_zero, Prod.norm_def] at h1
-      have h2 : |s| ≤ R := (le_max_left _ _).trans h1
-      exact abs_le.mp h2
-    have hb_mem : b x ∈ F := hF_c.sSup_mem hF_ne
-    have ha_mem : a x ∈ F := hF_c.sInf_mem hF_ne
-    have hF_conv : Convex ℝ F := fun s₁ hs₁ s₂ hs₂ u₁ u₂ hu₁ hu₂ hu12 => by
-      have := hS₀_conv hs₁ hs₂ hu₁ hu₂ hu12
-      simpa [F, ← add_smul, hu12] using this
-    refine ⟨hb_mem, ha_mem, fun s =>
-      ⟨fun hs => ⟨csInf_le hF_c.bddBelow hs, le_csSup hF_c.bddAbove hs⟩,
-      fun ⟨hlo, hhi⟩ => ?_⟩⟩
-    exact hF_conv.ordConnected.out ha_mem hb_mem ⟨hlo, hhi⟩
+    have hF_ne : (steinerFiber S₀ x).Nonempty := by rcases hx with ⟨⟨s, _⟩, hs, rfl⟩; exact ⟨s, hs⟩
+    have hF_c : IsCompact (steinerFiber S₀ x) := isCompact_steinerFiber hS₀_c x
+    have hIcc := steinerFiber_eq_Icc hS₀_conv hS₀_c hF_ne
+    exact ⟨hF_c.sSup_mem hF_ne, hF_c.sInf_mem hF_ne, fun s => by
+      simpa [steinerFiber, a, b, mem_Icc] using Set.ext_iff.mp hIcc s⟩
   -- Relate `S₁` to `S₀` via `bodySteinerSymmDir` translation invariance!
   have hS₁_fib : ∀ x : H, ∀ s : ℝ,
       (s, x) ∈ S₁ ↔ x ∈ Prod.snd '' S₀ ∧ |s| ≤ L x := by
@@ -199,7 +185,7 @@ theorem exists_oblique_reflection_of_santaloMahlerVolume_eq_bodySteinerSymmDir
           rw [mem_closedBall, dist_eq_norm, Prod.mk_sub_mk, sub_zero, sub_zero, Prod.norm_def] at h1
           exact (abs_le.mp ((le_max_left _ _).trans h1)).1
       have hsup : b x = steinerUpper S_K₁ x - t₀ := by
-        dsimp only [b, steinerUpper]; rw [hfib_shift]
+        dsimp only [b, steinerUpper, steinerFiber]; rw [hfib_shift]
         refine le_antisymm
           (csSup_le (hne_x.image _) (by
             rintro _ ⟨r, hr, rfl⟩; exact sub_le_sub_right (le_csSup hF_bdd.1 hr) t₀)) ?_
@@ -212,7 +198,7 @@ theorem exists_oblique_reflection_of_santaloMahlerVolume_eq_bodySteinerSymmDir
             have := le_csSup hbdd_im ⟨r, hr, rfl⟩; linarith
         exact sub_le_iff_le_add.mpr h1
       have hinf : a x = steinerLower S_K₁ x - t₀ := by
-        dsimp only [a, steinerLower]; rw [hfib_shift]
+        dsimp only [a, steinerLower, steinerFiber]; rw [hfib_shift]
         refine le_antisymm ?_
           (le_csInf (hne_x.image _) (by
             rintro _ ⟨r, hr, rfl⟩; exact sub_le_sub_right (csInf_le hF_bdd.2 hr) t₀))

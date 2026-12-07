@@ -6,6 +6,7 @@ Authors: Yegor Gorodzha
 module
 
 public import ConvexGeom.Polytope.SimplexVolume
+public import ConvexGeom.Util.Measure
 public import Mathlib.Analysis.InnerProductSpace.Basic
 public import Mathlib.Analysis.SpecialFunctions.Gamma.Basic
 public import Mathlib.MeasureTheory.Measure.ProbabilityMeasure
@@ -502,27 +503,6 @@ theorem measurePreserving_baryPerm_stdSimplexProb (m : ℕ) (σ : Equiv.Perm (Fi
   rw [hpre_inter, hpre_vol]
 
 /-! ### 3. Dirichlet Monomial Integral Formula -/
-
-/-- Beta integral on `(0, 1)` in `ℝ≥0∞` via Mathlib's `ProbabilityTheory.lintegral_betaPDF_eq_one`.
--/
-lemma lintegral_Ioo_rpow_mul_one_sub_rpow {α β : ℝ} (hα : 0 < α) (hβ : 0 < β) :
-    ∫⁻ t in Ioo (0 : ℝ) 1, ENNReal.ofReal (t ^ (α - 1) * (1 - t) ^ (β - 1)) =
-      ENNReal.ofReal (Real.Gamma α * Real.Gamma β / Real.Gamma (α + β)) := by
-  have h1 := ProbabilityTheory.lintegral_betaPDF_eq_one hα hβ
-  rw [ProbabilityTheory.lintegral_betaPDF] at h1
-  have hb_pos : 0 < ProbabilityTheory.beta α β := ProbabilityTheory.beta_pos hα hβ
-  have hfactor :
-      ∀ t : ℝ, t ∈ Ioo (0 : ℝ) 1 →
-        ENNReal.ofReal (1 / ProbabilityTheory.beta α β * t ^ (α - 1) * (1 - t) ^ (β - 1)) =
-          ENNReal.ofReal (1 / ProbabilityTheory.beta α β) *
-            ENNReal.ofReal (t ^ (α - 1) * (1 - t) ^ (β - 1)) := fun t _ => by
-    rw [mul_assoc, ENNReal.ofReal_mul (one_div_nonneg.mpr hb_pos.le)]
-  rw [setLIntegral_congr_fun measurableSet_Ioo hfactor,
-    lintegral_const_mul _ (by fun_prop)] at h1
-  have hmul := congrArg (ENNReal.ofReal (ProbabilityTheory.beta α β) * ·) h1
-  rw [← mul_assoc, ← ENNReal.ofReal_mul hb_pos.le, mul_one_div_cancel hb_pos.ne',
-    ENNReal.ofReal_one, one_mul, mul_one] at hmul
-  exact hmul
 
 /-- **Dirichlet Monomial Integral on `solidSimplex m` (`ℝ≥0∞` form):**
 for all exponents `r : Fin (m + 1) → ℝ` with `∀ i, -1 < r i`:

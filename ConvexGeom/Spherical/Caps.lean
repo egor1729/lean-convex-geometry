@@ -10,6 +10,7 @@ public import Mathlib.Analysis.SpecialFunctions.Gamma.Basic
 public import Mathlib.Probability.Distributions.Beta
 
 import ConvexGeom.Probability.GaussianMeasure
+import ConvexGeom.Util.Measure
 import Mathlib.Analysis.Complex.ExponentialBounds
 import Mathlib.Analysis.Real.Pi.Bounds
 import Mathlib.Analysis.SpecialFunctions.Gamma.BohrMollerup
@@ -296,26 +297,11 @@ private lemma lintegral_Ioo_zero_one_one_sub_sq_rpow {d : ℕ} (hd : 2 ≤ d) :
       ∫⁻ s in Ioo (0 : ℝ) 1,
           ENNReal.ofReal (s ^ (-(1 / 2 : ℝ)) * (1 - s) ^ (((d : ℝ) - 3) / 2)) =
         ENNReal.ofReal (ProbabilityTheory.beta (1 / 2) (((d : ℝ) - 1) / 2)) := by
-    have h1 := ProbabilityTheory.lintegral_betaPDF_eq_one
+    have h := lintegral_Ioo_rpow_mul_one_sub_rpow
       (by norm_num : (0 : ℝ) < 1 / 2) (by positivity : (0 : ℝ) < ((d : ℝ) - 1) / 2)
-    rw [ProbabilityTheory.lintegral_betaPDF] at h1
-    have hb_pos : 0 < ProbabilityTheory.beta (1 / 2) (((d : ℝ) - 1) / 2) :=
-      ProbabilityTheory.beta_pos (by norm_num) (by positivity)
-    have hfactor : ∀ s ∈ Ioo (0 : ℝ) 1,
-        ENNReal.ofReal (1 / ProbabilityTheory.beta (1 / 2) (((d : ℝ) - 1) / 2) *
-            s ^ ((1 / 2 : ℝ) - 1) * (1 - s) ^ (((d : ℝ) - 1) / 2 - 1)) =
-          ENNReal.ofReal (1 / ProbabilityTheory.beta (1 / 2) (((d : ℝ) - 1) / 2)) *
-            ENNReal.ofReal (s ^ (-(1 / 2 : ℝ)) * (1 - s) ^ (((d : ℝ) - 3) / 2)) := fun s _ => by
-      rw [show (1 / 2 : ℝ) - 1 = -(1 / 2 : ℝ) by norm_num,
-        show ((d : ℝ) - 1) / 2 - 1 = ((d : ℝ) - 3) / 2 by ring,
-        mul_assoc, ENNReal.ofReal_mul (one_div_nonneg.mpr hb_pos.le)]
-    rw [setLIntegral_congr_fun measurableSet_Ioo hfactor,
-      lintegral_const_mul' _ _ ENNReal.ofReal_ne_top] at h1
-    have hmul := congrArg (ENNReal.ofReal (ProbabilityTheory.beta (1 / 2) (((d : ℝ) - 1) / 2)) * ·)
-      h1
-    rw [← mul_assoc, ← ENNReal.ofReal_mul hb_pos.le, mul_one_div_cancel hb_pos.ne',
-      ENNReal.ofReal_one, one_mul, mul_one] at hmul
-    exact hmul
+    rw [show (1 / 2 : ℝ) - 1 = -(1 / 2 : ℝ) by norm_num,
+      show ((d : ℝ) - 1) / 2 - 1 = ((d : ℝ) - 3) / 2 by ring] at h
+    simpa [ProbabilityTheory.beta] using h
   have himg : (fun t : ℝ => t ^ 2) '' Ioo (0 : ℝ) 1 = Ioo (0 : ℝ) 1 := by
     ext s; simp only [mem_image, mem_Ioo]
     exact ⟨fun ⟨t, ⟨ht0, ht1⟩, ht⟩ => ht ▸ ⟨sq_pos_of_pos ht0, by nlinarith⟩,

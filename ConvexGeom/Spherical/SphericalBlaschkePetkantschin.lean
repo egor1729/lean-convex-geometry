@@ -7,6 +7,7 @@ module
 
 public import ConvexGeom.Spherical.ThinShell
 
+import ConvexGeom.Util.Measure
 import Mathlib.MeasureTheory.Integral.DominatedConvergence
 
 /-!
@@ -1237,18 +1238,6 @@ theorem integral_sphericalBlaschkePetkantschin_toSphere {m : ℕ}
   rw [hlhs_sub, hrhs_sub, mul_sub]
   change _ = (2 : ℝ)⁻¹ * _ - (2 : ℝ)⁻¹ * _
   rw [← h1, ← h2]
-
-private lemma measure_pi_smul_fin {α : Type*} [MeasurableSpace α] (k : ℕ) (c : ℝ≥0∞)
-    (μ : Measure α) [IsFiniteMeasure μ] (hc : c ≠ ⊤) :
-    Measure.pi (fun _ : Fin k => c • μ) = c ^ k • Measure.pi (fun _ : Fin k => μ) := by
-  have : IsFiniteMeasure (c • μ) := ⟨by
-    rw [smul_apply, smul_eq_mul]
-    exact ENNReal.mul_lt_top hc.lt_top (measure_lt_top μ Set.univ)⟩
-  refine Measure.pi_eq fun s hs => ?_
-  rw [smul_apply, Measure.pi_pi, smul_eq_mul]
-  have hprod : ∏ i : Fin k, (c • μ) (s i) = ∏ i : Fin k, (c * μ (s i)) :=
-    Finset.prod_congr rfl fun i _ => by rw [smul_apply, smul_eq_mul]
-  rw [hprod, Finset.prod_mul_distrib, Finset.prod_const, Finset.card_univ, Fintype.card_fin]
 
 /-- **Spherical Blaschke–Petkantschin Formula for Hyperplanes (`sphereProb` version):**
 for any continuous `g : (Fin (m + 2) → sphere (0 : EuclideanSpace ℝ (Fin (m + 2))) 1) → ℝ`,

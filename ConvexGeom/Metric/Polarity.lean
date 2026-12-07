@@ -6,6 +6,7 @@ Authors: Yegor Gorodzha
 module
 
 public import ConvexGeom.Metric.SupportFunction
+public import ConvexGeom.Util.LinearAlgebra
 public import Mathlib.Analysis.Convex.Gauge
 public import Mathlib.Analysis.InnerProductSpace.Adjoint
 public import Mathlib.LinearAlgebra.Determinant
@@ -314,15 +315,6 @@ theorem supportFn_bodyPolar_eq_gauge [FiniteDimensional ℝ E] (K : ConvexBody E
 section LinearEquivalence
 
 open Set
-
-/-- On a finite-dimensional real inner product space, the adjoint has the same determinant:
-`det (f†) = det f`. -/
-theorem det_adjoint_eq_det [FiniteDimensional ℝ E] (f : E →ₗ[ℝ] E) :
-    LinearMap.det (LinearMap.adjoint f) = LinearMap.det f := by
-  let b := stdOrthonormalBasis ℝ E
-  rw [← LinearMap.det_toMatrix b.toBasis, ← LinearMap.det_toMatrix b.toBasis,
-    LinearMap.toMatrix_adjoint b b, Matrix.det_conjTranspose]
-  simp
 
 /-- The adjoint of a linear equivalence `T : E ≃ₗ[ℝ] E` as a linear equivalence `T† : E ≃ₗ[ℝ] E`. -/
 noncomputable def adjointLinearEquiv [FiniteDimensional ℝ E] (T : E ≃ₗ[ℝ] E) : E ≃ₗ[ℝ] E where

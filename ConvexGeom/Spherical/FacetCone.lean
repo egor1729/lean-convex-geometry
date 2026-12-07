@@ -767,63 +767,13 @@ def hyperplaneFullCone (ξ : E) (p : ℝ) (F₀ : Set (ℝ ∙ ξ)ᗮ) : Set E :
 def hyperplaneRadialProj (ξ : E) (p : ℝ) (F₀ : Set (ℝ ∙ ξ)ᗮ) : Set (sphere (0 : E) 1) :=
   {u | ∃ t : ℝ, 0 < t ∧ ∃ y ∈ F₀, u.1 = t • (p • ξ + (y : E))}
 
-/-- Linear isometry splitting `E` orthogonally as `WithLp 2 (ℝ × (ℝ ∙ ξ)ᗮ)` for `‖ξ‖ = 1`. -/
-private noncomputable def orthSplitLinearIsometry {ξ : E} (hξ : ‖ξ‖ = 1) :
-    WithLp 2 (ℝ × (ℝ ∙ ξ)ᗮ) ≃ₗᵢ[ℝ] E := by
-  have hξ_sq : ⟪ξ, ξ⟫ = 1 := by rw [real_inner_self_eq_norm_sq, hξ, one_pow]
-  refine
-    { toFun := fun v => v.ofLp.1 • ξ + (v.ofLp.2 : E)
-      invFun := fun x => WithLp.toLp 2 (⟪x, ξ⟫,
-        ⟨x - ⟪x, ξ⟫ • ξ, Submodule.mem_orthogonal_singleton_iff_inner_left.mpr (by
-          rw [inner_sub_left, inner_smul_left, RCLike.conj_to_real, hξ_sq, mul_one, sub_self])⟩)
-      left_inv := fun v => by
-        have hy : ⟪(v.ofLp.2 : E), ξ⟫ = 0 :=
-          Submodule.mem_orthogonal_singleton_iff_inner_left.mp v.ofLp.2.2
-        apply WithLp.ofLp_injective; ext
-        · change ⟪v.ofLp.1 • ξ + (v.ofLp.2 : E), ξ⟫ = v.ofLp.1
-          rw [inner_add_left, inner_smul_left, RCLike.conj_to_real, hξ_sq, mul_one, hy, add_zero]
-        · change (v.ofLp.1 • ξ + (v.ofLp.2 : E)) -
-              ⟪v.ofLp.1 • ξ + (v.ofLp.2 : E), ξ⟫ • ξ = v.ofLp.2
-          rw [inner_add_left, inner_smul_left, RCLike.conj_to_real, hξ_sq, mul_one, hy, add_zero,
-            add_sub_cancel_left]
-      right_inv := fun x => by simp
-      map_add' := fun u v => by
-        change (u.ofLp.1 + v.ofLp.1) • ξ + ((u.ofLp.2 : E) + (v.ofLp.2 : E)) = _
-        rw [add_smul]; abel
-      map_smul' := fun c u => by
-        simp only [RingHom.id_apply]
-        change (c * u.ofLp.1) • ξ + c • (u.ofLp.2 : E) = _
-        rw [smul_add, smul_smul]
-      norm_map' := fun v => by
-        have hy : ⟪(v.ofLp.2 : E), ξ⟫ = 0 :=
-          Submodule.mem_orthogonal_singleton_iff_inner_left.mp v.ofLp.2.2
-        have hsq : ‖v.ofLp.1 • ξ + (v.ofLp.2 : E)‖ ^ 2 = ‖v‖ ^ 2 := by
-          rw [norm_add_sq_real, norm_smul, Real.norm_eq_abs, hξ, mul_one, sq_abs,
-            inner_smul_left, RCLike.conj_to_real, ← real_inner_comm ξ, hy, mul_zero, mul_zero,
-            add_zero, WithLp.prod_norm_sq_eq_of_L2]
-          simp [Real.norm_eq_abs, sq_abs]
-        exact (sq_eq_sq₀ (norm_nonneg _) (norm_nonneg _)).mp hsq }
-
-/-- Measurable volume-preserving splitting `ℝ × (ℝ ∙ ξ)ᗮ ≃ᵐ E`, `(s, w) ↦ s • ξ + w`. -/
-private noncomputable def orthSplitMeasurableEquiv {ξ : E} (hξ : ‖ξ‖ = 1) :
-    ℝ × (ℝ ∙ ξ)ᗮ ≃ᵐ E :=
-  (MeasurableEquiv.toLp 2 (ℝ × (ℝ ∙ ξ)ᗮ)).trans
-    (orthSplitLinearIsometry hξ).toHomeomorph.toMeasurableEquiv
-
-private lemma measurePreserving_orthSplit {ξ : E} (hξ : ‖ξ‖ = 1) :
-    MeasurePreserving (orthSplitMeasurableEquiv hξ) (volume.prod volume) volume :=
-  (orthSplitLinearIsometry hξ).measurePreserving.comp
-    (WithLp.volume_preserving_toLp ℝ (ℝ ∙ ξ)ᗮ)
-
-private lemma orthSplit_apply {ξ : E} (hξ : ‖ξ‖ = 1) (s : ℝ) (w : (ℝ ∙ ξ)ᗮ) :
-    orthSplitMeasurableEquiv hξ (s, w) = s • ξ + (w : E) := rfl
-
+omit [FiniteDimensional ℝ E] in
 private lemma orthSplit_preimage_hyperplaneRayCone {ξ : E} (hξ : ‖ξ‖ = 1)
     {p : ℝ} (hp : 0 < p) (F₀ : Set (ℝ ∙ ξ)ᗮ) {I : Set ℝ} (hI : I ⊆ Ioi (0 : ℝ)) :
-    (orthSplitMeasurableEquiv hξ) ⁻¹' hyperplaneRayCone ξ p F₀ I =
+    (orthoSplitMeasurableEquiv hξ).symm ⁻¹' hyperplaneRayCone ξ p F₀ I =
       {q : ℝ × (ℝ ∙ ξ)ᗮ | q.1 / p ∈ I ∧ (q.1 / p)⁻¹ • q.2 ∈ F₀} := by
   ext ⟨s, w⟩
-  simp only [mem_preimage, orthSplit_apply, hyperplaneRayCone, mem_ofPred_eq]
+  simp only [mem_preimage, orthoSplitMeasurableEquiv_symm_apply, hyperplaneRayCone, mem_ofPred_eq]
   have hξ_sq : ⟪ξ, ξ⟫ = 1 := by rw [real_inner_self_eq_norm_sq, hξ, one_pow]
   constructor
   · rintro ⟨t, htI, y, hyF, hEq⟩
@@ -862,7 +812,7 @@ lemma measurableSet_hyperplaneRayCone {ξ : E} (hξ : ‖ξ‖ = 1) {p : ℝ} (h
     (hI.preimage (measurable_fst.div_const p)).inter
       (hF₀.preimage ((measurable_fst.div_const p).inv.smul measurable_snd))
   rw [← hpre] at hset
-  exact (orthSplitMeasurableEquiv hξ).measurableSet_preimage.mp hset
+  exact (orthoSplitMeasurableEquiv hξ).symm.measurableSet_preimage.mp hset
 
 /-- **Hyperplane-Slice Cone Radial Integration Formula (`ℝ≥0∞` form):**
 for `‖ξ‖ = 1`, `p > 0`, measurable `F₀ ⊆ (ℝ ∙ ξ)ᗮ`, measurable `I ⊆ (0, ∞)`, and measurable
@@ -883,20 +833,21 @@ theorem lintegral_hyperplaneRayCone {ξ : E} (hξ : ‖ξ‖ = 1) {p : ℝ} (hp 
       finrank_span_singleton (fun h => by rw [h, norm_zero] at hξ; norm_num at hξ)
     omega
   have hCm := measurableSet_hyperplaneRayCone hξ hp hF₀ hI hI_pos
-  have hmp := measurePreserving_orthSplit hξ
+  have hmp := measurePreserving_orthoSplitMeasurableEquiv_symm hξ
   rw [← lintegral_indicator hCm,
-    ← hmp.lintegral_comp_emb (orthSplitMeasurableEquiv hξ).measurableEmbedding
+    ← hmp.lintegral_comp_emb (orthoSplitMeasurableEquiv hξ).symm.measurableEmbedding
       ((hyperplaneRayCone ξ p F₀ I).indicator f)]
   have hpre := orthSplit_preimage_hyperplaneRayCone hξ hp F₀ hI_pos
   have hind : ∀ q : ℝ × (ℝ ∙ ξ)ᗮ,
-      (hyperplaneRayCone ξ p F₀ I).indicator f (orthSplitMeasurableEquiv hξ q) =
+      (hyperplaneRayCone ξ p F₀ I).indicator f ((orthoSplitMeasurableEquiv hξ).symm q) =
         {q : ℝ × (ℝ ∙ ξ)ᗮ | q.1 / p ∈ I ∧ (q.1 / p)⁻¹ • q.2 ∈ F₀}.indicator
           (fun q => f (q.1 • ξ + (q.2 : E))) q := fun q => by
-    have hiff : orthSplitMeasurableEquiv hξ q ∈ hyperplaneRayCone ξ p F₀ I ↔
+    have hiff : (orthoSplitMeasurableEquiv hξ).symm q ∈ hyperplaneRayCone ξ p F₀ I ↔
         q ∈ {q : ℝ × (ℝ ∙ ξ)ᗮ | q.1 / p ∈ I ∧ (q.1 / p)⁻¹ • q.2 ∈ F₀} := by
       rw [← hpre]; rfl
     by_cases hq : q ∈ {q : ℝ × (ℝ ∙ ξ)ᗮ | q.1 / p ∈ I ∧ (q.1 / p)⁻¹ • q.2 ∈ F₀}
-    · rw [Set.indicator_of_mem hq, Set.indicator_of_mem (hiff.mpr hq), orthSplit_apply]
+    · rw [Set.indicator_of_mem hq, Set.indicator_of_mem (hiff.mpr hq),
+        orthoSplitMeasurableEquiv_symm_apply]
     · rw [Set.indicator_of_notMem hq, Set.indicator_of_notMem (mt hiff.mp hq)]
   simp_rw [hind]
   have hm_prod : Measurable ({q : ℝ × (ℝ ∙ ξ)ᗮ | q.1 / p ∈ I ∧ (q.1 / p)⁻¹ • q.2 ∈ F₀}.indicator
@@ -1268,11 +1219,6 @@ omit [MeasurableSpace E] [BorelSpace E] in
 theorem iUnion_fullFacetCone_eq {S : Finset E}
     (h0 : (0 : E) ∈ interior (convexHull ℝ (S : Set E))) :
     (⋃ u ∈ facetNormals S, fullFacetCone S u) = ({0}ᶜ : Set E) := by
-  have hU_ne : (facetNormals S).Nonempty := by
-    have hP_comp : IsCompact (polarBody (S : Set E)) := by
-      rw [← polarBody_convexHull]; exact isCompact_polarBody_of_zero_mem_interior h0
-    obtain ⟨u, hu⟩ := hP_comp.extremePoints_nonempty (polarBody_nonempty _)
-    exact ⟨u, mem_facetNormals.mpr hu⟩
   apply Subset.antisymm
   · refine iUnion₂_subset fun u hu x hx => ?_
     rcases Set.mem_smul.mp hx with ⟨t, ht0, y, hyF, rfl⟩
@@ -1281,35 +1227,29 @@ theorem iUnion_fullFacetCone_eq {S : Finset E}
     rw [inner_smul_left, RCLike.conj_to_real, hyF.2, mul_one, inner_zero_left] at h
     exact ht0.ne' h
   · intro x hx0
-    obtain ⟨u, hu, hu_max⟩ := Finset.exists_mem_eq_sup' hU_ne fun v => ⟪x, v⟫
-    set t : ℝ := ⟪x, u⟫
-    have ht_pos : 0 < t := by
-      by_contra hle; push Not at hle
-      obtain ⟨R, hR⟩ := (S.finite_toSet.isCompact_convexHull ℝ).isBounded.subset_closedBall 0
-      set c : ℝ := (max R 0 + 1) / ‖x‖
-      have hc_pos : 0 < c := div_pos (by positivity) (norm_pos_iff.mpr hx0)
-      have hcx_mem : c • x ∈ convexHull ℝ (S : Set E) := by
-        rw [weyl_minkowski_halfspaces h0]
-        intro v hv
-        have hxv : ⟪x, v⟫ ≤ t := hu_max ▸ Finset.le_sup' (f := fun w => ⟪x, w⟫) hv
-        rw [inner_smul_left, RCLike.conj_to_real]
-        linarith [mul_nonpos_of_nonneg_of_nonpos hc_pos.le (hxv.trans hle)]
-      have hcx_norm : ‖c • x‖ ≤ R := by simpa [mem_closedBall] using hR hcx_mem
-      rw [norm_smul, Real.norm_eq_abs, abs_of_pos hc_pos] at hcx_norm
-      dsimp only [c] at hcx_norm
-      rw [div_mul_cancel₀ _ (norm_ne_zero_iff.mpr hx0)] at hcx_norm
-      linarith [le_max_left R 0]
-    let y : E := t⁻¹ • x
-    have hy_F : y ∈ polytopeFacet S u := by
-      refine ⟨?_, ?_⟩
-      · rw [weyl_minkowski_halfspaces h0]
-        intro v hv
-        have hxv : ⟪x, v⟫ ≤ t := hu_max ▸ Finset.le_sup' (f := fun w => ⟪x, w⟫) hv
-        rw [inner_smul_left, RCLike.conj_to_real]
-        exact (mul_le_mul_of_nonneg_left hxv (inv_nonneg.mpr ht_pos.le)).trans_eq
-          (inv_mul_cancel₀ ht_pos.ne')
-      · rw [inner_smul_left, RCLike.conj_to_real]; exact inv_mul_cancel₀ ht_pos.ne'
-    exact mem_biUnion hu ⟨t, ht_pos, y, hy_F, by simp [y, smul_smul, mul_inv_cancel₀ ht_pos.ne']⟩
+    obtain ⟨ρ, hρ_pos, hρ_ball⟩ := Metric.isOpen_iff.mp isOpen_interior 0 h0
+    set r : ℝ := (ρ / 2) / ‖x‖
+    have hr_pos : 0 < r := div_pos (half_pos hρ_pos) (norm_pos_iff.mpr hx0)
+    have hrx_mem : r • x ∈ convexHull ℝ (S : Set E) := interior_subset (hρ_ball (by
+      rw [mem_ball_zero_iff, norm_smul, Real.norm_eq_abs, abs_of_pos hr_pos,
+        div_mul_cancel₀ _ (norm_ne_zero_iff.mpr hx0)]
+      exact half_lt_self hρ_pos))
+    rw [← iUnion_facetCone_eq h0] at hrx_mem
+    rcases Set.mem_iUnion₂.mp hrx_mem with ⟨u, hu, hrx_cone⟩
+    have hrx_ne : r • x ≠ 0 := smul_ne_zero hr_pos.ne' hx0
+    have hF_ne : (polytopeFacet S u).Nonempty := by
+      by_contra hemp
+      rw [Set.not_nonempty_iff_eq_empty] at hemp
+      have h0cone : facetCone S u = {0} := by
+        simp [facetCone, hemp, convexHull_singleton]
+      rw [h0cone, mem_singleton_iff] at hrx_cone
+      exact hrx_ne hrx_cone
+    rcases (mem_facetCone_iff (facetNormals_subset_polarBody S hu) hF_ne).mp hrx_cone with
+      ⟨t, ⟨ht0, _⟩, y, hyF, hty⟩
+    have ht_pos : 0 < t := lt_of_le_of_ne ht0 fun h => hrx_ne (by rw [hty, ← h, zero_smul])
+    refine mem_biUnion hu ⟨r⁻¹ * t, mul_pos (inv_pos.mpr hr_pos) ht_pos, y, hyF, ?_⟩
+    dsimp only
+    rw [mul_smul, ← hty, smul_smul, inv_mul_cancel₀ hr_pos.ne', one_smul]
 
 /-- Distinct unbounded facet ray cones overlap only on the hyperplane `(u₁ - u₂)⊥`, hence are
 pairwise `AEDisjoint`. -/

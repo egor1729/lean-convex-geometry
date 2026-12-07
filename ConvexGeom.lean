@@ -40,6 +40,7 @@ public import ConvexGeom.Polytope.Basic
 public import ConvexGeom.Polytope.Combinatorial
 public import ConvexGeom.Polytope.Faces
 public import ConvexGeom.Polytope.GeneralPosition
+public import ConvexGeom.Polytope.HPolyhedron
 public import ConvexGeom.Polytope.Laguerre
 public import ConvexGeom.Polytope.Polyhedral
 public import ConvexGeom.Polytope.SimplexAnalysis
@@ -74,6 +75,9 @@ public import ConvexGeom.Spherical.Trigonometry
 public import ConvexGeom.ThreeDimensional
 public import ConvexGeom.ThreeDimensional.SphericalTriangle
 public import ConvexGeom.ThreeDimensional.Tetrahedron
+public import ConvexGeom.Util
+public import ConvexGeom.Util.LinearAlgebra
+public import ConvexGeom.Util.Measure
 public import ConvexGeom.Volume
 public import ConvexGeom.Volume.BrunnConcavity
 public import ConvexGeom.Volume.BrunnMinkowski
