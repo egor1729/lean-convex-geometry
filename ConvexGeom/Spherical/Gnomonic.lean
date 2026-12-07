@@ -7,6 +7,7 @@ module
 
 public import ConvexGeom.Spherical.Integration
 public import Mathlib.Analysis.Calculus.FDeriv.Basic
+public import Mathlib.Data.Matrix.Mul
 public import Mathlib.MeasureTheory.Constructions.Pi
 
 import Mathlib.Analysis.Calculus.FDeriv.Comp
@@ -123,9 +124,8 @@ lemma measurable_gnomonicSphere {n : ℕ} :
 
 /-! ### 2. Rational Householder Frame and Hyperplane Embedding -/
 
-/-- Standard Euclidean dot product on `Fin m → ℝ`. -/
-@[expose]
-def vecDot {m : ℕ} (x y : Fin m → ℝ) : ℝ := ∑ i : Fin m, x i * y i
+/-- Standard Euclidean dot product on `Fin m → ℝ` (abbreviation for Mathlib's `dotProduct`). -/
+abbrev vecDot {m : ℕ} (x y : Fin m → ℝ) : ℝ := dotProduct x y
 
 /-- Rational Householder reflection sending `e₀ ↦ -u` and `e₀ᗮ` isometrically onto `uᗮ`, defined
 smoothly for all `u : Fin (n + 1) → ℝ` with `1 + u 0 ≠ 0`:
@@ -135,37 +135,41 @@ noncomputable def householderVec {n : ℕ} (u x : Fin (n + 1) → ℝ) : Fin (n 
   let v : Fin (n + 1) → ℝ := u + Pi.single 0 (1 : ℝ)
   x - (vecDot x v / (1 + u 0)) • v
 
+/-- `householderVec u` bundled as a linear endomorphism of `Fin (n + 1) → ℝ`. -/
+@[expose]
+noncomputable def householderLinearMap {n : ℕ} (u : Fin (n + 1) → ℝ) :
+    (Fin (n + 1) → ℝ) →ₗ[ℝ] (Fin (n + 1) → ℝ) where
+  toFun := householderVec u
+  map_add' x y := by
+    ext i
+    simp only [householderVec, vecDot, add_dotProduct, Pi.add_apply, Pi.sub_apply, Pi.smul_apply,
+      smul_eq_mul]
+    ring
+  map_smul' c x := by
+    ext i
+    simp only [householderVec, vecDot, smul_dotProduct, Pi.smul_apply, Pi.sub_apply, smul_eq_mul,
+      RingHom.id_apply]
+    ring
+
+private lemma householderVec_v_dot_self {n : ℕ} {u : Fin (n + 1) → ℝ} (hu : vecDot u u = 1) :
+    (u + Pi.single (0 : Fin (n + 1)) (1 : ℝ)) ⬝ᵥ (u + Pi.single (0 : Fin (n + 1)) (1 : ℝ)) =
+      2 * (1 + u 0) := by
+  simp only [add_dotProduct, dotProduct_add, dotProduct_single, single_dotProduct, Pi.add_apply,
+    Pi.single_eq_same, mul_one, one_mul]
+  rw [show u ⬝ᵥ u = 1 from hu]
+  ring
+
 lemma householderVec_dot_eq {n : ℕ} {u : Fin (n + 1) → ℝ} (hu : vecDot u u = 1)
     (hu0 : 1 + u 0 ≠ 0) (x y : Fin (n + 1) → ℝ) :
     vecDot (householderVec u x) (householderVec u y) = vecDot x y := by
-  let e0 : Fin (n + 1) → ℝ := Pi.single (0 : Fin (n + 1)) (1 : ℝ)
-  let v : Fin (n + 1) → ℝ := u + e0
-  have hvv : vecDot v v = 2 * (1 + u 0) := by
-    have h1 : vecDot u e0 = u 0 := by
-      dsimp only [vecDot, e0]; rw [Finset.sum_eq_single 0]
-      · simp
-      · intro j _ hj; simp [Pi.single_eq_of_ne hj]
-      · intro h; exact absurd (Finset.mem_univ 0) h
-    have h2 : vecDot e0 e0 = 1 := by
-      dsimp only [vecDot, e0]; rw [Finset.sum_eq_single 0]
-      · simp
-      · intro j _ hj; simp [Pi.single_eq_of_ne hj]
-      · intro h; exact absurd (Finset.mem_univ 0) h
-    have hexp : vecDot v v = vecDot u u + 2 * vecDot u e0 + vecDot e0 e0 := by
-      dsimp only [vecDot, v]
-      rw [Finset.mul_sum, ← Finset.sum_add_distrib, ← Finset.sum_add_distrib]
-      refine Finset.sum_congr rfl fun i _ => by simp only [Pi.add_apply]; ring
-    rw [hexp, hu, h1, h2]; ring
-  set α := vecDot x v / (1 + u 0)
-  set β := vecDot y v / (1 + u 0)
-  have hexp : vecDot (x - α • v) (y - β • v) =
-      vecDot x y - α * vecDot y v - β * vecDot x v + α * β * vecDot v v := by
-    dsimp only [vecDot]
-    simp only [Pi.sub_apply, Pi.smul_apply, smul_eq_mul, Finset.mul_sum,
-      ← Finset.sum_sub_distrib, ← Finset.sum_add_distrib]
-    refine Finset.sum_congr rfl fun i _ => by ring
-  change vecDot (x - α • v) (y - β • v) = vecDot x y
-  rw [hexp, hvv]
+  let v : Fin (n + 1) → ℝ := u + Pi.single (0 : Fin (n + 1)) (1 : ℝ)
+  have hvv : v ⬝ᵥ v = 2 * (1 + u 0) := householderVec_v_dot_self hu
+  set α := x ⬝ᵥ v / (1 + u 0)
+  set β := y ⬝ᵥ v / (1 + u 0)
+  change (x - α • v) ⬝ᵥ (y - β • v) = x ⬝ᵥ y
+  rw [sub_dotProduct, dotProduct_sub, dotProduct_sub, smul_dotProduct, dotProduct_smul,
+    dotProduct_smul, smul_dotProduct, smul_eq_mul, smul_eq_mul, smul_eq_mul, smul_eq_mul,
+    dotProduct_comm v y, hvv]
   dsimp only [α, β]
   field_simp [hu0]
   ring
@@ -173,35 +177,14 @@ lemma householderVec_dot_eq {n : ℕ} {u : Fin (n + 1) → ℝ} (hu : vecDot u u
 lemma householderVec_involutive {n : ℕ} {u : Fin (n + 1) → ℝ} (hu : vecDot u u = 1)
     (hu0 : 1 + u 0 ≠ 0) (x : Fin (n + 1) → ℝ) :
     householderVec u (householderVec u x) = x := by
-  let e0 : Fin (n + 1) → ℝ := Pi.single (0 : Fin (n + 1)) (1 : ℝ)
-  let v : Fin (n + 1) → ℝ := u + e0
-  have hvv : vecDot v v = 2 * (1 + u 0) := by
-    have h1 : vecDot u e0 = u 0 := by
-      dsimp only [vecDot, e0]; rw [Finset.sum_eq_single 0]
-      · simp
-      · intro j _ hj; simp [Pi.single_eq_of_ne hj]
-      · intro h; exact absurd (Finset.mem_univ 0) h
-    have h2 : vecDot e0 e0 = 1 := by
-      dsimp only [vecDot, e0]; rw [Finset.sum_eq_single 0]
-      · simp
-      · intro j _ hj; simp [Pi.single_eq_of_ne hj]
-      · intro h; exact absurd (Finset.mem_univ 0) h
-    have hexp : vecDot v v = vecDot u u + 2 * vecDot u e0 + vecDot e0 e0 := by
-      dsimp only [vecDot, v]
-      rw [Finset.mul_sum, ← Finset.sum_add_distrib, ← Finset.sum_add_distrib]
-      refine Finset.sum_congr rfl fun i _ => by simp only [Pi.add_apply]; ring
-    rw [hexp, hu, h1, h2]; ring
-  have hdot : vecDot (x - (vecDot x v / (1 + u 0)) • v) v = -vecDot x v := by
-    have hlin : vecDot (x - (vecDot x v / (1 + u 0)) • v) v =
-        vecDot x v - (vecDot x v / (1 + u 0)) * vecDot v v := by
-      dsimp only [vecDot]
-      simp only [Pi.sub_apply, Pi.smul_apply, smul_eq_mul, Finset.mul_sum,
-        ← Finset.sum_sub_distrib]
-      refine Finset.sum_congr rfl fun i _ => by ring
-    rw [hlin, hvv]; field_simp [hu0]; ring
+  let v : Fin (n + 1) → ℝ := u + Pi.single (0 : Fin (n + 1)) (1 : ℝ)
+  have hvv : v ⬝ᵥ v = 2 * (1 + u 0) := householderVec_v_dot_self hu
+  have hdot : (x - (x ⬝ᵥ v / (1 + u 0)) • v) ⬝ᵥ v = -(x ⬝ᵥ v) := by
+    rw [sub_dotProduct, smul_dotProduct, smul_eq_mul, hvv]
+    field_simp [hu0]; ring
   ext i
-  change (x - (vecDot x v / (1 + u 0)) • v) i -
-      (vecDot (x - (vecDot x v / (1 + u 0)) • v) v / (1 + u 0)) * v i = x i
+  change (x - (x ⬝ᵥ v / (1 + u 0)) • v) i -
+      ((x - (x ⬝ᵥ v / (1 + u 0)) • v) ⬝ᵥ v / (1 + u 0)) * v i = x i
   rw [hdot]; simp only [Pi.sub_apply, Pi.smul_apply, smul_eq_mul]; ring
 
 lemma householderVec_unit {n : ℕ} {u : Fin (n + 1) → ℝ} (hu : vecDot u u = 1)
@@ -209,18 +192,10 @@ lemma householderVec_unit {n : ℕ} {u : Fin (n + 1) → ℝ} (hu : vecDot u u =
     householderVec u u = -(Pi.single (0 : Fin (n + 1)) (1 : ℝ)) := by
   let e0 : Fin (n + 1) → ℝ := Pi.single (0 : Fin (n + 1)) (1 : ℝ)
   let v : Fin (n + 1) → ℝ := u + e0
-  have huv : vecDot u v = 1 + u 0 := by
-    have h1 : vecDot u e0 = u 0 := by
-      dsimp only [vecDot, e0]; rw [Finset.sum_eq_single 0]
-      · simp
-      · intro j _ hj; simp [Pi.single_eq_of_ne hj]
-      · intro h; exact absurd (Finset.mem_univ 0) h
-    have hexp : vecDot u v = vecDot u u + vecDot u e0 := by
-      dsimp only [vecDot, v]; rw [← Finset.sum_add_distrib]
-      refine Finset.sum_congr rfl fun i _ => by simp only [Pi.add_apply]; ring
-    rw [hexp, hu, h1]
+  have huv : u ⬝ᵥ v = 1 + u 0 := by
+    simp only [v, e0, dotProduct_add, dotProduct_single, mul_one, show u ⬝ᵥ u = 1 from hu]
   ext i
-  change u i - (vecDot u v / (1 + u 0)) * v i = -(e0 i)
+  change u i - (u ⬝ᵥ v / (1 + u 0)) * v i = -(e0 i)
   rw [huv, div_self hu0, one_mul]
   simp [v]
 
@@ -230,44 +205,25 @@ lemma householderVec_e0 {n : ℕ} {u : Fin (n + 1) → ℝ} (hu : vecDot u u = 1
   let e0 : Fin (n + 1) → ℝ := Pi.single (0 : Fin (n + 1)) (1 : ℝ)
   have h := congrArg (householderVec u) (householderVec_unit hu hu0)
   rw [householderVec_involutive hu hu0] at h
-  have hneg : householderVec u (-e0) = -householderVec u e0 := by
-    ext i; dsimp only [householderVec, vecDot]
-    simp only [Pi.neg_apply, Pi.sub_apply, Pi.smul_apply, smul_eq_mul, neg_mul,
-      Finset.sum_neg_distrib]
-    ring
+  have hneg : householderVec u (-e0) = -householderVec u e0 :=
+    (householderLinearMap u).map_neg e0
   change u = householderVec u (-e0) at h
   rw [hneg] at h
   ext i; have hi := congrFun h i; simp only [Pi.neg_apply] at hi ⊢; linarith
 
 lemma householderVec_symm_dot {n : ℕ} (u x y : Fin (n + 1) → ℝ) :
     vecDot (householderVec u x) y = vecDot x (householderVec u y) := by
-  let e0 : Fin (n + 1) → ℝ := Pi.single (0 : Fin (n + 1)) (1 : ℝ)
-  let v : Fin (n + 1) → ℝ := u + e0
-  have hL : vecDot (x - (vecDot x v / (1 + u 0)) • v) y =
-      vecDot x y - (vecDot x v / (1 + u 0)) * vecDot v y := by
-    dsimp only [vecDot]
-    simp only [Pi.sub_apply, Pi.smul_apply, smul_eq_mul, Finset.mul_sum, ← Finset.sum_sub_distrib]
-    refine Finset.sum_congr rfl fun i _ => by ring
-  have hR : vecDot x (y - (vecDot y v / (1 + u 0)) • v) =
-      vecDot x y - (vecDot y v / (1 + u 0)) * vecDot x v := by
-    dsimp only [vecDot]
-    simp only [Pi.sub_apply, Pi.smul_apply, smul_eq_mul, Finset.mul_sum, ← Finset.sum_sub_distrib]
-    refine Finset.sum_congr rfl fun i _ => by ring
-  have hcomm : vecDot v y = vecDot y v := Finset.sum_congr rfl fun i _ => mul_comm _ _
-  change vecDot (x - (vecDot x v / (1 + u 0)) • v) y = vecDot x (y - (vecDot y v / (1 + u 0)) • v)
-  rw [hL, hR, hcomm]; ring
+  let v : Fin (n + 1) → ℝ := u + Pi.single (0 : Fin (n + 1)) (1 : ℝ)
+  change (x - (x ⬝ᵥ v / (1 + u 0)) • v) ⬝ᵥ y = x ⬝ᵥ (y - (y ⬝ᵥ v / (1 + u 0)) • v)
+  rw [sub_dotProduct, dotProduct_sub, smul_dotProduct, dotProduct_smul, smul_eq_mul, smul_eq_mul,
+    dotProduct_comm v y]
+  ring
 
 lemma dot_householderVec_cons_zero {n : ℕ} {u : Fin (n + 1) → ℝ} (hu : vecDot u u = 1)
     (hu0 : 1 + u 0 ≠ 0) (y : Fin n → ℝ) :
     vecDot (householderVec u (Fin.cons 0 y)) u = 0 := by
   rw [householderVec_symm_dot, householderVec_unit hu hu0]
-  let e0 : Fin (n + 1) → ℝ := Pi.single (0 : Fin (n + 1)) (1 : ℝ)
-  change vecDot (Fin.cons 0 y) (-e0) = 0
-  dsimp only [vecDot]
-  rw [Fin.sum_univ_succ]
-  have hrest : ∑ i : Fin n, y i * e0 i.succ = 0 :=
-    Finset.sum_eq_zero fun i _ => by simp [e0]
-  simp [hrest]
+  simp [vecDot, dotProduct_neg, dotProduct_single]
 
 /-- Orthogonal embedding `ℝⁿ → uᗮ ⊂ ℝⁿ⁺¹`, even in `u` outside `{u | u 0 = 0}`: uses
 `householderVec u` when `0 ≤ u 0` and `householderVec (-u)` when `u 0 < 0`. -/
@@ -290,7 +246,7 @@ lemma hyperplaneEmbed_dot_eq {n : ℕ} {u : Fin (n + 1) → ℝ} (hu : vecDot u 
     (y₁ y₂ : Fin n → ℝ) :
     vecDot (hyperplaneEmbed u y₁) (hyperplaneEmbed u y₂) = vecDot y₁ y₂ := by
   have hcons : vecDot (Fin.cons (0 : ℝ) y₁) (Fin.cons (0 : ℝ) y₂) = vecDot y₁ y₂ := by
-    simp [vecDot, Fin.sum_univ_succ]
+    simp [vecDot, dotProduct, Fin.sum_univ_succ]
   dsimp only [hyperplaneEmbed]
   split_ifs with h0
   · rw [householderVec_dot_eq hu (by linarith), hcons]
@@ -307,9 +263,9 @@ lemma dot_hyperplaneEmbed_eq_zero {n : ℕ} {u : Fin (n + 1) → ℝ} (hu : vecD
   · have hu_neg : vecDot (-u) (-u) = 1 := by simpa [vecDot] using hu
     have h0' : u 0 < 0 := lt_of_not_ge h0
     have h := dot_householderVec_cons_zero hu_neg (by simp; linarith) y
-    have hneg : vecDot (householderVec (-u) (Fin.cons 0 y)) (-u) =
-        -vecDot (householderVec (-u) (Fin.cons 0 y)) u := by
-      simp [vecDot, Finset.sum_neg_distrib]
+    change householderVec (-u) (Fin.cons 0 y) ⬝ᵥ (-u) = 0 at h
+    rw [dotProduct_neg] at h
+    change householderVec (-u) (Fin.cons 0 y) ⬝ᵥ u = 0
     linarith
 
 /-- Hyperplane parametrization `(u, p, y) ↦ (p • u + hyperplaneEmbed u (y i))` in
@@ -326,48 +282,46 @@ lemma norm_sq_bpHyperplaneMap {n : ℕ}
     (u : sphere (0 : EuclideanSpace ℝ (Fin (n + 1))) 1) (p : ℝ)
     (y : Fin (n + 1) → Fin n → ℝ) (i : Fin (n + 1)) :
     ‖bpHyperplaneMap u p y i‖ ^ 2 = p ^ 2 + ∑ j : Fin n, (y i j) ^ 2 := by
-  have hu : vecDot u.1.ofLp u.1.ofLp = 1 := by
-    have h1 := mem_sphere_zero_iff_norm.mp u.2
-    have h2 : ‖u.1‖ ^ 2 = 1 := by rw [h1, one_pow]
+  have hu : u.1.ofLp ⬝ᵥ u.1.ofLp = 1 := by
+    have h2 : ‖u.1‖ ^ 2 = 1 := by rw [mem_sphere_zero_iff_norm.mp u.2, one_pow]
     rw [EuclideanSpace.norm_sq_eq] at h2
-    simpa [vecDot, sq, Real.norm_eq_abs, sq_abs] using h2
-  have hperp := dot_hyperplaneEmbed_eq_zero hu (y i)
-  have hnorm_y := hyperplaneEmbed_dot_eq hu (y i) (y i)
+    simpa [dotProduct, sq, Real.norm_eq_abs, sq_abs] using h2
+  have hperp : hyperplaneEmbed u.1.ofLp (y i) ⬝ᵥ u.1.ofLp = 0 :=
+    dot_hyperplaneEmbed_eq_zero hu (y i)
+  have hnorm_y : hyperplaneEmbed u.1.ofLp (y i) ⬝ᵥ hyperplaneEmbed u.1.ofLp (y i) =
+      y i ⬝ᵥ y i := hyperplaneEmbed_dot_eq hu (y i) (y i)
   rw [EuclideanSpace.norm_sq_eq]
   have hsum : ∑ k : Fin (n + 1), ‖(bpHyperplaneMap u p y i).ofLp k‖ ^ 2 =
-      p ^ 2 * vecDot u.1.ofLp u.1.ofLp + 2 * p * vecDot (hyperplaneEmbed u.1.ofLp (y i)) u.1.ofLp +
-        vecDot (hyperplaneEmbed u.1.ofLp (y i)) (hyperplaneEmbed u.1.ofLp (y i)) := by
-    dsimp only [bpHyperplaneMap, vecDot]
-    simp only [Pi.add_apply, Pi.smul_apply, smul_eq_mul, Real.norm_eq_abs,
-      sq_abs, Finset.mul_sum, ← Finset.sum_add_distrib]
-    refine Finset.sum_congr rfl fun k _ => by ring
-  rw [hsum, hu, hperp, hnorm_y]
-  simp only [vecDot, sq, mul_one, mul_zero, add_zero]
+      (p • u.1.ofLp + hyperplaneEmbed u.1.ofLp (y i)) ⬝ᵥ
+        (p • u.1.ofLp + hyperplaneEmbed u.1.ofLp (y i)) := by
+    simp [bpHyperplaneMap, dotProduct, Real.norm_eq_abs, sq]
+  rw [hsum, add_dotProduct, dotProduct_add, dotProduct_add, smul_dotProduct, dotProduct_smul,
+    dotProduct_smul, smul_dotProduct, smul_eq_mul, smul_eq_mul, smul_eq_mul, smul_eq_mul,
+    dotProduct_comm u.1.ofLp (hyperplaneEmbed u.1.ofLp (y i)), hu, hperp, hnorm_y]
+  simp only [dotProduct, sq]
+  ring
 
 /-- Inner product of `bpHyperplaneMap u p y i` with the normal `u` equals `p`. -/
 lemma inner_bpHyperplaneMap_normal {n : ℕ}
     (u : sphere (0 : EuclideanSpace ℝ (Fin (n + 1))) 1) (p : ℝ)
     (y : Fin (n + 1) → Fin n → ℝ) (i : Fin (n + 1)) :
     ⟪bpHyperplaneMap u p y i, u.1⟫ = p := by
-  have hu : vecDot u.1.ofLp u.1.ofLp = 1 := by
-    have h1 := mem_sphere_zero_iff_norm.mp u.2
-    have h2 : ‖u.1‖ ^ 2 = 1 := by rw [h1, one_pow]
+  have hu : u.1.ofLp ⬝ᵥ u.1.ofLp = 1 := by
+    have h2 : ‖u.1‖ ^ 2 = 1 := by rw [mem_sphere_zero_iff_norm.mp u.2, one_pow]
     rw [EuclideanSpace.norm_sq_eq] at h2
-    simpa [vecDot, sq, Real.norm_eq_abs, sq_abs] using h2
-  have hperp := dot_hyperplaneEmbed_eq_zero hu (y i)
+    simpa [dotProduct, sq, Real.norm_eq_abs, sq_abs] using h2
+  have hperp : hyperplaneEmbed u.1.ofLp (y i) ⬝ᵥ u.1.ofLp = 0 :=
+    dot_hyperplaneEmbed_eq_zero hu (y i)
   rw [PiLp.inner_apply]
   have hsum : ∑ k : Fin (n + 1), ⟪(bpHyperplaneMap u p y i).ofLp k, u.1.ofLp k⟫ =
-      p * vecDot u.1.ofLp u.1.ofLp + vecDot (hyperplaneEmbed u.1.ofLp (y i)) u.1.ofLp := by
-    dsimp only [bpHyperplaneMap, vecDot]
-    simp only [Pi.add_apply, Pi.smul_apply, smul_eq_mul, RCLike.inner_apply,
-      conj_trivial, Finset.mul_sum, ← Finset.sum_add_distrib]
-    refine Finset.sum_congr rfl fun k _ => by ring
-  rw [hsum, hu, hperp, mul_one, add_zero]
+      (p • u.1.ofLp + hyperplaneEmbed u.1.ofLp (y i)) ⬝ᵥ u.1.ofLp := by
+    simp [bpHyperplaneMap, dotProduct, mul_comm]
+  rw [hsum, add_dotProduct, smul_dotProduct, smul_eq_mul, hu, hperp, mul_one, add_zero]
 
 lemma measurable_householderVec {n : ℕ} :
     Measurable (fun p : (Fin (n + 1) → ℝ) × (Fin (n + 1) → ℝ) => householderVec p.1 p.2) := by
   refine Measurable.of_eval fun i => ?_
-  dsimp only [householderVec, vecDot]
+  dsimp only [householderVec, vecDot, dotProduct]
   fun_prop
 
 lemma measurable_bpHyperplaneMap {n : ℕ} :
@@ -717,7 +671,7 @@ lemma gnomonicDeriv_apply {n : ℕ} (t δt : Fin n → ℝ) :
   ext i
   have hdot : (∑ j : Fin n, t j •
       ContinuousLinearMap.proj (R := ℝ) (φ := fun _ : Fin n => ℝ) j) δt = vecDot t δt := by
-    simp [vecDot]
+    simp [vecDot, dotProduct]
   refine Fin.cases ?_ (fun k => ?_) i
   · simp [gnomonicDeriv, hdot]; ring
   · simp [gnomonicDeriv, hdot]; ring
@@ -778,24 +732,16 @@ lemma vecDot_gnomonicDeriv_unit {n : ℕ} (t δt : Fin n → ℝ) :
     vecDot (gnomonicDeriv t δt) (gnomonicUnit t) = 0 := by
   have hD : 0 < gnomonicDenom t := gnomonicDenom_pos t
   rw [gnomonicDeriv_apply]
-  have h1 : vecDot (Fin.cons (0 : ℝ) δt) (Fin.cons (1 : ℝ) t) = vecDot t δt := by
-    simp only [vecDot, Fin.sum_univ_succ, Fin.cons_zero, Fin.cons_succ, zero_mul, zero_add]
-    exact Finset.sum_congr rfl fun j _ => mul_comm _ _
-  have h2 : vecDot (Fin.cons (1 : ℝ) t) (Fin.cons (1 : ℝ) t) = gnomonicDenom t := by
-    simp only [vecDot, gnomonicDenom, Fin.sum_univ_succ, Fin.cons_zero, Fin.cons_succ, mul_one, sq]
-  have hexp : vecDot ((Real.sqrt (gnomonicDenom t))⁻¹ •
-      (Fin.cons 0 δt - (vecDot t δt / gnomonicDenom t) • Fin.cons 1 t))
-      ((Real.sqrt (gnomonicDenom t))⁻¹ • Fin.cons 1 t) =
-      (Real.sqrt (gnomonicDenom t))⁻¹ ^ 2 *
-        (vecDot (Fin.cons 0 δt) (Fin.cons 1 t) -
-          (vecDot t δt / gnomonicDenom t) * vecDot (Fin.cons 1 t) (Fin.cons 1 t)) := by
-    dsimp only [vecDot]
-    simp only [Pi.smul_apply, Pi.sub_apply, smul_eq_mul, Finset.mul_sum, ← Finset.sum_sub_distrib]
-    refine Finset.sum_congr rfl fun i _ => by ring
-  change vecDot ((Real.sqrt (gnomonicDenom t))⁻¹ •
-      (Fin.cons 0 δt - (vecDot t δt / gnomonicDenom t) • Fin.cons 1 t))
+  have h1 : Fin.cons (0 : ℝ) δt ⬝ᵥ Fin.cons (1 : ℝ) t = t ⬝ᵥ δt := by
+    rw [dotProduct_comm]
+    simp [dotProduct, Fin.sum_univ_succ]
+  have h2 : Fin.cons (1 : ℝ) t ⬝ᵥ Fin.cons (1 : ℝ) t = gnomonicDenom t := by
+    simp [dotProduct, gnomonicDenom, Fin.sum_univ_succ, sq]
+  change ((Real.sqrt (gnomonicDenom t))⁻¹ •
+      (Fin.cons 0 δt - (t ⬝ᵥ δt / gnomonicDenom t) • Fin.cons 1 t)) ⬝ᵥ
       ((Real.sqrt (gnomonicDenom t))⁻¹ • Fin.cons 1 t) = 0
-  rw [hexp, h1, h2, div_mul_cancel₀ _ hD.ne', sub_self, mul_zero]
+  rw [smul_dotProduct, dotProduct_smul, sub_dotProduct, smul_dotProduct, smul_eq_mul, smul_eq_mul,
+    smul_eq_mul, h1, h2, div_mul_cancel₀ _ hD.ne', sub_self, mul_zero, mul_zero]
 
 lemma vecDot_gnomonicDeriv {n : ℕ} (t δt₁ δt₂ : Fin n → ℝ) :
     vecDot (gnomonicDeriv t δt₁) (gnomonicDeriv t δt₂) =
@@ -804,30 +750,23 @@ lemma vecDot_gnomonicDeriv {n : ℕ} (t δt₁ δt₂ : Fin n → ℝ) :
   have hD : 0 < gnomonicDenom t := gnomonicDenom_pos t
   set D := gnomonicDenom t
   set s := (Real.sqrt D)⁻¹
-  have hs2 : s ^ 2 = D⁻¹ := by dsimp only [s]; rw [inv_pow, Real.sq_sqrt hD.le]
+  have hs2 : s * s = D⁻¹ := by dsimp only [s]; rw [← sq, inv_pow, Real.sq_sqrt hD.le]
   rw [gnomonicDeriv_apply, gnomonicDeriv_apply]
-  have h01 : vecDot (Fin.cons (0 : ℝ) δt₁) (Fin.cons (0 : ℝ) δt₂) = vecDot δt₁ δt₂ := by
-    simp [vecDot, Fin.sum_univ_succ]
-  have h1t : vecDot (Fin.cons (0 : ℝ) δt₁) (Fin.cons (1 : ℝ) t) = vecDot t δt₁ := by
-    simp only [vecDot, Fin.sum_univ_succ, Fin.cons_zero, Fin.cons_succ, zero_mul, zero_add]
-    exact Finset.sum_congr rfl fun j _ => mul_comm _ _
-  have h2t : vecDot (Fin.cons (1 : ℝ) t) (Fin.cons (0 : ℝ) δt₂) = vecDot t δt₂ := by
-    simp [vecDot, Fin.sum_univ_succ]
-  have htt : vecDot (Fin.cons (1 : ℝ) t) (Fin.cons (1 : ℝ) t) = D := by
-    simp only [vecDot, D, gnomonicDenom, Fin.sum_univ_succ, Fin.cons_zero, Fin.cons_succ,
-      mul_one, sq]
-  have hexp : vecDot (s • (Fin.cons 0 δt₁ - (vecDot t δt₁ / D) • Fin.cons 1 t))
-      (s • (Fin.cons 0 δt₂ - (vecDot t δt₂ / D) • Fin.cons 1 t)) =
-      s ^ 2 * (vecDot (Fin.cons 0 δt₁) (Fin.cons 0 δt₂)
-        - (vecDot t δt₂ / D) * vecDot (Fin.cons 0 δt₁) (Fin.cons 1 t)
-        - (vecDot t δt₁ / D) * vecDot (Fin.cons 1 t) (Fin.cons 0 δt₂)
-        + (vecDot t δt₁ / D) * (vecDot t δt₂ / D) *
-            vecDot (Fin.cons 1 t) (Fin.cons 1 t)) := by
-    dsimp only [vecDot]
-    simp only [Pi.smul_apply, Pi.sub_apply, smul_eq_mul, Finset.mul_sum,
-      ← Finset.sum_sub_distrib, ← Finset.sum_add_distrib]
-    refine Finset.sum_congr rfl fun i _ => by ring
-  rw [hexp, hs2, h01, h1t, h2t, htt]
+  have h01 : Fin.cons (0 : ℝ) δt₁ ⬝ᵥ Fin.cons (0 : ℝ) δt₂ = δt₁ ⬝ᵥ δt₂ := by
+    simp [dotProduct, Fin.sum_univ_succ]
+  have h1t : Fin.cons (0 : ℝ) δt₁ ⬝ᵥ Fin.cons (1 : ℝ) t = t ⬝ᵥ δt₁ := by
+    rw [dotProduct_comm]; simp [dotProduct, Fin.sum_univ_succ]
+  have h2t : Fin.cons (1 : ℝ) t ⬝ᵥ Fin.cons (0 : ℝ) δt₂ = t ⬝ᵥ δt₂ := by
+    simp [dotProduct, Fin.sum_univ_succ]
+  have htt : Fin.cons (1 : ℝ) t ⬝ᵥ Fin.cons (1 : ℝ) t = D := by
+    simp [dotProduct, D, gnomonicDenom, Fin.sum_univ_succ, sq]
+  change (s • (Fin.cons 0 δt₁ - (t ⬝ᵥ δt₁ / D) • Fin.cons 1 t)) ⬝ᵥ
+      (s • (Fin.cons 0 δt₂ - (t ⬝ᵥ δt₂ / D) • Fin.cons 1 t)) = _
+  rw [smul_dotProduct, dotProduct_smul, sub_dotProduct, dotProduct_sub, dotProduct_sub,
+    smul_dotProduct, dotProduct_smul, dotProduct_smul, smul_dotProduct,
+    smul_eq_mul, smul_eq_mul, smul_eq_mul, smul_eq_mul, smul_eq_mul, smul_eq_mul,
+    h01, h1t, h2t, htt, ← mul_assoc, hs2]
+  dsimp only [vecDot]
   field_simp [hD.ne']
   ring
 
@@ -844,22 +783,18 @@ theorem abs_det_gnomonicFrameMat {n : ℕ} (t : Fin n → ℝ) :
   set D := gnomonicDenom t
   have hD_pos : 0 < D := gnomonicDenom_pos t
   have hu : vecDot (gnomonicUnit t) (gnomonicUnit t) = 1 := by
-    simpa [vecDot, sq] using gnomonicUnit_norm_sq t
+    simpa [vecDot, dotProduct, sq] using gnomonicUnit_norm_sq t
   have hu0 : 1 + gnomonicUnit t 0 ≠ 0 := by linarith [gnomonicUnit_zero_pos t]
   have hzero0 : ∀ j : Fin n,
       householderVec (gnomonicUnit t) (gnomonicDeriv t (Pi.single j 1)) 0 = 0 := fun j => by
-    let e0 : Fin (n + 1) → ℝ := Pi.single (0 : Fin (n + 1)) (1 : ℝ)
     have h0 : householderVec (gnomonicUnit t) (gnomonicDeriv t (Pi.single j 1)) 0 =
-        vecDot (householderVec (gnomonicUnit t) (gnomonicDeriv t (Pi.single j 1))) e0 := by
-      dsimp only [vecDot, e0]; rw [Finset.sum_eq_single 0]
-      · simp
-      · intro i _ hi; simp [Pi.single_eq_of_ne hi]
-      · intro h; exact absurd (Finset.mem_univ 0) h
+        vecDot (householderVec (gnomonicUnit t) (gnomonicDeriv t (Pi.single j 1)))
+          (Pi.single (0 : Fin (n + 1)) (1 : ℝ)) := by
+      simp [vecDot, dotProduct_single]
     rw [h0, householderVec_symm_dot, householderVec_e0 hu hu0]
-    have : vecDot (gnomonicDeriv t (Pi.single j 1)) (-gnomonicUnit t) =
-        -vecDot (gnomonicDeriv t (Pi.single j 1)) (gnomonicUnit t) := by
-      simp [vecDot, Finset.sum_neg_distrib]
-    rw [this, vecDot_gnomonicDeriv_unit, neg_zero]
+    change gnomonicDeriv t (Pi.single j 1) ⬝ᵥ (-gnomonicUnit t) = 0
+    rw [dotProduct_neg, show gnomonicDeriv t (Pi.single j 1) ⬝ᵥ gnomonicUnit t = 0 from
+      vecDot_gnomonicDeriv_unit t _, neg_zero]
   let A : Matrix (Fin n) (Fin n) ℝ := gnomonicFrameMat t
   let C : Matrix (Fin n) (Fin 1) ℝ := Matrix.of fun j _ => -(D⁻¹ * t j)
   let R : Matrix (Fin 1) (Fin n) ℝ := Matrix.of fun _ j => t j
@@ -869,28 +804,14 @@ theorem abs_det_gnomonicFrameMat {n : ℕ} (t : Fin n → ℝ) :
         vecDot (householderVec (gnomonicUnit t) (gnomonicDeriv t (Pi.single j₁ 1)))
           (householderVec (gnomonicUnit t) (gnomonicDeriv t (Pi.single j₂ 1))) := by
       simp only [Matrix.mul_apply, Matrix.transpose_apply, A, gnomonicFrameMat, Matrix.of_apply,
-        vecDot, Fin.sum_univ_succ, hzero0, zero_mul, zero_add]
+        vecDot, dotProduct, Fin.sum_univ_succ, hzero0, zero_mul, zero_add]
     rw [hdot_k, householderVec_dot_eq hu hu0, vecDot_gnomonicDeriv]
-    have hdt : vecDot (Pi.single j₁ (1 : ℝ)) (Pi.single j₂ (1 : ℝ)) =
-        if j₁ = j₂ then 1 else 0 := by
-      dsimp only [vecDot]; rw [Finset.sum_eq_single j₁]
-      · by_cases h : j₁ = j₂ <;> simp [h]
-      · intro k _ hk; simp [Pi.single_eq_of_ne hk]
-      · intro h; exact absurd (Finset.mem_univ j₁) h
-    have ht1 : vecDot t (Pi.single j₁ (1 : ℝ)) = t j₁ := by
-      dsimp only [vecDot]; rw [Finset.sum_eq_single j₁]
-      · simp
-      · intro k _ hk; simp [Pi.single_eq_of_ne hk]
-      · intro h; exact absurd (Finset.mem_univ j₁) h
-    have ht2 : vecDot t (Pi.single j₂ (1 : ℝ)) = t j₂ := by
-      dsimp only [vecDot]; rw [Finset.sum_eq_single j₂]
-      · simp
-      · intro k _ hk; simp [Pi.single_eq_of_ne hk]
-      · intro h; exact absurd (Finset.mem_univ j₂) h
-    rw [hdt, ht1, ht2]
-    simp only [Matrix.smul_apply, Matrix.add_apply, Matrix.one_apply, Matrix.mul_apply,
-      Fintype.sum_unique, C, R, Matrix.of_apply, smul_eq_mul]
-    split_ifs <;> ring
+    simp only [vecDot, dotProduct_single, mul_one, Pi.single_apply, Matrix.smul_apply,
+      Matrix.add_apply, Matrix.one_apply, Matrix.mul_apply, Fintype.sum_unique, C, R,
+      Matrix.of_apply, smul_eq_mul]
+    by_cases h12 : j₁ = j₂
+    · subst h12; simp; ring
+    · simp [h12, Ne.symm h12]; ring
   have hdet_sq : (A.det) ^ 2 = (D⁻¹) ^ (n + 1) := by
     have h1 : (A.det) ^ 2 = (Aᵀ * A).det := by rw [Matrix.det_mul, Matrix.det_transpose, sq]
     rw [h1, hgram, Matrix.det_smul, Fintype.card_fin, Matrix.det_one_add_mul_comm]

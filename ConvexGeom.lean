@@ -58,6 +58,7 @@ public import ConvexGeom.Probability.GaussianMeasure
 public import ConvexGeom.Probability.HeatFlow
 public import ConvexGeom.Probability.Localization
 public import ConvexGeom.Probability.LogConcave
+public import ConvexGeom.Probability.LogConcave1D
 public import ConvexGeom.Probability.LogConcaveWeak
 public import ConvexGeom.Probability.Remez
 public import ConvexGeom.Spherical
@@ -94,6 +95,7 @@ public import ConvexGeom.Volume.Isoperimetric
 public import ConvexGeom.Volume.MonotoneTransport
 public import ConvexGeom.Volume.Quantization
 public import ConvexGeom.Volume.ReverseIsoperimetric
+public import ConvexGeom.Volume.SliceDensity
 public import ConvexGeom.Volume.SurfaceArea
 public import ConvexGeom.Volume.SurfaceAreaPolytope
 public import ConvexGeom.Volume.Symmetrization
