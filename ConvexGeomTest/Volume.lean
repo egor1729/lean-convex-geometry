@@ -226,4 +226,20 @@ example {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
       ∫ x in A, (V.inf' hV fun v => ‖x - v‖ ^ 2) :=
   setIntegral_inf_dist_sq_ge hAm hAfin V hV hi
 
+/-- Hyperplane slice-volume profile Fubini and log-concavity API (`SliceDensity`). -/
+example {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
+    [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E]
+    {u : E} (hu : ‖u‖ = 1) {S : Set E} (hSc : IsCompact S) (hSconv : Convex ℝ S)
+    (x y : ℝ) {θ : ℝ} (hθ0 : 0 < θ) (hθ1 : θ < 1) :
+    (∫ t : ℝ, sliceProfile hu S t = volume.real S) ∧
+      sliceProfile hu S x ^ (1 - θ) * sliceProfile hu S y ^ θ ≤
+        sliceProfile hu S ((1 - θ) * x + θ * y) :=
+  ⟨integral_sliceProfile hu hSc, sliceProfile_logConcave hu hSc hSconv x y hθ0 hθ1⟩
+
+example {t : ℝ} (ht0 : 0 < t) (ht1 : t < 1) {A B C : Set ℝ}
+    (hAm : MeasurableSet A) (hAne : A.Nonempty) (hBm : MeasurableSet B) (hBne : B.Nonempty)
+    (hsub : (1 - t) • A + t • B ⊆ C) :
+    ENNReal.ofReal (1 - t) * volume A + ENNReal.ofReal t * volume B ≤ volume C :=
+  brunn_minkowski_one_dim_convexComb ht0 ht1 hAm hAne hBm hBne hsub
+
 end ConvexGeomChecks

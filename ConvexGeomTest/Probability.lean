@@ -108,4 +108,39 @@ example {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] [FiniteDime
       2 * carberyWrightConst * k * t ^ (1 / (k : ℝ)) :=
   carbery_wright_l2 hμ_lc hp_cont hp2_int hk hp_deg ht
 
+/-- General real-power and even-integer Gaussian norm moments (`GaussianMeasure`). -/
+example {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] [FiniteDimensional ℝ E]
+    [MeasurableSpace E] [BorelSpace E] [Nontrivial E] {s : ℝ}
+    (hs : -(Module.finrank ℝ E : ℝ) < s) (m : ℕ) :
+    (∫ x : E, ‖x‖ ^ s ∂stdGaussian E =
+        (2 : ℝ) ^ (s / 2) * Real.Gamma (((Module.finrank ℝ E : ℝ) + s) / 2) /
+          Real.Gamma ((Module.finrank ℝ E : ℝ) / 2)) ∧
+      (∫ x : E, ‖x‖ ^ (2 * m) ∂stdGaussian E =
+        ∏ j ∈ Finset.range m, ((Module.finrank ℝ E : ℝ) + 2 * (j : ℝ))) :=
+  ⟨integral_norm_rpow_stdGaussian hs, integral_norm_pow_two_mul_stdGaussian m⟩
+
+/-- One-dimensional log-concave moment integrability, Fradelizi, and Hensley bounds
+(`LogConcave1D`). -/
+example {f : ℝ → ℝ} (hf : IsLogConcaveReal f) (hf_int : Integrable f volume) (k : ℕ) :
+    Integrable (fun t : ℝ => t ^ k * f t) volume :=
+  hf.integrable_pow_mul hf_int k
+
+example {a b : ℝ} (ha : a < 0) (hb : 0 < b) {f : ℝ → ℝ}
+    (hf_nn : ∀ t, 0 ≤ f t) (hf_zero : ∀ t, t ∉ Set.Icc a b → f t = 0)
+    (hf_lc : ∀ x ∈ Set.Icc a b, ∀ y ∈ Set.Icc a b, ∀ θ : ℝ, 0 < θ → θ < 1 →
+      f x ^ (1 - θ) * f y ^ θ ≤ f ((1 - θ) * x + θ * y))
+    (hf_int : Integrable f volume) (hf0 : 0 < f 0) (hf_cent : ∫ t, t * f t = 0)
+    (hI_pos : 0 < ∫ t in Set.Ioi (0 : ℝ), f t) :
+    (∀ t : ℝ, f t ≤ Real.exp 1 * f 0) ∧
+      ∫ t in Set.Ioi (0 : ℝ), t ^ 2 * f t ≤
+        2 * (∫ t in Set.Ioi (0 : ℝ), f t) ^ 3 / f 0 ^ 2 :=
+  ⟨fradelizi_one_dim ha hb hf_nn hf_zero hf_lc hf_int hf0 hf_cent,
+    hensley_upper_half_one_dim ha hb hf_nn hf_zero hf_lc hf_int hf0 hI_pos⟩
+
+example {a b M : ℝ} (hM : 0 < M) {f : ℝ → ℝ}
+    (hf_nn : ∀ t, 0 ≤ f t) (hf_le : ∀ t, f t ≤ M) (hf_zero : ∀ t, t ∉ Set.Icc a b → f t = 0)
+    (hf_int : Integrable f volume) (hf_one : ∫ t, f t = 1) :
+    1 / (12 * M ^ 2) ≤ ∫ t, t ^ 2 * f t :=
+  hensley_lower_one_dim hM hf_nn hf_le hf_zero hf_int hf_one
+
 end ConvexGeomChecks
