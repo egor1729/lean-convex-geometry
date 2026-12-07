@@ -455,38 +455,21 @@ theorem lintegral_toSphere_upperHemisphere_eq_gnomonic {n : ℕ}
       ENNReal.ofReal ((n + 1 : ℝ)⁻¹) *
         ∫⁻ u in {u : sphere (0 : E) 1 | 0 < (u.1 : E).ofLp 0},
           h u ∂(volume : Measure E).toSphere := by
-    have hcompl : ∫⁻ z : E, g z =
-        ∫⁻ z : ({(0 : E)}ᶜ : Set E), g z.1 ∂(volume.comap Subtype.val) := by
-      symm
-      rw [lintegral_subtype_comap (measurableSet_singleton (0 : E)).compl,
-        restrict_compl_singleton]
-    rw [hcompl]
-    have hmp := (volume : Measure E).measurePreserving_homeomorphUnitSphereProd
-    have hemb := (homeomorphUnitSphereProd E).measurableEmbedding
     have hdim : Module.finrank ℝ E - 1 = n := by simp [E]
-    have hcomp := hmp.lintegral_comp_emb hemb
-      (fun p : sphere (0 : E) 1 × Ioi (0 : ℝ) => g ((homeomorphUnitSphereProd E).symm p).1)
-    simp only [Homeomorph.symm_apply_apply] at hcomp
-    rw [hcomp, hdim, lintegral_prod]
-    swap
-    · exact (hmeas_g.comp (measurable_subtype_coe.comp
-        (homeomorphUnitSphereProd E).symm.continuous.measurable)).aemeasurable
+    rw [lintegral_polar_toSphere_volumeIoiPow (volume : Measure E) hmeas_g, hdim]
     have hinner : ∀ u : sphere (0 : E) 1,
-        ∫⁻ r : Ioi (0 : ℝ), g ((homeomorphUnitSphereProd E).symm (u, r)).1
-            ∂Measure.volumeIoiPow n =
+        ∫⁻ r : Ioi (0 : ℝ), g ((r : ℝ) • u.1) ∂Measure.volumeIoiPow n =
           if 0 < (u.1 : E).ofLp 0 then ENNReal.ofReal ((n + 1 : ℝ)⁻¹) * h u else 0 := by
       intro u
       have hu1 : ‖(u.1 : E)‖ = 1 := mem_sphere_zero_iff_norm.mp u.2
       have heval : ∀ r : Ioi (0 : ℝ),
-          g ((homeomorphUnitSphereProd E).symm (u, r)).1 =
-            if 0 < (u.1 : E).ofLp 0 ∧ r.1 ≤ 1 then h u else 0 := fun r => by
-        have hcoe : ((homeomorphUnitSphereProd E).symm (u, r)).1 = r.1 • u.1 := rfl
+          g ((r : ℝ) • u.1) = if 0 < (u.1 : E).ofLp 0 ∧ r.1 ≤ 1 then h u else 0 := fun r => by
         have hnorm : ‖r.1 • (u.1 : E)‖ = r.1 := by
           rw [norm_smul, Real.norm_eq_abs, abs_of_pos r.2, hu1, mul_one]
         have h0iff : 0 < (r.1 • (u.1 : E)).ofLp 0 ↔ 0 < (u.1 : E).ofLp 0 := by
           rw [WithLp.ofLp_smul, Pi.smul_apply, smul_eq_mul]
           exact mul_pos_iff_of_pos_left r.2
-        simp only [g, hcoe, hnorm, h0iff]
+        simp only [g, hnorm, h0iff]
         split_ifs with hcond
         · congr 1
           apply Subtype.ext
@@ -509,20 +492,7 @@ theorem lintegral_toSphere_upperHemisphere_eq_gnomonic {n : ℕ}
           Measure.restrict_apply_univ]
         have hIic : Measure.volumeIoiPow n (Set.Iic (⟨1, zero_lt_one⟩ : Ioi (0 : ℝ))) =
             ENNReal.ofReal ((n + 1 : ℝ)⁻¹) := by
-          have hIio := Measure.volumeIoiPow_apply_Iio n (⟨1, zero_lt_one⟩ : Ioi (0 : ℝ))
-          have hsing : Measure.volumeIoiPow n {(⟨1, zero_lt_one⟩ : Ioi (0 : ℝ))} = 0 := by
-            rw [Measure.volumeIoiPow, withDensity_apply _ (measurableSet_singleton _)]
-            have h0 : (volume.comap (Subtype.val : Ioi (0 : ℝ) → ℝ))
-                {(⟨1, zero_lt_one⟩ : Ioi (0 : ℝ))} = 0 := by
-              rw [Measure.comap_apply _ Subtype.val_injective
-                (fun s hs => measurableSet_Ioi.subtype_image hs) _ (measurableSet_singleton _)]
-              simp
-            rw [Measure.restrict_eq_zero.mpr h0, lintegral_zero_measure]
-          have hunion : Set.Iic (⟨1, zero_lt_one⟩ : Ioi (0 : ℝ)) =
-              Set.Iio (⟨1, zero_lt_one⟩ : Ioi (0 : ℝ)) ∪ {(⟨1, zero_lt_one⟩ : Ioi (0 : ℝ))} := by
-            ext x; simp [le_iff_lt_or_eq]
-          rw [hunion, measure_union (by simp) (measurableSet_singleton _), hsing, add_zero, hIio]
-          simp
+          simpa using volumeIoiPow_apply_Iic n ⟨1, zero_lt_one⟩
         rw [hIic, mul_comm]
       · simp [hu_pos]
     simp_rw [hinner]

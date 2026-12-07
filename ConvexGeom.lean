@@ -69,6 +69,7 @@ public import ConvexGeom.Spherical.Gnomonic
 public import ConvexGeom.Spherical.HausdorffMeasure
 public import ConvexGeom.Spherical.Integration
 public import ConvexGeom.Spherical.Moments
+public import ConvexGeom.Spherical.Polar
 public import ConvexGeom.Spherical.SphericalBlaschkePetkantschin
 public import ConvexGeom.Spherical.ThinShell
 public import ConvexGeom.Spherical.Trigonometry

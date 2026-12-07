@@ -406,80 +406,11 @@ private lemma withDensity_radial_eq_polar [Nontrivial E] {ψ : ℝ → ℝ}
         (∫⁻ t in {t : ℝ | 0 < t ∧ t • u.1 ∈ S},
           ENNReal.ofReal (t ^ (Module.finrank ℝ E - 1) * ψ t))
         ∂((volume : Measure E).toSphere) := by
-  set d := Module.finrank ℝ E
-  have hS0 : (volume.withDensity (fun x : E => ENNReal.ofReal (ψ ‖x‖))) S =
-      ∫⁻ x in S \ {0}, ENNReal.ofReal (ψ ‖x‖) := by
-    rw [withDensity_apply _ hS]
-    exact setLIntegral_congr (sdiff_null_ae_eq_self (measure_singleton (0 : E))).symm
-  rw [hS0]
-  let A : Set (sphere (0 : E) 1 × Ioi (0 : ℝ)) := {p | (p.2 : ℝ) • p.1.1 ∈ S}
-  have hAm : MeasurableSet A :=
-    hS.preimage ((continuous_subtype_val.comp continuous_snd).smul
-      (continuous_subtype_val.comp continuous_fst)).measurable
-  have hpre : (homeomorphUnitSphereProd E) ⁻¹' A =
-      (Subtype.val : ({0}ᶜ : Set E) → E) ⁻¹' S := by
-    ext ⟨x, hx⟩
-    simp only [mem_preimage, A, mem_ofPred_eq, homeomorphUnitSphereProd_apply_fst_coe,
-      homeomorphUnitSphereProd_apply_snd_coe]
-    have hne : x ≠ 0 := hx
-    rw [smul_smul, mul_inv_cancel₀ (norm_ne_zero_iff.mpr hne), one_smul]
-  have h1 : ∫⁻ x in S \ {0}, ENNReal.ofReal (ψ ‖x‖) =
-      ∫⁻ x : ({0}ᶜ : Set E), (A.indicator (fun p : sphere (0 : E) 1 × Ioi (0 : ℝ) =>
-        ENNReal.ofReal (ψ (p.2 : ℝ)))) (homeomorphUnitSphereProd E x)
-        ∂((volume : Measure E).comap Subtype.val) := by
-    have hcomp := (measurePreserving_subtype_coe (μa := (volume : Measure E))
-      (measurableSet_singleton (0 : E)).compl).lintegral_comp_emb
-      (MeasurableEmbedding.subtype_coe (measurableSet_singleton (0 : E)).compl)
-      (S.indicator (fun x : E => ENNReal.ofReal (ψ ‖x‖)))
-    rw [lintegral_indicator hS, Measure.restrict_restrict hS, ← Set.sdiff_eq] at hcomp
-    rw [← hcomp]
-    refine lintegral_congr fun ⟨x, hx⟩ => ?_
-    have hmem : homeomorphUnitSphereProd E ⟨x, hx⟩ ∈ A ↔ x ∈ S := by
-      rw [← mem_preimage, hpre]; rfl
-    by_cases hxS : x ∈ S
-    · simp [hxS, hmem.mpr hxS, homeomorphUnitSphereProd_apply_snd_coe]
-    · simp [hxS, show homeomorphUnitSphereProd E ⟨x, hx⟩ ∉ A from mt hmem.mp hxS]
-  rw [h1]
-  have hmp := Measure.measurePreserving_homeomorphUnitSphereProd (volume : Measure E)
-  rw [hmp.lintegral_comp_emb (homeomorphUnitSphereProd E).measurableEmbedding
-    (A.indicator (fun p : sphere (0 : E) 1 × Ioi (0 : ℝ) => ENNReal.ofReal (ψ (p.2 : ℝ))))]
-  have hind_m : Measurable (A.indicator (fun p : sphere (0 : E) 1 × Ioi (0 : ℝ) =>
-      ENNReal.ofReal (ψ (p.2 : ℝ)))) :=
-    (ENNReal.measurable_ofReal.comp
-      (hψ_meas.comp (continuous_subtype_val.comp continuous_snd).measurable)).indicator hAm
-  rw [lintegral_prod _ hind_m.aemeasurable]
-  refine lintegral_congr fun u => ?_
-  have hfiber_m : Measurable (fun r : Ioi (0 : ℝ) =>
-      A.indicator (fun p : sphere (0 : E) 1 × Ioi (0 : ℝ) =>
-        ENNReal.ofReal (ψ (p.2 : ℝ))) (u, r)) :=
-    hind_m.comp (measurable_const.prodMk measurable_id)
-  rw [Measure.volumeIoiPow, lintegral_withDensity_eq_lintegral_mul _ (by fun_prop) hfiber_m]
-  simp only [Pi.mul_apply]
-  have hcomp_Ioi := (measurePreserving_subtype_coe (μa := (volume : Measure ℝ))
-    (measurableSet_Ioi (a := (0 : ℝ)))).lintegral_comp_emb
-    (MeasurableEmbedding.subtype_coe (measurableSet_Ioi (a := (0 : ℝ))))
-    ({t : ℝ | 0 < t ∧ t • u.1 ∈ S}.indicator
-      (fun t : ℝ => ENNReal.ofReal (t ^ (d - 1) * ψ t)))
-  have hSm_u : MeasurableSet {t : ℝ | 0 < t ∧ t • u.1 ∈ S} :=
-    measurableSet_Ioi.inter (hS.preimage (continuous_id.smul continuous_const).measurable)
-  have hrhs_eq : ∫⁻ t in Ioi (0 : ℝ),
-      {t : ℝ | 0 < t ∧ t • u.1 ∈ S}.indicator
-        (fun t : ℝ => ENNReal.ofReal (t ^ (d - 1) * ψ t)) t =
-      ∫⁻ t in {t : ℝ | 0 < t ∧ t • u.1 ∈ S},
-        ENNReal.ofReal (t ^ (d - 1) * ψ t) := by
-    have hsub_u : {t : ℝ | 0 < t ∧ t • u.1 ∈ S} ⊆ Ioi (0 : ℝ) := fun _ ht => ht.1
-    rw [lintegral_indicator hSm_u, Measure.restrict_restrict hSm_u, inter_eq_left.mpr hsub_u]
-  rw [← hrhs_eq, ← hcomp_Ioi]
-  refine lintegral_congr fun r => ?_
-  by_cases hrS : (r : ℝ) • u.1 ∈ S
-  · have hmemA : (u, r) ∈ A := hrS
-    have hmemT : (r : ℝ) ∈ {t : ℝ | 0 < t ∧ t • u.1 ∈ S} := ⟨r.2, hrS⟩
-    simp only [Set.indicator_of_mem hmemA, Set.indicator_of_mem hmemT,
-      ENNReal.ofReal_mul (pow_nonneg r.2.out.le _)]
-    congr 1
-  · have hnotA : (u, r) ∉ A := hrS
-    have hnotT : (r : ℝ) ∉ {t : ℝ | 0 < t ∧ t • u.1 ∈ S} := fun h => hrS h.2
-    simp [Set.indicator_of_notMem hnotA, Set.indicator_of_notMem hnotT]
+  rw [withDensity_radial_apply_polar_toSphere (volume : Measure E)
+      (ψ := fun r => ENNReal.ofReal (ψ r)) (ENNReal.measurable_ofReal.comp hψ_meas) hS]
+  refine lintegral_congr fun u => setLIntegral_congr_fun
+    (measurableSet_Ioi.inter (hS.preimage (continuous_id.smul continuous_const).measurable))
+    fun t ht => (ENNReal.ofReal_mul (pow_nonneg ht.1.le _)).symm
 
 /-- **Radial Measure Comparison:**
 For any `K : ConvexBody E` with `0 ∈ interior K`, radius `R > 0`, and any radial measure

@@ -189,35 +189,10 @@ private lemma measurePreserving_shell_one (n : ℕ) {a b : ℝ} (ha : 0 < a) (ha
   have hS_ann : MeasurableSet {x : E | a < ‖x‖ ∧ ‖x‖ < b} :=
     (measurableSet_lt measurable_const continuous_norm.measurable).inter
       (measurableSet_lt continuous_norm.measurable measurable_const)
-  have hsub0 : S ∩ {x : E | a < ‖x‖ ∧ ‖x‖ < b} ⊆ ({(0 : E)}ᶜ : Set E) := by
-    intro x hx h0
-    rw [Set.mem_singleton_iff] at h0
-    have hnorm0 : ‖x‖ = 0 := by rw [h0, norm_zero]
-    linarith [hx.2.1]
-  have hmp_pol := (volume : Measure E).measurePreserving_homeomorphUnitSphereProd
   have hdim : Module.finrank ℝ E - 1 = n := by simp [E]
-  have hvol_eq : (volume : Measure E) (S ∩ {x : E | a < ‖x‖ ∧ ‖x‖ < b}) =
-      ((volume : Measure E).comap (Subtype.val : ({(0 : E)}ᶜ : Set E) → E))
-        ((Subtype.val : ({(0 : E)}ᶜ : Set E) → E) ⁻¹' (S ∩ {x : E | a < ‖x‖ ∧ ‖x‖ < b})) := by
-    rw [comap_subtype_coe_apply (measurableSet_singleton (0 : E)).compl volume,
-      Set.image_preimage_eq_inter_range, Subtype.range_coe, Set.inter_eq_left.mpr hsub0]
-  rw [hvol_eq]
-  have hT_meas : MeasurableSet
-      ((homeomorphUnitSphereProd E).symm ⁻¹'
-        ((Subtype.val : ({(0 : E)}ᶜ : Set E) → E) ⁻¹' (S ∩ {x : E | a < ‖x‖ ∧ ‖x‖ < b}))) :=
-    ((hS.inter hS_ann).preimage measurable_subtype_coe).preimage
-      (homeomorphUnitSphereProd E).symm.continuous.measurable
-  have hpre_eq : ((Subtype.val : ({(0 : E)}ᶜ : Set E) → E) ⁻¹'
-        (S ∩ {x : E | a < ‖x‖ ∧ ‖x‖ < b})) =
-      (homeomorphUnitSphereProd E) ⁻¹'
-        ((homeomorphUnitSphereProd E).symm ⁻¹'
-          ((Subtype.val : ({(0 : E)}ᶜ : Set E) → E) ⁻¹'
-            (S ∩ {x : E | a < ‖x‖ ∧ ‖x‖ < b}))) := by
-    ext x
-    simp only [Set.mem_preimage, Homeomorph.symm_apply_apply]
-  rw [hpre_eq, hmp_pol.measure_preimage hT_meas.nullMeasurableSet, hdim]
+  rw [addHaar_set_eq_lintegral_polar_toSphere (volume : Measure E) (hS.inter hS_ann), hdim]
   have : IsFiniteMeasure (shellRadial n a b) := isFiniteMeasure_shellRadial n ha hab
-  rw [Measure.prod_apply (hS.preimage hmeas_φ), Measure.prod_apply hT_meas]
+  rw [Measure.prod_apply (hS.preimage hmeas_φ)]
   refine lintegral_congr fun u => ?_
   let ψ : ℝ ≃ᵐ ℝ :=
     { toFun := fun s => a + (b - a) * s
@@ -253,34 +228,22 @@ private lemma measurePreserving_shell_one (n : ℕ) {a b : ℝ} (ha : 0 < a) (ha
       (a + (b - a) * p.2) • p.1.1) ⁻¹' S)) :=
     (hS.preimage hmeas_φ).preimage measurable_prodMk_left
   rw [shellRadial, withDensity_apply _ hS1_meas, Measure.restrict_restrict hS1_meas]
-  have hS2_meas : MeasurableSet (Prod.mk u ⁻¹' ((homeomorphUnitSphereProd E).symm ⁻¹'
-      ((Subtype.val : ({(0 : E)}ᶜ : Set E) → E) ⁻¹' (S ∩ {x : E | a < ‖x‖ ∧ ‖x‖ < b})))) :=
-    hT_meas.preimage measurable_prodMk_left
-  rw [Measure.volumeIoiPow, withDensity_apply _ hS2_meas,
-    setLIntegral_subtype measurableSet_Ioi _ (fun r : ℝ => ENNReal.ofReal (r ^ n))]
-  have himg : Subtype.val '' (Prod.mk u ⁻¹' ((homeomorphUnitSphereProd E).symm ⁻¹'
-        ((Subtype.val : ({(0 : E)}ᶜ : Set E) → E) ⁻¹' (S ∩ {x : E | a < ‖x‖ ∧ ‖x‖ < b})))) =
+  have hset_eq : {t : ℝ | 0 < t ∧ t • u.1 ∈ S ∩ {x : E | a < ‖x‖ ∧ ‖x‖ < b}} =
       {r : ℝ | a < r ∧ r < b ∧ r • u.1 ∈ S} := by
     ext r
-    simp only [Set.mem_image, Set.mem_preimage, Set.mem_inter_iff, Set.mem_ofPred_eq,
-      Subtype.exists]
+    simp only [Set.mem_ofPred_eq, Set.mem_inter_iff]
     constructor
-    · rintro ⟨x, hx, ⟨hSmem, hnorm⟩, rfl⟩
-      have hval : (homeomorphUnitSphereProd E).symm (u, ⟨x, hx⟩) =
-          ⟨x • u.1, smul_ne_zero (ne_of_gt hx) (ne_zero_of_mem_unit_sphere u)⟩ := rfl
-      rw [hval] at hSmem hnorm
-      have hnu : ‖x • u.1‖ = x := by
-        rw [norm_smul, Real.norm_of_nonneg (le_of_lt hx), mem_sphere_zero_iff_norm.mp u.2, mul_one]
-      rw [hnu] at hnorm
-      exact ⟨hnorm.1, hnorm.2, hSmem⟩
-    · rintro ⟨har, hrb, hSr⟩
-      have hr0 : 0 < r := lt_trans ha har
-      refine ⟨r, hr0, ?_, rfl⟩
-      have hval : ((homeomorphUnitSphereProd E).symm (u, ⟨r, hr0⟩) : E) = r • u.1 := rfl
+    · rintro ⟨hr0, hrS, hlo, hhi⟩
       have hnu : ‖r • u.1‖ = r := by
         rw [norm_smul, Real.norm_of_nonneg hr0.le, mem_sphere_zero_iff_norm.mp u.2, mul_one]
-      exact ⟨by rw [hval]; exact hSr, by rw [hval, hnu]; exact ⟨har, hrb⟩⟩
-  rw [himg]
+      rw [hnu] at hlo hhi
+      exact ⟨hlo, hhi, hrS⟩
+    · rintro ⟨hlo, hhi, hrS⟩
+      have hr0 : 0 < r := lt_trans ha hlo
+      have hnu : ‖r • u.1‖ = r := by
+        rw [norm_smul, Real.norm_of_nonneg hr0.le, mem_sphere_zero_iff_norm.mp u.2, mul_one]
+      exact ⟨hr0, hrS, by rw [hnu]; exact hlo, by rw [hnu]; exact hhi⟩
+  rw [hset_eq]
   have hset_meas : MeasurableSet {r : ℝ | a < r ∧ r < b ∧ r • u.1 ∈ S} :=
     (measurableSet_lt measurable_const measurable_id).inter
       ((measurableSet_lt measurable_id measurable_const).inter

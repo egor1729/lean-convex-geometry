@@ -669,22 +669,6 @@ section PolarHalfVolumes
 variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
   [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E]
 
-private lemma volumeIoiPow_apply_Iic (n : ℕ) (x : Ioi (0 : ℝ)) :
-    Measure.volumeIoiPow n (Iic x) = ENNReal.ofReal ((x : ℝ) ^ (n + 1) / (n + 1)) := by
-  have hsingle : Measure.volumeIoiPow n ({x} : Set (Ioi (0 : ℝ))) = 0 := by
-    rw [Measure.volumeIoiPow, withDensity_apply _ (measurableSet_singleton x),
-      lintegral_singleton]
-    have hzero : Measure.comap (Subtype.val : Ioi (0 : ℝ) → ℝ) volume ({x} : Set (Ioi (0 : ℝ))) =
-      0 := by
-      have hemb : MeasurableEmbedding (Subtype.val : Ioi (0 : ℝ) → ℝ) :=
-        MeasurableEmbedding.subtype_coe measurableSet_Ioi
-      rw [Measure.comap_apply _ Subtype.val_injective (fun s hs =>
-        hemb.measurableSet_image.mpr hs) _
-        (measurableSet_singleton x), Set.image_singleton, Real.volume_singleton]
-    rw [hzero, mul_zero]
-  rw [← Set.Iio_union_right, measure_union (Set.disjoint_singleton_right.mpr self_notMem_Iio)
-    (measurableSet_singleton x), hsingle, add_zero, Measure.volumeIoiPow_apply_Iio]
-
 /-- Spherical polar volume formula for the intersection of `(K - z)°` with the positive cone over a
 measurable subset `s ⊆ S^{d-1}` when `z ∈ interior K`. -/
 lemma polarBody_cone_volumeReal [Nontrivial E] (K : ConvexBody E) {z : E}
@@ -702,148 +686,75 @@ lemma polarBody_cone_volumeReal [Nontrivial E] (K : ConvexBody E) {z : E}
     rw [coe_bodyPolar, hKt_coe]
   have h0Q : (0 : E) ∈ interior (Q : Set E) := by
     rw [coe_bodyPolar]; exact zero_mem_interior_polarBody_of_isBounded Kt.isBounded
-  let cone_s : Set E := {y : E | ∃ (r : ℝ) (w : sphere (0 : E) 1), 0 < r ∧ w ∈ s ∧ y = r • w.1}
-  have hcone_eq : (Q : Set E) ∩ cone_s =
-      Subtype.val '' ((homeomorphUnitSphereProd E) ⁻¹'
-        {p : sphere (0 : E) 1 × Ioi (0 : ℝ) | p.1 ∈ s ∧ (p.2 : ℝ) ≤
-          (gauge (Q : Set E) p.1.1)⁻¹}) := by
-    ext y
-    simp only [mem_inter_iff, cone_s, mem_ofPred_eq, mem_image, mem_preimage]
-    constructor
-    · rintro ⟨hyQ, r, w, hr, hws, rfl⟩
-      have hy0 : r • w.1 ∈ ({0}ᶜ : Set E) :=
-        Set.mem_compl_singleton_iff.mpr (smul_ne_zero hr.ne' (ne_of_mem_sphere w.2 one_ne_zero))
-      refine ⟨⟨r • w.1, hy0⟩, ?_, rfl⟩
-      have hpol_eq : homeomorphUnitSphereProd E ⟨r • w.1, hy0⟩ = (w, ⟨r, hr⟩) := by
-        have h : (homeomorphUnitSphereProd E).symm (w, ⟨r, hr⟩) = ⟨r • w.1, hy0⟩ := Subtype.ext rfl
-        rw [← h, (homeomorphUnitSphereProd E).apply_symm_apply]
-      rw [hpol_eq]
-      refine ⟨hws, ?_⟩
-      have hg_pos : 0 < gauge (Q : Set E) w.1 := gauge_pos_of_mem_sphere Q h0Q w.2
-      have hle1 : gauge (Q : Set E) (r • w.1) ≤ 1 := gauge_le_one_of_mem hyQ
-      rw [gauge_smul_of_nonneg hr.le, smul_eq_mul] at hle1
-      rw [inv_eq_one_div, le_div_iff₀ hg_pos]
-      exact hle1
-    · rintro ⟨⟨x, hx0⟩, ⟨hws, hr_le⟩, rfl⟩
-      set w : sphere (0 : E) 1 := (homeomorphUnitSphereProd E ⟨x, hx0⟩).1
-      set r : ℝ := ((homeomorphUnitSphereProd E ⟨x, hx0⟩).2 : ℝ)
-      have hr_pos : 0 < r := (homeomorphUnitSphereProd E ⟨x, hx0⟩).2.2
-      have hx_eq : x = r • w.1 := by
-        have h := (homeomorphUnitSphereProd E).symm_apply_apply ⟨x, hx0⟩
-        exact (congrArg Subtype.val h).symm
-      refine ⟨?_, r, w, hr_pos, hws, hx_eq⟩
-      have hg_pos : 0 < gauge (Q : Set E) w.1 := gauge_pos_of_mem_sphere Q h0Q w.2
-      have hgle1 : gauge (Q : Set E) x ≤ 1 := by
-        rw [hx_eq, gauge_smul_of_nonneg hr_pos.le, smul_eq_mul]
-        rw [inv_eq_one_div, le_div_iff₀ hg_pos] at hr_le
-        exact hr_le
-      have hnhds : (Q : Set E) ∈ 𝓝 (0 : E) := mem_interior_iff_mem_nhds.mp h0Q
-      have htend : Tendsto (fun n : ℕ => ((n : ℝ) / ((n : ℝ) + 1)) • x) atTop (𝓝 x) := by
-        have h1 : Tendsto (fun n : ℕ => (n : ℝ) / ((n : ℝ) + 1)) atTop (𝓝 (1 : ℝ)) := by
-          have hinv : Tendsto (fun n : ℕ => ((n : ℝ) + 1)⁻¹) atTop (𝓝 (0 : ℝ)) :=
-            tendsto_inv_atTop_zero.comp (tendsto_natCast_atTop_atTop.atTop_add tendsto_const_nhds)
-          have heq : (fun n : ℕ => (n : ℝ) / ((n : ℝ) + 1)) = fun n : ℕ => 1 - ((n : ℝ) + 1)⁻¹ := by
-            ext n; field_simp [show (n : ℝ) + 1 ≠ 0 by positivity]; ring
-          rw [heq]; simpa using tendsto_const_nhds.sub hinv
-        simpa [one_smul] using h1.smul_const x
-      refine Q.isClosed.mem_of_tendsto htend (Eventually.of_forall fun n => ?_)
-      have hlt1 : gauge (Q : Set E) (((n : ℝ) / ((n : ℝ) + 1)) • x) < 1 := by
-        rw [gauge_smul_of_nonneg (by positivity), smul_eq_mul]
-        have hfrac : (n : ℝ) / ((n : ℝ) + 1) < 1 := (div_lt_one (by positivity)).mpr (by linarith)
-        calc
-          (n : ℝ) / ((n : ℝ) + 1) * gauge (Q : Set E) x
-            ≤ (n : ℝ) / ((n : ℝ) + 1) * 1 := mul_le_mul_of_nonneg_left hgle1 (by positivity)
-          _ < 1 := by linarith
-      exact interior_subset ((gauge_lt_one_iff_mem_interior Q.convex hnhds).mp hlt1)
-  set d : ℕ := Module.finrank ℝ E
-  have hd_pos : 0 < d := Module.finrank_pos
-  have hmp := (volume : Measure E).measurePreserving_homeomorphUnitSphereProd
-  have hemb : MeasurableEmbedding (Subtype.val : ({0}ᶜ : Set E) → E) :=
-    MeasurableEmbedding.subtype_coe (measurableSet_singleton (0 : E)).compl
-  let A : Set (sphere (0 : E) 1 × Ioi (0 : ℝ)) :=
-    {p | p.1 ∈ s ∧ (p.2 : ℝ) ≤ (gauge (Q : Set E) p.1.1)⁻¹}
   have hgauge_eq : ∀ w : sphere (0 : E) 1, gauge (Q : Set E) w.1 = supportFn K w.1 - ⟪z, w.1⟫ :=
     fun w => by
       rw [hQ_coe, ← hKt_coe, gauge_polarBody_eq_supportFn Kt (interior_subset h0t)]
       change supportFn (K + bodySingleton (-z)) w.1 = _
       rw [supportFn_minkowski_add, supportFn_bodySingleton, inner_neg_left, sub_eq_add_neg]
-  have hcont_g : Continuous (fun w : sphere (0 : E) 1 => (gauge (Q : Set E) w.1)⁻¹) := by
-    simp_rw [hgauge_eq]
-    exact (((continuous_supportFn K).comp continuous_subtype_val).sub
+  let R : sphere (0 : E) 1 → ℝ := fun w => (supportFn K w.1 - ⟪z, w.1⟫)⁻¹
+  have hR_pos : ∀ w : sphere (0 : E) 1, 0 < R w := fun w =>
+    inv_pos.mpr (supportFn_sub_inner_pos K hz (mem_sphere_zero_iff_norm.mp w.2))
+  have hcont_R : Continuous R :=
+    (((continuous_supportFn K).comp continuous_subtype_val).sub
       (continuous_const.inner continuous_subtype_val)).inv₀ fun w =>
         (supportFn_sub_inner_pos K hz (mem_sphere_zero_iff_norm.mp w.2)).ne'
-  have hAm : MeasurableSet A :=
-    (hs.preimage measurable_fst).inter
-      (isClosed_le (continuous_subtype_val.comp continuous_snd)
-        (hcont_g.comp continuous_fst)).measurableSet
-  have hvol_enn : volume (polarBody ((fun x : E => x - z) '' (K : Set E)) ∩ cone_s) =
+  have hcone_eq :
+      (Q : Set E) ∩ {y : E | ∃ (r : ℝ) (w : sphere (0 : E) 1), 0 < r ∧ w ∈ s ∧ y = r • w.1} =
+        {y : E | ∃ (r : ℝ) (w : sphere (0 : E) 1), 0 < r ∧ w ∈ s ∧ r ≤ R w ∧ y = r • w.1} := by
+    ext y
+    simp only [mem_inter_iff, mem_ofPred_eq]
+    constructor
+    · rintro ⟨hyQ, r, w, hr, hws, rfl⟩
+      refine ⟨r, w, hr, hws, ?_, rfl⟩
+      have hgle : gauge (Q : Set E) (r • w.1) ≤ 1 := gauge_le_one_of_mem hyQ
+      rw [gauge_smul_of_nonneg hr.le, smul_eq_mul, hgauge_eq w] at hgle
+      rw [show R w = (supportFn K w.1 - ⟪z, w.1⟫)⁻¹ from rfl, inv_eq_one_div,
+        le_div_iff₀ (supportFn_sub_inner_pos K hz (mem_sphere_zero_iff_norm.mp w.2))]
+      exact hgle
+    · rintro ⟨r, w, hr, hws, hrR, rfl⟩
+      refine ⟨?_, r, w, hr, hws, rfl⟩
+      have hgle1 : gauge (Q : Set E) (r • w.1) ≤ 1 := by
+        rw [gauge_smul_of_nonneg hr.le, smul_eq_mul, hgauge_eq w]
+        rw [show R w = (supportFn K w.1 - ⟪z, w.1⟫)⁻¹ from rfl, inv_eq_one_div,
+          le_div_iff₀ (supportFn_sub_inner_pos K hz (mem_sphere_zero_iff_norm.mp w.2))] at hrR
+        exact hrR
+      have hnhds : (Q : Set E) ∈ 𝓝 (0 : E) := mem_interior_iff_mem_nhds.mp h0Q
+      have htend : Tendsto (fun n : ℕ => ((n : ℝ) / ((n : ℝ) + 1)) • (r • w.1)) atTop
+          (𝓝 (r • w.1)) := by
+        have h1 : Tendsto (fun n : ℕ => (n : ℝ) / ((n : ℝ) + 1)) atTop (𝓝 (1 : ℝ)) := by
+          have hinv : Tendsto (fun n : ℕ => ((n : ℝ) + 1)⁻¹) atTop (𝓝 (0 : ℝ)) :=
+            tendsto_inv_atTop_zero.comp (tendsto_natCast_atTop_atTop.atTop_add tendsto_const_nhds)
+          have heq : (fun n : ℕ => (n : ℝ) / ((n : ℝ) + 1)) =
+              fun n : ℕ => 1 - ((n : ℝ) + 1)⁻¹ := by
+            ext n; field_simp [show (n : ℝ) + 1 ≠ 0 by positivity]; ring
+          rw [heq]; simpa using tendsto_const_nhds.sub hinv
+        simpa [one_smul] using h1.smul_const (r • w.1)
+      refine Q.isClosed.mem_of_tendsto htend (Eventually.of_forall fun n => ?_)
+      have hlt1 : gauge (Q : Set E) (((n : ℝ) / ((n : ℝ) + 1)) • (r • w.1)) < 1 := by
+        rw [gauge_smul_of_nonneg (by positivity), smul_eq_mul]
+        have hfrac : (n : ℝ) / ((n : ℝ) + 1) < 1 := (div_lt_one (by positivity)).mpr (by linarith)
+        calc
+          (n : ℝ) / ((n : ℝ) + 1) * gauge (Q : Set E) (r • w.1)
+            ≤ (n : ℝ) / ((n : ℝ) + 1) * 1 := mul_le_mul_of_nonneg_left hgle1 (by positivity)
+          _ < 1 := by linarith
+      exact interior_subset ((gauge_lt_one_iff_mem_interior Q.convex hnhds).mp hlt1)
+  set d : ℕ := Module.finrank ℝ E
+  have hvol_enn : volume (polarBody ((fun x : E => x - z) '' (K : Set E)) ∩
+        {y : E | ∃ (r : ℝ) (w : sphere (0 : E) 1), 0 < r ∧ w ∈ s ∧ y = r • w.1}) =
       volume (closedBall (0 : E) 1) *
-        ∫⁻ w in s, ENNReal.ofReal ((supportFn K w.1 - ⟪z, w.1⟫)⁻¹ ^ d)
-          ∂(sphereProb (volume : Measure E)) := by
+        ∫⁻ w in s, ENNReal.ofReal (R w ^ d) ∂(sphereProb (volume : Measure E)) := by
     rw [← hQ_coe, hcone_eq]
-    have hpre_m : MeasurableSet ((homeomorphUnitSphereProd E) ⁻¹' A) :=
-      hAm.preimage (homeomorphUnitSphereProd E).continuous.measurable
-    rw [← Measure.comap_apply _ Subtype.val_injective
-        (fun t ht => hemb.measurableSet_image.mpr ht) _ hpre_m,
-      hmp.measure_preimage hAm.nullMeasurableSet, Measure.prod_apply hAm]
-    have hfib : ∀ w : sphere (0 : E) 1,
-        Measure.volumeIoiPow (Module.finrank ℝ E - 1) (Prod.mk w ⁻¹' A) =
-          s.indicator (fun w => ENNReal.ofReal ((d : ℝ)⁻¹ * (gauge (Q : Set E) w.1)⁻¹ ^ d)) w :=
-      fun w => by
-        by_cases hws : w ∈ s
-        · rw [indicator_of_mem hws]
-          have hg_inv_pos : 0 < (gauge (Q : Set E) w.1)⁻¹ :=
-            inv_pos.mpr (gauge_pos_of_mem_sphere Q h0Q w.2)
-          have hpre_w : Prod.mk w ⁻¹' A =
-              Iic (⟨(gauge (Q : Set E) w.1)⁻¹, hg_inv_pos⟩ : Ioi (0 : ℝ)) := by
-            ext ⟨r, hr⟩; simp [A, hws, Subtype.mk_le_mk]
-          have hd_cast : ((d - 1 : ℕ) : ℝ) + 1 = (d : ℝ) := by
-            exact_mod_cast Nat.sub_add_cancel hd_pos
-          rw [hpre_w, volumeIoiPow_apply_Iic (d - 1), Nat.sub_add_cancel hd_pos, hd_cast]
-          congr 1; ring
-        · rw [indicator_of_notMem hws]
-          have hpre_w : Prod.mk w ⁻¹' A = ∅ := by ext ⟨r, hr⟩; simp [A, hws]
-          rw [hpre_w, measure_empty]
-    simp_rw [hfib]
-    have hsph_eq : (volume : Measure E).toSphere =
-        ((d : ℝ≥0∞) * volume (closedBall (0 : E) 1)) • sphereProb (volume : Measure E) := by
-      rw [sphereProb, Measure.toSphere_apply_univ,
-        Measure.addHaar_closedBall_eq_addHaar_ball volume (0 : E) 1, smul_smul]
-      have hpos : (d : ℝ≥0∞) * volume (ball (0 : E) 1) ≠ 0 :=
-        mul_ne_zero (Nat.cast_ne_zero.mpr hd_pos.ne')
-          (isOpen_ball.measure_pos volume ⟨0, mem_ball_self zero_lt_one⟩).ne'
-      have hfin : (d : ℝ≥0∞) * volume (ball (0 : E) 1) ≠ ⊤ :=
-        ENNReal.mul_ne_top (ENNReal.natCast_ne_top _)
-          ((measure_mono ball_subset_closedBall).trans_lt
-            (isCompact_closedBall (0 : E) 1).measure_lt_top).ne
-      rw [ENNReal.mul_inv_cancel hpos hfin, one_smul]
-    rw [hsph_eq, lintegral_smul_measure, smul_eq_mul, lintegral_indicator hs]
-    have hfactor : ∀ w : sphere (0 : E) 1,
-        ENNReal.ofReal ((d : ℝ)⁻¹ * (gauge (Q : Set E) w.1)⁻¹ ^ d) =
-          (d : ℝ≥0∞)⁻¹ * ENNReal.ofReal ((supportFn K w.1 - ⟪z, w.1⟫)⁻¹ ^ d) := fun w => by
-      rw [hgauge_eq w, ENNReal.ofReal_mul (by positivity),
-        ENNReal.ofReal_inv_of_pos (Nat.cast_pos.mpr hd_pos), ENNReal.ofReal_natCast]
-    simp_rw [hfactor]
-    rw [lintegral_const_mul' (d : ℝ≥0∞)⁻¹ _
-        (ENNReal.inv_ne_top.mpr (Nat.cast_ne_zero.mpr hd_pos.ne')),
-      mul_comm (d : ℝ≥0∞) (volume (closedBall (0 : E) 1)),
-      mul_assoc (volume (closedBall (0 : E) 1)), ← mul_assoc (d : ℝ≥0∞),
-      ENNReal.mul_inv_cancel (Nat.cast_ne_zero.mpr hd_pos.ne') (ENNReal.natCast_ne_top _), one_mul]
-  have hint_s : IntegrableOn (fun w : sphere (0 : E) 1 => (supportFn K w.1 - ⟪z, w.1⟫)⁻¹ ^ d)
-      s (sphereProb (volume : Measure E)) := by
-    have hcont : Continuous (fun w : sphere (0 : E) 1 => (supportFn K w.1 - ⟪z, w.1⟫)⁻¹ ^ d) := by
-      convert hcont_g.pow d using 1
-      ext w; simp [hgauge_eq]
-    exact (hcont.integrable_of_hasCompactSupport (HasCompactSupport.of_compactSpace _)).integrableOn
+    exact addHaar_starSet_cone_sphereProb (volume : Measure E) hs hcont_R.measurable
+      fun w _ => hR_pos w
+  have hint_s : IntegrableOn (fun w : sphere (0 : E) 1 => R w ^ d)
+      s (sphereProb (volume : Measure E)) :=
+    ((hcont_R.pow d).integrable_of_hasCompactSupport
+      (HasCompactSupport.of_compactSpace _)).integrableOn
   have hnn : 0 ≤ᵐ[(sphereProb (volume : Measure E)).restrict s]
-      fun w : sphere (0 : E) 1 => (supportFn K w.1 - ⟪z, w.1⟫)⁻¹ ^ d :=
-    ae_of_all _ fun w =>
-      pow_nonneg
-        (inv_nonneg.mpr (supportFn_sub_inner_pos K hz (mem_sphere_zero_iff_norm.mp w.2)).le) d
+      fun w : sphere (0 : E) 1 => R w ^ d :=
+    ae_of_all _ fun w => pow_nonneg (hR_pos w).le d
   rw [Measure.real, hvol_enn, ← ofReal_integral_eq_lintegral_ofReal hint_s hnn, ENNReal.toReal_mul,
-    ENNReal.toReal_ofReal (setIntegral_nonneg hs fun w _ =>
-      pow_nonneg (inv_nonneg.mpr
-        (supportFn_sub_inner_pos K hz (mem_sphere_zero_iff_norm.mp w.2)).le) d)]
+    ENNReal.toReal_ofReal (setIntegral_nonneg hs fun w _ => pow_nonneg (hR_pos w).le d)]
   rfl
 
 /-- Continuity of the spherical polar cone-volume integral along an interior line segment
