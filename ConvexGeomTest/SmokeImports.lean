@@ -203,4 +203,64 @@ example {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
           isotropicConstant K) ^ 2 ≤ 2 / 3 :=
   hensley_isotropic_slice_bounds K hiso hu hd2
 
+example {r : ℝ} (hr : 0 ≤ r) :
+    ∫ x in Metric.closedBall (0 : ℝ) r, ‖x‖ ^ 2 =
+      ((Module.finrank ℝ ℝ : ℝ) / ((Module.finrank ℝ ℝ : ℝ) + 2)) * r ^ 2 *
+        MeasureTheory.volume.real (Metric.closedBall (0 : ℝ) r) :=
+  setIntegral_norm_sq_closedBall hr
+
+example (m : ℕ) (i : Fin (m + 1)) :
+    ∫ x, baryCoords m x i ∂stdSimplexProb m = 1 / ((m : ℝ) + 1) :=
+  integral_baryCoords_stdSimplexProb m i
+
+example {H : Finset (ℝ × ℝ)} (hb : Bornology.IsBounded (hPolyhedron H)) :
+    ∃ V : Finset ℝ, hPolyhedron H = convexHull ℝ (V : Set ℝ) ∧
+      (V : Set ℝ) = (hPolyhedron H).extremePoints ℝ :=
+  exists_finset_convexHull_eq_hPolyhedron hb
+
+example {rank : ℝ → ℕ} {V : Finset ℝ} (hinj : Set.InjOn rank (polytopeVertices V : Set ℝ)) :
+    (⋃ σ ∈ pullTriang rank V, convexHull ℝ (σ : Set ℝ)) = convexHull ℝ (V : Set ℝ) :=
+  pullTriang_iUnion_eq hinj
+
+example {ι : Type*} [Fintype ι] [Nonempty ι] (p : ι → ℝ) (b : ι → ℝ) (x : ℝ) :
+    piecewiseAffineMax p b x =
+      ‖x‖ ^ 2 - minPowerDistance (fun j => (2⁻¹ : ℝ) • p j)
+        (fun j => b j + ‖(2⁻¹ : ℝ) • p j‖ ^ 2) x :=
+  piecewiseAffineMax_eq_norm_sq_sub_minPowerDistance p b x
+
+example {e : ℝ} (he : ‖e‖ = 1) {h : ℝ} (hh0 : 0 ≤ h) (hh1 : h ≤ 1) :
+    (sphereProb (MeasureTheory.volume : MeasureTheory.Measure ℝ)).real (sphereCap e h) ≤
+      Real.exp (-(Module.finrank ℝ ℝ : ℝ) * h ^ 2 / 2) :=
+  sphereProb_sphereCap_le_exp he hh0 hh1
+
+example (K : ConvexBody ℝ) (h0 : (0 : ℝ) ∈ interior (K : Set ℝ)) {R : ℝ} (hR : 0 < R) :
+    (ProbabilityTheory.stdGaussian ℝ).real
+        (symmDiff (K : Set ℝ) (Metric.closedBall (0 : ℝ) R)) ≤
+      ((ProbabilityTheory.stdGaussian ℝ).real (Metric.closedBall (0 : ℝ) R) /
+          MeasureTheory.volume.real (Metric.closedBall (0 : ℝ) R)) *
+        MeasureTheory.volume.real (symmDiff (K : Set ℝ) (Metric.closedBall (0 : ℝ) R)) :=
+  stdGaussian_symmDiff_closedBall_le K h0 hR
+
+example {d : ℕ} [NeZero d] :
+    let F := EuclideanSpace ℝ (Fin d)
+    let μ := MeasureTheory.Measure.pi (fun _ : Fin (d + 1) =>
+      sphereProb (MeasureTheory.volume : MeasureTheory.Measure F))
+    ∫ U : Fin (d + 1) → Metric.sphere (0 : F) 1,
+      (MeasureTheory.volume.real (convexHull ℝ (Set.range fun i => (U i : F)))) ^ 2 ∂μ =
+      ((d : ℝ) + 1) / ((d.factorial : ℝ) * (d : ℝ) ^ d) :=
+  integral_volume_sq_random_spherical_simplex
+
+example :
+    IsClosed {μ : MeasureTheory.ProbabilityMeasure ℝ |
+      IsLogConcaveMeasure (μ : MeasureTheory.Measure ℝ)} :=
+  isClosed_setOf_isLogConcaveMeasure
+
+example {μ : MeasureTheory.Measure ℝ} [MeasureTheory.IsProbabilityMeasure μ]
+    (hμ : IsLogConcaveMeasure μ) {p : ℝ → ℝ} (hp_cont : Continuous p)
+    (hp_int : MeasureTheory.Integrable p μ) {k : ℕ} (hk : 1 ≤ k) (hp_deg : HasLineDegreeLe p k)
+    {t : ℝ} (ht : 0 ≤ t) :
+    μ.real {x : ℝ | |p x| ≤ t} * (∫ x, |p x| ∂μ) ^ (1 / (k : ℝ)) ≤
+      carberyWrightConst * k * t ^ (1 / (k : ℝ)) :=
+  carbery_wright hμ hp_cont hp_int hk hp_deg ht
+
 end ConvexGeomChecks

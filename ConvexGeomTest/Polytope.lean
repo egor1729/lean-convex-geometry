@@ -126,4 +126,63 @@ example :
   have hzero := hind Finset.univ w hw_sum hw_vsum 0 (Finset.mem_univ 0)
   simp [w] at hzero
 
+/-- Exact first and second barycentric moments on the standard 2-simplex. -/
+example :
+    (∫ x, baryCoords 2 x 0 ∂stdSimplexProb 2 = 1 / 3) ∧
+      (∫ x, baryCoords 2 x 0 ^ 2 ∂stdSimplexProb 2 = 1 / 6) := by
+  refine ⟨?_, ?_⟩
+  · rw [integral_baryCoords_stdSimplexProb]; norm_num
+  · rw [integral_baryCoords_sq_stdSimplexProb]; norm_num
+
+/-- Simplex covariance-trace isoperimetric bound (`SimplexAnalysis`). -/
+example {d : ℕ} (hd : 1 ≤ d) (v : Fin (d + 1) → EuclideanSpace ℝ (Fin d)) :
+    (d : ℝ) * (((d.factorial : ℝ) ^ (2 / (d : ℝ))) / ((d : ℝ) + 1) ^ (1 / (d : ℝ))) *
+        (volume.real (convexHull ℝ (Set.range v))) ^ (2 / (d : ℝ)) ≤
+      ∑ i : Fin (d + 1),
+        ‖v i - (1 / ((d : ℝ) + 1)) • ∑ j : Fin (d + 1), v j‖ ^ 2 :=
+  simplex_vertex_variance_ge_volume_rpow hd v
+
+/-- Half-ball origin separation and Minkowski–Weyl `H → V` duality (`Polyhedral`). -/
+example {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] [FiniteDimensional ℝ E]
+    [MeasurableSpace E] [BorelSpace E]
+    {K : Set E} (hK : Convex ℝ K) (h0 : (0 : E) ∉ interior K) {R : ℝ} :
+    volume (Metric.closedBall (0 : E) R) ≤ 2 * volume (Metric.closedBall (0 : E) R \ K) :=
+  volume_closedBall_sdiff_ge_half_of_zero_notMem_interior hK h0
+
+example {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] [FiniteDimensional ℝ E]
+    {H : Finset (E × ℝ)} (hb : Bornology.IsBounded (hPolyhedron H)) :
+    ∃ V : Finset E, hPolyhedron H = convexHull ℝ (V : Set E) ∧
+      (V : Set E) = (hPolyhedron H).extremePoints ℝ :=
+  exists_finset_convexHull_eq_hPolyhedron hb
+
+/-- Pulling triangulation union and Lebesgue volume additivity (`Triangulation`). -/
+example {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] [FiniteDimensional ℝ E]
+    [MeasurableSpace E] [BorelSpace E]
+    {rank : E → ℕ} {V : Finset E} (hV : V.Nonempty)
+    (hfull : Module.finrank ℝ (vectorSpan ℝ (V : Set E)) = Module.finrank ℝ E)
+    (hinj : Set.InjOn rank (polytopeVertices V : Set E)) :
+    (⋃ σ ∈ pullTriang rank V, convexHull ℝ (σ : Set E)) = convexHull ℝ (V : Set E) ∧
+      volume (convexHull ℝ (V : Set E)) =
+        ∑ σ ∈ pullTriang rank V, volume (convexHull ℝ (σ : Set E)) :=
+  ⟨pullTriang_iUnion_eq hinj, volume_convexHull_eq_sum_pullTriang hV hfull hinj⟩
+
+/-- Conforming simplicial triangulation of Laguerre cells (`Laguerre`). -/
+example {E ι : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] [FiniteDimensional ℝ E]
+    [MeasurableSpace E] [BorelSpace E] [Fintype ι] [Nonempty ι]
+    {H : Finset (E × ℝ)} (hb : Bornology.IsBounded (hPolyhedron H))
+    (p : ι → E) (b : ι → ℝ) :
+    ∃ T : Finset (Finset E),
+      (∀ σ ∈ T, AffineIndependent ℝ ((↑) : σ → E)) ∧
+      ((⋃ σ ∈ T, convexHull ℝ (σ : Set E)) = hPolyhedron H) ∧
+      (∀ σ₁ ∈ T, ∀ σ₂ ∈ T,
+        convexHull ℝ (σ₁ : Set E) ∩ convexHull ℝ (σ₂ : Set E) =
+          convexHull ℝ ((σ₁ : Set E) ∩ (σ₂ : Set E))) ∧
+      (T : Set (Finset E)).Pairwise
+        (Function.onFun (AEDisjoint (volume : Measure E))
+          (fun σ : Finset E => convexHull ℝ (σ : Set E))) ∧
+      (volume (hPolyhedron H) = ∑ σ ∈ T, volume (convexHull ℝ (σ : Set E))) ∧
+      (∀ σ ∈ T, ∃ i : ι, convexHull ℝ (σ : Set E) ⊆ laguerreCell p b i ∧
+        ∀ x ∈ convexHull ℝ (σ : Set E), piecewiseAffineMax p b x = inner ℝ (p i) x + b i) :=
+  exists_conforming_triangulation_piecewiseAffineMax hb p b
+
 end ConvexGeomChecks

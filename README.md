@@ -9,11 +9,11 @@ A Lean 4 + Mathlib library for metric, polyhedral, volumetric, spherical, and as
 ## Highlights
 
 - **Metric & Duality** — Support functions, Blaschke selection, metric projection, polarity, and Legendre–Fenchel duality with Fenchel–Moreau biconjugation and functional polarity.
-- **Polytopes** — General-position density, simplex volume, combinatorial convexity, Weyl–Minkowski duality, and radial facet-cone tiling.
-- **Spherical & 3D Geometry** — Spherical trigonometry, unique `O(E)`-invariant spherical probability and Hausdorff bridge, sector volumes, and tetrahedron volume.
-- **Volume & Symmetrization** — Translative covers, Brunn–Minkowski with homothety equality, Rogers–Shephard, Grünbaum's halfspace inequality, Minkowski surface area (as genuine parallel-volume right derivative and Hausdorff measure), isoperimetric rigidity, and Steiner symmetrization.
+- **Polytopes** — General-position density, simplex volume and Dirichlet barycentric moments, covariance-trace isoperimetry, combinatorial convexity, Weyl–Minkowski $V \leftrightarrow H$ duality, pulling triangulations, Laguerre/power-cell subdivisions, and radial facet-cone tiling.
+- **Spherical & 3D Geometry** — Spherical trigonometry, unique `O(E)`-invariant spherical probability and Hausdorff bridge, spherical caps and Ball's exponential cap bound, facet-cone symmetric differences, higher spherical moments and Miles's random simplex second moment, affine and spherical Blaschke–Petkantschin formulas, sector volumes, and tetrahedron volume.
+- **Volume & Symmetrization** — Translative covers, Brunn–Minkowski with homothety equality, Rogers–Shephard, Grünbaum's halfspace inequality, Graf–Luschgy finite quantization lower bounds, Minkowski surface area (as genuine parallel-volume right derivative and Hausdorff measure), isoperimetric rigidity, and Steiner symmetrization.
 - **Affine & Asymptotic Geometry** — Unified ellipsoids, John and Löwner ellipsoids, isotropic position, isotropic constant bounds, Fradelizi and Hensley hyperplane-slice theorems, Blaschke–Santaló and Urysohn inequalities with equality characterizations, Banach–Mazur compactness, and Dvoretzky's theorem.
-- **Analysis & Probability** — Borell–Brascamp–Lieb, higher-rank geometric Brascamp–Lieb, measurable reverse Brascamp–Lieb, log-concave measures with Borell's lemma and Kahane–Khintchine reverse Hölder, Euclidean heat flow, Gaussian width, and Gaussian and spherical concentration.
+- **Analysis & Probability** — Borell–Brascamp–Lieb, higher-rank geometric Brascamp–Lieb, measurable reverse Brascamp–Lieb, log-concave measures with weak-limit closure, Borell's lemma, Kahane–Khintchine reverse Hölder, needle localization, Remez and Carbery–Wright polynomial anticoncentration, Euclidean heat flow, Gaussian width, and Gaussian and spherical concentration.
 
 ## Build
 

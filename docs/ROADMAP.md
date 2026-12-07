@@ -30,10 +30,10 @@
   - Sharp upper bound $\mathrm{vol}_{n-1}([-\tfrac12, \tfrac12]^n \cap a^\perp) \le \sqrt{2}$ via Fourier inversion ($\mathrm{sinc}$ product formula), rank-1 geometric Brascamp–Lieb, and Ball's $L^p$ $\mathrm{sinc}$ integral inequality via the Nazarov–Podkorytov distribution-function lemma.
 - **Busemann's intersection inequality** *(Busemann; Ball, Lec. 6; Schneider, §9.3; `Volume.BrunnConcavity`)*
   - Convexity of intersection bodies and Busemann's intersection inequality via two-dimensional Brunn concavity, together with Meyer's dual section inequality and $k$-dimensional section and projection bounds beyond Loomis–Whitney.
-- **Polytope face lattices** *(Gruber; Ziegler; De Loera–Rambau–Santos; Aurenhammer; `Polytope.Faces`, `Polytope.Combinatorial`)*
-  - Ridge adjacency, $H \to V$ duality, pulling triangulations agreeing on shared faces, power cells and regular subdivisions via paraboloid lifting, and combinatorial extensions (Kirchberger, colorful Carathéodory, Tverberg-type refinements).
-- **Spherical solid angles** *(`Spherical.Integration`)*
-  - Cap probabilities, wedge measures, and solid angles of polyhedral cones in arbitrary dimension.
+- **Polytope face lattices** *(Gruber; Ziegler; `Polytope.Faces`, `Polytope.Polyhedral`, `Polytope.Triangulation`, `Polytope.Laguerre`, `Polytope.Combinatorial`)*
+  - Building on $H \to V$ duality, pulling triangulations, and Laguerre/power-cell subdivisions, add ridge adjacency, face-lattice combinatorics, and combinatorial extensions (Kirchberger, colorful Carathéodory, Tverberg-type refinements).
+- **Spherical solid angles** *(`Spherical.Integration`, `Spherical.Caps`, `Spherical.FacetCone`)*
+  - Building on exact spherical slice coarea, cap/slab probabilities, and hyperplane-slice cones, add spherical wedge measures and solid angles of general polyhedral cones in arbitrary dimension.
 
 ---
 
@@ -45,8 +45,8 @@
   - Construct $S(K, \cdot)$ via Riesz–Markov–Kakutani, prove Minkowski's uniqueness theorem from Minkowski's first inequality and Brunn–Minkowski equality, establish existence via Schneider's variational argument on polytopes, and derive Petty's projection inequality and Reisner's zonoid Mahler theorem.
 - **Asymptotic local theory** *(Milman; Pisier; Artstein-Avidan–Giannopoulos–Milman, Ch. 7–8)*
   - Organize the classical chain modularly behind Pisier's Rademacher-projection estimate $\|\mathrm{Rad}_X\| \le C \log d_{\mathrm{BM}}(X, \ell_2^n)$: $\ell$-position existence and the Figiel–Tomczak-Jaegermann identity $\ell(K)\ell^*(K^\circ) \le n\|\mathrm{Rad}\|$, Pisier's $\alpha$-regular $M$-position, Milman's $M$-ellipsoid, the Quotient-of-Subspace theorem, Milman's reverse Brunn–Minkowski inequality, and the Bourgain–Milman reverse Santaló bound $\mathcal{P}^*(K) \ge c^d\,\mathrm{vol}(B_2^d)^2$.
-- **Needle localization** *(Kannan–Lovász–Simonovits; Bobkov; Fradelizi–Guédon; `Probability.LogConcave`, `Affine.Isotropic`)*
-  - Lovász–Simonovits and Fradelizi–Guédon deterministic localization via hyperplane bisection and compactness, relative outer Minkowski content, one-dimensional log-concave isoperimetry, Payne–Weinberger ($\lambda_1 \ge \pi^2 / \mathrm{diam}^2$), and the KLS Cheeger bound $h(K) \ge c / \mathbb{E}\|X - \mathbb{E}X\|$.
+- **Isoperimetric applications of needle localization** *(Kannan–Lovász–Simonovits; Bobkov; Fradelizi–Guédon; `Probability.Localization`, `Affine.Isotropic`)*
+  - Building on deterministic needle localization (`Probability.Localization`), add relative outer Minkowski content, one-dimensional log-concave isoperimetry, Payne–Weinberger ($\lambda_1 \ge \pi^2 / \mathrm{diam}^2$), and the KLS Cheeger bound $h(K) \ge c / \mathbb{E}\|X - \mathbb{E}X\|$.
 - **Functional Blaschke–Santaló** *(Artstein-Avidan–Klartag–Milman; Klartag; Lehec; `Metric.Legendre`, `Probability.LogConcave`)*
   - Lehec's direct proof of the functional Blaschke–Santaló inequality and Klartag's deterministic log-Laplace method ($L_K \le C\,n^{1/4}$ and isomorphic slicing), both built directly on Legendre duality and log-concave measures.
 
