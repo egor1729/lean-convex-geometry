@@ -5,6 +5,7 @@ Authors: Yegor Gorodzha
 -/
 module
 
+public import ConvexGeom.Util.Measure
 public import Mathlib.Analysis.Convex.Body
 public import Mathlib.Analysis.InnerProductSpace.PiL2
 public import Mathlib.MeasureTheory.Measure.Haar.InnerProductSpace
@@ -217,6 +218,24 @@ theorem brunn_minkowski_one_dim {A B : Set ℝ}
         _ ≤ volume (K + L) := brunn_minkowski_one_dim_compact hKc hKne hLc hLne
         _ ≤ volume (A + B) := measure_mono (Set.add_subset_add hKA hLB)
 
+/-- One-dimensional weighted Brunn–Minkowski bound for measurable nonempty sets `A, B ⊆ ℝ`
+satisfying `(1 - t) • A + t • B ⊆ C` with `t ∈ (0, 1)`. -/
+lemma brunn_minkowski_one_dim_convexComb {t : ℝ} (ht0 : 0 < t) (ht1 : t < 1)
+    {A B C : Set ℝ} (hAm : MeasurableSet A) (hAne : A.Nonempty)
+    (hBm : MeasurableSet B) (hBne : B.Nonempty)
+    (hsub : (1 - t) • A + t • B ⊆ C) :
+    ENNReal.ofReal (1 - t) * volume A + ENNReal.ofReal t * volume B ≤ volume C := by
+  have h1t : 0 < 1 - t := sub_pos.mpr ht1
+  calc
+    ENNReal.ofReal (1 - t) * volume A + ENNReal.ofReal t * volume B
+      = volume ((1 - t) • A) + volume (t • B) := by
+          rw [Measure.addHaar_smul, Measure.addHaar_smul]
+          simp [abs_of_nonneg h1t.le, abs_of_nonneg ht0.le]
+    _ ≤ volume ((1 - t) • A + t • B) :=
+          brunn_minkowski_one_dim (hAm.const_smul₀ (1 - t)) hAne.smul_set
+            (hBm.const_smul₀ t) hBne.smul_set
+    _ ≤ volume C := measure_mono hsub
+
 /-! ### 2. One-Dimensional Prékopa–Leindler Inequality -/
 
 /-- Helper: normalizing `f` by its finite nonzero supremum `A = ⨆ x, f x` makes every strict
@@ -245,18 +264,8 @@ private lemma nonempty_superlevel_of_lt_one {f : ℝ → ℝ≥0∞} {A : ℝ≥
     by_contra hle; push Not at hle
     rw [ENNReal.ofReal_of_nonpos hle] at hmul; exact not_lt_zero hmul)).mp hmul
 
-/-- Helper: nonzero scalar multiplication preserves measurability of subsets of `ℝ`. -/
-private lemma measurableSet_smul_real {A : Set ℝ} (hAm : MeasurableSet A) {c : ℝ} (hc : c ≠ 0) :
-    MeasurableSet (c • A) := by
-  have heq : c • A = (fun x => c⁻¹ * x) ⁻¹' A := by
-    ext x; simp only [Set.mem_smul_set, smul_eq_mul, mem_preimage]
-    exact ⟨fun ⟨a, ha, hax⟩ => by rw [← hax, inv_mul_cancel_left₀ hc]; exact ha,
-      fun hx => ⟨c⁻¹ * x, hx, mul_inv_cancel_left₀ hc x⟩⟩
-  rw [heq]
-  exact (measurable_const_mul c⁻¹) hAm
-
-/-- Helper: layer-cake integral on `(0, 1)` for a measurable `[0, 1]`-valued real function. -/
-private lemma lintegral_Ioo_meas_lt_eq {f : ℝ → ℝ} (hf_m : Measurable f)
+/-- Layer-cake integral on `(0, 1)` for a measurable `[0, 1]`-valued real function. -/
+lemma lintegral_Ioo_meas_lt_eq {f : ℝ → ℝ} (hf_m : Measurable f)
     (hf_nn : ∀ x, 0 ≤ f x) (hf_le1 : ∀ x, f x ≤ 1) :
     ∫⁻ s in Ioo (0 : ℝ) 1, volume {x : ℝ | s < f x} = ∫⁻ x, ENNReal.ofReal (f x) := by
   have hlc := lintegral_eq_lintegral_meas_lt (μ := volume) (f := f)
@@ -384,15 +393,7 @@ private lemma prekopa_leindler_one_dim_bounded {t : ℝ} (ht0 : 0 < t) (ht1 : t 
       exact (ENNReal.ofReal_lt_ofReal_iff (by
         by_contra hle; push Not at hle
         rw [ENNReal.ofReal_of_nonpos hle] at hmin; exact not_lt_zero hmin)).mp hmin
-    calc
-      ENNReal.ofReal (1 - t) * volume As + ENNReal.ofReal t * volume Bs
-        = volume ((1 - t) • As) + volume (t • Bs) := by
-            rw [Measure.addHaar_smul, Measure.addHaar_smul]
-            simp [abs_of_nonneg h1t.le, abs_of_nonneg ht0.le]
-      _ ≤ volume ((1 - t) • As + t • Bs) :=
-            brunn_minkowski_one_dim (measurableSet_smul_real hAs_m h1t.ne') hAs_ne.smul_set
-              (measurableSet_smul_real hBs_m ht0.ne') hBs_ne.smul_set
-      _ ≤ volume Cs := measure_mono hsub
+    exact brunn_minkowski_one_dim_convexComb ht0 ht1 hAs_m hAs_ne hBs_m hBs_ne hsub
   -- Integrate `hlevel` over `s ∈ Ioo 0 1` using layer-cake!
   have hIoo_f : ∫⁻ s in Ioo (0 : ℝ) 1, volume {x : ℝ | s < f' x} = ∫⁻ x, A⁻¹ * f x := by
     rw [lintegral_Ioo_meas_lt_eq hf'_m (fun _ => ENNReal.toReal_nonneg) hf'_le1]
@@ -607,22 +608,15 @@ theorem prekopa_leindler {E : Type*} [NormedAddCommGroup E] [InnerProductSpace �
     (hcond : ∀ x y : E, f x ^ (1 - t) * g y ^ t ≤ h ((1 - t) • x + t • y)) :
     (∫⁻ x, f x) ^ (1 - t) * (∫⁻ y, g y) ^ t ≤ ∫⁻ z, h z := by
   set d := Module.finrank ℝ E
-  let b := stdOrthonormalBasis ℝ E
-  let φ : (Fin d → ℝ) ≃ᵐ E :=
-    (MeasurableEquiv.toLp 2 (Fin d → ℝ)).trans b.repr.symm.toMeasurableEquiv
-  have hφ : MeasurePreserving φ volume volume :=
-    (PiLp.volume_preserving_toLp (Fin d)).trans b.repr.symm.measurePreserving
-  have hφ_lin : ∀ (a b' : ℝ) (x y : Fin d → ℝ),
-      φ (a • x + b' • y) = a • φ x + b' • φ y := fun a b' x y => by
-    change b.repr.symm (WithLp.toLp 2 (a • x + b' • y)) =
-      a • b.repr.symm (WithLp.toLp 2 x) + b' • b.repr.symm (WithLp.toLp 2 y)
-    rw [WithLp.toLp_add, WithLp.toLp_smul, WithLp.toLp_smul, map_add, map_smul, map_smul]
+  let φ := orthonormalBasisPiMeasEquiv (stdOrthonormalBasis ℝ E)
+  have hφ := measurePreserving_orthonormalBasisPiMeasEquiv (stdOrthonormalBasis ℝ E)
   rw [← hφ.lintegral_comp_emb φ.measurableEmbedding,
     ← hφ.lintegral_comp_emb φ.measurableEmbedding,
     ← hφ.lintegral_comp_emb φ.measurableEmbedding]
   refine prekopa_leindler_pi d ht0 ht1 (hf.comp φ.measurable) (hg.comp φ.measurable)
     (hh.comp φ.measurable) fun x y => ?_
-  rw [hφ_lin]
+  rw [orthonormalBasisPiMeasEquiv_add, orthonormalBasisPiMeasEquiv_smul,
+    orthonormalBasisPiMeasEquiv_smul]
   exact hcond (φ x) (φ y)
 
 /-! ### 4. Brunn–Minkowski Inequality (Multiplicative and Additive Forms) -/
@@ -914,23 +908,6 @@ section AddHaar
 
 variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] [FiniteDimensional ℝ E]
   [MeasurableSpace E] [BorelSpace E]
-
-/-- Every additive Haar measure `μ` on `E` is a positive finite `ℝ≥0∞`-multiple of `volume`. -/
-lemma addHaar_eq_smul_volume (μ : Measure E) [μ.IsAddHaarMeasure] :
-    ∃ c : ℝ≥0∞, c ≠ 0 ∧ c ≠ ⊤ ∧ μ = c • (volume : Measure E) := by
-  let c : ℝ≥0∞ := (Measure.addHaarScalarFactor μ (volume : Measure E) : ℝ≥0∞)
-  have hμ : μ = c • (volume : Measure E) := by
-    have h := Measure.isAddLeftInvariant_eq_smul μ (volume : Measure E)
-    ext s _
-    rw [congrArg (fun m : Measure E => m s) h, smul_apply, smul_apply, ENNReal.smul_def,
-      smul_eq_mul]
-  have hc0 : c ≠ 0 := by
-    intro h0
-    have hpos : 0 < μ (Metric.ball (0 : E) 1) :=
-      Metric.isOpen_ball.measure_pos μ ⟨0, Metric.mem_ball_self zero_lt_one⟩
-    rw [hμ, h0, zero_smul] at hpos
-    exact lt_irrefl 0 hpos
-  exact ⟨c, hc0, ENNReal.coe_ne_top, hμ⟩
 
 /-- **Prékopa–Leindler Inequality (arbitrary additive Haar measure `μ`):**
 for any additive Haar measure `μ` on a finite-dimensional real inner product space `E`,

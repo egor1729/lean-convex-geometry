@@ -273,17 +273,8 @@ theorem steinerPoint_mem [Nontrivial E] (K : ConvexBody E) :
       rw [mul_div_cancel₀ _ hd_pos.ne'] at hmul
       linarith
     exact hdI
-  intro v
-  by_cases hv : v = 0
-  · simp [hv]
-  · have hvn : 0 < ‖v‖ := norm_pos_iff.mpr hv
-    let e : E := ‖v‖⁻¹ • v
-    have he : ‖e‖ = 1 := by
-      rw [norm_smul, Real.norm_eq_abs, abs_of_pos (inv_pos.mpr hvn), inv_mul_cancel₀ hvn.ne']
-    have hv_eq : v = ‖v‖ • e := by
-      dsimp only [e]; rw [smul_smul, mul_inv_cancel₀ hvn.ne', one_smul]
-    rw [hv_eq, inner_smul_right, supportFn_smul K hvn.le e]
-    exact mul_le_mul_of_nonneg_left (hunit he) hvn.le
+  exact le_of_unit_of_posHomog (by simp) (fun _ u => inner_smul_right _ _ _)
+    (fun h u => supportFn_smul K h u) hunit
 
 /-- **Hausdorff Stability of the Steiner Point:**
 `dist (steinerPoint K) (steinerPoint L) ≤ √(finrank ℝ E) * dist K L`. -/

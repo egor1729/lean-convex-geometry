@@ -335,22 +335,20 @@ private lemma exists_inscribed_det_gt_one_of_neg_on_contact [FiniteDimensional �
       have hsup := hsup_ge_one w₁ hw₁_norm
       linarith
 
-/-- Hahn–Banach separation step for Fritz John's theorem: in John's position, the pair
-`(d⁻¹ • id, 0)` lies in the convex hull of `(u ⊗ u, u)` over all unit contact points `u`. -/
-private lemma target_mem_convexHull_contact [FiniteDimensional ℝ E] [Nontrivial E]
-    (K : ConvexBody E) (hJ : IsJohnPosition (K : Set E)) :
-    (((Module.finrank ℝ E : ℝ)⁻¹ • ContinuousLinearMap.id ℝ E, (0 : E)) : (E →L[ℝ] E) × E) ∈
-      convexHull ℝ ((fun u : E => (InnerProductSpace.rankOne ℝ u u, u)) ''
-        {u : E | ‖u‖ = 1 ∧ supportFn K u = 1}) := by
+/-- General Hahn–Banach contact-point decomposition theorem: given a compact set `C ⊆ sphere 0 1`
+in dimension `d ≥ 1` admitting no symmetric `H : E →ₗ[ℝ] E` with `trace H > 0` and vector `v : E`
+such that `⟪H u, u⟫ + ⟪v, u⟫ < 0` on `C`, there exist finitely many points `u : Fin m → E` in `C`
+and positive weights `c : Fin m → ℝ` with `IsJohnDecomposition u c` and `∑ i, c i • u i = 0`. -/
+theorem exists_johnDecomposition_of_no_strict_separator [FiniteDimensional ℝ E] [Nontrivial E]
+    {C : Set E} (hC_compact : IsCompact C) (hC_unit : ∀ u ∈ C, ‖u‖ = 1)
+    (hno_sep : ∀ (H : E →ₗ[ℝ] E), H.IsSymmetric → 0 < LinearMap.trace ℝ E H →
+      ∀ v : E, ¬ (∀ u ∈ C, ⟪H u, u⟫ + ⟪v, u⟫ < 0)) :
+    ∃ (m : ℕ) (u : Fin m → E) (c : Fin m → ℝ),
+      IsJohnDecomposition u c ∧
+      (∑ i, c i • u i = 0) ∧
+      (∀ i, u i ∈ C) := by
   set d := Module.finrank ℝ E
   have hd_pos : (0 : ℝ) < d := Nat.cast_pos.mpr Module.finrank_pos
-  let C : Set E := {u : E | ‖u‖ = 1 ∧ supportFn K u = 1}
-  have hC_compact : IsCompact C := by
-    have hsub : C ⊆ sphere (0 : E) 1 := fun u hu => by rw [mem_sphere_zero_iff_norm]; exact hu.1
-    have hclosed : IsClosed C :=
-      (isClosed_eq continuous_norm continuous_const).inter
-        (isClosed_eq (continuous_supportFn K) continuous_const)
-    exact (isCompact_sphere (0 : E) 1).of_isClosed_subset hclosed hsub
   let φ : E → (E →L[ℝ] E) × E := fun u => (InnerProductSpace.rankOne ℝ u u, u)
   have hφ_cont : Continuous φ :=
     ((InnerProductSpace.rankOne ℝ).continuous.clm_apply continuous_id).prodMk continuous_id
@@ -358,71 +356,48 @@ private lemma target_mem_convexHull_contact [FiniteDimensional ℝ E] [Nontrivia
   have hconvM_compact : IsCompact (convexHull ℝ M) :=
     isCompact_convexHull_of_isCompact (hC_compact.image hφ_cont)
   let target : (E →L[ℝ] E) × E := ((d : ℝ)⁻¹ • ContinuousLinearMap.id ℝ E, 0)
-  by_contra hnot
-  obtain ⟨f, s, hMs, hst⟩ :=
-    geometric_hahn_banach_closed_point (convex_convexHull ℝ M) hconvM_compact.isClosed hnot
-  let f₁ : (E →L[ℝ] E) →L[ℝ] ℝ := f.comp (ContinuousLinearMap.inl ℝ (E →L[ℝ] E) E)
-  let f₂ : E →L[ℝ] ℝ := f.comp (ContinuousLinearMap.inr ℝ (E →L[ℝ] E) E)
-  obtain ⟨H, hH_symm, hH_rankOne, hH_trace⟩ := exists_symmetric_representing_clm f₁
-  let v : E := (InnerProductSpace.toDual ℝ E).symm f₂
-  have hv : ∀ w : E, f₂ w = ⟪v, w⟫ := fun w => by
-    dsimp only [v]; rw [InnerProductSpace.toDual_symm_apply]
-  have hf_split : ∀ (A : E →L[ℝ] E) (w : E), f (A, w) = f₁ A + f₂ w := fun A w => by
-    have hpair : (A, w) = ContinuousLinearMap.inl ℝ (E →L[ℝ] E) E A +
-        ContinuousLinearMap.inr ℝ (E →L[ℝ] E) E w := by ext <;> simp
-    rw [hpair, map_add]; rfl
-  have hf_u : ∀ u : E, f (φ u) = ⟪H u, u⟫ + ⟪v, u⟫ := fun u => by
-    rw [hf_split, hH_rankOne, hv]
-  have hf_target : f target = (d : ℝ)⁻¹ * LinearMap.trace ℝ E H := by
-    dsimp only [target]
-    rw [hf_split, map_smul, map_zero, add_zero, smul_eq_mul, hH_trace]
-  let H' : E →ₗ[ℝ] E := H - s • LinearMap.id
-  have hH'_symm : H'.IsSymmetric := by
-    intro x y
-    simp only [H', LinearMap.sub_apply, LinearMap.smul_apply, LinearMap.id_apply,
-      inner_sub_left, inner_sub_right, inner_smul_left, inner_smul_right, RCLike.conj_to_real]
-    rw [hH_symm x y]
-  have hH'_trace : 0 < LinearMap.trace ℝ E H' := by
-    simp only [H', map_sub, map_smul, LinearMap.trace_id, smul_eq_mul]
-    rw [hf_target] at hst
-    have h1 : s * (d : ℝ) < LinearMap.trace ℝ E H := by
-      have := mul_lt_mul_of_pos_left hst hd_pos
-      rw [← mul_assoc, mul_inv_cancel₀ hd_pos.ne', one_mul] at this
+  have htarget : target ∈ convexHull ℝ M := by
+    by_contra hnot
+    obtain ⟨f, s, hMs, hst⟩ :=
+      geometric_hahn_banach_closed_point (convex_convexHull ℝ M) hconvM_compact.isClosed hnot
+    let f₁ : (E →L[ℝ] E) →L[ℝ] ℝ := f.comp (ContinuousLinearMap.inl ℝ (E →L[ℝ] E) E)
+    let f₂ : E →L[ℝ] ℝ := f.comp (ContinuousLinearMap.inr ℝ (E →L[ℝ] E) E)
+    obtain ⟨H, hH_symm, hH_rankOne, hH_trace⟩ := exists_symmetric_representing_clm f₁
+    let v : E := (InnerProductSpace.toDual ℝ E).symm f₂
+    have hv : ∀ w : E, f₂ w = ⟪v, w⟫ := fun w => by
+      dsimp only [v]; rw [InnerProductSpace.toDual_symm_apply]
+    have hf_split : ∀ (A : E →L[ℝ] E) (w : E), f (A, w) = f₁ A + f₂ w := fun A w => by
+      have hpair : (A, w) = ContinuousLinearMap.inl ℝ (E →L[ℝ] E) E A +
+          ContinuousLinearMap.inr ℝ (E →L[ℝ] E) E w := by ext <;> simp
+      rw [hpair, map_add]; rfl
+    have hf_u : ∀ u : E, f (φ u) = ⟪H u, u⟫ + ⟪v, u⟫ := fun u => by
+      rw [hf_split, hH_rankOne, hv]
+    have hf_target : f target = (d : ℝ)⁻¹ * LinearMap.trace ℝ E H := by
+      dsimp only [target]
+      rw [hf_split, map_smul, map_zero, add_zero, smul_eq_mul, hH_trace]
+    let H' : E →ₗ[ℝ] E := H - s • LinearMap.id
+    have hH'_symm : H'.IsSymmetric := by
+      intro x y
+      simp only [H', LinearMap.sub_apply, LinearMap.smul_apply, LinearMap.id_apply,
+        inner_sub_left, inner_sub_right, inner_smul_left, inner_smul_right, RCLike.conj_to_real]
+      rw [hH_symm x y]
+    have hH'_trace : 0 < LinearMap.trace ℝ E H' := by
+      simp only [H', map_sub, map_smul, LinearMap.trace_id, smul_eq_mul]
+      rw [hf_target] at hst
+      have h1 : s * (d : ℝ) < LinearMap.trace ℝ E H := by
+        have := mul_lt_mul_of_pos_left hst hd_pos
+        rw [← mul_assoc, mul_inv_cancel₀ hd_pos.ne', one_mul] at this
+        linarith
       linarith
-    linarith
-  have hH'_neg_C : ∀ u : E, ‖u‖ = 1 → supportFn K u = 1 → ⟪H' u, u⟫ + ⟪v, u⟫ < 0 :=
-    fun u hu1 hu2 => by
-      have h1 : f (φ u) < s := hMs (φ u) (subset_convexHull ℝ M ⟨u, ⟨hu1, hu2⟩, rfl⟩)
+    have hH'_neg_C : ∀ u ∈ C, ⟪H' u, u⟫ + ⟪v, u⟫ < 0 := fun u huC => by
+      have h1 : f (φ u) < s := hMs (φ u) (subset_convexHull ℝ M ⟨u, huC, rfl⟩)
       rw [hf_u u] at h1
       have hval : ⟪H' u, u⟫ = ⟪H u, u⟫ - s := by
         simp only [H', LinearMap.sub_apply, LinearMap.smul_apply, LinearMap.id_apply,
           inner_sub_left, inner_smul_left, RCLike.conj_to_real, real_inner_self_eq_norm_sq,
-          hu1, one_pow, mul_one]
+          hC_unit u huC, one_pow, mul_one]
       linarith
-  obtain ⟨A, b, hsubK, hlt1⟩ :=
-    exists_inscribed_det_gt_one_of_neg_on_contact K hJ.1 hH'_symm hH'_trace v hH'_neg_C
-  have hle1 := hJ.2 A b hsubK
-  linarith
-
-/-- **John's Decomposition of the Identity (Ball, Lecture 3):**
-if `K : ConvexBody E` is in John's position in dimension `d = finrank ℝ E ≥ 1`, then there exist
-finitely many contact points `u : Fin m → E` (with `u i ∈ sphere 0 1` and `supportFn K (u i) = 1`)
-and strictly positive weights `c : Fin m → ℝ` satisfying:
-1. `IsJohnDecomposition u c` (`∑ i, c i • (u i ⊗ u i) = id`),
-2. `∑ i, c i • u i = 0`. -/
-theorem john_decomposition_of_john_position [FiniteDimensional ℝ E] [Nontrivial E]
-    (K : ConvexBody E) (hJ : IsJohnPosition (K : Set E)) :
-    ∃ (m : ℕ) (u : Fin m → E) (c : Fin m → ℝ),
-      IsJohnDecomposition u c ∧
-      (∑ i, c i • u i = 0) ∧
-      (∀ i, supportFn K (u i) = 1) := by
-  set d := Module.finrank ℝ E
-  have hd_pos : (0 : ℝ) < d := Nat.cast_pos.mpr Module.finrank_pos
-  let C : Set E := {u : E | ‖u‖ = 1 ∧ supportFn K u = 1}
-  let φ : E → (E →L[ℝ] E) × E := fun u => (InnerProductSpace.rankOne ℝ u u, u)
-  let M : Set ((E →L[ℝ] E) × E) := φ '' C
-  let target : (E →L[ℝ] E) × E := ((d : ℝ)⁻¹ • ContinuousLinearMap.id ℝ E, 0)
-  have htarget : target ∈ convexHull ℝ M := target_mem_convexHull_contact K hJ
+    exact hno_sep H' hH'_symm hH'_trace v hH'_neg_C
   rw [convexHull_eq_union] at htarget
   rcases Set.mem_iUnion.mp htarget with ⟨t, ht⟩
   rcases Set.mem_iUnion.mp ht with ⟨htM, hmem⟩
@@ -444,7 +419,7 @@ theorem john_decomposition_of_john_position [FiniteDimensional ℝ E] [Nontrivia
   let u : Fin (Fintype.card s) → E := fun i => u₀ (e i)
   let c : Fin (Fintype.card s) → ℝ := fun i => (d : ℝ) * w (e i).1
   refine ⟨Fintype.card s, u, c, ⟨?_, ?_, ?_⟩, ?_, ?_⟩
-  · intro i; exact (hu₀_C (e i)).1
+  · intro i; exact hC_unit _ (hu₀_C (e i))
   · intro i
     have hwi : 0 < w (e i).1 := (Finset.mem_filter.mp (e i).2).2
     exact mul_pos hd_pos hwi
@@ -484,7 +459,33 @@ theorem john_decomposition_of_john_position [FiniteDimensional ℝ E] [Nontrivia
           refine Finset.sum_congr rfl fun i _ => by dsimp only [c]; rw [smul_smul]
       _ = (d : ℝ) • ∑ i : Fin (Fintype.card s), w (e i).1 • u i := (Finset.smul_sum).symm
       _ = 0 := by rw [h2_fin, smul_zero]
-  · intro i; exact (hu₀_C (e i)).2
+  · intro i; exact hu₀_C (e i)
+
+/-- **John's Decomposition of the Identity (Ball, Lecture 3):**
+if `K : ConvexBody E` is in John's position in dimension `d = finrank ℝ E ≥ 1`, then there exist
+finitely many contact points `u : Fin m → E` (with `u i ∈ sphere 0 1` and `supportFn K (u i) = 1`)
+and strictly positive weights `c : Fin m → ℝ` satisfying:
+1. `IsJohnDecomposition u c` (`∑ i, c i • (u i ⊗ u i) = id`),
+2. `∑ i, c i • u i = 0`. -/
+theorem john_decomposition_of_john_position [FiniteDimensional ℝ E] [Nontrivial E]
+    (K : ConvexBody E) (hJ : IsJohnPosition (K : Set E)) :
+    ∃ (m : ℕ) (u : Fin m → E) (c : Fin m → ℝ),
+      IsJohnDecomposition u c ∧
+      (∑ i, c i • u i = 0) ∧
+      (∀ i, supportFn K (u i) = 1) := by
+  let C : Set E := {u : E | ‖u‖ = 1 ∧ supportFn K u = 1}
+  have hC_compact : IsCompact C := by
+    have hsub : C ⊆ sphere (0 : E) 1 := fun u hu => by rw [mem_sphere_zero_iff_norm]; exact hu.1
+    have hclosed : IsClosed C :=
+      (isClosed_eq continuous_norm continuous_const).inter
+        (isClosed_eq (continuous_supportFn K) continuous_const)
+    exact (isCompact_sphere (0 : E) 1).of_isClosed_subset hclosed hsub
+  obtain ⟨m, u, c, hJD, hsum0, huC⟩ := exists_johnDecomposition_of_no_strict_separator
+    hC_compact (fun _ h => h.1) fun H hH_symm hH_tr v hneg => by
+      obtain ⟨A, b, hsubK, hlt1⟩ := exists_inscribed_det_gt_one_of_neg_on_contact K hJ.1 hH_symm
+        hH_tr v (fun u hu1 hu2 => hneg u ⟨hu1, hu2⟩)
+      linarith [hJ.2 A b hsubK]
+  exact ⟨m, u, c, hJD, hsum0, fun i => (huC i).2⟩
 
 /-- Helper: for any John decomposition `∑ c_i (u_i ⊗ u_i) = id`, the trace of any linear
 endomorphism `P` is `∑ c_i ⟪P (u_i), u_i⟫`. -/
@@ -1009,6 +1010,26 @@ theorem dvoretzky_rogers_lemma [FiniteDimensional ℝ E] [Nontrivial E]
       · simpa [e'] using hv_gauge
       · simpa [e'] using hge k
 
+/-- Image of a convex body `K` under an affine equivalence `A : E ≃ᵃ[ℝ] E`. -/
+noncomputable def mapAffineEquiv [FiniteDimensional ℝ E] (A : E ≃ᵃ[ℝ] E) (K : ConvexBody E) :
+    ConvexBody E :=
+  mapLinear A.linear.toContinuousLinearMap K + bodySingleton (A 0)
+
+/-- The underlying set of `mapAffineEquiv A K` is `A '' (K : Set E)`. -/
+@[simp]
+lemma coe_mapAffineEquiv [FiniteDimensional ℝ E] (A : E ≃ᵃ[ℝ] E) (K : ConvexBody E) :
+    (mapAffineEquiv A K : Set E) = A '' (K : Set E) := by
+  ext y
+  simp only [mapAffineEquiv, ConvexBody.coe_add, coe_mapLinear, coe_bodySingleton, Set.mem_add,
+    Set.mem_image, Set.mem_singleton_iff]
+  constructor
+  · rintro ⟨_, ⟨x, hx, rfl⟩, _, rfl, rfl⟩
+    refine ⟨x, hx, ?_⟩
+    simpa [vadd_eq_add, add_comm] using A.map_vadd (0 : E) x
+  · rintro ⟨x, hx, rfl⟩
+    refine ⟨A.linear x, ⟨x, hx, rfl⟩, A 0, rfl, ?_⟩
+    simpa [vadd_eq_add, add_comm] using (A.map_vadd (0 : E) x).symm
+
 /-- **Fritz John's Theorem (General Convex Bodies, Ball Lecture 3):**
 for every `K : ConvexBody E` with nonempty interior in dimension `d ≥ 1`, there exists an affine
 equivalence `A : E ≃ᵃ[ℝ] E` such that `A '' K` is in John's position and
@@ -1020,25 +1041,8 @@ theorem john_theorem [FiniteDimensional ℝ E] [Nontrivial E]
       closedBall (0 : E) 1 ⊆ A '' (K : Set E) ∧
       A '' (K : Set E) ⊆ (Module.finrank ℝ E : ℝ) • closedBall (0 : E) 1 := by
   obtain ⟨A, hJ⟩ := exists_affineEquiv_isJohnPosition K hint
-  let KA : ConvexBody E :=
-    mapLinear A.linear.toContinuousLinearMap K + bodySingleton (A 0)
-  have hKA_coe : (KA : Set E) = A '' (K : Set E) := by
-    ext y
-    simp only [KA, ConvexBody.coe_add, coe_mapLinear, coe_bodySingleton, Set.mem_add,
-      Set.mem_image, Set.mem_singleton_iff]
-    constructor
-    · rintro ⟨_, ⟨x, hx, rfl⟩, _, rfl, rfl⟩
-      refine ⟨x, hx, ?_⟩
-      have h := A.map_vadd 0 x
-      simp only [vadd_eq_add, add_zero] at h
-      change A x = A.linear x + A 0
-      rw [h, add_comm]
-    · rintro ⟨x, hx, rfl⟩
-      refine ⟨A.linear x, ⟨x, hx, rfl⟩, A 0, rfl, ?_⟩
-      have h := A.map_vadd 0 x
-      simp only [vadd_eq_add, add_zero] at h
-      change A.linear x + A 0 = A x
-      rw [h, add_comm]
+  let KA : ConvexBody E := mapAffineEquiv A K
+  have hKA_coe : (KA : Set E) = A '' (K : Set E) := coe_mapAffineEquiv A K
   have hKA_J : IsJohnPosition (KA : Set E) := hKA_coe.symm ▸ hJ
   have hsub := subset_finrank_smul_of_john_position KA hKA_J
   rw [hKA_coe] at hsub

@@ -150,10 +150,8 @@ lemma euclideanHausdorffMeasure_frontier_smul (k : ℕ) {c : ℝ} (hc : 0 < c) (
 
 omit [InnerProductSpace ℝ E] [FiniteDimensional ℝ E] in
 lemma euclideanHausdorffMeasure_vadd (k : ℕ) (a : E) (s : Set E) :
-    (μHE[k] : Measure E) (a +ᵥ s) = (μHE[k] : Measure E) s := by
-  have heq : a +ᵥ s = (fun x : E => a + x) '' s := by ext x; rfl
-  rw [heq]
-  exact (isometry_add_left a).euclideanHausdorffMeasure_image s
+    (μHE[k] : Measure E) (a +ᵥ s) = (μHE[k] : Measure E) s :=
+  measure_vadd _ a s
 
 lemma minkowskiSurfaceArea_vadd (a : E) (s : Set E) :
     minkowskiSurfaceArea (a +ᵥ s) = minkowskiSurfaceArea s := by

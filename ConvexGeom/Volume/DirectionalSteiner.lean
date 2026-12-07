@@ -5,6 +5,7 @@ Authors: Yegor Gorodzha
 -/
 module
 
+public import ConvexGeom.Util.LinearAlgebra
 public import ConvexGeom.Volume.Symmetrization
 public import Mathlib.MeasureTheory.Integral.Bochner.Set
 
@@ -56,96 +57,6 @@ section SteinerDir
 
 variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
 
-/-- The orthogonal hyperplane `(ℝ ∙ u)ᗮ` associated to a vector `u : E`. -/
-noncomputable abbrev orthoHyperplane (u : E) : Submodule ℝ E :=
-  (Submodule.span ℝ ({u} : Set E))ᗮ
-
-lemma mem_orthoHyperplane_iff {u x : E} :
-    x ∈ orthoHyperplane u ↔ ⟪x, u⟫ = 0 := by
-  rw [Submodule.mem_orthogonal]
-  constructor
-  · intro h
-    rw [real_inner_comm]
-    exact h u (Submodule.subset_span (mem_singleton u))
-  · intro h y hy
-    rcases Submodule.mem_span_singleton.mp hy with ⟨c, rfl⟩
-    rw [inner_smul_left, RCLike.conj_to_real, real_inner_comm, h, mul_zero]
-
-/-- Explicit linear isometry splitting `E ≃ₗᵢ[ℝ] WithLp 2 (ℝ × (ℝ ∙ u)ᗮ)` along a unit vector
-`u : E` (`‖u‖ = 1`). -/
-private noncomputable def orthoSplit {u : E} (hu : ‖u‖ = 1) :
-    E ≃ₗᵢ[ℝ] WithLp 2 (ℝ × orthoHyperplane u) where
-  toFun x := WithLp.toLp 2 (⟪x, u⟫, ⟨x - ⟪x, u⟫ • u, by
-    rw [mem_orthoHyperplane_iff, inner_sub_left, inner_smul_left, RCLike.conj_to_real,
-      real_inner_self_eq_norm_sq, hu, one_pow, mul_one, sub_self]⟩)
-  invFun p := (WithLp.ofLp p).1 • u + ((WithLp.ofLp p).2 : E)
-  left_inv x := by
-    change ⟪x, u⟫ • u + (x - ⟪x, u⟫ • u) = x
-    abel
-  right_inv p := by
-    apply WithLp.ofLp_injective 2
-    rcases p with ⟨⟨t, ⟨y, hy⟩⟩⟩
-    have hyu : ⟪y, u⟫ = 0 := mem_orthoHyperplane_iff.mp hy
-    have hinner : ⟪t • u + y, u⟫ = t := by
-      rw [inner_add_left, inner_smul_left, RCLike.conj_to_real, real_inner_self_eq_norm_sq,
-        hu, one_pow, mul_one, hyu, add_zero]
-    ext
-    · exact hinner
-    · change t • u + y - ⟪t • u + y, u⟫ • u = y
-      rw [hinner]; abel
-  map_add' x y := by
-    apply WithLp.ofLp_injective 2
-    ext
-    · exact inner_add_left x y u
-    · change (x + y) - ⟪x + y, u⟫ • u = (x - ⟪x, u⟫ • u) + (y - ⟪y, u⟫ • u)
-      rw [inner_add_left, add_smul]; abel
-  map_smul' c x := by
-    apply WithLp.ofLp_injective 2
-    ext
-    · simp [inner_smul_left]
-    · change c • x - ⟪c • x, u⟫ • u = c • (x - ⟪x, u⟫ • u)
-      rw [inner_smul_left, RCLike.conj_to_real, smul_sub, smul_smul]
-  norm_map' x := by
-    have hsq : ‖WithLp.toLp 2 (⟪x, u⟫, (⟨x - ⟪x, u⟫ • u, by
-        rw [mem_orthoHyperplane_iff, inner_sub_left, inner_smul_left, RCLike.conj_to_real,
-          real_inner_self_eq_norm_sq, hu, one_pow, mul_one, sub_self]⟩ : orthoHyperplane u))‖ ^ 2 =
-        ‖x‖ ^ 2 := by
-      rw [WithLp.prod_norm_sq_eq_of_L2]
-      change ‖⟪x, u⟫‖ ^ 2 + ‖x - ⟪x, u⟫ • u‖ ^ 2 = ‖x‖ ^ 2
-      rw [Real.norm_eq_abs, sq_abs, norm_sub_sq_real, norm_smul, Real.norm_eq_abs, hu, mul_one,
-        sq_abs, inner_smul_right]
-      ring
-    exact (sq_eq_sq₀ (norm_nonneg _) (norm_nonneg _)).mp hsq
-
-/-- Coordinate-splitting linear equivalence `E ≃ₗ[ℝ] ℝ × (ℝ ∙ u)ᗮ` (for interfacing with
-`steinerSymm` on `ℝ × H`). -/
-noncomputable def orthoSplitProd {u : E} (hu : ‖u‖ = 1) :
-    E ≃ₗ[ℝ] ℝ × orthoHyperplane u :=
-  (orthoSplit hu).toLinearEquiv.trans (WithLp.linearEquiv 2 ℝ (ℝ × orthoHyperplane u))
-
-lemma orthoSplitProd_apply {u : E} (hu : ‖u‖ = 1) (x : E) :
-    orthoSplitProd hu x = (⟪x, u⟫, ⟨x - ⟪x, u⟫ • u, by
-      rw [mem_orthoHyperplane_iff, inner_sub_left, inner_smul_left, RCLike.conj_to_real,
-        real_inner_self_eq_norm_sq, hu, one_pow, mul_one, sub_self]⟩) := by
-  simp [orthoSplitProd, orthoSplit]
-
-lemma orthoSplitProd_symm_apply {u : E} (hu : ‖u‖ = 1) (p : ℝ × orthoHyperplane u) :
-    (orthoSplitProd hu).symm p = p.1 • u + (p.2 : E) := by
-  simp [orthoSplitProd, orthoSplit]
-
-lemma orthoSplitProd_norm_sq {u : E} (hu : ‖u‖ = 1) (x : E) :
-    ‖x‖ ^ 2 = (orthoSplitProd hu x).1 ^ 2 + ‖(orthoSplitProd hu x).2‖ ^ 2 := by
-  have h := congrArg (fun r : ℝ => r ^ 2) ((orthoSplit hu).norm_map x)
-  rw [WithLp.prod_norm_sq_eq_of_L2] at h
-  simpa [orthoSplitProd_apply, orthoSplit, Real.norm_eq_abs, sq_abs] using h.symm
-
-lemma orthoSplitProd_inner {u : E} (hu : ‖u‖ = 1) (x y : E) :
-    ⟪x, y⟫ = (orthoSplitProd hu x).1 * (orthoSplitProd hu y).1 +
-      ⟪(orthoSplitProd hu x).2, (orthoSplitProd hu y).2⟫ := by
-  have h := (orthoSplit hu).inner_map_map x y
-  rw [WithLp.prod_inner_apply] at h
-  simpa [orthoSplitProd_apply, orthoSplit, RCLike.inner_apply, mul_comm] using h.symm
-
 lemma orthoSplitProd_reflectHyperplane {u : E} (hu : ‖u‖ = 1) (x : E) :
     orthoSplitProd hu (reflectHyperplane hu x) =
       (-(orthoSplitProd hu x).1, (orthoSplitProd hu x).2) := by
@@ -160,59 +71,6 @@ lemma orthoSplitProd_reflectHyperplane {u : E} (hu : ‖u‖ = 1) (x : E) :
     rw [hc, neg_smul, sub_neg_eq_add]
     have h2 : (2 * ⟪x, u⟫) • u = ⟪x, u⟫ • u + ⟪x, u⟫ • u := by rw [two_mul, add_smul]
     rw [h2]; abel
-
-/-- `orthoSplitProd hu` as a homeomorphism `E ≃ₜ ℝ × orthoHyperplane u`. -/
-noncomputable def orthoSplitHomeomorph {u : E} (hu : ‖u‖ = 1) :
-    E ≃ₜ ℝ × orthoHyperplane u where
-  toEquiv := (orthoSplitProd hu).toEquiv
-  continuous_toFun := by
-    change Continuous (fun x : E => orthoSplitProd hu x)
-    have heq : (fun x : E => orthoSplitProd hu x) =
-        fun x : E => (⟪x, u⟫, (⟨x - ⟪x, u⟫ • u, by
-          rw [mem_orthoHyperplane_iff, inner_sub_left, inner_smul_left, RCLike.conj_to_real,
-            real_inner_self_eq_norm_sq, hu, one_pow, mul_one, sub_self]⟩ : orthoHyperplane u)) :=
-      funext (orthoSplitProd_apply hu)
-    rw [heq]
-    exact (continuous_id.inner continuous_const).prodMk
-      (Continuous.subtype_mk
-        (continuous_id.sub ((continuous_id.inner continuous_const).smul continuous_const)) _)
-  continuous_invFun := by
-    change Continuous (fun p : ℝ × orthoHyperplane u => (orthoSplitProd hu).symm p)
-    have heq : (fun p : ℝ × orthoHyperplane u => (orthoSplitProd hu).symm p) =
-        fun p : ℝ × orthoHyperplane u => p.1 • u + (p.2 : E) :=
-      funext (orthoSplitProd_symm_apply hu)
-    rw [heq]
-    exact (continuous_fst.smul continuous_const).add (continuous_subtype_val.comp continuous_snd)
-
-lemma orthoSplitHomeomorph_coe {u : E} (hu : ‖u‖ = 1) (x : E) :
-    orthoSplitHomeomorph hu x = orthoSplitProd hu x := by
-  simp [orthoSplitHomeomorph]
-
-lemma orthoSplitHomeomorph_symm_coe {u : E} (hu : ‖u‖ = 1) (p : ℝ × orthoHyperplane u) :
-    (orthoSplitHomeomorph hu).symm p = (orthoSplitProd hu).symm p := by
-  simp [orthoSplitHomeomorph]
-
-lemma continuous_orthoSplitProd {u : E} (hu : ‖u‖ = 1) :
-    Continuous (orthoSplitProd hu) := by
-  have heq : (orthoSplitProd hu : E → ℝ × orthoHyperplane u) = orthoSplitHomeomorph hu :=
-    funext fun x => (orthoSplitHomeomorph_coe hu x).symm
-  rw [heq]
-  exact (orthoSplitHomeomorph hu).continuous
-
-private lemma measurableEmbedding_orthoSplitProd [MeasurableSpace E] [BorelSpace E]
-    {u : E} (hu : ‖u‖ = 1) :
-    MeasurableEmbedding (orthoSplitProd hu) := by
-  have heq : (orthoSplitProd hu : E → ℝ × orthoHyperplane u) = orthoSplitHomeomorph hu :=
-    funext fun x => (orthoSplitHomeomorph_coe hu x).symm
-  rw [heq]
-  exact (orthoSplitHomeomorph hu).measurableEmbedding
-
-lemma measurePreserving_orthoSplitProd [FiniteDimensional ℝ E] [MeasurableSpace E]
-    [BorelSpace E] {u : E} (hu : ‖u‖ = 1) :
-    MeasurePreserving (orthoSplitProd hu) (volume : Measure E)
-      (volume : Measure (ℝ × orthoHyperplane u)) :=
-  (WithLp.volume_preserving_ofLp (U := ℝ) (V := orthoHyperplane u)).comp
-    (orthoSplit hu).measurePreserving
 
 /-- **Arbitrary-direction Steiner symmetrization** of `S ⊆ E` across the hyperplane `u⊥`:
 conjugates `steinerSymm` on `ℝ × u⊥` by `orthoSplitProd hu`. -/

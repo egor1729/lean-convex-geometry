@@ -49,6 +49,9 @@ jobs:
           print("CITATION.cff validation PASSED.")
           '
 
+      - name: Run static hygiene checks
+        run: python3 scripts/check-hygiene.py
+
   build:
     name: Lean Build, Test, Lint & Audit
     runs-on: ubuntu-24.04

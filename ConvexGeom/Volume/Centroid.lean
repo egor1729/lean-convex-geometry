@@ -11,16 +11,15 @@ public import ConvexGeom.Volume.DirectionalSteiner
 public import Mathlib.Analysis.Convex.Body
 public import Mathlib.Analysis.Convex.Integral
 
+import ConvexGeom.Volume.SliceDensity
 import Mathlib.Analysis.Convex.Measure
 import Mathlib.Analysis.LocallyConvex.Separation
 import Mathlib.Analysis.SpecialFunctions.Integrals.Basic
 import Mathlib.MeasureTheory.Group.Integral
 import Mathlib.MeasureTheory.Integral.Bochner.ContinuousLinearMap
 import Mathlib.MeasureTheory.Integral.IntervalIntegral.FundThmCalculus
-import Mathlib.MeasureTheory.Integral.Prod
 import Mathlib.MeasureTheory.Measure.Lebesgue.EqHaar
 import Mathlib.MeasureTheory.Measure.OpenPos
-import Mathlib.MeasureTheory.Measure.Prod
 
 /-!
 # Centroids of Convex Bodies and Grünbaum's Halfspace Inequality
@@ -217,47 +216,41 @@ theorem setAverage_image_linearEquiv (μ : Measure E) [μ.IsAddHaarMeasure]
     show |LinearMap.det (L : E →ₗ[ℝ] E)|⁻¹ * (μ.real s)⁻¹ * |LinearMap.det (L : E →ₗ[ℝ] E)| =
       (μ.real s)⁻¹ by field_simp [hdet_ne]]
 
+omit [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E] in
+private lemma image_affineEquiv_eq_vadd_linear (A : E ≃ᵃ[ℝ] E) (s : Set E) :
+    A '' s = A 0 +ᵥ (A.linear '' s) := by
+  ext y
+  constructor
+  · rintro ⟨x, hx, rfl⟩
+    refine ⟨A.linear x, ⟨x, hx, rfl⟩, ?_⟩
+    simpa [vadd_eq_add, add_comm] using (A.map_vadd (0 : E) x).symm
+  · rintro ⟨_, ⟨x, hx, rfl⟩, rfl⟩
+    refine ⟨x, hx, ?_⟩
+    simpa [vadd_eq_add, add_comm] using A.map_vadd (0 : E) x
+
 /-- Affine change of variables for Bochner set integrals under `A : E ≃ᵃ[ℝ] E`. -/
 theorem setIntegral_image_affineEquiv (μ : Measure E) [μ.IsAddHaarMeasure]
     (A : E ≃ᵃ[ℝ] E) {s : Set E} (hs : MeasurableSet s) (g : E → F) :
     ∫ y in A '' s, g y ∂μ =
       |LinearMap.det (A.linear : E →ₗ[ℝ] E)| • ∫ x in s, g (A x) ∂μ := by
-  have hAimg : A '' s = A 0 +ᵥ (A.linear '' s) := by
-    ext y
-    constructor
-    · rintro ⟨x, hx, rfl⟩
-      refine ⟨A.linear x, ⟨x, hx, rfl⟩, ?_⟩
-      simpa [vadd_eq_add, add_comm] using (A.map_vadd (0 : E) x).symm
-    · rintro ⟨_, ⟨x, hx, rfl⟩, rfl⟩
-      refine ⟨x, hx, ?_⟩
-      simpa [vadd_eq_add, add_comm] using A.map_vadd (0 : E) x
   have hLs : MeasurableSet (A.linear '' s) :=
     A.linear.toContinuousLinearEquiv.toHomeomorph.measurableEmbedding.measurableSet_image.mpr hs
-  rw [hAimg, setIntegral_vadd μ hLs (A 0) g, setIntegral_image_linearEquiv μ A.linear hs]
+  rw [image_affineEquiv_eq_vadd_linear, setIntegral_vadd μ hLs (A 0) g,
+    setIntegral_image_linearEquiv μ A.linear hs]
   congr 1
   refine setIntegral_congr_fun hs fun x _ => ?_
-  have h := A.map_vadd (0 : E) x
-  simpa [vadd_eq_add, add_comm] using congrArg g h.symm
+  simpa [vadd_eq_add, add_comm] using congrArg g (A.map_vadd (0 : E) x).symm
 
 /-- Affine change of variables for set averages under `A : E ≃ᵃ[ℝ] E`. -/
 theorem setAverage_image_affineEquiv (μ : Measure E) [μ.IsAddHaarMeasure]
     (A : E ≃ᵃ[ℝ] E) {s : Set E} (hs : MeasurableSet s) (g : E → F) :
     ⨍ y in A '' s, g y ∂μ = ⨍ x in s, g (A x) ∂μ := by
-  have hAimg : A '' s = A 0 +ᵥ (A.linear '' s) := by
-    ext y
-    constructor
-    · rintro ⟨x, hx, rfl⟩
-      refine ⟨A.linear x, ⟨x, hx, rfl⟩, ?_⟩
-      simpa [vadd_eq_add, add_comm] using (A.map_vadd (0 : E) x).symm
-    · rintro ⟨_, ⟨x, hx, rfl⟩, rfl⟩
-      refine ⟨x, hx, ?_⟩
-      simpa [vadd_eq_add, add_comm] using A.map_vadd (0 : E) x
   have hLs : MeasurableSet (A.linear '' s) :=
     A.linear.toContinuousLinearEquiv.toHomeomorph.measurableEmbedding.measurableSet_image.mpr hs
-  rw [hAimg, setAverage_vadd μ hLs (A 0) g, setAverage_image_linearEquiv μ A.linear hs]
+  rw [image_affineEquiv_eq_vadd_linear, setAverage_vadd μ hLs (A 0) g,
+    setAverage_image_linearEquiv μ A.linear hs]
   refine setAverage_congr_fun hs (ae_of_all _ fun x _ => ?_)
-  have h := A.map_vadd (0 : E) x
-  simpa [vadd_eq_add, add_comm] using congrArg g h.symm
+  simpa [vadd_eq_add, add_comm] using congrArg g (A.map_vadd (0 : E) x).symm
 
 end ChangeOfVariables
 
@@ -452,36 +445,14 @@ theorem grunbaum_one_dim {m : ℕ} (hm : 1 ≤ m) {a b : ℝ} (ha : a < 0) (hb :
       ∫ t in Ioi (0 : ℝ), f t := by
   have hm_rpos : (0 : ℝ) < m := Nat.cast_pos.mpr hm
   have hm_ne : m ≠ 0 := Nat.pos_iff_ne_zero.mp hm
-  have htf_int : Integrable (fun t : ℝ => t * f t) volume := by
-    refine (hf_int.const_mul (max |a| |b|)).mono'
-      (continuous_id.aestronglyMeasurable.mul hf_int.aestronglyMeasurable)
-      (ae_of_all _ fun t => ?_)
-    by_cases ht : t ∈ Icc a b
-    · have habs : |t| ≤ max |a| |b| := by
-        rw [abs_le]
-        exact ⟨by linarith [ht.1, neg_abs_le a, le_max_left |a| |b|],
-          by linarith [ht.2, le_abs_self b, le_max_right |a| |b|]⟩
-      rw [Real.norm_eq_abs, abs_mul, abs_of_nonneg (hf_nn t)]
-      exact mul_le_mul_of_nonneg_right habs (hf_nn t)
-    · simp [hf_zero t ht]
+  have htf_int : Integrable (fun t : ℝ => t * f t) volume :=
+    integrable_continuous_mul_of_eq_zero_outside_Icc hf_int hf_zero continuous_id
   -- Split integrals into `Iio 0` and `Ioi 0`.
   set I_pos : ℝ := ∫ t in Ioi (0 : ℝ), f t
   set I_neg : ℝ := ∫ t in Iio (0 : ℝ), f t
   have hsplit : ∀ {ϕ : ℝ → ℝ}, Integrable ϕ volume →
-      ∫ t, ϕ t = (∫ t in Iio (0 : ℝ), ϕ t) + ∫ t in Ioi (0 : ℝ), ϕ t := fun {ϕ} hϕ => by
-    have hunion : Iio (0 : ℝ) ∪ Ioi (0 : ℝ) = ({0} : Set ℝ)ᶜ := by
-      ext t
-      simp only [mem_union, mem_Iio, mem_Ioi, mem_compl_iff, mem_singleton_iff]
-      exact lt_or_lt_iff_ne
-    have hae : (Iio (0 : ℝ) ∪ Ioi (0 : ℝ) : Set ℝ) =ᵐ[volume] (univ : Set ℝ) := by
-      rw [hunion, ae_eq_set]
-      refine ⟨measure_mono_null (by simp) measure_empty, ?_⟩
-      have hdiff : (univ : Set ℝ) \ ({0} : Set ℝ)ᶜ = {0} := by ext t; simp
-      rw [hdiff, Real.volume_singleton]
-    have hdisj : Disjoint (Iio (0 : ℝ)) (Ioi (0 : ℝ)) :=
-      Set.disjoint_left.mpr fun t ht1 ht2 => not_lt_of_gt ht2 ht1
-    rw [← setIntegral_univ, ← setIntegral_congr_set hae,
-      setIntegral_union hdisj measurableSet_Ioi hϕ.integrableOn hϕ.integrableOn]
+      ∫ t, ϕ t = (∫ t in Iio (0 : ℝ), ϕ t) + ∫ t in Ioi (0 : ℝ), ϕ t :=
+    fun hϕ => integral_Iio_zero_add_Ioi_zero hϕ
   have hI_sum : ∫ t, f t = I_neg + I_pos := hsplit hf_int
   have hI_pos_nn : 0 ≤ I_pos := setIntegral_nonneg measurableSet_Ioi fun t _ => hf_nn t
   have hI_neg_nn : 0 ≤ I_neg := setIntegral_nonneg measurableSet_Iio fun t _ => hf_nn t
@@ -987,80 +958,26 @@ theorem grunbaum_inequality_strict [Nontrivial E] (K : ConvexBody E) {u : E} (hu
     exact and_congr_right fun _ =>
       (mul_pos_iff_of_pos_left (inv_pos.mpr (norm_pos_iff.mpr hu))).symm
   rw [hset_eq]
-  -- Center `K` at its centroid and split orthogonally along `e`.
+  -- Center `K` at its centroid and form the orthogonal slice-volume profile along `e`.
   set c : E := centroid volume K
   set Kc : Set E := (-c) +ᵥ (K : Set E)
   let H := orthoHyperplane e
-  let Φ := orthoSplitProd he
-  have hmp : MeasurePreserving Φ (volume : Measure E) (volume : Measure (ℝ × H)) :=
-    measurePreserving_orthoSplitProd he
-  have hemb : MeasurableEmbedding Φ := Φ.toContinuousLinearEquiv.toHomeomorph.measurableEmbedding
-  set K' : Set (ℝ × H) := Φ '' Kc
   have hKc_comp : IsCompact Kc := K.isCompact.vadd (-c)
   have hKc_conv : Convex ℝ Kc := K.convex.vadd (-c)
-  have hK'_comp : IsCompact K' := hKc_comp.image (continuous_orthoSplitProd he)
-  have hK'_conv : Convex ℝ K' := hKc_conv.linear_image Φ.toLinearMap
-  have hK'_ne : K'.Nonempty := by
+  have hKc_ne : Kc.Nonempty := by
     obtain ⟨x0, hx0⟩ := K.nonempty
-    exact ⟨Φ (-c + x0), ⟨-c + x0, ⟨x0, hx0, rfl⟩, rfl⟩⟩
-  have hK'_meas : MeasurableSet K' := hK'_comp.isClosed.measurableSet
-  -- Define the slice-volume profile `f t = volume.real (slice K' t)`.
-  set f : ℝ → ℝ := fun t => volume.real (slice K' t)
-  have hf_nn : ∀ t, 0 ≤ f t := fun _ => measureReal_nonneg
-  have hhint_one : Integrable (K'.indicator (fun _ : ℝ × H => (1 : ℝ)))
-      ((volume : Measure ℝ).prod (volume : Measure H)) := by
-    rw [← Measure.volume_eq_prod]
-    exact (integrable_indicator_iff hK'_meas).mpr
-      (continuous_const.continuousOn.integrableOn_compact hK'_comp)
-  have hhint_fst : Integrable (K'.indicator (fun q : ℝ × H => q.1))
-      ((volume : Measure ℝ).prod (volume : Measure H)) := by
-    rw [← Measure.volume_eq_prod]
-    exact (integrable_indicator_iff hK'_meas).mpr
-      (continuous_fst.continuousOn.integrableOn_compact hK'_comp)
-  have hfib_one : ∀ t : ℝ, (∫ y : H, K'.indicator (fun _ : ℝ × H => (1 : ℝ)) (t, y)) = f t :=
-    fun t => by
-      have hind : (fun y : H => K'.indicator (fun _ : ℝ × H => (1 : ℝ)) (t, y)) =
-          (slice K' t).indicator (fun _ => (1 : ℝ)) := by
-        ext y; by_cases hy : (t, y) ∈ K' <;> simp [slice, hy]
-      rw [hind, integral_indicator (isCompact_slice hK'_comp t).isClosed.measurableSet,
-        setIntegral_const, smul_eq_mul, mul_one]
-  have hfib_fst : ∀ t : ℝ, (∫ y : H, K'.indicator (fun q : ℝ × H => q.1) (t, y)) = t * f t :=
-    fun t => by
-      have hind : (fun y : H => K'.indicator (fun q : ℝ × H => q.1) (t, y)) =
-          (slice K' t).indicator (fun _ => t) := by
-        ext y; by_cases hy : (t, y) ∈ K' <;> simp [slice, hy]
-      rw [hind, integral_indicator (isCompact_slice hK'_comp t).isClosed.measurableSet,
-        setIntegral_const, smul_eq_mul, mul_comm]
-  have hf_int : Integrable f volume := by
-    simpa only [hfib_one] using hhint_one.integral_prod_left
+    exact ⟨-c + x0, ⟨x0, hx0, rfl⟩⟩
+  set f : ℝ → ℝ := sliceProfile he Kc
+  have hf_nn : ∀ t, 0 ≤ f t := sliceProfile_nonneg he Kc
+  have hf_int : Integrable f volume := integrable_sliceProfile he hKc_comp
   have hf_tot : ∫ t, f t = volume.real (K : Set E) := by
-    have h1 : ∫ t, f t = ∫ p : ℝ × H, K'.indicator (fun _ : ℝ × H => (1 : ℝ)) p := by
-      rw [Measure.volume_eq_prod, integral_prod _ hhint_one]
-      simp_rw [hfib_one]
-    rw [h1, integral_indicator hK'_meas, setIntegral_const, smul_eq_mul, mul_one, Measure.real]
-    have hvol_eq : volume K' = volume (K : Set E) := by
-      have hpre : Φ ⁻¹' K' = Kc := Φ.preimage_image Kc
-      rw [← hmp.measure_preimage hK'_meas.nullMeasurableSet, hpre]
-      exact measure_vadd volume (-c) (K : Set E)
-    rw [hvol_eq]
+    rw [integral_sliceProfile he hKc_comp, Measure.real, measure_vadd]
     rfl
   have hf_pos : 0 < ∫ t, f t := by
     rw [hf_tot]
     exact ENNReal.toReal_pos hK0 K.isCompact.measure_lt_top.ne
   have hf_cent : ∫ t, t * f t = 0 := by
-    have h1 : ∫ t, t * f t = ∫ p : ℝ × H, K'.indicator (fun q : ℝ × H => q.1) p := by
-      rw [Measure.volume_eq_prod, integral_prod _ hhint_fst]
-      simp_rw [hfib_fst]
-    rw [h1, ← hmp.integral_comp hemb]
-    have hcomp : (fun x : E => K'.indicator (fun q : ℝ × H => q.1) (Φ x)) =
-        Kc.indicator (fun x => ⟪x, e⟫) := by
-      ext x
-      have hmem : Φ x ∈ K' ↔ x ∈ Kc :=
-        ⟨fun ⟨z, hz, hzx⟩ => Φ.injective hzx ▸ hz, fun hx => ⟨x, hx, rfl⟩⟩
-      by_cases hx : x ∈ Kc
-      · rw [indicator_of_mem (hmem.mpr hx), indicator_of_mem hx, orthoSplitProd_apply]
-      · rw [indicator_of_notMem (mt hmem.mp hx), indicator_of_notMem hx]
-    rw [hcomp, integral_indicator hKc_comp.isClosed.measurableSet,
+    rw [integral_id_mul_sliceProfile he hKc_comp,
       setIntegral_vadd volume K.isClosed.measurableSet (-c)]
     have hsub : (fun x : E => ⟪-c + x, e⟫) = fun x => ⟪x - c, e⟫ := by
       ext x; rw [neg_add_eq_sub]
@@ -1068,79 +985,22 @@ theorem grunbaum_inequality_strict [Nontrivial E] (K : ConvexBody E) {u : E} (hu
     exact integral_inner_sub_centroid_eq_zero volume K hK0 e
   have hf_Ioi : ∫ t in Ioi (0 : ℝ), f t =
       volume.real {x ∈ (K : Set E) | 0 < ⟪x - c, e⟫} := by
-    set A' : Set (ℝ × H) := K' ∩ {q : ℝ × H | 0 < q.1}
-    have hA'_meas : MeasurableSet A' :=
-      hK'_meas.inter (measurableSet_lt measurable_const measurable_fst)
-    have hhint_A' : Integrable (A'.indicator (fun _ : ℝ × H => (1 : ℝ)))
-        ((volume : Measure ℝ).prod (volume : Measure H)) := by
-      rw [← Measure.volume_eq_prod]
-      exact (integrable_indicator_iff hA'_meas).mpr
-        ((continuous_const.continuousOn.integrableOn_compact hK'_comp).mono_set inter_subset_left)
-    have hfib_A' : ∀ t : ℝ, (∫ y : H, A'.indicator (fun _ : ℝ × H => (1 : ℝ)) (t, y)) =
-        (Ioi (0 : ℝ)).indicator f t := fun t => by
-      by_cases ht : 0 < t
-      · rw [indicator_of_mem ht, ← hfib_one t]
-        congr 1; ext y
-        have hmem : (t, y) ∈ A' ↔ (t, y) ∈ K' := by simp [A', ht]
-        by_cases hy : (t, y) ∈ K'
-        · rw [indicator_of_mem (hmem.mpr hy), indicator_of_mem hy]
-        · rw [indicator_of_notMem (mt hmem.mp hy), indicator_of_notMem hy]
-      · rw [indicator_of_notMem ht]
-        have h0 : ∀ y : H, A'.indicator (fun _ : ℝ × H => (1 : ℝ)) (t, y) = 0 := fun y =>
-          indicator_of_notMem (fun (hm : (t, y) ∈ A') => ht hm.2) _
-        simp [h0]
-    have h1 : ∫ t in Ioi (0 : ℝ), f t =
-        ∫ p : ℝ × H, A'.indicator (fun _ : ℝ × H => (1 : ℝ)) p := by
-      rw [← integral_indicator measurableSet_Ioi, Measure.volume_eq_prod, integral_prod _ hhint_A']
-      simp_rw [hfib_A']
-    rw [h1, integral_indicator hA'_meas, setIntegral_const, smul_eq_mul, mul_one, Measure.real]
-    have hpreA : Φ ⁻¹' A' = (-c) +ᵥ {x ∈ (K : Set E) | 0 < ⟪x - c, e⟫} := by
+    rw [setIntegral_sliceProfile he hKc_comp measurableSet_Ioi]
+    have hset : {x ∈ Kc | ⟪x, e⟫ ∈ Ioi (0 : ℝ)} =
+        (-c) +ᵥ {x ∈ (K : Set E) | 0 < ⟪x - c, e⟫} := by
       ext x
-      simp only [mem_preimage, A', mem_inter_iff]
+      simp only [Kc, mem_vadd_set, mem_ofPred_eq, mem_Ioi, vadd_eq_add]
       constructor
-      · rintro ⟨⟨z, ⟨y, hyK, rfl⟩, hzx⟩, hxpos⟩
-        have hxe : x = -c + y := (Φ.injective hzx).symm
-        have hxinner : 0 < ⟪x, e⟫ := by
-          have h' : 0 < (Φ x).1 := hxpos
-          rwa [show (Φ x).1 = ⟪x, e⟫ from by simp [Φ, orthoSplitProd_apply]] at h'
-        refine ⟨y, ⟨hyK, ?_⟩, hxe.symm⟩
-        rwa [← neg_add_eq_sub, ← hxe]
-      · rintro ⟨y, ⟨hyK, hypos⟩, rfl⟩
-        refine ⟨⟨-c + y, ⟨y, hyK, rfl⟩, rfl⟩, ?_⟩
-        change 0 < (Φ (-c + y)).1
-        rw [show (Φ (-c + y)).1 = ⟪-c + y, e⟫ from by simp [Φ, orthoSplitProd_apply],
-          neg_add_eq_sub]
-        exact hypos
-    rw [← hmp.measure_preimage hA'_meas.nullMeasurableSet, hpreA, measure_vadd]
+      · rintro ⟨⟨y, hyK, rfl⟩, hpos⟩
+        exact ⟨y, ⟨hyK, by rwa [← neg_add_eq_sub]⟩, rfl⟩
+      · rintro ⟨y, ⟨hyK, hpos⟩, rfl⟩
+        exact ⟨⟨y, hyK, rfl⟩, by rwa [neg_add_eq_sub]⟩
+    rw [hset, Measure.real, measure_vadd]
     rfl
-  -- Identify the projection `P = Prod.fst '' K'` as a compact interval `Icc a b`.
-  set P : Set ℝ := Prod.fst '' K'
-  have hP_comp : IsCompact P := hK'_comp.image continuous_fst
-  have hP_conv : Convex ℝ P := hK'_conv.linear_image (LinearMap.fst ℝ ℝ H)
-  have hP_ne : P.Nonempty := hK'_ne.image Prod.fst
-  set a : ℝ := sInf P
-  set b : ℝ := sSup P
-  have ha_mem : a ∈ P := hP_comp.isClosed.csInf_mem hP_ne hP_comp.bddBelow
-  have hb_mem : b ∈ P := hP_comp.isClosed.csSup_mem hP_ne hP_comp.bddAbove
-  have hP_eq : P = Icc a b :=
-    Subset.antisymm
-      (fun _ ht => ⟨csInf_le hP_comp.bddBelow ht, le_csSup hP_comp.bddAbove ht⟩)
-      (hP_conv.ordConnected.out ha_mem hb_mem)
-  have hslice_ne_iff : ∀ t : ℝ, (slice K' t).Nonempty ↔ t ∈ Icc a b := fun t => by
-    rw [← hP_eq]
-    constructor
-    · rintro ⟨y, hy⟩; exact ⟨(t, y), hy, rfl⟩
-    · rintro ⟨⟨t', y⟩, hy, rfl⟩; exact ⟨y, hy⟩
-  have hf_zero : ∀ t, t ∉ Icc a b → f t = 0 := fun t ht => by
-    have hemp : slice K' t = ∅ := Set.not_nonempty_iff_eq_empty.mp (mt (hslice_ne_iff t).mp ht)
-    simp [f, hemp]
-  -- Split into `d = 1` (`finrank H = 0`) and `d ≥ 2` (`finrank H = d - 1 ≥ 1`).
-  have hfinH : Module.finrank ℝ H + 1 = d := by
-    have hspan : Module.finrank ℝ (Submodule.span ℝ ({e} : Set E)) = 1 :=
-      finrank_span_singleton (by intro h0; rw [h0, norm_zero] at he; norm_num at he)
-    have hsum := Submodule.finrank_add_finrank_orthogonal (Submodule.span ℝ ({e} : Set E))
-    change Module.finrank ℝ (Submodule.span ℝ ({e} : Set E))ᗮ + 1 = d
-    omega
+  obtain ⟨a, b, hab, _, hslice_ne_iff, hf_zero'⟩ :=
+    exists_support_Icc_sliceProfile he hKc_comp hKc_conv hKc_ne
+  have hf_zero : ∀ t, t ∉ Icc a b → f t = 0 := hf_zero'
+  have hfinH : Module.finrank ℝ H + 1 = d := finrank_orthoHyperplane_add_one he
   rw [← hf_tot, ← hf_Ioi]
   by_cases hd1 : d = 1
   · -- Dimension 1: `H` is subsingleton, so `f` is constant on `[a, b]` with `a = -b`.
@@ -1151,10 +1011,9 @@ theorem grunbaum_inequality_strict [Nontrivial E] (K : ConvexBody E) {u : E} (hu
       ext t
       by_cases ht : t ∈ Icc a b
       · rw [indicator_of_mem ht]
-        have hne : (slice K' t).Nonempty := (hslice_ne_iff t).mpr ht
-        simp [f, hne.eq_univ, v0]
+        have hne : (slice (orthoSplitProd he '' Kc) t).Nonempty := (hslice_ne_iff t).mpr ht
+        simp [f, sliceProfile, hne.eq_univ, v0]
       · rw [indicator_of_notMem ht, hf_zero t ht]
-    have hab : a ≤ b := csInf_le hP_comp.bddBelow hb_mem
     have htot_val : ∫ t, f t = v0 * (b - a) := by
       rw [hf_ind, integral_indicator measurableSet_Icc, setIntegral_const, smul_eq_mul,
         Measure.real, Real.volume_Icc, ENNReal.toReal_ofReal (sub_nonneg.mpr hab), mul_comm]
@@ -1195,30 +1054,16 @@ theorem grunbaum_inequality_strict [Nontrivial E] (K : ConvexBody E) {u : E} (hu
   · -- Dimension `d ≥ 2`: apply `grunbaum_one_dim` with `m = finrank H = d - 1 ≥ 1`.
     set m : ℕ := Module.finrank ℝ H
     have hm : 1 ≤ m := by omega
-    have : Nontrivial H := Module.nontrivial_of_finrank_pos (by omega : 0 < Module.finrank ℝ H)
-    have hconc : ConcaveOn ℝ (Icc a b) (fun t => f t ^ (1 / (m : ℝ))) := by
-      have h := concaveOn_volume_slice_rpow hK'_conv hK'_comp
-      have hset : {t : ℝ | (slice K' t).Nonempty} = Icc a b := by
-        ext t; exact hslice_ne_iff t
-      simpa only [hset, f, Measure.real] using h
+    have hconc : ConcaveOn ℝ (Icc a b) (fun t => f t ^ (1 / (m : ℝ))) :=
+      concaveOn_sliceProfile_rpow he hKc_comp hKc_conv (by omega) hslice_ne_iff
+    have htf_int : Integrable (fun t : ℝ => t * f t) volume :=
+      integrable_continuous_mul_of_eq_zero_outside_Icc hf_int hf_zero continuous_id
     have ha_neg : a < 0 := by
       by_contra hge
       have hge' : 0 ≤ a := not_lt.mp hge
       have htf_nn : ∀ t : ℝ, 0 ≤ t * f t := fun t => by
         by_cases ht : t ∈ Icc a b
         · exact mul_nonneg (hge'.trans ht.1) (hf_nn t)
-        · simp [hf_zero t ht]
-      have htf_int : Integrable (fun t : ℝ => t * f t) volume := by
-        refine (hf_int.const_mul (max |a| |b|)).mono'
-          (continuous_id.aestronglyMeasurable.mul hf_int.aestronglyMeasurable)
-          (ae_of_all _ fun t => ?_)
-        by_cases ht : t ∈ Icc a b
-        · have habs : |t| ≤ max |a| |b| := by
-            rw [abs_le]
-            exact ⟨by linarith [ht.1, neg_abs_le a, le_max_left |a| |b|],
-              by linarith [ht.2, le_abs_self b, le_max_right |a| |b|]⟩
-          rw [Real.norm_eq_abs, abs_mul, abs_of_nonneg (hf_nn t)]
-          exact mul_le_mul_of_nonneg_right habs (hf_nn t)
         · simp [hf_zero t ht]
       have hae0 : (fun t : ℝ => t * f t) =ᵐ[volume] 0 :=
         (integral_eq_zero_iff_of_nonneg_ae (ae_of_all _ htf_nn) htf_int).mp hf_cent
@@ -1234,18 +1079,6 @@ theorem grunbaum_inequality_strict [Nontrivial E] (K : ConvexBody E) {u : E} (hu
         by_cases ht : t ∈ Icc a b
         · have ht0 : t ≤ 0 := ht.2.trans hle'
           nlinarith [hf_nn t]
-        · simp [hf_zero t ht]
-      have htf_int : Integrable (fun t : ℝ => t * f t) volume := by
-        refine (hf_int.const_mul (max |a| |b|)).mono'
-          (continuous_id.aestronglyMeasurable.mul hf_int.aestronglyMeasurable)
-          (ae_of_all _ fun t => ?_)
-        by_cases ht : t ∈ Icc a b
-        · have habs : |t| ≤ max |a| |b| := by
-            rw [abs_le]
-            exact ⟨by linarith [ht.1, neg_abs_le a, le_max_left |a| |b|],
-              by linarith [ht.2, le_abs_self b, le_max_right |a| |b|]⟩
-          rw [Real.norm_eq_abs, abs_mul, abs_of_nonneg (hf_nn t)]
-          exact mul_le_mul_of_nonneg_right habs (hf_nn t)
         · simp [hf_zero t ht]
       have hae0 : (fun t : ℝ => -(t * f t)) =ᵐ[volume] 0 :=
         (integral_eq_zero_iff_of_nonneg_ae (ae_of_all _ htf_nn) htf_int.neg).mp

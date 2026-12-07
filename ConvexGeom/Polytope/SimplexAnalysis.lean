@@ -6,6 +6,7 @@ Authors: Yegor Gorodzha
 module
 
 public import ConvexGeom.Polytope.SimplexVolume
+public import ConvexGeom.Util.Measure
 public import Mathlib.Analysis.InnerProductSpace.Basic
 public import Mathlib.Analysis.SpecialFunctions.Gamma.Basic
 public import Mathlib.MeasureTheory.Measure.ProbabilityMeasure
@@ -268,6 +269,32 @@ theorem setAverage_convexHull_simplex_eq_integral_stdSimplexProb {d : ℕ}
 
 /-! ### 2. Coordinate-Permutation Invariance on `stdSimplexProb m` -/
 
+private def baryPermLinearMap (m : ℕ) (σ : Equiv.Perm (Fin (m + 1))) :
+    (Fin m → ℝ) →ₗ[ℝ] (Fin m → ℝ) where
+  toFun z j := baryCoords m z (σ j.succ) - baryCoords m 0 (σ j.succ)
+  map_add' x y := by
+    ext j
+    have hcase : ∀ i : Fin (m + 1),
+        baryCoords m (x + y) i - baryCoords m 0 i =
+          (baryCoords m x i - baryCoords m 0 i) + (baryCoords m y i - baryCoords m 0 i) := by
+      intro i
+      refine Fin.cases ?_ (fun k => by simp [baryCoords]) i
+      simp only [baryCoords_zero, Pi.add_apply, Finset.sum_add_distrib, Pi.zero_apply,
+        Finset.sum_const_zero, sub_zero]
+      ring
+    exact hcase (σ j.succ)
+  map_smul' c x := by
+    ext j
+    have hcase : ∀ i : Fin (m + 1),
+        baryCoords m (c • x) i - baryCoords m 0 i =
+          c * (baryCoords m x i - baryCoords m 0 i) := by
+      intro i
+      refine Fin.cases ?_ (fun k => by simp [baryCoords]) i
+      simp only [baryCoords_zero, Pi.smul_apply, smul_eq_mul, ← Finset.mul_sum,
+        Pi.zero_apply, Finset.sum_const_zero, sub_zero]
+      ring
+    exact hcase (σ j.succ)
+
 /-- The affine automorphism of `Fin m → ℝ` induced by a permutation `σ` of the `m + 1`
 barycentric coordinates. -/
 noncomputable def baryPerm (m : ℕ) (σ : Equiv.Perm (Fin (m + 1))) :
@@ -296,54 +323,8 @@ noncomputable def baryPerm (m : ℕ) (σ : Equiv.Perm (Fin (m + 1))) :
         Finset.sum_const_zero, sub_zero]
       ring
     exact hcase (σ j.succ)
-  let L : (Fin m → ℝ) →ₗ[ℝ] (Fin m → ℝ) :=
-    { toFun := fun z j => baryCoords m z (σ j.succ) - baryCoords m 0 (σ j.succ)
-      map_add' := fun x y => by
-        ext j
-        have hcase : ∀ i : Fin (m + 1),
-            baryCoords m (x + y) i - baryCoords m 0 i =
-              (baryCoords m x i - baryCoords m 0 i) + (baryCoords m y i - baryCoords m 0 i) := by
-          intro i
-          refine Fin.cases ?_ (fun k => by simp [baryCoords]) i
-          simp only [baryCoords_zero, Pi.add_apply, Finset.sum_add_distrib, Pi.zero_apply,
-            Finset.sum_const_zero, sub_zero]
-          ring
-        exact hcase (σ j.succ)
-      map_smul' := fun c x => by
-        ext j
-        have hcase : ∀ i : Fin (m + 1),
-            baryCoords m (c • x) i - baryCoords m 0 i =
-              c * (baryCoords m x i - baryCoords m 0 i) := by
-          intro i
-          refine Fin.cases ?_ (fun k => by simp [baryCoords]) i
-          simp only [baryCoords_zero, Pi.smul_apply, smul_eq_mul, ← Finset.mul_sum,
-            Pi.zero_apply, Finset.sum_const_zero, sub_zero]
-          ring
-        exact hcase (σ j.succ) }
-  let L_inv : (Fin m → ℝ) →ₗ[ℝ] (Fin m → ℝ) :=
-    { toFun := fun z j => baryCoords m z (σ.symm j.succ) - baryCoords m 0 (σ.symm j.succ)
-      map_add' := fun x y => by
-        ext j
-        have hcase : ∀ i : Fin (m + 1),
-            baryCoords m (x + y) i - baryCoords m 0 i =
-              (baryCoords m x i - baryCoords m 0 i) + (baryCoords m y i - baryCoords m 0 i) := by
-          intro i
-          refine Fin.cases ?_ (fun k => by simp [baryCoords]) i
-          simp only [baryCoords_zero, Pi.add_apply, Finset.sum_add_distrib, Pi.zero_apply,
-            Finset.sum_const_zero, sub_zero]
-          ring
-        exact hcase (σ.symm j.succ)
-      map_smul' := fun c x => by
-        ext j
-        have hcase : ∀ i : Fin (m + 1),
-            baryCoords m (c • x) i - baryCoords m 0 i =
-              c * (baryCoords m x i - baryCoords m 0 i) := by
-          intro i
-          refine Fin.cases ?_ (fun k => by simp [baryCoords]) i
-          simp only [baryCoords_zero, Pi.smul_apply, smul_eq_mul, ← Finset.mul_sum,
-            Pi.zero_apply, Finset.sum_const_zero, sub_zero]
-          ring
-        exact hcase (σ.symm j.succ) }
+  let L : (Fin m → ℝ) →ₗ[ℝ] (Fin m → ℝ) := baryPermLinearMap m σ
+  let L_inv : (Fin m → ℝ) →ₗ[ℝ] (Fin m → ℝ) := baryPermLinearMap m σ.symm
   have hfg : ∀ y, f (g y) = y := fun y => by
     ext j
     change baryCoords m (fun k => baryCoords m y (σ.symm k.succ)) (σ j.succ) = y j
@@ -358,7 +339,7 @@ noncomputable def baryPerm (m : ℕ) (σ : Equiv.Perm (Fin (m + 1))) :
     have h1 : f (z + 0) = L z + f 0 := hlin_f 0 z
     have h2 : g (L z + f 0) = L_inv (L z) + g (f 0) := by
       ext j
-      simp only [g, L_inv, LinearMap.coe_mk, AddHom.coe_mk, Pi.add_apply]
+      simp only [g, L_inv, Pi.add_apply]
       have hcase : ∀ i : Fin (m + 1),
           baryCoords m (L z + f 0) i =
             baryCoords m (L z) i - baryCoords m 0 i + baryCoords m (f 0) i := by
@@ -374,7 +355,7 @@ noncomputable def baryPerm (m : ℕ) (σ : Equiv.Perm (Fin (m + 1))) :
   have hlin_fg : ∀ z, L (L_inv z) = z := fun z => by
     have h1 : g (z + 0) = L_inv z + g 0 := by
       ext j
-      simp only [g, L_inv, LinearMap.coe_mk, AddHom.coe_mk, Pi.add_apply]
+      simp only [g, L_inv, Pi.add_apply]
       have hcase : ∀ i : Fin (m + 1),
           baryCoords m (z + 0) i =
             baryCoords m z i - baryCoords m 0 i + baryCoords m 0 i := by
@@ -502,27 +483,6 @@ theorem measurePreserving_baryPerm_stdSimplexProb (m : ℕ) (σ : Equiv.Perm (Fi
   rw [hpre_inter, hpre_vol]
 
 /-! ### 3. Dirichlet Monomial Integral Formula -/
-
-/-- Beta integral on `(0, 1)` in `ℝ≥0∞` via Mathlib's `ProbabilityTheory.lintegral_betaPDF_eq_one`.
--/
-lemma lintegral_Ioo_rpow_mul_one_sub_rpow {α β : ℝ} (hα : 0 < α) (hβ : 0 < β) :
-    ∫⁻ t in Ioo (0 : ℝ) 1, ENNReal.ofReal (t ^ (α - 1) * (1 - t) ^ (β - 1)) =
-      ENNReal.ofReal (Real.Gamma α * Real.Gamma β / Real.Gamma (α + β)) := by
-  have h1 := ProbabilityTheory.lintegral_betaPDF_eq_one hα hβ
-  rw [ProbabilityTheory.lintegral_betaPDF] at h1
-  have hb_pos : 0 < ProbabilityTheory.beta α β := ProbabilityTheory.beta_pos hα hβ
-  have hfactor :
-      ∀ t : ℝ, t ∈ Ioo (0 : ℝ) 1 →
-        ENNReal.ofReal (1 / ProbabilityTheory.beta α β * t ^ (α - 1) * (1 - t) ^ (β - 1)) =
-          ENNReal.ofReal (1 / ProbabilityTheory.beta α β) *
-            ENNReal.ofReal (t ^ (α - 1) * (1 - t) ^ (β - 1)) := fun t _ => by
-    rw [mul_assoc, ENNReal.ofReal_mul (one_div_nonneg.mpr hb_pos.le)]
-  rw [setLIntegral_congr_fun measurableSet_Ioo hfactor,
-    lintegral_const_mul _ (by fun_prop)] at h1
-  have hmul := congrArg (ENNReal.ofReal (ProbabilityTheory.beta α β) * ·) h1
-  rw [← mul_assoc, ← ENNReal.ofReal_mul hb_pos.le, mul_one_div_cancel hb_pos.ne',
-    ENNReal.ofReal_one, one_mul, mul_one] at hmul
-  exact hmul
 
 /-- **Dirichlet Monomial Integral on `solidSimplex m` (`ℝ≥0∞` form):**
 for all exponents `r : Fin (m + 1) → ℝ` with `∀ i, -1 < r i`:

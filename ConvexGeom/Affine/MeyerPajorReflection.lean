@@ -105,33 +105,19 @@ theorem exists_oblique_reflection_of_santaloMahlerVolume_eq_bodySteinerSymmDir
     exact max_lt hε hy
   have hU_open : IsOpen U := isOpen_interior
   have hU_conv : Convex ℝ U := (hS₀_conv.linear_image (LinearMap.snd ℝ ℝ H)).interior
-  let b : H → ℝ := fun x => sSup {s : ℝ | (s, x) ∈ S₀}
-  let a : H → ℝ := fun x => sInf {s : ℝ | (s, x) ∈ S₀}
+  let b : H → ℝ := steinerUpper S₀
+  let a : H → ℝ := steinerLower S₀
   let L : H → ℝ := fun x => (b x - a x) / 2
   let m : H → ℝ := fun x => (b x + a x) / 2
   -- Show `(b x, x) ∈ S₀`, `(a x, x) ∈ S₀`, `(L x, x) ∈ S₁`, and `∀ s, (s, x) ∈ S₁ ↔ |s| ≤ L x`.
   have hfib_S₀ : ∀ x ∈ Prod.snd '' S₀,
       (b x, x) ∈ S₀ ∧ (a x, x) ∈ S₀ ∧ ∀ s : ℝ, (s, x) ∈ S₀ ↔ a x ≤ s ∧ s ≤ b x := by
     intro x hx
-    let F : Set ℝ := {s : ℝ | (s, x) ∈ S₀}
-    have hF_ne : F.Nonempty := by rcases hx with ⟨⟨s, _⟩, hs, rfl⟩; exact ⟨s, hs⟩
-    have hF_c : IsCompact F := by
-      have hcl : IsClosed F := hS₀_c.isClosed.preimage (continuous_id.prodMk continuous_const)
-      obtain ⟨R, hR⟩ := hS₀_c.isBounded.subset_closedBall ((0 : ℝ), (0 : H))
-      refine (isCompact_Icc (a := -R) (b := R)).of_isClosed_subset hcl fun s hs => ?_
-      have h1 := hR hs
-      rw [mem_closedBall, dist_eq_norm, Prod.mk_sub_mk, sub_zero, sub_zero, Prod.norm_def] at h1
-      have h2 : |s| ≤ R := (le_max_left _ _).trans h1
-      exact abs_le.mp h2
-    have hb_mem : b x ∈ F := hF_c.sSup_mem hF_ne
-    have ha_mem : a x ∈ F := hF_c.sInf_mem hF_ne
-    have hF_conv : Convex ℝ F := fun s₁ hs₁ s₂ hs₂ u₁ u₂ hu₁ hu₂ hu12 => by
-      have := hS₀_conv hs₁ hs₂ hu₁ hu₂ hu12
-      simpa [F, ← add_smul, hu12] using this
-    refine ⟨hb_mem, ha_mem, fun s =>
-      ⟨fun hs => ⟨csInf_le hF_c.bddBelow hs, le_csSup hF_c.bddAbove hs⟩,
-      fun ⟨hlo, hhi⟩ => ?_⟩⟩
-    exact hF_conv.ordConnected.out ha_mem hb_mem ⟨hlo, hhi⟩
+    have hF_ne : (steinerFiber S₀ x).Nonempty := by rcases hx with ⟨⟨s, _⟩, hs, rfl⟩; exact ⟨s, hs⟩
+    have hF_c : IsCompact (steinerFiber S₀ x) := isCompact_steinerFiber hS₀_c x
+    have hIcc := steinerFiber_eq_Icc hS₀_conv hS₀_c hF_ne
+    exact ⟨hF_c.sSup_mem hF_ne, hF_c.sInf_mem hF_ne, fun s => by
+      simpa [steinerFiber, a, b, mem_Icc] using Set.ext_iff.mp hIcc s⟩
   -- Relate `S₁` to `S₀` via `bodySteinerSymmDir` translation invariance!
   have hS₁_fib : ∀ x : H, ∀ s : ℝ,
       (s, x) ∈ S₁ ↔ x ∈ Prod.snd '' S₀ ∧ |s| ≤ L x := by
@@ -199,7 +185,7 @@ theorem exists_oblique_reflection_of_santaloMahlerVolume_eq_bodySteinerSymmDir
           rw [mem_closedBall, dist_eq_norm, Prod.mk_sub_mk, sub_zero, sub_zero, Prod.norm_def] at h1
           exact (abs_le.mp ((le_max_left _ _).trans h1)).1
       have hsup : b x = steinerUpper S_K₁ x - t₀ := by
-        dsimp only [b, steinerUpper]; rw [hfib_shift]
+        dsimp only [b, steinerUpper, steinerFiber]; rw [hfib_shift]
         refine le_antisymm
           (csSup_le (hne_x.image _) (by
             rintro _ ⟨r, hr, rfl⟩; exact sub_le_sub_right (le_csSup hF_bdd.1 hr) t₀)) ?_
@@ -212,7 +198,7 @@ theorem exists_oblique_reflection_of_santaloMahlerVolume_eq_bodySteinerSymmDir
             have := le_csSup hbdd_im ⟨r, hr, rfl⟩; linarith
         exact sub_le_iff_le_add.mpr h1
       have hinf : a x = steinerLower S_K₁ x - t₀ := by
-        dsimp only [a, steinerLower]; rw [hfib_shift]
+        dsimp only [a, steinerLower, steinerFiber]; rw [hfib_shift]
         refine le_antisymm ?_
           (le_csInf (hne_x.image _) (by
             rintro _ ⟨r, hr, rfl⟩; exact sub_le_sub_right (csInf_le hF_bdd.2 hr) t₀))
@@ -599,6 +585,34 @@ theorem exists_oblique_reflection_of_santaloMahlerVolume_eq_bodySteinerSymmDir
     let α : ℝ → ℝ := fun s => -a (s • x₀)
     let ℓ : ℝ → ℝ := fun s => L (s • x₀)
     let μ : ℝ → ℝ := fun s => m (s • x₀)
+    have hsep_to_Q : ∀ (f : (ℝ × H) →L[ℝ] ℝ) (c : ℝ),
+        (∀ p ∈ interior S₁, f p < c) →
+        ∃ q : ℝ × H, q ∈ Q ∧ 0 < c ∧ ∀ p : ℝ × H, q.1 * p.1 + ⟪q.2, p.2⟫ = c⁻¹ * f p := by
+      intro f c hlt
+      have hc_pos : 0 < c := by
+        have h := hlt (0, 0) h0S₁'
+        rwa [show ((0 : ℝ), (0 : H)) = 0 from rfl, map_zero] at h
+      let g : E →L[ℝ] ℝ := f.comp Φ.toContinuousLinearEquiv.toContinuousLinearMap
+      let wE : E := (InnerProductSpace.toDual ℝ E).symm g
+      have hpair_f : ∀ p : ℝ × H, f p = (Φ wE).1 * p.1 + ⟪(Φ wE).2, p.2⟫ := fun p => by
+        have h1 : f p = g (Φ.symm p) := by simp [g]
+        rw [h1, ← InnerProductSpace.toDual_symm_apply, hip_Φ, LinearEquiv.apply_symm_apply]
+      refine ⟨c⁻¹ • Φ wE, ?_, hc_pos, fun p => ?_⟩
+      · refine ⟨c⁻¹ • wE, ?_, map_smul Φ _ _⟩
+        intro x hx
+        have hle_c : f (Φ x) ≤ c := by
+          have hcl : Φ x ∈ closure (interior S₁) := by
+            have : closure (interior S₁) = S₁ :=
+              hS₁_conv.closure_interior_eq_closure_of_nonempty_interior ⟨(0, 0), h0S₁'⟩ |>.trans
+                hS₁_c.isClosed.closure_eq
+            rw [this]; exact ⟨x, hx, rfl⟩
+          exact (isClosed_le f.continuous continuous_const).closure_subset_iff.mpr
+            (fun p hp => (hlt p hp).le) hcl
+        have h1 : ⟪x, c⁻¹ • wE⟫ = c⁻¹ * f (Φ x) := by
+          rw [inner_smul_right, real_inner_comm, InnerProductSpace.toDual_symm_apply]; simp [g]
+        rw [h1, inv_mul_eq_div, div_le_one hc_pos]; exact hle_c
+      · rw [Prod.smul_fst, Prod.smul_snd, smul_eq_mul, inner_smul_left, RCLike.conj_to_real,
+          mul_assoc, ← mul_add, ← hpair_f]
     -- Step 3A: Supergradient pairs on `Ioo 0 s_hi` ⇒ `μ s / s` is constant on `Ioo 0 s_hi`.
     have hsupp : ∀ s ∈ Ioo 0 s_hi, ∃ p q : ℝ,
         (∀ r ∈ Ioo 0 s_hi, β r ≤ β s + (p + q) * (r - s)) ∧
@@ -619,40 +633,15 @@ theorem exists_oblique_reflection_of_santaloMahlerVolume_eq_bodySteinerSymmDir
         linarith
       obtain ⟨f, hlt⟩ := geometric_hahn_banach_open_point hS₁_conv.interior isOpen_interior hnot_int
       set c_hb : ℝ := f (ℓ s, s • x₀)
-      have hc_pos_hb : 0 < c_hb := by
-        have h := hlt (0, 0) h0S₁'
-        rwa [show ((0 : ℝ), (0 : H)) = 0 from rfl, map_zero] at h
-      let g : E →L[ℝ] ℝ := f.comp Φ.toContinuousLinearEquiv.toContinuousLinearMap
-      let wE : E := (InnerProductSpace.toDual ℝ E).symm g
-      have hpair_f : ∀ p : ℝ × H, f p = (Φ wE).1 * p.1 + ⟪(Φ wE).2, p.2⟫ := fun p => by
-        have h1 : f p = g (Φ.symm p) := by simp [g]
-        rw [h1, ← InnerProductSpace.toDual_symm_apply, hip_Φ, LinearEquiv.apply_symm_apply]
-      let q_pt : ℝ × H := c_hb⁻¹ • Φ wE
-      have hq_Q : q_pt ∈ Q := by
-        refine ⟨c_hb⁻¹ • wE, ?_, map_smul Φ _ _⟩
-        intro x hx
-        have hle_c : f (Φ x) ≤ c_hb := by
-          have hcl : Φ x ∈ closure (interior S₁) := by
-            have : closure (interior S₁) = S₁ :=
-              hS₁_conv.closure_interior_eq_closure_of_nonempty_interior ⟨(0, 0), h0S₁'⟩ |>.trans
-                hS₁_c.isClosed.closure_eq
-            rw [this]; exact ⟨x, hx, rfl⟩
-          exact (isClosed_le f.continuous continuous_const).closure_subset_iff.mpr
-            (fun p hp => (hlt p hp).le) hcl
-        have h1 : ⟪x, c_hb⁻¹ • wE⟫ = c_hb⁻¹ * f (Φ x) := by
-          rw [inner_smul_right, real_inner_comm, InnerProductSpace.toDual_symm_apply]; simp [g]
-        rw [h1, inv_mul_eq_div, div_le_one hc_pos_hb]; exact hle_c
+      obtain ⟨q_pt, hq_Q, hc_pos_hb, hq_pair⟩ := hsep_to_Q f c_hb hlt
       have hsupp_eq : q_pt.1 * ℓ s + ⟪q_pt.2, s • x₀⟫ = 1 := by
-        have h1 : (Φ wE).1 * ℓ s + ⟪(Φ wE).2, s • x₀⟫ = c_hb := (hpair_f (ℓ s, s • x₀)).symm
-        dsimp only [q_pt]
-        rw [Prod.smul_fst, Prod.smul_snd, smul_eq_mul, inner_smul_left, RCLike.conj_to_real,
-          mul_assoc, ← mul_add, h1, inv_mul_cancel₀ hc_pos_hb.ne']
+        rw [hq_pair (ℓ s, s • x₀), inv_mul_cancel₀ hc_pos_hb.ne']
       have hq1_pos : 0 < q_pt.1 := by
         have h0x_lt : ⟪q_pt.2, s • x₀⟫ < 1 := by
           have h1 := hlt ((0 : ℝ), s • x₀) (h0x_int (s • x₀) hsU).2
-          rw [hpair_f, mul_zero, zero_add] at h1
-          dsimp only [q_pt]; rw [Prod.smul_snd, inner_smul_left, RCLike.conj_to_real]
-          exact (inv_mul_lt_iff₀ hc_pos_hb).mpr (by linarith)
+          have h2 := hq_pair ((0 : ℝ), s • x₀)
+          rw [mul_zero, zero_add] at h2
+          rw [h2, inv_mul_lt_iff₀ hc_pos_hb]; linarith
         have hℓ_pos : 0 < ℓ s := (h0x_int (s • x₀) hsU).1
         nlinarith
       have hq1_le : q_pt.1 ≤ M :=
@@ -827,52 +816,27 @@ theorem exists_oblique_reflection_of_santaloMahlerVolume_eq_bodySteinerSymmDir
         linarith [(le_abs_self _).trans hle']
     obtain ⟨f, c_hb, hlt, hge'⟩ := geometric_hahn_banach_open hS₁_conv.interior isOpen_interior
       hRay_conv hRay_disj
-    have hc_pos_hb : 0 < c_hb := by
-      have h := hlt (0, 0) h0S₁'
-      rwa [show ((0 : ℝ), (0 : H)) = 0 from rfl, map_zero] at h
-    let g : E →L[ℝ] ℝ := f.comp Φ.toContinuousLinearEquiv.toContinuousLinearMap
-    let wE : E := (InnerProductSpace.toDual ℝ E).symm g
-    have hpair_f : ∀ p : ℝ × H, f p = (Φ wE).1 * p.1 + ⟪(Φ wE).2, p.2⟫ := fun p => by
-      have h1 : f p = g (Φ.symm p) := by simp [g]
-      rw [h1, ← InnerProductSpace.toDual_symm_apply, hip_Φ, LinearEquiv.apply_symm_apply]
-    let q_ray : ℝ × H := c_hb⁻¹ • Φ wE
-    have hq_Q : q_ray ∈ Q := by
-      refine ⟨c_hb⁻¹ • wE, ?_, map_smul Φ _ _⟩
-      intro x hx
-      have hle_c : f (Φ x) ≤ c_hb := by
-        have hcl : Φ x ∈ closure (interior S₁) := by
-          have : closure (interior S₁) = S₁ :=
-            hS₁_conv.closure_interior_eq_closure_of_nonempty_interior ⟨(0, 0), h0S₁'⟩ |>.trans
-              hS₁_c.isClosed.closure_eq
-          rw [this]; exact ⟨x, hx, rfl⟩
-        exact (isClosed_le f.continuous continuous_const).closure_subset_iff.mpr
-          (fun p hp => (hlt p hp).le) hcl
-      have h1 : ⟪x, c_hb⁻¹ • wE⟫ = c_hb⁻¹ * f (Φ x) := by
-        rw [inner_smul_right, real_inner_comm, InnerProductSpace.toDual_symm_apply]; simp [g]
-      rw [h1]; exact (inv_mul_le_iff₀ hc_pos_hb).mpr (by linarith)
+    obtain ⟨q_ray, hq_Q, hc_pos_hb, hq_pair⟩ := hsep_to_Q f c_hb hlt
     have hq1_eq_M : q_ray.1 = M := by
       have hle : q_ray.1 ≤ M := le_csSup (hQc.image continuous_fst).bddAbove ⟨q_ray, hq_Q, rfl⟩
       have hge : M ≤ q_ray.1 := by
         have h0R : (ℓ 0, (0 : H)) ∈ Ray := ⟨0, le_rfl, by simp⟩
         have h1 := hge' (ℓ 0, 0) h0R
-        rw [hpair_f, inner_zero_right, add_zero] at h1
+        have h2 := hq_pair (ℓ 0, 0)
+        rw [inner_zero_right, add_zero] at h2
         have hℓ0 : ℓ 0 = L 0 := by simp [ℓ]
-        rw [hℓ0] at h1
+        rw [hℓ0] at h1 h2
+        have h3 : 1 ≤ q_ray.1 * L 0 := by
+          rw [h2, inv_mul_eq_div, one_le_div hc_pos_hb]; exact h1
         rw [hM_eq]
-        dsimp only [q_ray]; rw [Prod.smul_fst, smul_eq_mul]
-        have h2 : 1 ≤ c_hb⁻¹ * (Φ wE).1 * L 0 := by
-          rw [mul_assoc, inv_mul_eq_div, one_le_div hc_pos_hb]; exact h1
         exact (inv_le_iff_one_le_mul₀' hL0_pos).mpr (by linarith)
       exact le_antisymm hle hge
     have hy_ge : -M * d_plus ≤ ⟪q_ray.2, x₀⟫ := by
       have h1R : (ℓ 0 + 1 * d_plus, (1 : ℝ) • x₀) ∈ Ray := ⟨1, zero_le_one, rfl⟩
       have h1 := hge' _ h1R
-      rw [one_mul, one_smul, hpair_f] at h1
+      rw [one_mul, one_smul] at h1
       have h2 : 1 ≤ q_ray.1 * (ℓ 0 + d_plus) + ⟪q_ray.2, x₀⟫ := by
-        dsimp only [q_ray]
-        rw [Prod.smul_fst, Prod.smul_snd, smul_eq_mul, inner_smul_left, RCLike.conj_to_real,
-          mul_assoc, ← mul_add, inv_mul_eq_div, one_le_div hc_pos_hb]
-        exact h1
+        rw [hq_pair (ℓ 0 + d_plus, x₀), inv_mul_eq_div, one_le_div hc_pos_hb]; exact h1
       rw [hq1_eq_M, show ℓ 0 = L 0 by simp [ℓ], mul_add, hM_eq, inv_mul_cancel₀ hL0_pos.ne',
         ← hM_eq] at h2
       linarith

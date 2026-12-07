@@ -129,6 +129,24 @@ end Helly
 
 section MinkowskiCaratheodory
 
+private lemma sum_fin_trunc {M : Type*} [AddCommMonoid M] {k N : ℕ} (hk : k ≤ N)
+    (φ : Fin N → M) (ψ : Fin k → M)
+    (h0 : ∀ i : Fin N, ¬ i.1 < k → φ i = 0)
+    (hval : ∀ (i : Fin N) (hi : i.1 < k), φ i = ψ ⟨i.1, hi⟩) :
+    ∑ i : Fin N, φ i = ∑ j : Fin k, ψ j := by
+  classical
+  rw [← Finset.sum_filter_add_sum_filter_not Finset.univ (fun i : Fin N => i.1 < k)]
+  have hzero : ∑ i ∈ Finset.univ.filter (fun i : Fin N => ¬ i.1 < k), φ i = 0 :=
+    Finset.sum_eq_zero fun i hi => h0 i (Finset.mem_filter.mp hi).2
+  rw [hzero, add_zero]
+  refine Finset.sum_bij (fun i hi => ⟨i.1, (Finset.mem_filter.mp hi).2⟩) ?_ ?_ ?_ ?_
+  · intro _ _; exact Finset.mem_univ _
+  · intro a _ b _ hab; exact Fin.ext (by simpa using congrArg Fin.val hab)
+  · intro j _
+    exact ⟨⟨j.1, Nat.lt_of_lt_of_le j.2 hk⟩,
+      Finset.mem_filter.mpr ⟨Finset.mem_univ _, j.2⟩, rfl⟩
+  · intro i hi; exact hval i (Finset.mem_filter.mp hi).2
+
 /-- **Carathéodory compactness:** in a finite-dimensional real normed space, the convex hull of a
 compact set is compact. -/
 theorem isCompact_convexHull_of_isCompact {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
@@ -180,22 +198,9 @@ theorem isCompact_convexHull_of_isCompact {E : Type*} [NormedAddCommGroup E] [No
         · exact hc0 _ (e.symm ⟨i.1, hi⟩).2
         · exact le_rfl
       have hw_sum : ∑ i : Fin N, w i = 1 := by
-        have h1 : ∑ i : Fin N, w i = ∑ j : Fin t.card, c (e.symm j).1 := by
-          rw [← Finset.sum_filter_add_sum_filter_not Finset.univ (fun i : Fin N => i.1 < t.card)]
-          have hzero : ∑ i ∈ Finset.univ.filter (fun i : Fin N => ¬ i.1 < t.card), w i = 0 :=
-            Finset.sum_eq_zero fun i hi => by
-              have hnot := (Finset.mem_filter.mp hi).2
-              simp [w, hnot]
-          rw [hzero, add_zero]
-          refine Finset.sum_bij (fun i hi => ⟨i.1, (Finset.mem_filter.mp hi).2⟩) ?_ ?_ ?_ ?_
-          · intro _ _; exact Finset.mem_univ _
-          · intro a _ b _ hab; exact Fin.ext (by simpa using congrArg Fin.val hab)
-          · intro j _
-            refine ⟨⟨j.1, Nat.lt_of_lt_of_le j.2 hcard_le⟩,
-              Finset.mem_filter.mpr ⟨Finset.mem_univ _, j.2⟩, rfl⟩
-          · intro i hi
-            have hlt := (Finset.mem_filter.mp hi).2
-            simp [w, hlt]
+        have h1 : ∑ i : Fin N, w i = ∑ j : Fin t.card, c (e.symm j).1 :=
+          sum_fin_trunc hcard_le w (fun j => c (e.symm j).1) (fun i hi => by simp [w, hi])
+            (fun i hi => by simp [w, hi])
         rw [h1, Equiv.sum_comp e.symm (fun a : t => c a.1), Finset.univ_eq_attach,
           Finset.sum_attach t c, hc1]
       have hx_mem : x ∈ Set.univ.pi fun _ : Fin N => S := fun i _ => by
@@ -207,23 +212,9 @@ theorem isCompact_convexHull_of_isCompact {E : Type*} [NormedAddCommGroup E] [No
       refine ⟨(ws, x), ⟨Set.mem_univ _, hx_mem⟩, ?_⟩
       change ∑ i : Fin N, w i • x i = t.centerMass c id
       rw [t.centerMass_eq_of_sum_1 id hc1]
-      rw [← Finset.sum_filter_add_sum_filter_not Finset.univ (fun i : Fin N => i.1 < t.card)]
-      have hzero : ∑ i ∈ Finset.univ.filter (fun i : Fin N => ¬ i.1 < t.card), w i • x i = 0 :=
-        Finset.sum_eq_zero fun i hi => by
-          have hnot := (Finset.mem_filter.mp hi).2
-          simp [w, hnot]
-      rw [hzero, add_zero]
-      have hbij : ∑ i ∈ Finset.univ.filter (fun i : Fin N => i.1 < t.card), w i • x i =
-          ∑ j : Fin t.card, c (e.symm j).1 • (e.symm j).1 := by
-        refine Finset.sum_bij (fun i hi => ⟨i.1, (Finset.mem_filter.mp hi).2⟩) ?_ ?_ ?_ ?_
-        · intro _ _; exact Finset.mem_univ _
-        · intro a _ b _ hab; exact Fin.ext (by simpa using congrArg Fin.val hab)
-        · intro j _
-          refine ⟨⟨j.1, Nat.lt_of_lt_of_le j.2 hcard_le⟩,
-            Finset.mem_filter.mpr ⟨Finset.mem_univ _, j.2⟩, rfl⟩
-        · intro i hi
-          have hlt := (Finset.mem_filter.mp hi).2
-          simp [w, x, hlt]
+      have hbij : ∑ i : Fin N, w i • x i = ∑ j : Fin t.card, c (e.symm j).1 • (e.symm j).1 :=
+        sum_fin_trunc hcard_le (fun i => w i • x i) (fun j => c (e.symm j).1 • (e.symm j).1)
+          (fun i hi => by simp [w, hi]) (fun i hi => by simp [w, x, hi])
       rw [hbij, Equiv.sum_comp e.symm (fun a : t => c a.1 • a.1), Finset.univ_eq_attach,
         Finset.sum_attach t (fun a => c a • a)]
       rfl

@@ -9,6 +9,7 @@ public import ConvexGeom.Metric.Polarity
 public import ConvexGeom.Polytope.GeneralPosition
 public import Mathlib.Analysis.Convex.Extreme
 
+import ConvexGeom.Polytope.HPolyhedron
 import Mathlib.Analysis.Convex.KreinMilman
 import Mathlib.LinearAlgebra.AffineSpace.FiniteDimensional
 import Mathlib.MeasureTheory.Measure.Lebesgue.EqHaar
@@ -114,102 +115,47 @@ omit [FiniteDimensional ℝ E] in
 lemma tightVertices_subset (S : Finset E) (u : E) : tightVertices S u ⊆ S := by
   classical exact Finset.filter_subset _ S
 
+omit [FiniteDimensional ℝ E] in
+private lemma polarBody_eq_hPolyhedron (S : Finset E) :
+    polarBody (S : Set E) =
+      hPolyhedron (by classical exact S.image fun s => (s, (1 : ℝ))) := by
+  classical
+  ext u
+  simp only [polarBody, mem_hPolyhedron, Finset.mem_image, mem_ofPred_eq]
+  constructor
+  · rintro hu _ ⟨s, hs, rfl⟩
+    rw [real_inner_comm]
+    exact hu s hs
+  · intro hu s hs
+    rw [real_inner_comm]
+    exact hu (s, 1) ⟨s, hs, rfl⟩
+
 /-- Every extreme point `u` of `polarBody S` has tight vertices spanning the entire space `E`. -/
 theorem span_tightVertices_eq_top_of_mem_extremePoints_polarBody
     {S : Finset E} {u : E} (hu : u ∈ (polarBody (S : Set E)).extremePoints ℝ) :
     Submodule.span ℝ (tightVertices S u : Set E) = ⊤ := by
   classical
-  by_contra hne_top
-  have horth_ne : (Submodule.span ℝ (tightVertices S u : Set E))ᗮ ≠ ⊥ := by
-    intro hbot
-    have hadd := Submodule.finrank_add_finrank_orthogonal
-      (Submodule.span ℝ (tightVertices S u : Set E))
-    rw [hbot, finrank_bot, add_zero] at hadd
-    exact hne_top (Submodule.eq_top_of_finrank_eq hadd)
-  obtain ⟨v, hv_orth, hv_ne⟩ := Submodule.exists_mem_ne_zero_of_ne_bot horth_ne
-  have hv_tight : ∀ s ∈ tightVertices S u, ⟪s, v⟫ = 0 := fun s hs =>
-    (Submodule.mem_orthogonal _ v).mp hv_orth s (Submodule.subset_span hs)
-  let S_strict : Finset E := S.filter fun s => ⟪s, u⟫ < 1
-  have hmargin : ∃ m : ℝ, 0 < m ∧ ∀ s ∈ S_strict, m ≤ 1 - ⟪s, u⟫ := by
-    by_cases hne : S_strict.Nonempty
-    · refine ⟨S_strict.inf' hne fun s => 1 - ⟪s, u⟫, ?_, fun s hs => Finset.inf'_le _ hs⟩
-      rw [Finset.lt_inf'_iff]
-      intro s hs
-      have hlt : ⟪s, u⟫ < 1 := (Finset.mem_filter.mp hs).2
-      linarith
-    · rw [Finset.not_nonempty_iff_eq_empty] at hne
-      exact ⟨1, zero_lt_one, fun s hs => (by simp [hne] at hs)⟩
-  obtain ⟨m, hm_pos, hm_le⟩ := hmargin
-  have hnorm_bound : ∃ M : ℝ, 0 < M ∧ ∀ s ∈ S, ‖s‖ ≤ M := by
-    by_cases hS_ne : S.Nonempty
-    · refine ⟨(S.sup' hS_ne fun s => ‖s‖) + 1, ?_, fun s hs => ?_⟩
-      · have ⟨s₀, hs₀⟩ := hS_ne
-        have : 0 ≤ S.sup' hS_ne fun s => ‖s‖ :=
-          (norm_nonneg s₀).trans (Finset.le_sup' (f := fun s => ‖s‖) hs₀)
-        linarith
-      · exact (Finset.le_sup' (f := fun s => ‖s‖) hs).trans (by linarith)
-    · rw [Finset.not_nonempty_iff_eq_empty] at hS_ne
-      exact ⟨1, zero_lt_one, fun s hs => (by simp [hS_ne] at hs)⟩
-  obtain ⟨M, hM_pos, hM_le⟩ := hnorm_bound
-  set ε : ℝ := m / (M * ‖v‖)
-  have hε_pos : 0 < ε := div_pos hm_pos (mul_pos hM_pos (norm_pos_iff.mpr hv_ne))
-  have hpm_mem : ∀ σ : ℝ, |σ| = 1 → u + (σ * ε) • v ∈ polarBody (S : Set E) := by
-    intro σ hσ s hs
-    have hsu_le : ⟪s, u⟫ ≤ 1 := hu.1 s hs
-    rw [inner_add_right, inner_smul_right]
-    by_cases htight : ⟪s, u⟫ = 1
-    · have hsv : ⟪s, v⟫ = 0 := hv_tight s (mem_tightVertices.mpr ⟨hs, htight⟩)
-      rw [htight, hsv, mul_zero, add_zero]
-    · have hs_strict : s ∈ S_strict :=
-        Finset.mem_filter.mpr ⟨hs, lt_of_le_of_ne hsu_le htight⟩
-      have h1 : σ * ε * ⟪s, v⟫ ≤ ε * (‖s‖ * ‖v‖) := by
-        calc
-          σ * ε * ⟪s, v⟫ ≤ |σ * ε * ⟪s, v⟫| := le_abs_self _
-          _ = |σ| * |ε| * |⟪s, v⟫| := by rw [abs_mul, abs_mul]
-          _ = ε * |⟪s, v⟫| := by rw [hσ, one_mul, abs_of_pos hε_pos]
-          _ ≤ ε * (‖s‖ * ‖v‖) := mul_le_mul_of_nonneg_left (abs_real_inner_le_norm s v) hε_pos.le
-      have h2 : ε * (‖s‖ * ‖v‖) ≤ m := by
-        calc
-          ε * (‖s‖ * ‖v‖) ≤ ε * (M * ‖v‖) :=
-            mul_le_mul_of_nonneg_left (mul_le_mul_of_nonneg_right (hM_le s hs) (norm_nonneg v))
-              hε_pos.le
-          _ = m := div_mul_cancel₀ m (mul_pos hM_pos (norm_pos_iff.mpr hv_ne)).ne'
-      linarith [hm_le s hs_strict]
-  have hup : u + (1 * ε) • v ∈ polarBody (S : Set E) := hpm_mem 1 (by simp)
-  have hum : u + (-1 * ε) • v ∈ polarBody (S : Set E) := hpm_mem (-1) (by simp)
-  have hu_mid : u ∈ openSegment ℝ (u + (1 * ε) • v) (u + (-1 * ε) • v) := by
-    refine ⟨1 / 2, 1 / 2, by norm_num, by norm_num, by norm_num, ?_⟩
-    module
-  have heq : u + (1 * ε) • v = u := hu.2 hup hum hu_mid
-  have hzero : (1 * ε) • v = 0 := by simpa using heq
-  rcases smul_eq_zero.mp hzero with hε0 | hv0
-  · linarith
-  · exact hv_ne hv0
+  let H : Finset (E × ℝ) := S.image fun s => (s, (1 : ℝ))
+  have hpol : polarBody (S : Set E) = hPolyhedron H := polarBody_eq_hPolyhedron S
+  have himg : Prod.fst '' (tightHalfspaces H u : Set (E × ℝ)) = (tightVertices S u : Set E) := by
+    ext s
+    simp only [Set.mem_image, Finset.mem_coe, mem_tightHalfspaces, mem_tightVertices, H,
+      Finset.mem_image, Prod.exists]
+    constructor
+    · rintro ⟨_, b, ⟨⟨t, ht, htab⟩, hab⟩, rfl⟩
+      obtain ⟨rfl, rfl⟩ := Prod.mk.inj htab
+      exact ⟨ht, by rwa [real_inner_comm]⟩
+    · rintro ⟨hs, hsu⟩
+      exact ⟨s, 1, ⟨⟨s, hs, rfl⟩, by rwa [real_inner_comm]⟩, rfl⟩
+  rw [← himg]
+  exact span_tightHalfspaces_eq_top_of_mem_extremePoints (hpol ▸ hu)
 
 /-- A finite set `S` has only finitely many extreme polar points. -/
 theorem finite_extremePoints_polarBody (S : Finset E) :
     ((polarBody (S : Set E)).extremePoints ℝ).Finite := by
   classical
-  have hinj : Set.InjOn (tightVertices S) ((polarBody (S : Set E)).extremePoints ℝ) := by
-    intro u₁ hu₁ u₂ hu₂ hEq
-    have horth : u₁ - u₂ ∈ (Submodule.span ℝ (tightVertices S u₁ : Set E))ᗮ := by
-      rw [Submodule.mem_orthogonal]
-      intro x hx
-      refine Submodule.span_induction ?_ (by simp)
-        (fun a b _ _ ha hb => by rw [inner_add_left, ha, hb, add_zero])
-        (fun c a _ ha => by rw [inner_smul_left, ha, mul_zero]) hx
-      intro s hs
-      have hs₁ : ⟪s, u₁⟫ = 1 := (mem_tightVertices.mp hs).2
-      have hs₂ : ⟪s, u₂⟫ = 1 := (mem_tightVertices.mp (hEq ▸ hs)).2
-      rw [inner_sub_right, hs₁, hs₂, sub_self]
-    rw [span_tightVertices_eq_top_of_mem_extremePoints_polarBody hu₁,
-      Submodule.top_orthogonal_eq_bot, Submodule.mem_bot] at horth
-    exact sub_eq_zero.mp horth
-  have hsub : tightVertices S '' ((polarBody (S : Set E)).extremePoints ℝ) ⊆
-      (S.powerset : Set (Finset E)) := by
-    rintro _ ⟨u, _, rfl⟩
-    exact Finset.mem_powerset.mpr (tightVertices_subset S u)
-  exact Set.Finite.of_finite_image (S.powerset.finite_toSet.subset hsub) hinj
+  rw [polarBody_eq_hPolyhedron S]
+  exact finite_extremePoints_hPolyhedron _
 
 /-- The finite set of irredundant facet normals of `convexHull ℝ S`: the extreme points of
 `polarBody S`. -/

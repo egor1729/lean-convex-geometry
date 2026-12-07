@@ -10,6 +10,7 @@ public import ConvexGeom.Spherical.Integration
 public import Mathlib.MeasureTheory.Constructions.Pi
 
 import ConvexGeom.Probability.GaussianMeasure
+import ConvexGeom.Util.LinearAlgebra
 import Mathlib.Analysis.InnerProductSpace.PiL2
 import Mathlib.LinearAlgebra.Matrix.Block
 import Mathlib.MeasureTheory.Integral.Bochner.ContinuousLinearMap
@@ -26,16 +27,17 @@ import Mathlib.MeasureTheory.Integral.Prod
 
 ## Main statements
 
-* `ConvexGeom.integral_sphereProb_id`, `ConvexGeom.integral_inner_sq_sphereProb`,
-  `ConvexGeom.integral_inner_mul_inner_sphereProb`,
+* `ConvexGeom.integral_sphereProb_id`, `ConvexGeom.integral_inner_pow_two_mul_sphereProb`,
+  `ConvexGeom.integral_inner_pow_mul_inner_pow_sphereProb_orthonormal`: general even and mixed
+  orthonormal spherical moments via Gaussian polar factorization.
+* `ConvexGeom.integral_inner_sq_sphereProb`, `ConvexGeom.integral_inner_mul_inner_sphereProb`,
   `ConvexGeom.finrank_smul_integral_inner_smul_sphereProb`: spherical isotropic identities
   `∫ u, u = 0`, `∫ u, ⟪u, v⟫ * ⟪u, w⟫ = ⟪v, w⟫ / d`, and `d • ∫ u, ⟪x, u⟫ • u = x`.
 * `ConvexGeom.integral_inner_pow_four_sphereProb`,
   `ConvexGeom.integral_inner_sq_mul_inner_sq_sphereProb_orthonormal`,
   `ConvexGeom.integral_inner_sq_mul_inner_sq_sphereProb`,
   `ConvexGeom.integral_inner_pow_six_sphereProb`,
-  `ConvexGeom.integral_inner_pow_four_mul_sq_sphereProb`: 4th- and 6th-order spherical moments
-  via Gaussian polar factorization.
+  `ConvexGeom.integral_inner_pow_four_mul_sq_sphereProb`: 4th- and 6th-order spherical moments.
 * `ConvexGeom.det_augmentedSimplexMatrix_eq`,
   `ConvexGeom.integral_det_augmentedSimplexMatrix_sq_sphereProb`,
   `ConvexGeom.integral_volume_sq_random_spherical_simplex`: Miles's 2nd moment `(d + 1) / (d! d^d)`
@@ -75,33 +77,84 @@ theorem integral_sphereProb_id :
     congr 1
   exact (smul_eq_zero.mp htwo).resolve_left two_ne_zero
 
-omit [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E] in
-/-- Helper: reflection across `(v - w)⊥` maps unit vector `v` to unit vector `w`. -/
-private lemma exists_linearIsometry_map_eq {v w : E} (hv : ‖v‖ = 1) (hw : ‖w‖ = 1) :
-    ∃ U : E ≃ₗᵢ[ℝ] E, U v = w := by
-  by_cases hvw : v = w
-  · exact ⟨LinearIsometryEquiv.refl ℝ E, hvw⟩
-  · have hne : v - w ≠ 0 := sub_ne_zero.mpr hvw
-    have hn_pos : 0 < ‖v - w‖ := norm_pos_iff.mpr hne
-    let a : E := ‖v - w‖⁻¹ • (v - w)
-    have ha : ‖a‖ = 1 := by
-      rw [norm_smul, Real.norm_eq_abs, abs_of_pos (inv_pos.mpr hn_pos), inv_mul_cancel₀ hn_pos.ne']
-    refine ⟨reflectHyperplane ha, ?_⟩
-    rw [reflectHyperplane_apply]
-    have hsq : ‖v - w‖ ^ 2 = 2 * (1 - ⟪v, w⟫) := by
-      rw [norm_sub_sq_real, hv, hw]; ring
-    have hinner : ⟪v, v - w⟫ = 1 - ⟪v, w⟫ := by
-      rw [inner_sub_right, real_inner_self_eq_norm_sq, hv, one_pow]
-    have hcoeff : (2 * ⟪v, a⟫) * ‖v - w‖⁻¹ = 1 := by
-      have h1 : ⟪v, a⟫ = ‖v - w‖⁻¹ * (1 - ⟪v, w⟫) := by
-        dsimp only [a]
-        rw [inner_smul_right, hinner]
-      rw [h1]
-      have h2 : 2 * (1 - ⟪v, w⟫) = ‖v - w‖ ^ 2 := hsq.symm
-      field_simp [hn_pos.ne']
-      linarith
-    dsimp only [a]
-    rw [smul_smul, hcoeff, one_smul, sub_sub_cancel]
+/-- **General Even Spherical Moment:** for every `m : ℕ` and `v : E` in dimension `d ≥ 1`,
+$$\int_{S^{d-1}} \langle u, v\rangle^{2m}\,d\sigma_d(u)
+  = \frac{\prod_{j=0}^{m-1} (2j + 1)}{\prod_{j=0}^{m-1} (d + 2j)} \|v\|^{2m}.$$ -/
+theorem integral_inner_pow_two_mul_sphereProb [Nontrivial E] (m : ℕ) (v : E) :
+    ∫ u : sphere (0 : E) 1, ⟪u.1, v⟫ ^ (2 * m) ∂(sphereProb (volume : Measure E)) =
+      (∏ j ∈ Finset.range m, (2 * (j : ℝ) + 1)) * ‖v‖ ^ (2 * m) /
+        ∏ j ∈ Finset.range m, ((Module.finrank ℝ E : ℝ) + 2 * (j : ℝ)) := by
+  set d := Module.finrank ℝ E
+  have hd_pos : (0 : ℝ) < d := Nat.cast_pos.mpr Module.finrank_pos
+  rcases eq_or_ne m 0 with rfl | hm0
+  · simp
+  · have hden : 0 < ∏ j ∈ Finset.range m, ((d : ℝ) + 2 * (j : ℝ)) :=
+      Finset.prod_pos fun j _ => by positivity
+    have hunit : ∀ {e : E}, ‖e‖ = 1 →
+        ∫ u : sphere (0 : E) 1, ⟪u.1, e⟫ ^ (2 * m) ∂(sphereProb (volume : Measure E)) =
+          (∏ j ∈ Finset.range m, (2 * (j : ℝ) + 1)) /
+            ∏ j ∈ Finset.range m, ((d : ℝ) + 2 * (j : ℝ)) := by
+      intro e he
+      have hfac := integral_homog_stdGaussian (E := E) (k := 2 * m)
+        (f := fun x => ⟪x, e⟫ ^ (2 * m))
+        (fun t _ x => by rw [inner_smul_left, RCLike.conj_to_real, mul_pow])
+      rw [integral_norm_pow_two_mul_stdGaussian] at hfac
+      have hgauss : ∫ x : E, ⟪x, e⟫ ^ (2 * m) ∂stdGaussian E =
+          ∏ j ∈ Finset.range m, (2 * (j : ℝ) + 1) := by
+        have hmp := measurePreserving_inner_stdGaussian he
+        have hmap := integral_map (μ := stdGaussian E) hmp.measurable.aemeasurable
+          (continuous_pow (2 * m)).aestronglyMeasurable
+        rw [hmp.map_eq, integral_pow_two_mul_gaussianReal] at hmap
+        exact hmap.symm
+      rw [hgauss] at hfac
+      exact eq_div_of_mul_eq hden.ne' (by linarith)
+    have hhom := eq_of_unit_of_homog
+      (P := fun w : E =>
+        ∫ u : sphere (0 : E) 1, ⟪u.1, w⟫ ^ (2 * m) ∂(sphereProb (volume : Measure E)))
+      (k := 2 * m) (by omega)
+      (by simp [zero_pow (show 2 * m ≠ 0 by omega)])
+      (fun r _ w => by
+        have hfun : (fun u : sphere (0 : E) 1 => ⟪u.1, r • w⟫ ^ (2 * m)) =
+            fun u => r ^ (2 * m) * ⟪u.1, w⟫ ^ (2 * m) := by
+          ext u; rw [inner_smul_right, mul_pow]
+        rw [hfun, integral_const_mul])
+      hunit v
+    rw [hhom]
+    ring
+
+/-- **General Orthonormal Mixed Even Spherical Moment:** for any orthonormal pair `e₁, e₂ ∈ E`
+and `p, q : ℕ` in dimension `d ≥ 1`,
+$$\int_{S^{d-1}} \langle u, e_1\rangle^{2p} \langle u, e_2\rangle^{2q}\,d\sigma_d(u)
+  = \frac{\left(\prod_{j=0}^{p-1} (2j+1)\right)\left(\prod_{j=0}^{q-1} (2j+1)\right)}
+         {\prod_{j=0}^{p+q-1} (d + 2j)}.$$ -/
+theorem integral_inner_pow_mul_inner_pow_sphereProb_orthonormal [Nontrivial E] {e₁ e₂ : E}
+    (h₁ : ‖e₁‖ = 1) (h₂ : ‖e₂‖ = 1) (h12 : ⟪e₁, e₂⟫ = 0) (p q : ℕ) :
+    ∫ u : sphere (0 : E) 1, ⟪u.1, e₁⟫ ^ (2 * p) * ⟪u.1, e₂⟫ ^ (2 * q)
+      ∂(sphereProb (volume : Measure E)) =
+      (∏ j ∈ Finset.range p, (2 * (j : ℝ) + 1)) * (∏ j ∈ Finset.range q, (2 * (j : ℝ) + 1)) /
+        ∏ j ∈ Finset.range (p + q), ((Module.finrank ℝ E : ℝ) + 2 * (j : ℝ)) := by
+  set d := Module.finrank ℝ E
+  have hd_pos : (0 : ℝ) < d := Nat.cast_pos.mpr Module.finrank_pos
+  have hden : 0 < ∏ j ∈ Finset.range (p + q), ((d : ℝ) + 2 * (j : ℝ)) :=
+    Finset.prod_pos fun j _ => by positivity
+  have hfac := integral_homog_stdGaussian (E := E) (k := 2 * (p + q))
+    (f := fun x => ⟪x, e₁⟫ ^ (2 * p) * ⟪x, e₂⟫ ^ (2 * q)) (fun t _ x => by
+      rw [inner_smul_left, inner_smul_left, RCLike.conj_to_real, mul_pow, mul_pow,
+        mul_mul_mul_comm, ← pow_add, ← mul_add])
+  rw [integral_norm_pow_two_mul_stdGaussian] at hfac
+  have hgauss : ∫ x : E, ⟪x, e₁⟫ ^ (2 * p) * ⟪x, e₂⟫ ^ (2 * q) ∂stdGaussian E =
+      (∏ j ∈ Finset.range p, (2 * (j : ℝ) + 1)) * (∏ j ∈ Finset.range q, (2 * (j : ℝ) + 1)) := by
+    have hmp := measurePreserving_inner_pair_stdGaussian h₁ h₂ h12
+    have hmap := integral_map (μ := stdGaussian E)
+      (f := fun z : ℝ × ℝ => z.1 ^ (2 * p) * z.2 ^ (2 * q))
+      hmp.measurable.aemeasurable
+      (((continuous_fst.pow (2 * p)).mul (continuous_snd.pow (2 * q))).aestronglyMeasurable)
+    rw [hmp.map_eq,
+      integral_prod_mul (f := fun t : ℝ => t ^ (2 * p)) (g := fun t : ℝ => t ^ (2 * q)),
+      integral_pow_two_mul_gaussianReal p, integral_pow_two_mul_gaussianReal q] at hmap
+    exact hmap.symm
+  rw [hgauss] at hfac
+  exact eq_div_of_mul_eq hden.ne' (by linarith)
 
 /-- **Spherical Second Moment:**
 for any `v : E` in dimension `d = finrank ℝ E ≥ 1`,
@@ -109,62 +162,7 @@ for any `v : E` in dimension `d = finrank ℝ E ≥ 1`,
 theorem integral_inner_sq_sphereProb [Nontrivial E] (v : E) :
     ∫ u : sphere (0 : E) 1, ⟪u.1, v⟫ ^ 2 ∂(sphereProb (volume : Measure E)) =
       ‖v‖ ^ 2 / (Module.finrank ℝ E : ℝ) := by
-  set d := Module.finrank ℝ E
-  have hd_pos : (0 : ℝ) < d := Nat.cast_pos.mpr Module.finrank_pos
-  have hunit_eq : ∀ {e₁ e₂ : E}, ‖e₁‖ = 1 → ‖e₂‖ = 1 →
-      ∫ u : sphere (0 : E) 1, ⟪u.1, e₁⟫ ^ 2 ∂(sphereProb (volume : Measure E)) =
-        ∫ u : sphere (0 : E) 1, ⟪u.1, e₂⟫ ^ 2 ∂(sphereProb (volume : Measure E)) := by
-    intro e₁ e₂ he₁ he₂
-    obtain ⟨U, hU⟩ := exists_linearIsometry_map_eq he₁ he₂
-    have hmp := measurePreserving_sphereMap_sphereProb (volume : Measure E) U.symm
-      U.symm.measurePreserving
-    have hcomp := hmp.integral_comp (sphereMap U.symm).measurableEmbedding
-      (fun u : sphere (0 : E) 1 => ⟪u.1, e₁⟫ ^ 2)
-    rw [← hcomp]
-    refine integral_congr_ae (Filter.Eventually.of_forall fun u => ?_)
-    have hinner : ⟪(sphereMap U.symm u : E), e₁⟫ = ⟪u.1, e₂⟫ := by
-      rw [sphereMap_coe, ← hU, ← U.inner_map_map (U.symm u.1) e₁, U.apply_symm_apply]
-    dsimp only
-    rw [hinner]
-  have hunit : ∀ {e : E}, ‖e‖ = 1 →
-      ∫ u : sphere (0 : E) 1, ⟪u.1, e⟫ ^ 2 ∂(sphereProb (volume : Measure E)) = 1 / (d : ℝ) := by
-    intro e he
-    let b := stdOrthonormalBasis ℝ E
-    have hint_i : ∀ i : Fin d,
-        Integrable (fun u : sphere (0 : E) 1 => ⟪u.1, b i⟫ ^ 2)
-          (sphereProb (volume : Measure E)) := fun i =>
-      ((continuous_subtype_val.inner continuous_const).pow 2).integrable_of_hasCompactSupport
-        (HasCompactSupport.of_compactSpace _)
-    have hsum_pt : ∀ u : sphere (0 : E) 1, ∑ i : Fin d, ⟪u.1, b i⟫ ^ 2 = 1 := fun u => by
-      have hnorm := b.sum_sq_inner_right u.1
-      rw [mem_sphere_zero_iff_norm.mp u.2, one_pow] at hnorm
-      simpa [real_inner_comm] using hnorm
-    have hsum_int :
-        (∑ i : Fin d, ∫ u : sphere (0 : E) 1, ⟪u.1, b i⟫ ^ 2 ∂(sphereProb (volume : Measure E))) =
-          1 := by
-      rw [← integral_finsetSum Finset.univ (fun i _ => hint_i i)]
-      simp_rw [hsum_pt]
-      simp [integral_const]
-    have hconst : ∀ i : Fin d,
-        ∫ u : sphere (0 : E) 1, ⟪u.1, b i⟫ ^ 2 ∂(sphereProb (volume : Measure E)) =
-          ∫ u : sphere (0 : E) 1, ⟪u.1, e⟫ ^ 2 ∂(sphereProb (volume : Measure E)) := fun i =>
-      hunit_eq (b.orthonormal.1 i) he
-    simp_rw [hconst, Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul] at hsum_int
-    exact eq_one_div_of_mul_eq_one_right hsum_int
-  by_cases hv : v = 0
-  · simp [hv]
-  · have hvn : 0 < ‖v‖ := norm_pos_iff.mpr hv
-    let e : E := ‖v‖⁻¹ • v
-    have he : ‖e‖ = 1 := by
-      rw [norm_smul, Real.norm_eq_abs, abs_of_pos (inv_pos.mpr hvn), inv_mul_cancel₀ hvn.ne']
-    have hv_eq : v = ‖v‖ • e := by
-      dsimp only [e]; rw [smul_smul, mul_inv_cancel₀ hvn.ne', one_smul]
-    have hfun : (fun u : sphere (0 : E) 1 => ⟪u.1, v⟫ ^ 2) =
-        fun u : sphere (0 : E) 1 => ‖v‖ ^ 2 * ⟪u.1, e⟫ ^ 2 := by
-      ext u
-      conv_lhs => rw [hv_eq]
-      rw [inner_smul_right, mul_pow]
-    rw [hfun, integral_const_mul, hunit he, mul_one_div]
+  simpa [Finset.prod_range_succ] using integral_inner_pow_two_mul_sphereProb 1 v
 
 /-- **Spherical Bilinear Covariance:**
 for any `v, w : E` in dimension `d = finrank ℝ E ≥ 1`,
@@ -225,35 +223,10 @@ $$\int_{S^{d-1}} \langle u, v\rangle^4\,d\sigma_d(u) = \frac{3\|v\|^4}{d(d + 2)}
 theorem integral_inner_pow_four_sphereProb [Nontrivial E] (v : E) :
     ∫ u : sphere (0 : E) 1, ⟪u.1, v⟫ ^ 4 ∂(sphereProb (volume : Measure E)) =
       3 * ‖v‖ ^ 4 / ((Module.finrank ℝ E : ℝ) * ((Module.finrank ℝ E : ℝ) + 2)) := by
-  set d := Module.finrank ℝ E
-  have hd_pos : (0 : ℝ) < d := Nat.cast_pos.mpr Module.finrank_pos
-  have hden : (0 : ℝ) < (d : ℝ) * ((d : ℝ) + 2) := by positivity
-  by_cases hv : v = 0
-  · simp [hv]
-  · have hvn : 0 < ‖v‖ := norm_pos_iff.mpr hv
-    let e : E := ‖v‖⁻¹ • v
-    have he : ‖e‖ = 1 := by
-      rw [norm_smul, Real.norm_eq_abs, abs_of_pos (inv_pos.mpr hvn), inv_mul_cancel₀ hvn.ne']
-    have hv_eq : v = ‖v‖ • e := by
-      dsimp only [e]; rw [smul_smul, mul_inv_cancel₀ hvn.ne', one_smul]
-    have hunit : ∫ u : sphere (0 : E) 1, ⟪u.1, e⟫ ^ 4 ∂(sphereProb (volume : Measure E)) =
-        3 / ((d : ℝ) * ((d : ℝ) + 2)) := by
-      have hfac := integral_homog_stdGaussian (E := E) (k := 4) (f := fun x => ⟪x, e⟫ ^ 4)
-        (fun t _ x => by rw [inner_smul_left, RCLike.conj_to_real, mul_pow])
-      rw [integral_norm_pow_four_stdGaussian] at hfac
-      have hgauss : ∫ x : E, ⟪x, e⟫ ^ 4 ∂stdGaussian E = 3 := by
-        have hmp := measurePreserving_inner_stdGaussian he
-        have hmap := integral_map (μ := stdGaussian E) hmp.measurable.aemeasurable
-          (continuous_pow 4).aestronglyMeasurable
-        rw [hmp.map_eq, integral_pow_four_gaussianReal] at hmap
-        exact hmap.symm
-      rw [hgauss] at hfac
-      exact eq_div_of_mul_eq hden.ne' (by linarith)
-    have hfun : (fun u : sphere (0 : E) 1 => ⟪u.1, v⟫ ^ 4) =
-        fun u => ‖v‖ ^ 4 * ⟪u.1, e⟫ ^ 4 := by
-      ext u; conv_lhs => rw [hv_eq]
-      rw [inner_smul_right, mul_pow]
-    rw [hfun, integral_const_mul, hunit]; ring
+  have h := integral_inner_pow_two_mul_sphereProb 2 v
+  simp only [Finset.prod_range_succ, Finset.prod_range_zero, Nat.cast_zero, Nat.cast_one] at h
+  norm_num at h
+  exact h
 
 /-- **Orthonormal Spherical Cross Fourth Moment:**
 for any orthonormal pair `e₁, e₂ ∈ E` in dimension `d = finrank ℝ E ≥ 1`,
@@ -263,23 +236,8 @@ theorem integral_inner_sq_mul_inner_sq_sphereProb_orthonormal [Nontrivial E] {e�
     (h₁ : ‖e₁‖ = 1) (h₂ : ‖e₂‖ = 1) (h12 : ⟪e₁, e₂⟫ = 0) :
     ∫ u : sphere (0 : E) 1, ⟪u.1, e₁⟫ ^ 2 * ⟪u.1, e₂⟫ ^ 2 ∂(sphereProb (volume : Measure E)) =
       1 / ((Module.finrank ℝ E : ℝ) * ((Module.finrank ℝ E : ℝ) + 2)) := by
-  set d := Module.finrank ℝ E
-  have hd_pos : (0 : ℝ) < d := Nat.cast_pos.mpr Module.finrank_pos
-  have hden : (0 : ℝ) < (d : ℝ) * ((d : ℝ) + 2) := by positivity
-  have hfac := integral_homog_stdGaussian (E := E) (k := 4)
-    (f := fun x => ⟪x, e₁⟫ ^ 2 * ⟪x, e₂⟫ ^ 2) (fun t _ x => by
-      rw [inner_smul_left, inner_smul_left, RCLike.conj_to_real]; ring)
-  rw [integral_norm_pow_four_stdGaussian] at hfac
-  have hgauss : ∫ x : E, ⟪x, e₁⟫ ^ 2 * ⟪x, e₂⟫ ^ 2 ∂stdGaussian E = 1 := by
-    have hmp := measurePreserving_inner_pair_stdGaussian h₁ h₂ h12
-    have hmap := integral_map (μ := stdGaussian E) (f := fun z : ℝ × ℝ => z.1 ^ 2 * z.2 ^ 2)
-      hmp.measurable.aemeasurable
-      (((continuous_fst.pow 2).mul (continuous_snd.pow 2)).aestronglyMeasurable)
-    rw [hmp.map_eq, integral_prod_mul (f := fun t : ℝ => t ^ 2) (g := fun t : ℝ => t ^ 2),
-      integral_sq_gaussianReal, one_mul] at hmap
-    exact hmap.symm
-  rw [hgauss] at hfac
-  exact eq_div_of_mul_eq hden.ne' (by linarith)
+  simpa [Finset.prod_range_succ] using
+    integral_inner_pow_mul_inner_pow_sphereProb_orthonormal h₁ h₂ h12 1 1
 
 /-- **General Spherical Cross Fourth Moment:**
 for any `v, w : E` in dimension `d = finrank ℝ E ≥ 1`,
@@ -291,12 +249,9 @@ theorem integral_inner_sq_mul_inner_sq_sphereProb [Nontrivial E] (v w : E) :
         ((Module.finrank ℝ E : ℝ) * ((Module.finrank ℝ E : ℝ) + 2)) := by
   by_cases hv : v = 0
   · simp [hv]
-  · have hvn : 0 < ‖v‖ := norm_pos_iff.mpr hv
-    let e₁ : E := ‖v‖⁻¹ • v
-    have he₁ : ‖e₁‖ = 1 := by
-      rw [norm_smul, Real.norm_eq_abs, abs_of_pos (inv_pos.mpr hvn), inv_mul_cancel₀ hvn.ne']
-    have hv_eq : v = ‖v‖ • e₁ := by
-      dsimp only [e₁]; rw [smul_smul, mul_inv_cancel₀ hvn.ne', one_smul]
+  · let e₁ : E := ‖v‖⁻¹ • v
+    have he₁ : ‖e₁‖ = 1 := norm_inv_smul_eq_one hv
+    have hv_eq : v = ‖v‖ • e₁ := eq_norm_smul_normalize hv
     set c : ℝ := ⟪w, e₁⟫
     set w_perp : E := w - c • e₁
     have h1_orth : ⟪e₁, w_perp⟫ = 0 := by
@@ -345,8 +300,7 @@ theorem integral_inner_sq_mul_inner_sq_sphereProb [Nontrivial E] (v w : E) :
       · simp [hw0]
       · have hwn : 0 < ‖w_perp‖ := norm_pos_iff.mpr hw0
         let e₂ : E := ‖w_perp‖⁻¹ • w_perp
-        have he₂ : ‖e₂‖ = 1 := by
-          rw [norm_smul, Real.norm_eq_abs, abs_of_pos (inv_pos.mpr hwn), inv_mul_cancel₀ hwn.ne']
+        have he₂ : ‖e₂‖ = 1 := norm_inv_smul_eq_one hw0
         have h12 : ⟪e₁, e₂⟫ = 0 := by
           dsimp only [e₂]; rw [inner_smul_right, h1_orth, mul_zero]
         let Q := reflectHyperplane he₂
@@ -386,14 +340,11 @@ theorem integral_inner_sq_mul_inner_sq_sphereProb [Nontrivial E] (v w : E) :
         ‖w_perp‖ ^ 2 / ((Module.finrank ℝ E : ℝ) * ((Module.finrank ℝ E : ℝ) + 2)) := by
       by_cases hw0 : w_perp = 0
       · simp [hw0]
-      · have hwn : 0 < ‖w_perp‖ := norm_pos_iff.mpr hw0
-        let e₂ : E := ‖w_perp‖⁻¹ • w_perp
-        have he₂ : ‖e₂‖ = 1 := by
-          rw [norm_smul, Real.norm_eq_abs, abs_of_pos (inv_pos.mpr hwn), inv_mul_cancel₀ hwn.ne']
+      · let e₂ : E := ‖w_perp‖⁻¹ • w_perp
+        have he₂ : ‖e₂‖ = 1 := norm_inv_smul_eq_one hw0
         have h12 : ⟪e₁, e₂⟫ = 0 := by
           dsimp only [e₂]; rw [inner_smul_right, h1_orth, mul_zero]
-        have hw_eq2 : w_perp = ‖w_perp‖ • e₂ := by
-          dsimp only [e₂]; rw [smul_smul, mul_inv_cancel₀ hwn.ne', one_smul]
+        have hw_eq2 : w_perp = ‖w_perp‖ • e₂ := eq_norm_smul_normalize hw0
         have hfun : (fun u : sphere (0 : E) 1 => ⟪u.1, e₁⟫ ^ 2 * ⟪u.1, w_perp⟫ ^ 2) =
             fun u => ‖w_perp‖ ^ 2 * (⟪u.1, e₁⟫ ^ 2 * ⟪u.1, e₂⟫ ^ 2) := by
           ext u
@@ -416,35 +367,11 @@ theorem integral_inner_pow_six_sphereProb [Nontrivial E] (v : E) :
       15 * ‖v‖ ^ 6 /
         ((Module.finrank ℝ E : ℝ) * ((Module.finrank ℝ E : ℝ) + 2) *
           ((Module.finrank ℝ E : ℝ) + 4)) := by
-  set d := Module.finrank ℝ E
-  have hd_pos : (0 : ℝ) < d := Nat.cast_pos.mpr Module.finrank_pos
-  have hden : (0 : ℝ) < (d : ℝ) * ((d : ℝ) + 2) * ((d : ℝ) + 4) := by positivity
-  by_cases hv : v = 0
-  · simp [hv]
-  · have hvn : 0 < ‖v‖ := norm_pos_iff.mpr hv
-    let e : E := ‖v‖⁻¹ • v
-    have he : ‖e‖ = 1 := by
-      rw [norm_smul, Real.norm_eq_abs, abs_of_pos (inv_pos.mpr hvn), inv_mul_cancel₀ hvn.ne']
-    have hv_eq : v = ‖v‖ • e := by
-      dsimp only [e]; rw [smul_smul, mul_inv_cancel₀ hvn.ne', one_smul]
-    have hunit : ∫ u : sphere (0 : E) 1, ⟪u.1, e⟫ ^ 6 ∂(sphereProb (volume : Measure E)) =
-        15 / ((d : ℝ) * ((d : ℝ) + 2) * ((d : ℝ) + 4)) := by
-      have hfac := integral_homog_stdGaussian (E := E) (k := 6) (f := fun x => ⟪x, e⟫ ^ 6)
-        (fun t _ x => by rw [inner_smul_left, RCLike.conj_to_real, mul_pow])
-      rw [integral_norm_pow_six_stdGaussian] at hfac
-      have hgauss : ∫ x : E, ⟪x, e⟫ ^ 6 ∂stdGaussian E = 15 := by
-        have hmp := measurePreserving_inner_stdGaussian he
-        have hmap := integral_map (μ := stdGaussian E) hmp.measurable.aemeasurable
-          (continuous_pow 6).aestronglyMeasurable
-        rw [hmp.map_eq, integral_pow_six_gaussianReal] at hmap
-        exact hmap.symm
-      rw [hgauss] at hfac
-      exact eq_div_of_mul_eq hden.ne' (by linarith)
-    have hfun : (fun u : sphere (0 : E) 1 => ⟪u.1, v⟫ ^ 6) =
-        fun u => ‖v‖ ^ 6 * ⟪u.1, e⟫ ^ 6 := by
-      ext u; conv_lhs => rw [hv_eq]
-      rw [inner_smul_right, mul_pow]
-    rw [hfun, integral_const_mul, hunit]; ring
+  have h := integral_inner_pow_two_mul_sphereProb 3 v
+  simp only [Finset.prod_range_succ, Finset.prod_range_zero, Nat.cast_zero, Nat.cast_one,
+    Nat.cast_ofNat] at h
+  norm_num at h
+  exact h
 
 /-- **Orthonormal Spherical Mixed Sixth Moment:**
 for any orthonormal pair `e₁, e₂ ∈ E` in dimension `d = finrank ℝ E ≥ 1`,
@@ -455,23 +382,11 @@ theorem integral_inner_pow_four_mul_sq_sphereProb [Nontrivial E] {e₁ e₂ : E}
     ∫ u : sphere (0 : E) 1, ⟪u.1, e₁⟫ ^ 4 * ⟪u.1, e₂⟫ ^ 2 ∂(sphereProb (volume : Measure E)) =
       3 / ((Module.finrank ℝ E : ℝ) * ((Module.finrank ℝ E : ℝ) + 2) *
         ((Module.finrank ℝ E : ℝ) + 4)) := by
-  set d := Module.finrank ℝ E
-  have hd_pos : (0 : ℝ) < d := Nat.cast_pos.mpr Module.finrank_pos
-  have hden : (0 : ℝ) < (d : ℝ) * ((d : ℝ) + 2) * ((d : ℝ) + 4) := by positivity
-  have hfac := integral_homog_stdGaussian (E := E) (k := 6)
-    (f := fun x => ⟪x, e₁⟫ ^ 4 * ⟪x, e₂⟫ ^ 2) (fun t _ x => by
-      rw [inner_smul_left, inner_smul_left, RCLike.conj_to_real]; ring)
-  rw [integral_norm_pow_six_stdGaussian] at hfac
-  have hgauss : ∫ x : E, ⟪x, e₁⟫ ^ 4 * ⟪x, e₂⟫ ^ 2 ∂stdGaussian E = 3 := by
-    have hmp := measurePreserving_inner_pair_stdGaussian h₁ h₂ h12
-    have hmap := integral_map (μ := stdGaussian E) (f := fun z : ℝ × ℝ => z.1 ^ 4 * z.2 ^ 2)
-      hmp.measurable.aemeasurable
-      (((continuous_fst.pow 4).mul (continuous_snd.pow 2)).aestronglyMeasurable)
-    rw [hmp.map_eq, integral_prod_mul (f := fun t : ℝ => t ^ 4) (g := fun t : ℝ => t ^ 2),
-      integral_pow_four_gaussianReal, integral_sq_gaussianReal, mul_one] at hmap
-    exact hmap.symm
-  rw [hgauss] at hfac
-  exact eq_div_of_mul_eq hden.ne' (by linarith)
+  have h := integral_inner_pow_mul_inner_pow_sphereProb_orthonormal h₁ h₂ h12 2 1
+  simp only [Finset.prod_range_succ, Finset.prod_range_zero, Nat.cast_zero, Nat.cast_one,
+    Nat.cast_ofNat] at h
+  norm_num at h
+  exact h
 
 /-! ### Augmented Simplex Determinant and Miles's Second Moment -/
 

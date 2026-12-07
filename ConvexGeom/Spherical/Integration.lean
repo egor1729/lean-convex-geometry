@@ -6,9 +6,11 @@ Authors: Yegor Gorodzha
 module
 
 public import ConvexGeom.Metric.Polarity
+public import ConvexGeom.Spherical.Polar
 public import ConvexGeom.Volume.Symmetrization
 public import Mathlib.MeasureTheory.Constructions.HaarToSphere
 
+import ConvexGeom.Util.Measure
 import Mathlib.Algebra.Order.Field.Pointwise
 import Mathlib.Analysis.Convex.Integral
 import Mathlib.Analysis.Convex.Mul
@@ -144,6 +146,58 @@ instance instIsProbabilityMeasure_sphereProb [Nontrivial E]
     rw [sphereProb, smul_apply, smul_eq_mul,
       ENNReal.inv_mul_cancel hne0 (measure_ne_top μ.toSphere Set.univ)]
 
+/-- `μ.toSphere` equals `μ.toSphere univ • sphereProb μ` in any nontrivial space. -/
+lemma toSphere_eq_smul_sphereProb [Nontrivial E] (μ : Measure E) [μ.IsAddHaarMeasure] :
+    μ.toSphere = (μ.toSphere Set.univ) • sphereProb μ := by
+  have hne0 : μ.toSphere Set.univ ≠ 0 := by
+    rw [Measure.toSphere_apply_univ]
+    exact mul_ne_zero (Nat.cast_ne_zero.mpr Module.finrank_pos.ne')
+      (isOpen_ball.measure_pos μ ⟨0, mem_ball_self zero_lt_one⟩).ne'
+  rw [sphereProb, smul_smul, ENNReal.mul_inv_cancel hne0 (measure_ne_top μ.toSphere Set.univ),
+    one_smul]
+
+/-- **General Polar-Coordinate Lintegral (`sphereProb` form):**
+`∫⁻ x, f x ∂μ = (d * μ (ball 0 1)) * ∫⁻ u ∂sphereProb μ, ∫⁻ r in Ioi 0, r^(d-1) * f (r • u)`. -/
+theorem lintegral_polar_sphereProb [Nontrivial E] (μ : Measure E) [μ.IsAddHaarMeasure]
+    {f : E → ℝ≥0∞} (hf : Measurable f) :
+    ∫⁻ x : E, f x ∂μ =
+      ((Module.finrank ℝ E : ℝ≥0∞) * μ (ball (0 : E) 1)) *
+        ∫⁻ u : sphere (0 : E) 1,
+          (∫⁻ r in Ioi (0 : ℝ), ENNReal.ofReal (r ^ (Module.finrank ℝ E - 1)) * f (r • u.1))
+            ∂(sphereProb μ) := by
+  rw [lintegral_polar_toSphere μ hf, toSphere_eq_smul_sphereProb μ, lintegral_smul_measure,
+    smul_eq_mul, Measure.toSphere_apply_univ]
+
+/-- **Star-Shaped Cone Volume Formula (`sphereProb` form):**
+for measurable `s ⊆ S^{d-1}` and measurable `R : S^{d-1} → ℝ` positive on `s`:
+`μ {r • u | u ∈ s, 0 < r ≤ R u} = μ (closedBall 0 1) * ∫⁻ u in s, ofReal (R u ^ d) ∂sphereProb μ`.
+-/
+theorem addHaar_starSet_cone_sphereProb [Nontrivial E] (μ : Measure E) [μ.IsAddHaarMeasure]
+    {s : Set (sphere (0 : E) 1)} (hs : MeasurableSet s)
+    {R : sphere (0 : E) 1 → ℝ} (hRm : Measurable R) (hR_pos : ∀ u ∈ s, 0 < R u) :
+    μ {x : E | ∃ (r : ℝ) (u : sphere (0 : E) 1), 0 < r ∧ u ∈ s ∧ r ≤ R u ∧ x = r • u.1} =
+      μ (closedBall (0 : E) 1) *
+        ∫⁻ u in s, ENNReal.ofReal (R u ^ Module.finrank ℝ E) ∂(sphereProb μ) := by
+  set d := Module.finrank ℝ E
+  have hd0 : (d : ℝ≥0∞) ≠ 0 := Nat.cast_ne_zero.mpr Module.finrank_pos.ne'
+  rw [addHaar_starSet_cone_toSphere μ hs hRm hR_pos, toSphere_eq_smul_sphereProb μ,
+    Measure.restrict_smul, lintegral_smul_measure, smul_eq_mul, Measure.toSphere_apply_univ,
+    ← Measure.addHaar_closedBall_eq_addHaar_ball μ 0 1, ← mul_assoc, ← mul_assoc,
+    ENNReal.inv_mul_cancel hd0 (ENNReal.natCast_ne_top d), one_mul]
+
+/-- **General Polar-Coordinate Bochner Integral (`sphereProb` form):**
+`∫ x, f x ∂μ = d * μ.real (ball 0 1) * ∫ u ∂sphereProb μ, ∫ r in Ioi 0, r^(d-1) • f (r • u)`. -/
+theorem integral_polar_sphereProb [Nontrivial E] (μ : Measure E) [μ.IsAddHaarMeasure]
+    {F : Type*} [NormedAddCommGroup F] [NormedSpace ℝ F]
+    {f : E → F} (hf : Integrable f μ) :
+    ∫ x : E, f x ∂μ =
+      ((Module.finrank ℝ E : ℝ) * μ.real (ball (0 : E) 1)) •
+        ∫ u : sphere (0 : E) 1,
+          (∫ r in Ioi (0 : ℝ), r ^ (Module.finrank ℝ E - 1) • f (r • u.1)) ∂(sphereProb μ) := by
+  rw [integral_polar_toSphere μ hf, toSphere_eq_smul_sphereProb μ, integral_smul_measure,
+    Measure.toSphere_apply_univ, ENNReal.toReal_mul, ENNReal.toReal_natCast]
+  rfl
+
 /-- The volume of a spherical sector of radius `r` is the volume of the ball times the
 spherical probability of its directions. -/
 theorem addHaar_sphericalSector [Nontrivial E] (μ : Measure E) [μ.IsAddHaarMeasure]
@@ -192,19 +246,9 @@ measure on `Metric.sphere (0 : E) 1`. -/
 theorem sphereProb_eq_of_isAddHaarMeasure
     (μ ν : Measure E) [μ.IsAddHaarMeasure] [ν.IsAddHaarMeasure] :
     sphereProb μ = sphereProb ν := by
-  have huniq : μ = ((Measure.addHaarScalarFactor μ ν : ℝ≥0) : ℝ≥0∞) • ν := by
-    have h := Measure.isAddLeftInvariant_eq_smul μ ν
-    ext s _
-    rw [congrArg (fun m : Measure E => m s) h, smul_apply, smul_apply, ENNReal.smul_def,
-      smul_eq_mul]
-  have hc0 : ((Measure.addHaarScalarFactor μ ν : ℝ≥0) : ℝ≥0∞) ≠ 0 := by
-    intro h0
-    have hball_pos : 0 < μ (ball (0 : E) 1) :=
-      isOpen_ball.measure_pos μ ⟨0, mem_ball_self zero_lt_one⟩
-    rw [huniq, h0, zero_smul] at hball_pos
-    exact lt_irrefl 0 hball_pos
-  rw [huniq]
-  exact sphereProb_smul ν hc0 ENNReal.coe_ne_top
+  obtain ⟨c, hc0, hctop, hμ⟩ := addHaar_eq_smul_addHaar μ ν
+  rw [hμ]
+  exact sphereProb_smul ν hc0 hctop
 
 omit [FiniteDimensional ℝ E] in
 /-- Any linear isometry preserving `μ` preserves `μ.toSphere`. -/
@@ -296,107 +340,40 @@ theorem addHaar_eq_lintegral_gauge_inv_pow [Nontrivial E]
     μ (K : Set E) = μ (closedBall (0 : E) 1) *
       ∫⁻ u : sphere (0 : E) 1,
         ENNReal.ofReal ((gauge (K : Set E) u.1)⁻¹ ^ Module.finrank ℝ E) ∂(sphereProb μ) := by
-  set d := Module.finrank ℝ E
-  have hd_pos : 0 < d := Module.finrank_pos
   have hnhds : (K : Set E) ∈ nhds (0 : E) := mem_interior_iff_mem_nhds.mp h0
-  -- Transfer `μ K` to `sphere 0 1 × Ioi 0` via `measurePreserving_homeomorphUnitSphereProd`.
-  have hK0 : μ (K : Set E) = μ ((K : Set E) \ {0}) := by
-    rw [measure_sdiff_null (measure_singleton (0 : E))]
-  let A : Set (sphere (0 : E) 1 × Ioi (0 : ℝ)) :=
-    {p | (p.2 : ℝ) • (p.1 : E) ∈ (K : Set E)}
-  have hAm : MeasurableSet A := by
-    have hcont : Continuous (fun p : sphere (0 : E) 1 × Ioi (0 : ℝ) => (p.2 : ℝ) • (p.1 : E)) :=
-      (continuous_subtype_val.comp continuous_snd).smul (continuous_subtype_val.comp continuous_fst)
-    exact (K.isClosed.preimage hcont).measurableSet
-  have hpre : (homeomorphUnitSphereProd E) ⁻¹' A =
-      (Subtype.val : ({0}ᶜ : Set E) → E) ⁻¹' (K : Set E) := by
-    ext ⟨x, hx⟩
-    simp only [mem_preimage, A, mem_ofPred_eq, homeomorphUnitSphereProd_apply_fst_coe,
-      homeomorphUnitSphereProd_apply_snd_coe]
-    have hne : x ≠ 0 := hx
-    rw [smul_smul, mul_inv_cancel₀ (norm_ne_zero_iff.mpr hne), one_smul]
-  have hpolar : μ (K : Set E) =
-      (μ.toSphere.prod (Measure.volumeIoiPow (d - 1))) A := by
-    have hmp := μ.measurePreserving_homeomorphUnitSphereProd
-    rw [← hmp.measure_preimage hAm.nullMeasurableSet, hpre,
-      Measure.comap_apply _ Subtype.val_injective
-        (fun s hs => (MeasurableEmbedding.subtype_coe
-          (measurableSet_singleton (0 : E)).compl).measurableSet_image.mpr hs)
-        _ ((K.isClosed.preimage continuous_subtype_val).measurableSet),
-      show Subtype.val '' ((Subtype.val : ({0}ᶜ : Set E) → E) ⁻¹' (K : Set E)) =
-        (K : Set E) \ {0} by ext x; simp [Set.sdiff_eq, and_comm],
-      ← hK0]
-  rw [hpolar, Measure.prod_apply hAm]
-  -- Evaluate the radial fiber measure for every `u ∈ sphere 0 1`.
-  have hfiber : ∀ u : sphere (0 : E) 1,
-      Measure.volumeIoiPow (d - 1) (Prod.mk u ⁻¹' A) =
-        ENNReal.ofReal ((gauge (K : Set E) u.1)⁻¹ ^ d / (d : ℝ)) := by
-    intro u
-    have hgu_pos : 0 < gauge (K : Set E) u.1 := gauge_pos_of_mem_sphere K h0 u.2
-    let r₀ : Ioi (0 : ℝ) := ⟨(gauge (K : Set E) u.1)⁻¹, inv_pos.mpr hgu_pos⟩
-    have hlo : Iio r₀ ⊆ Prod.mk u ⁻¹' A := by
-      intro r hr
-      have hrlt : (r : ℝ) < 1 / gauge (K : Set E) u.1 := by
-        rw [one_div]; exact hr
-      have hglt : gauge (K : Set E) ((r : ℝ) • u.1) < 1 := by
-        rw [gauge_smul_of_nonneg r.2.out.le]
-        simpa [smul_eq_mul] using (lt_div_iff₀ hgu_pos).mp hrlt
-      change (r : ℝ) • u.1 ∈ (K : Set E)
-      exact interior_subset ((gauge_lt_one_iff_mem_interior K.convex hnhds).mp hglt)
-    have hhi : Prod.mk u ⁻¹' A ⊆ Iic r₀ := by
-      intro r hr
-      have hgle : gauge (K : Set E) ((r : ℝ) • u.1) ≤ 1 := gauge_le_one_of_mem hr
-      rw [gauge_smul_of_nonneg r.2.out.le, smul_eq_mul] at hgle
-      change (r : ℝ) ≤ (gauge (K : Set E) u.1)⁻¹
-      rw [← one_div, le_div_iff₀ hgu_pos]
+  let R : sphere (0 : E) 1 → ℝ := fun u => (gauge (K : Set E) u.1)⁻¹
+  have hR_pos : ∀ u : sphere (0 : E) 1, 0 < R u := fun u =>
+    inv_pos.mpr (gauge_pos_of_mem_sphere K h0 u.2)
+  have hR_cont : Continuous R :=
+    ((continuous_gauge_of_zero_mem_interior K h0).comp continuous_subtype_val).inv₀
+      fun u => (gauge_pos_of_mem_sphere K h0 u.2).ne'
+  have hK_eq : (K : Set E) \ {0} =
+      {x : E | ∃ (r : ℝ) (u : sphere (0 : E) 1), 0 < r ∧ u ∈ Set.univ ∧ r ≤ R u ∧ x = r • u.1} := by
+    ext x
+    simp only [mem_sdiff, mem_singleton_iff, mem_ofPred_eq, mem_univ, true_and]
+    constructor
+    · rintro ⟨hxK, hx0⟩
+      have hxn : 0 < ‖x‖ := norm_pos_iff.mpr hx0
+      let u : sphere (0 : E) 1 := ⟨‖x‖⁻¹ • x, by
+        rw [mem_sphere_zero_iff_norm, norm_inv_smul_eq_one hx0]⟩
+      refine ⟨‖x‖, u, hxn, ?_, eq_norm_smul_normalize hx0⟩
+      have hgle : gauge (K : Set E) (‖x‖ • u.1) ≤ 1 := by
+        rw [← eq_norm_smul_normalize hx0]; exact gauge_le_one_of_mem hxK
+      rw [gauge_smul_of_nonneg hxn.le, smul_eq_mul] at hgle
+      rw [show R u = (gauge (K : Set E) u.1)⁻¹ from rfl, inv_eq_one_div,
+        le_div_iff₀ (gauge_pos_of_mem_sphere K h0 u.2)]
       exact hgle
-    have hsingle : Measure.volumeIoiPow (d - 1) {r₀} = 0 := by
-      have hzero : (Measure.comap (Subtype.val : Ioi (0 : ℝ) → ℝ) volume) {r₀} = 0 := by
-        rw [Measure.comap_apply _ Subtype.val_injective
-          (fun s hs =>
-            (MeasurableEmbedding.subtype_coe measurableSet_Ioi).measurableSet_image.mpr hs)
-          _ (measurableSet_singleton r₀), image_singleton, measure_singleton]
-      rw [Measure.volumeIoiPow, withDensity_apply _ (measurableSet_singleton r₀),
-        Measure.restrict_eq_zero.mpr hzero, lintegral_zero_measure]
-    have hIic : Measure.volumeIoiPow (d - 1) (Iic r₀) = Measure.volumeIoiPow (d - 1) (Iio r₀) := by
-      rw [← Iio_union_right]
-      exact le_antisymm
-        ((measure_union_le _ _).trans (by rw [hsingle, add_zero]))
-        (measure_mono subset_union_left)
-    have heq : Measure.volumeIoiPow (d - 1) (Prod.mk u ⁻¹' A) =
-        Measure.volumeIoiPow (d - 1) (Iio r₀) :=
-      le_antisymm ((measure_mono hhi).trans_eq hIic) (measure_mono hlo)
-    rw [heq, Measure.volumeIoiPow_apply_Iio, Nat.sub_add_cancel hd_pos]
-    have hd_cast : ((d - 1 : ℕ) : ℝ) + 1 = (d : ℝ) := by
-      exact_mod_cast Nat.sub_add_cancel hd_pos
-    rw [hd_cast]
-  simp_rw [hfiber]
-  -- Pull out `1 / d` and convert `μ.toSphere` to `sphereProb μ`.
-  have hdiv : ∀ u : sphere (0 : E) 1,
-      ENNReal.ofReal ((gauge (K : Set E) u.1)⁻¹ ^ d / (d : ℝ)) =
-        ENNReal.ofReal ((d : ℝ)⁻¹) * ENNReal.ofReal ((gauge (K : Set E) u.1)⁻¹ ^ d) := fun u => by
-    rw [div_eq_inv_mul, ENNReal.ofReal_mul (inv_nonneg.mpr (Nat.cast_nonneg d))]
-  simp_rw [hdiv]
-  have hmeas_g : Measurable (fun u : sphere (0 : E) 1 =>
-      ENNReal.ofReal ((gauge (K : Set E) u.1)⁻¹ ^ d)) := by
-    have hcont : Continuous (fun u : sphere (0 : E) 1 => (gauge (K : Set E) u.1)⁻¹ ^ d) :=
-      (((continuous_gauge_of_zero_mem_interior K h0).comp continuous_subtype_val).inv₀
-        fun u => (gauge_pos_of_mem_sphere K h0 u.2).ne').pow d
-    exact ENNReal.measurable_ofReal.comp hcont.measurable
-  rw [lintegral_const_mul _ hmeas_g]
-  -- Rewrite `∫⁻ ∂(sphereProb μ) = (μ.toSphere univ)⁻¹ * ∫⁻ ∂(μ.toSphere)`.
-  rw [sphereProb, lintegral_smul_measure, smul_eq_mul, Measure.toSphere_apply_univ,
-    ← Measure.addHaar_closedBall_eq_addHaar_ball μ 0 1]
-  have hB0 : μ (closedBall (0 : E) 1) ≠ 0 := by
-    rw [Measure.addHaar_closedBall_eq_addHaar_ball μ 0 1]
-    exact (isOpen_ball.measure_pos μ ⟨0, mem_ball_self zero_lt_one⟩).ne'
-  have hBfin : μ (closedBall (0 : E) 1) ≠ ⊤ := (isCompact_closedBall (0 : E) 1).measure_lt_top.ne
-  have hd0 : (d : ℝ≥0∞) ≠ 0 := Nat.cast_ne_zero.mpr hd_pos.ne'
-  have hdfin : (d : ℝ≥0∞) ≠ ⊤ := ENNReal.natCast_ne_top d
-  rw [ENNReal.mul_inv (Or.inl hd0) (Or.inl hdfin),
-    ← mul_assoc (μ (closedBall (0 : E) 1)), mul_left_comm (μ (closedBall (0 : E) 1)) (d : ℝ≥0∞)⁻¹,
-    ENNReal.mul_inv_cancel hB0 hBfin, mul_one,
-    ENNReal.ofReal_inv_of_pos (Nat.cast_pos.mpr hd_pos), ENNReal.ofReal_natCast]
+    · rintro ⟨r, u, hr, hrR, rfl⟩
+      refine ⟨?_, smul_ne_zero hr.ne' (ne_of_mem_sphere u.2 one_ne_zero)⟩
+      have hgle : gauge (K : Set E) (r • u.1) ≤ 1 := by
+        rw [gauge_smul_of_nonneg hr.le, smul_eq_mul]
+        rw [show R u = (gauge (K : Set E) u.1)⁻¹ from rfl, inv_eq_one_div,
+          le_div_iff₀ (gauge_pos_of_mem_sphere K h0 u.2)] at hrR
+        exact hrR
+      exact K.isClosed.closure_eq ▸ (gauge_le_one_iff_mem_closure K.convex hnhds).mp hgle
+  rw [← measure_sdiff_null (measure_singleton (0 : E)), hK_eq]
+  simpa only [Measure.restrict_univ] using
+    addHaar_starSet_cone_sphereProb μ MeasurableSet.univ hR_cont.measurable fun u _ => hR_pos u
 
 /-- **Polar-Coordinate Volume Formula (real-valued Bochner integral form):**
 `μ.real K = μ.real (closedBall 0 1) * ∫ u, (gauge K u)⁻¹ ^ d ∂(sphereProb μ)`. -/

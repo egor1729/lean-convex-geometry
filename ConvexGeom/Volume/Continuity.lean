@@ -207,37 +207,29 @@ theorem addHaar_le_half_closedBall_of_zero_not_mem_interior (μ : Measure E) [μ
 
 /-! ### 2. Continuity of Volume on `ConvexBody E` -/
 
-/-- Upper semicontinuity of Haar measure on `ConvexBody E`:
-if `K_n → K` in the Hausdorff metric, then `lim sup μ(K_n) ≤ μ(K)`. -/
-theorem upperSemicontinuous_addHaar_convexBody (μ : Measure E) [μ.IsAddHaarMeasure]
+/-- The Haar measures of outer parallel bodies `K + closedBall 0 (1 / (n + 1))` converge down
+to `μ(K)`. -/
+private lemma tendsto_addHaar_parallelBody (μ : Measure E) [μ.IsAddHaarMeasure]
     (K : ConvexBody E) :
-    ∀ ε : ℝ≥0∞, μ (K : Set E) < ε →
-      ∀ᶠ L : ConvexBody E in 𝓝 K, μ (L : Set E) < ε := by
-  intro ε hε
-  -- For `r_n = 1 / (n + 1)`, the compact sets `K + closedBall 0 r_n` decrease to `K`.
+    Tendsto (fun n : ℕ => μ ((K : Set E) + Metric.closedBall (0 : E) (1 / ((n : ℝ) + 1))))
+      atTop (𝓝 (μ (K : Set E))) := by
   let r : ℕ → ℝ := fun n => 1 / ((n : ℝ) + 1)
   have hr_pos : ∀ n, 0 < r n := fun n => by positivity
   let S : ℕ → Set E := fun n => (K : Set E) + Metric.closedBall (0 : E) (r n)
   have hS_anti : Antitone S := by
     intro m n hmn x hx
     rcases Set.mem_add.mp hx with ⟨y, hy, z, hz, rfl⟩
-    refine Set.add_mem_add hy ?_
-    have hrmn : r n ≤ r m := by
-      dsimp only [r]
-      gcongr
-    exact Metric.closedBall_subset_closedBall hrmn hz
+    refine Set.add_mem_add hy (Metric.closedBall_subset_closedBall ?_ hz)
+    dsimp only [r]; gcongr
   have hS_compact : ∀ n, IsCompact (S n) := fun n =>
     K.isCompact.add (isCompact_closedBall (0 : E) (r n))
   have hS_meas : ∀ n, NullMeasurableSet (S n) μ := fun n =>
     (hS_compact n).isClosed.measurableSet.nullMeasurableSet
-  have hS_fin : ∃ n, μ (S n) ≠ ∞ :=
-    ⟨0, (hS_compact 0).measure_lt_top.ne⟩
   have hInter : (⋂ n : ℕ, S n) = (K : Set E) := by
     ext x
     simp only [mem_iInter]
     constructor
     · intro hx
-      -- For every `n`, `infDist x K ≤ r n`, so `infDist x K = 0` and `x ∈ K` (closed).
       have hdist : ∀ n, ∃ y ∈ K, dist x y ≤ r n := fun n => by
         rcases Set.mem_add.mp (hx n) with ⟨y, hy, z, hz, hxyz⟩
         refine ⟨y, hy, ?_⟩
@@ -250,31 +242,41 @@ theorem upperSemicontinuous_addHaar_convexBody (μ : Measure E) [μ.IsAddHaarMea
         obtain ⟨N, hN⟩ := exists_nat_one_div_lt hδ
         refine ⟨N, fun n hn => ?_⟩
         rw [dist_comm]
-        have hrle : r n ≤ 1 / ((N : ℝ) + 1) := by
-          dsimp only [r]; gcongr
+        have hrle : r n ≤ 1 / ((N : ℝ) + 1) := by dsimp only [r]; gcongr
         exact (hdist_yn n).trans_lt (hrle.trans_lt hN)
       exact K.isClosed.mem_of_tendsto htend (Eventually.of_forall hyn)
     · intro hx n
-      refine ⟨x, hx, 0, Metric.mem_closedBall_self (hr_pos n).le, add_zero x⟩
-  have htend_meas : Tendsto (fun n => μ (S n)) atTop (𝓝 (μ (K : Set E))) := by
-    rw [← hInter]
-    exact tendsto_measure_iInter_atTop hS_meas hS_anti hS_fin
-  have hev : ∀ᶠ n in atTop, μ (S n) < ε := htend_meas.eventually (gt_mem_nhds hε)
-  obtain ⟨N, hN⟩ := hev.exists
+      exact ⟨x, hx, 0, Metric.mem_closedBall_self (hr_pos n).le, add_zero x⟩
+  change Tendsto (fun n => μ (S n)) atTop (𝓝 (μ (K : Set E)))
+  rw [← hInter]
+  exact tendsto_measure_iInter_atTop hS_meas hS_anti ⟨0, (hS_compact 0).measure_lt_top.ne⟩
+
+omit [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E] in
+/-- If `dist L K ≤ r` in the Hausdorff metric, then `L ⊆ K + closedBall 0 r`. -/
+private lemma subset_parallelBody_of_dist_le {K L : ConvexBody E} {r : ℝ} (hLK : dist L K ≤ r) :
+    (L : Set E) ⊆ (K : Set E) + Metric.closedBall (0 : E) r := by
+  intro x hxL
+  obtain ⟨y, hyK, hinf⟩ := K.isCompact.exists_infDist_eq_dist K.nonempty x
+  have hxy : dist x y ≤ r := by
+    rw [← hinf]
+    have h1 : Metric.infDist x (K : Set E) ≤ dist L K := by
+      rw [← ConvexBody.hausdorffDist_coe]
+      exact Metric.infDist_le_hausdorffDist_of_mem hxL ConvexBody.hausdorffEDist_ne_top
+    exact h1.trans hLK
+  refine ⟨y, hyK, x - y, ?_, by abel_nf⟩
+  simpa [Metric.mem_closedBall, dist_zero_right, dist_eq_norm] using hxy
+
+/-- Upper semicontinuity of Haar measure on `ConvexBody E`:
+if `K_n → K` in the Hausdorff metric, then `lim sup μ(K_n) ≤ μ(K)`. -/
+theorem upperSemicontinuous_addHaar_convexBody (μ : Measure E) [μ.IsAddHaarMeasure]
+    (K : ConvexBody E) :
+    ∀ ε : ℝ≥0∞, μ (K : Set E) < ε →
+      ∀ᶠ L : ConvexBody E in 𝓝 K, μ (L : Set E) < ε := by
+  intro ε hε
+  obtain ⟨N, hN⟩ := ((tendsto_addHaar_parallelBody μ K).eventually (gt_mem_nhds hε)).exists
   rw [Metric.eventually_nhds_iff]
-  refine ⟨r N, hr_pos N, fun L hLK => ?_⟩
-  have hLsub : (L : Set E) ⊆ S N := by
-    intro x hxL
-    obtain ⟨y, hyK, hinf⟩ := K.isCompact.exists_infDist_eq_dist K.nonempty x
-    have hxy : dist x y ≤ r N := by
-      rw [← hinf]
-      have h1 : Metric.infDist x (K : Set E) ≤ dist L K := by
-        rw [← ConvexBody.hausdorffDist_coe]
-        exact Metric.infDist_le_hausdorffDist_of_mem hxL ConvexBody.hausdorffEDist_ne_top
-      exact h1.trans hLK.le
-    refine ⟨y, hyK, x - y, ?_, by abel_nf⟩
-    simpa [Metric.mem_closedBall, dist_zero_right, dist_eq_norm] using hxy
-  exact (measure_mono hLsub).trans_lt hN
+  refine ⟨1 / ((N : ℝ) + 1), by positivity, fun L hLK => ?_⟩
+  exact (measure_mono (subset_parallelBody_of_dist_le hLK.le)).trans_lt hN
 
 omit [MeasurableSpace E] [BorelSpace E] in
 /-- Key geometric inclusion via support functions: if `closedBall x₀ r ⊆ K` (`r > 0`) and
@@ -309,6 +311,26 @@ lemma homothety_subset_of_dist_le {K L : ConvexBody E} {x₀ : E} {r t : ℝ}
       have hneg := (neg_le_abs _).trans hmul
       linarith
   nlinarith
+
+/-- Haar measure of a homothety `(1 - t) • {x₀} + t • K` of a convex body for `t ≥ 0`. -/
+private lemma addHaar_homothety_convexBody (μ : Measure E) [μ.IsAddHaarMeasure]
+    (K : ConvexBody E) (x₀ : E) {t : ℝ} (ht : 0 ≤ t) :
+    μ (((1 - t) • bodySingleton x₀ + t • K : ConvexBody E) : Set E) =
+      ENNReal.ofReal (t ^ Module.finrank ℝ E) * μ (K : Set E) := by
+  have hset : (((1 - t) • bodySingleton x₀ + t • K : ConvexBody E) : Set E) =
+      (fun x => -((1 - t) • x₀) + x) ⁻¹' (t • (K : Set E)) := by
+    ext x
+    rw [ConvexBody.coe_add, ConvexBody.coe_smul, ConvexBody.coe_smul, coe_bodySingleton]
+    simp only [Set.mem_add, Set.mem_smul_set, Set.mem_singleton_iff, Set.mem_preimage]
+    constructor
+    · rintro ⟨_, ⟨_, rfl, rfl⟩, _, ⟨y, hy, rfl⟩, rfl⟩
+      exact ⟨y, hy, by abel⟩
+    · rintro ⟨y, hy, hxy⟩
+      refine ⟨(1 - t) • x₀, ⟨x₀, rfl, rfl⟩, t • y, ⟨y, hy, rfl⟩, ?_⟩
+      calc
+        (1 - t) • x₀ + t • y = (1 - t) • x₀ + (-((1 - t) • x₀) + x) := by rw [← hxy]
+        _ = x := by abel
+  rw [hset, measure_preimage_add, Measure.addHaar_smul, abs_of_nonneg (pow_nonneg ht _)]
 
 /-- Lower semicontinuity of Haar measure on `ConvexBody E`:
 if `c < μ(K)`, then for all `L` sufficiently close to `K` in Hausdorff distance, `c < μ(L)`. -/
@@ -350,26 +372,10 @@ theorem lowerSemicontinuous_addHaar_convexBody (μ : Measure E) [μ.IsAddHaarMea
   rw [Metric.eventually_nhds_iff]
   refine ⟨(1 - t) * (r / 2), hδ_pos, fun L hLK => ?_⟩
   have hsub := homothety_subset_of_dist_le (by linarith) ht_pos.le ht_lt1.le hcb hLK.le
-  have hvol_hom :
-      μ (((1 - t) • bodySingleton x₀ + t • K : ConvexBody E) : Set E) =
-        ENNReal.ofReal (t ^ d) * μ (K : Set E) := by
-    have hset : (((1 - t) • bodySingleton x₀ + t • K : ConvexBody E) : Set E) =
-        (fun x => -((1 - t) • x₀) + x) ⁻¹' (t • (K : Set E)) := by
-      ext x
-      rw [ConvexBody.coe_add, ConvexBody.coe_smul, ConvexBody.coe_smul, coe_bodySingleton]
-      simp only [Set.mem_add, Set.mem_smul_set, Set.mem_singleton_iff, Set.mem_preimage]
-      constructor
-      · rintro ⟨_, ⟨_, rfl, rfl⟩, _, ⟨y, hy, rfl⟩, rfl⟩
-        exact ⟨y, hy, by abel⟩
-      · rintro ⟨y, hy, hxy⟩
-        refine ⟨(1 - t) • x₀, ⟨x₀, rfl, rfl⟩, t • y, ⟨y, hy, rfl⟩, ?_⟩
-        calc
-          (1 - t) • x₀ + t • y = (1 - t) • x₀ + (-((1 - t) • x₀) + x) := by rw [← hxy]
-          _ = x := by abel
-    rw [hset, measure_preimage_add, Measure.addHaar_smul, abs_of_nonneg (pow_nonneg ht_pos.le _)]
   calc
     c < ENNReal.ofReal (t ^ d) * μ (K : Set E) := ht_meas
-    _ = μ (((1 - t) • bodySingleton x₀ + t • K : ConvexBody E) : Set E) := hvol_hom.symm
+    _ = μ (((1 - t) • bodySingleton x₀ + t • K : ConvexBody E) : Set E) :=
+        (addHaar_homothety_convexBody μ K x₀ ht_pos.le).symm
     _ ≤ μ (L : Set E) := measure_mono hsub
 
 /-- **Continuity of Volume on `ConvexBody E`:**
@@ -890,65 +896,20 @@ theorem tendsto_symmDiffVol_self (μ : Measure E) [μ.IsAddHaarMeasure] (K : Con
   have hK_fin : μ (K : Set E) ≠ ⊤ := K.isCompact.measure_lt_top.ne
   -- Part 1: `μ (L \ K) ≤ δ` for `L` sufficiently close to `K` (outer parallel-body approximation).
   have houter : ∀ᶠ L : ConvexBody E in 𝓝 K, μ ((L : Set E) \ (K : Set E)) ≤ δ := by
-    let r : ℕ → ℝ := fun n => 1 / ((n : ℝ) + 1)
-    have hr_pos : ∀ n, 0 < r n := fun n => by positivity
-    let S : ℕ → Set E := fun n => (K : Set E) + Metric.closedBall (0 : E) (r n)
-    have hS_anti : Antitone S := by
-      intro m n hmn x hx
-      rcases Set.mem_add.mp hx with ⟨y, hy, z, hz, rfl⟩
-      refine Set.add_mem_add hy (Metric.closedBall_subset_closedBall ?_ hz)
-      dsimp only [r]; gcongr
-    have hS_compact : ∀ n, IsCompact (S n) := fun n =>
-      K.isCompact.add (isCompact_closedBall (0 : E) (r n))
-    have hS_meas : ∀ n, NullMeasurableSet (S n) μ := fun n =>
-      (hS_compact n).isClosed.measurableSet.nullMeasurableSet
-    have hInter : (⋂ n : ℕ, S n) = (K : Set E) := by
-      ext x
-      simp only [mem_iInter]
-      constructor
-      · intro hx
-        have hdist : ∀ n, ∃ y ∈ K, dist x y ≤ r n := fun n => by
-          rcases Set.mem_add.mp (hx n) with ⟨y, hy, z, hz, hxyz⟩
-          refine ⟨y, hy, ?_⟩
-          rw [← hxyz, dist_eq_norm, add_sub_cancel_left]
-          simpa [Metric.mem_closedBall, dist_zero_right] using hz
-        choose yn hyn hdist_yn using hdist
-        have htend : Tendsto yn atTop (𝓝 x) := by
-          rw [Metric.tendsto_atTop]
-          intro η hη
-          obtain ⟨N, hN⟩ := exists_nat_one_div_lt hη
-          refine ⟨N, fun n hn => ?_⟩
-          rw [dist_comm]
-          have hrle : r n ≤ 1 / ((N : ℝ) + 1) := by dsimp only [r]; gcongr
-          exact (hdist_yn n).trans_lt (hrle.trans_lt hN)
-        exact K.isClosed.mem_of_tendsto htend (Eventually.of_forall hyn)
-      · intro hx n
-        exact ⟨x, hx, 0, Metric.mem_closedBall_self (hr_pos n).le, add_zero x⟩
-    have htend_meas : Tendsto (fun n => μ (S n)) atTop (𝓝 (μ (K : Set E))) := by
-      rw [← hInter]
-      exact tendsto_measure_iInter_atTop hS_meas hS_anti ⟨0, (hS_compact 0).measure_lt_top.ne⟩
     have hlt : μ (K : Set E) < μ (K : Set E) + δ := ENNReal.lt_add_right hK_fin hδ_pos.ne'
-    obtain ⟨N, hN⟩ := (htend_meas.eventually (gt_mem_nhds hlt)).exists
+    obtain ⟨N, hN⟩ := ((tendsto_addHaar_parallelBody μ K).eventually (gt_mem_nhds hlt)).exists
+    set rN : ℝ := 1 / ((N : ℝ) + 1)
+    have hrN_pos : 0 < rN := by positivity
     rw [Metric.eventually_nhds_iff]
-    refine ⟨r N, hr_pos N, fun L hLK => ?_⟩
-    have hLsub : (L : Set E) ⊆ S N := by
-      intro x hxL
-      obtain ⟨y, hyK, hinf⟩ := K.isCompact.exists_infDist_eq_dist K.nonempty x
-      have hxy : dist x y ≤ r N := by
-        rw [← hinf]
-        have h1 : Metric.infDist x (K : Set E) ≤ dist L K := by
-          rw [← ConvexBody.hausdorffDist_coe]
-          exact Metric.infDist_le_hausdorffDist_of_mem hxL ConvexBody.hausdorffEDist_ne_top
-        exact h1.trans hLK.le
-      refine ⟨y, hyK, x - y, ?_, by abel_nf⟩
-      simpa [Metric.mem_closedBall, dist_zero_right, dist_eq_norm] using hxy
-    have hKsub : (K : Set E) ⊆ S N := fun x hx =>
-      ⟨x, hx, 0, Metric.mem_closedBall_self (hr_pos N).le, add_zero x⟩
+    refine ⟨rN, hrN_pos, fun L hLK => ?_⟩
+    have hKsub : (K : Set E) ⊆ (K : Set E) + Metric.closedBall (0 : E) rN := fun x hx =>
+      ⟨x, hx, 0, Metric.mem_closedBall_self hrN_pos.le, add_zero x⟩
     calc
-      μ ((L : Set E) \ (K : Set E)) ≤ μ (S N \ (K : Set E)) :=
-        measure_mono (Set.sdiff_subset_sdiff_left hLsub)
-      _ = μ (S N) - μ (K : Set E) :=
-        measure_sdiff hKsub K.isClosed.measurableSet.nullMeasurableSet hK_fin
+      μ ((L : Set E) \ (K : Set E))
+        ≤ μ (((K : Set E) + Metric.closedBall (0 : E) rN) \ (K : Set E)) :=
+          measure_mono (Set.sdiff_subset_sdiff_left (subset_parallelBody_of_dist_le hLK.le))
+      _ = μ ((K : Set E) + Metric.closedBall (0 : E) rN) - μ (K : Set E) :=
+          measure_sdiff hKsub K.isClosed.measurableSet.nullMeasurableSet hK_fin
       _ ≤ δ := tsub_le_iff_left.mpr hN.le
   -- Part 2: `μ (K \ L) ≤ δ` for `L` sufficiently close to `K` (inner homothety approximation).
   have hinner : ∀ᶠ L : ConvexBody E in 𝓝 K, μ ((K : Set E) \ (L : Set E)) ≤ δ := by
@@ -996,20 +957,8 @@ theorem tendsto_symmDiffVol_self (μ : Measure E) [μ.IsAddHaarMeasure] (K : Con
       rcases Set.mem_add.mp hz with ⟨_, ⟨_, rfl, rfl⟩, _, ⟨y, hy, rfl⟩, rfl⟩
       exact K.convex (interior_subset hx₀) hy (sub_nonneg.mpr ht_lt1.le)
         ht_pos.le (sub_add_cancel 1 t)
-    have hvol_H : μ (H : Set E) = ENNReal.ofReal (t ^ d) * μ (K : Set E) := by
-      have hset : (H : Set E) = (fun x => -((1 - t) • x₀) + x) ⁻¹' (t • (K : Set E)) := by
-        ext x
-        rw [ConvexBody.coe_add, ConvexBody.coe_smul, ConvexBody.coe_smul, coe_bodySingleton]
-        simp only [Set.mem_add, Set.mem_smul_set, Set.mem_singleton_iff, Set.mem_preimage]
-        constructor
-        · rintro ⟨_, ⟨_, rfl, rfl⟩, _, ⟨y, hy, rfl⟩, rfl⟩
-          exact ⟨y, hy, by abel⟩
-        · rintro ⟨y, hy, hxy⟩
-          refine ⟨(1 - t) • x₀, ⟨x₀, rfl, rfl⟩, t • y, ⟨y, hy, rfl⟩, ?_⟩
-          calc
-            (1 - t) • x₀ + t • y = (1 - t) • x₀ + (-((1 - t) • x₀) + x) := by rw [← hxy]
-            _ = x := by abel
-      rw [hset, measure_preimage_add, Measure.addHaar_smul, abs_of_nonneg (pow_nonneg ht_pos.le _)]
+    have hvol_H : μ (H : Set E) = ENNReal.ofReal (t ^ d) * μ (K : Set E) :=
+      addHaar_homothety_convexBody μ K x₀ ht_pos.le
     have hH_fin : μ (H : Set E) ≠ ⊤ := H.isCompact.measure_lt_top.ne
     calc
       μ ((K : Set E) \ (L : Set E)) ≤ μ ((K : Set E) \ (H : Set E)) :=

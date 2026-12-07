@@ -56,16 +56,9 @@ private lemma integrableOn_pow_mul_exp_neg_half (k : ℕ) :
   dsimp only
   rw [Real.rpow_natCast, Real.rpow_one, neg_mul]
 
-private lemma integrableOn_one_add_pow_mul_exp_neg_half (k : ℕ) :
-    IntegrableOn (fun u : ℝ => (1 + u) ^ k * Real.exp (-(2 : ℝ)⁻¹ * u)) (Ioi 0) volume := by
-  have hint_const : IntegrableOn (fun u : ℝ => Real.exp (-(2 : ℝ)⁻¹ * u)) (Ioi 0) volume := by
-    simpa using integrableOn_pow_mul_exp_neg_half 0
-  refine ((hint_const.add (integrableOn_pow_mul_exp_neg_half k)).const_mul ((2 : ℝ) ^ k)).mono'
-    (((continuous_const.add continuous_id).pow k).mul
-      (Real.continuous_exp.comp (continuous_const.mul continuous_id))).aestronglyMeasurable ?_
-  filter_upwards [ae_restrict_mem measurableSet_Ioi] with u hu
-  have hu0 : 0 ≤ u := le_of_lt (mem_Ioi.mp hu)
-  rw [Real.norm_of_nonneg (mul_nonneg (pow_nonneg (by linarith) k) (Real.exp_pos _).le)]
+private lemma one_add_pow_mul_exp_neg_half_le (k : ℕ) {u : ℝ} (hu0 : 0 ≤ u) :
+    (1 + u) ^ k * Real.exp (-(2 : ℝ)⁻¹ * u) ≤
+      (2 : ℝ) ^ k * (Real.exp (-(2 : ℝ)⁻¹ * u) + u ^ k * Real.exp (-(2 : ℝ)⁻¹ * u)) := by
   have h1u : (1 + u) ^ k ≤ (2 : ℝ) ^ k * (1 + u ^ k) := by
     rcases le_total u 1 with hle | hge
     · calc (1 + u) ^ k ≤ (2 * 1) ^ k := pow_le_pow_left₀ (by linarith) (by linarith) k
@@ -80,6 +73,18 @@ private lemma integrableOn_one_add_pow_mul_exp_neg_half (k : ℕ) :
         mul_le_mul_of_nonneg_right h1u (Real.exp_pos _).le
     _ = (2 : ℝ) ^ k * (Real.exp (-(2 : ℝ)⁻¹ * u) + u ^ k * Real.exp (-(2 : ℝ)⁻¹ * u)) := by ring
 
+private lemma integrableOn_one_add_pow_mul_exp_neg_half (k : ℕ) :
+    IntegrableOn (fun u : ℝ => (1 + u) ^ k * Real.exp (-(2 : ℝ)⁻¹ * u)) (Ioi 0) volume := by
+  have hint_const : IntegrableOn (fun u : ℝ => Real.exp (-(2 : ℝ)⁻¹ * u)) (Ioi 0) volume := by
+    simpa using integrableOn_pow_mul_exp_neg_half 0
+  refine ((hint_const.add (integrableOn_pow_mul_exp_neg_half k)).const_mul ((2 : ℝ) ^ k)).mono'
+    (((continuous_const.add continuous_id).pow k).mul
+      (Real.continuous_exp.comp (continuous_const.mul continuous_id))).aestronglyMeasurable ?_
+  filter_upwards [ae_restrict_mem measurableSet_Ioi] with u hu
+  have hu0 : 0 ≤ u := le_of_lt (mem_Ioi.mp hu)
+  rw [Real.norm_of_nonneg (mul_nonneg (pow_nonneg (by linarith) k) (Real.exp_pos _).le)]
+  exact one_add_pow_mul_exp_neg_half_le k hu0
+
 private lemma integral_one_add_pow_mul_exp_neg_half_le {k : ℕ} (hk : 1 ≤ k) :
     ∫ u in Ioi (0 : ℝ), (1 + u) ^ k * Real.exp (-(2 : ℝ)⁻¹ * u) ≤ 4 * (4 * (k : ℝ)) ^ k := by
   have hint_const : IntegrableOn (fun u : ℝ => Real.exp (-(2 : ℝ)⁻¹ * u)) (Ioi 0) volume := by
@@ -87,22 +92,8 @@ private lemma integral_one_add_pow_mul_exp_neg_half_le {k : ℕ} (hk : 1 ≤ k) 
   have hint_pow := integrableOn_pow_mul_exp_neg_half k
   have hpt : ∀ u ∈ Ioi (0 : ℝ),
       (1 + u) ^ k * Real.exp (-(2 : ℝ)⁻¹ * u) ≤
-        (2 : ℝ) ^ k * (Real.exp (-(2 : ℝ)⁻¹ * u) + u ^ k * Real.exp (-(2 : ℝ)⁻¹ * u)) := by
-    intro u hu
-    have hu0 : 0 ≤ u := le_of_lt hu
-    have h1u : (1 + u) ^ k ≤ (2 : ℝ) ^ k * (1 + u ^ k) := by
-      rcases le_total u 1 with hle | hge
-      · calc (1 + u) ^ k ≤ (2 * 1) ^ k := pow_le_pow_left₀ (by linarith) (by linarith) k
-          _ = 2 ^ k * 1 := by rw [mul_pow, one_pow]
-          _ ≤ 2 ^ k * (1 + u ^ k) :=
-            mul_le_mul_of_nonneg_left (by linarith [pow_nonneg hu0 k]) (by positivity)
-      · calc (1 + u) ^ k ≤ (2 * u) ^ k := pow_le_pow_left₀ (by linarith) (by linarith) k
-          _ = 2 ^ k * u ^ k := mul_pow 2 u k
-          _ ≤ 2 ^ k * (1 + u ^ k) := mul_le_mul_of_nonneg_left (by linarith) (by positivity)
-    calc (1 + u) ^ k * Real.exp (-(2 : ℝ)⁻¹ * u)
-        ≤ (2 : ℝ) ^ k * (1 + u ^ k) * Real.exp (-(2 : ℝ)⁻¹ * u) :=
-          mul_le_mul_of_nonneg_right h1u (Real.exp_pos _).le
-      _ = (2 : ℝ) ^ k * (Real.exp (-(2 : ℝ)⁻¹ * u) + u ^ k * Real.exp (-(2 : ℝ)⁻¹ * u)) := by ring
+        (2 : ℝ) ^ k * (Real.exp (-(2 : ℝ)⁻¹ * u) + u ^ k * Real.exp (-(2 : ℝ)⁻¹ * u)) :=
+    fun _ hu => one_add_pow_mul_exp_neg_half_le k (le_of_lt hu)
   have hint_sum : IntegrableOn
       (fun u : ℝ => Real.exp (-(2 : ℝ)⁻¹ * u) + u ^ k * Real.exp (-(2 : ℝ)⁻¹ * u))
       (Ioi 0) volume := hint_const.add hint_pow
@@ -138,11 +129,8 @@ private lemma integral_one_add_pow_mul_exp_neg_half_le {k : ℕ} (hk : 1 ≤ k) 
     _ = 4 * (4 * (k : ℝ)) ^ k := by
         rw [mul_pow, mul_pow, show (4 : ℝ) = 2 * 2 by norm_num, mul_pow]; ring
 
-private lemma summable_nat_add_one_mul_exp_neg_half :
-    Summable (fun n : ℕ => ((n : ℝ) + 1) * Real.exp (-((n : ℝ) / 2))) := by
-  have hr_lt1 : Real.exp (-(1 / 4 : ℝ)) < 1 := Real.exp_lt_one_iff.mpr (by norm_num)
-  refine Summable.of_nonneg_of_le (fun _ => by positivity) (fun n => ?_)
-    ((summable_geometric_of_lt_one (Real.exp_pos _).le hr_lt1).mul_left 4)
+private lemma nat_add_one_mul_exp_neg_half_le (n : ℕ) :
+    ((n : ℝ) + 1) * Real.exp (-((n : ℝ) / 2)) ≤ 4 * (Real.exp (-(1 / 4 : ℝ))) ^ n := by
   have h4 : (n : ℝ) + 1 ≤ 4 * Real.exp ((n : ℝ) / 4) := by
     linarith [Real.add_one_le_exp ((n : ℝ) / 4)]
   calc ((n : ℝ) + 1) * Real.exp (-((n : ℝ) / 2))
@@ -152,23 +140,20 @@ private lemma summable_nat_add_one_mul_exp_neg_half :
         rw [mul_assoc, ← Real.exp_add]; congr 2; ring
     _ = 4 * (Real.exp (-(1 / 4 : ℝ))) ^ n := by rw [Real.exp_nat_mul]
 
+private lemma summable_nat_add_one_mul_exp_neg_half :
+    Summable (fun n : ℕ => ((n : ℝ) + 1) * Real.exp (-((n : ℝ) / 2))) := by
+  have hr_lt1 : Real.exp (-(1 / 4 : ℝ)) < 1 := Real.exp_lt_one_iff.mpr (by norm_num)
+  exact Summable.of_nonneg_of_le (fun _ => by positivity) nat_add_one_mul_exp_neg_half_le
+    ((summable_geometric_of_lt_one (Real.exp_pos _).le hr_lt1).mul_left 4)
+
 private lemma tsum_nat_add_one_mul_exp_neg_half_le :
     ∑' n : ℕ, ((n : ℝ) + 1) * Real.exp (-((n : ℝ) / 2)) ≤ 20 := by
   have hr_nonneg : 0 ≤ Real.exp (-(1 / 4 : ℝ)) := (Real.exp_pos _).le
   have hr_lt1 : Real.exp (-(1 / 4 : ℝ)) < 1 := Real.exp_lt_one_iff.mpr (by norm_num)
   have hgeom_sum : Summable (fun n : ℕ => 4 * (Real.exp (-(1 / 4 : ℝ))) ^ n) :=
     (summable_geometric_of_lt_one hr_nonneg hr_lt1).mul_left 4
-  have hterm : ∀ n : ℕ,
-      ((n : ℝ) + 1) * Real.exp (-((n : ℝ) / 2)) ≤ 4 * (Real.exp (-(1 / 4 : ℝ))) ^ n := fun n => by
-    have h4 : (n : ℝ) + 1 ≤ 4 * Real.exp ((n : ℝ) / 4) := by
-      linarith [Real.add_one_le_exp ((n : ℝ) / 4)]
-    calc ((n : ℝ) + 1) * Real.exp (-((n : ℝ) / 2))
-        ≤ 4 * Real.exp ((n : ℝ) / 4) * Real.exp (-((n : ℝ) / 2)) :=
-          mul_le_mul_of_nonneg_right h4 (Real.exp_pos _).le
-      _ = 4 * Real.exp ((n : ℝ) * (-(1 / 4 : ℝ))) := by
-          rw [mul_assoc, ← Real.exp_add]; congr 2; ring
-      _ = 4 * (Real.exp (-(1 / 4 : ℝ))) ^ n := by rw [Real.exp_nat_mul]
-  have hle := summable_nat_add_one_mul_exp_neg_half.tsum_le_tsum hterm hgeom_sum
+  have hle := summable_nat_add_one_mul_exp_neg_half.tsum_le_tsum
+    nat_add_one_mul_exp_neg_half_le hgeom_sum
   rw [tsum_mul_left, tsum_geometric_of_lt_one hr_nonneg hr_lt1] at hle
   have hr_ub : Real.exp (-(1 / 4 : ℝ)) ≤ 4 / 5 := by
     rw [Real.exp_neg, inv_le_comm₀ (Real.exp_pos _) (by norm_num)]
