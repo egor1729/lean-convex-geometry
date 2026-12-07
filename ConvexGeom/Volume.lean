@@ -21,3 +21,4 @@ public import ConvexGeom.Volume.Intrinsic
 public import ConvexGeom.Volume.HausdorffMeasure
 public import ConvexGeom.Volume.SurfaceAreaPolytope
 public import ConvexGeom.Volume.SurfaceArea
+public import ConvexGeom.Volume.Quantization
