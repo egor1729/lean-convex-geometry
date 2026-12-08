@@ -21,7 +21,7 @@ Use the hypotheses and conclusion to choose the module.
 | `IntegralInequalities` | Integral inequalities for functions, including Borell–Brascamp–Lieb and Brascamp–Lieb. |
 | `Affine` | John and Löwner positions, Santaló points, polar volume products, and isotropic position. |
 | `BanachSpace` | Comparison and sections of norms, including Banach–Mazur distance and Dvoretzky's theorem. |
-| `Probability` | Gaussian measure and concentration, 1D and multivariate log-concave densities and measures, heat flow, and polynomial anticoncentration. |
+| `Probability` | Gaussian measure and concentration, 1D and multivariate log-concave densities and measures, heat flow, polynomial anticoncentration, and Schläfli–Wendel random-cone probabilities. |
 | `Spherical` | Trigonometry, polar coordinates, measure, caps, moments, Blaschke–Petkantschin formulas, and concentration on spheres in arbitrary dimension. |
 | `ThreeDimensional` | Results that require ambient dimension three, including cross-product formulas for tetrahedra and spherical triangles. |
 

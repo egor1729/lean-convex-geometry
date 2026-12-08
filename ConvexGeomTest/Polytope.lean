@@ -203,4 +203,10 @@ example {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] [FiniteDime
         (fun σ : Finset E => convexHull ℝ (σ : Set E))) :=
   pairwise_aedisjoint_of_conforming hind hinter
 
+/-- The uniform law on a simplex is the pushforward of `stdSimplexProb` under `simplexBaryMap`. -/
+example {d : ℕ} (v : Fin (d + 1) → EuclideanSpace ℝ (Fin d)) (hv : AffineIndependent ℝ v) :
+    (stdSimplexProb d).map (simplexBaryMap v) =
+      (volume (convexHull ℝ (Set.range v)))⁻¹ • volume.restrict (convexHull ℝ (Set.range v)) :=
+  map_simplexBaryMap_stdSimplexProb volume (finrank_euclideanSpace_fin) hv
+
 end ConvexGeomChecks

@@ -9,26 +9,35 @@ public import ConvexGeom.Spherical.ThinShell
 
 import ConvexGeom.Util.Measure
 import Mathlib.MeasureTheory.Integral.DominatedConvergence
+import Mathlib.MeasureTheory.Measure.HasOuterApproxClosed
+import Mathlib.Topology.TietzeExtension
 
 /-!
 # Spherical Blaschke–Petkantschin Formula for Hyperplanes
 
 This module proves the spherical Blaschke–Petkantschin formula for `(m + 2)`-tuples of points on the
-unit sphere `S^{m+1} ⊂ ℝ^{m+2}` (`m : ℕ`, ambient dimension `d = m + 2 ≥ 2`), obtained as the
-thin-shell limit (`1 < ‖xᵢ‖ < 1 + ε`, `ε ↓ 0`) of the affine Blaschke–Petkantschin formula
-`ConvexGeom.lintegral_affineBlaschkePetkantschin`.
+unit sphere `S^{m+1} ⊂ ℝ^{m+2}` (`m : ℕ`, ambient dimension `d = m + 2 ≥ 2`), for every measurable
+integrand. For continuous integrands it is the thin-shell limit (`1 < ‖xᵢ‖ < 1 + ε`, `ε ↓ 0`) of the
+affine Blaschke–Petkantschin formula `ConvexGeom.lintegral_affineBlaschkePetkantschin`. Both sides
+are finite Borel measures on `(S^{m+1})^{m+2}`: the right-hand side is half the pushforward of the
+weighted parameter measure under `(u, p, v) ↦ sphericalBPPoint u p v`. Agreeing on bounded
+continuous functions, the two measures are equal, which gives the formula for every measurable or
+integrable integrand.
 
 ## Main statements
 
-* `ConvexGeom.integral_sphericalBlaschkePetkantschin_toSphere`: unnormalized spherical
-  Blaschke–Petkantschin formula with respect to `(volume : Measure E).toSphere`:
-  $$\int_{(S^{m+1})^{m+2}} g(x)\,d\sigma^{\otimes (m+2)}(x)
+* `ConvexGeom.lintegral_sphericalBlaschkePetkantschin_toSphere`,
+  `ConvexGeom.integral_sphericalBlaschkePetkantschin_toSphere`: the formula with respect to
+  `(volume : Measure E).toSphere`, for measurable `g ≥ 0` and for integrable `g` on
+  `(S^{m+1})^{m+2}`:
+  $$\int_{(S^{m+1})^{m+2}} g(w)\,d\sigma^{\otimes (m+2)}(w)
     = \frac{1}{2} \int_{S^{m+1}} \int_{-1}^{1} (1 - p^2)^{((m+1)^2 - 2)/2}
       \int_{(S^m)^{m+2}} \bigl|\det(\mathrm{edge}(v))\bigr|
-        \, g\bigl(\mathrm{sphericalBPMap}\,u\,p\,v\bigr)
+        \, g\bigl(\mathrm{sphericalBPPoint}\,u\,p\,v\bigr)
       \,d\sigma_m^{\otimes (m+2)}(v)\,dp\,d\sigma(u).$$
-* `ConvexGeom.integral_sphericalBlaschkePetkantschin_sphereProb`: normalized probability-measure
-  version for continuous functions `g : (Fin (m + 2) → S^{m+1}) → ℝ` under `sphereProb volume`.
+* `ConvexGeom.lintegral_sphericalBlaschkePetkantschin_sphereProb`,
+  `ConvexGeom.integral_sphericalBlaschkePetkantschin_sphereProb`: the same for the probability
+  measures `sphereProb volume`.
 
 ## References
 
@@ -1129,95 +1138,309 @@ private lemma integrable_sphericalBP_rhs {m : ℕ}
       _ = B * ∫ p in Ioo (-1 : ℝ) 1, (1 - p ^ 2) ^ (-(1 / 2 : ℝ)) := integral_const_mul _ _
   exact ⟨h1, h2, h3⟩
 
-/-- **Spherical Blaschke–Petkantschin Formula for Hyperplanes (`toSphere` version):**
-for any continuous `g : (Fin (m + 2) → EuclideanSpace ℝ (Fin (m + 2))) → ℝ`,
-$$\int_{(S^{m+1})^{m+2}} g(x)\,d\sigma^{\otimes (m+2)}(x)
+/-- The density `(1 - p²)^{((m+1)² - 2)/2} |det(edge v)|` of the spherical Blaschke–Petkantschin
+parametrization `(u, p, v) ↦ sphericalBPPoint u p v`. -/
+private noncomputable def sphericalBPWeight (m : ℕ)
+    (q : sphere (0 : EuclideanSpace ℝ (Fin (m + 2))) 1 × ℝ ×
+      (Fin (m + 2) → sphere (0 : EuclideanSpace ℝ (Fin (m + 1))) 1)) : ℝ≥0∞ :=
+  ENNReal.ofReal ((1 - q.2.1 ^ 2) ^ (((m + 1 : ℝ) ^ 2 - 2) / 2)) *
+    ENNReal.ofReal |(simplexEdgeMatrix (fun i => (q.2.2 i).1.ofLp)).det|
+
+private lemma measurable_sphericalBPWeight (m : ℕ) : Measurable (sphericalBPWeight m) :=
+  ((((continuous_const.sub (continuous_id.pow 2)).measurable.pow_const _).comp
+      (measurable_fst.comp measurable_snd)).ennreal_ofReal).mul
+    ((((continuous_abs_det_simplexEdgeMatrix (m + 1)).comp (continuous_pi fun i =>
+      continuous_pi fun j => ((EuclideanSpace.proj j).continuous.comp continuous_subtype_val).comp
+        (continuous_apply i))).measurable.comp (measurable_snd.comp measurable_snd)).ennreal_ofReal)
+
+/-- The right-hand side of the spherical Blaschke–Petkantschin formula, as a measure on
+`(S^{m+1})^{m+2}`: half the pushforward of the weighted parameter measure under
+`(u, p, v) ↦ sphericalBPPoint u p v`. -/
+private noncomputable def sphericalBPMeasure (m : ℕ) :
+    Measure (Fin (m + 2) → sphere (0 : EuclideanSpace ℝ (Fin (m + 2))) 1) :=
+  (2 : ℝ≥0∞)⁻¹ • ((((volume : Measure (EuclideanSpace ℝ (Fin (m + 2)))).toSphere.prod
+      ((volume.restrict (Ioo (-1 : ℝ) 1)).prod
+        (Measure.pi fun _ : Fin (m + 2) =>
+          (volume : Measure (EuclideanSpace ℝ (Fin (m + 1)))).toSphere))).withDensity
+      (sphericalBPWeight m)).map fun q => sphericalBPPoint q.1 q.2.1 q.2.2)
+
+private lemma lintegral_sphericalBPMeasure {m : ℕ}
+    {g : (Fin (m + 2) → sphere (0 : EuclideanSpace ℝ (Fin (m + 2))) 1) → ℝ≥0∞}
+    (hg : Measurable g) :
+    ∫⁻ w, g w ∂sphericalBPMeasure m =
+      2⁻¹ * ∫⁻ u : sphere (0 : EuclideanSpace ℝ (Fin (m + 2))) 1,
+        ∫⁻ p in Ioo (-1 : ℝ) 1,
+          ENNReal.ofReal ((1 - p ^ 2) ^ (((m + 1 : ℝ) ^ 2 - 2) / 2)) *
+            ∫⁻ v : Fin (m + 2) → sphere (0 : EuclideanSpace ℝ (Fin (m + 1))) 1,
+              ENNReal.ofReal |(simplexEdgeMatrix (fun i => (v i).1.ofLp)).det| *
+                g (sphericalBPPoint u p v)
+            ∂Measure.pi (fun _ => (volume : Measure (EuclideanSpace ℝ (Fin (m + 1)))).toSphere)
+          ∂volume ∂(volume : Measure (EuclideanSpace ℝ (Fin (m + 2)))).toSphere := by
+  have hΦ := measurable_sphericalBPPoint (m := m)
+  have hH : Measurable fun q : sphere (0 : EuclideanSpace ℝ (Fin (m + 2))) 1 × ℝ ×
+      (Fin (m + 2) → sphere (0 : EuclideanSpace ℝ (Fin (m + 1))) 1) =>
+        sphericalBPWeight m q * g (sphericalBPPoint q.1 q.2.1 q.2.2) :=
+    (measurable_sphericalBPWeight m).mul (hg.comp hΦ)
+  rw [sphericalBPMeasure, lintegral_smul_measure, smul_eq_mul, lintegral_map hg hΦ]
+  congr 1
+  refine (lintegral_withDensity_eq_lintegral_mul _ (measurable_sphericalBPWeight m)
+    (hg.comp hΦ)).trans ?_
+  refine (lintegral_prod _ hH.aemeasurable).trans (lintegral_congr fun u => ?_)
+  have hHu : Measurable fun y : ℝ × (Fin (m + 2) → sphere (0 : EuclideanSpace ℝ (Fin (m + 1))) 1) =>
+      sphericalBPWeight m (u, y) * g (sphericalBPPoint u y.1 y.2) :=
+    hH.comp measurable_prodMk_left
+  refine (lintegral_prod _ hHu.aemeasurable).trans (lintegral_congr fun p => ?_)
+  rw [← lintegral_const_mul' _ _ ENNReal.ofReal_ne_top]
+  refine lintegral_congr fun v => ?_
+  simp only [sphericalBPWeight, mul_assoc]
+
+/-- The spherical Blaschke–Petkantschin formula in `ℝ≥0∞` form for continuous `g ≥ 0` on
+`(S^{m+1})^{m+2}`, from the continuous ambient version via a Tietze extension of `g`. -/
+private lemma lintegral_sphericalBP_of_continuous {m : ℕ}
+    {g : (Fin (m + 2) → sphere (0 : EuclideanSpace ℝ (Fin (m + 2))) 1) → ℝ}
+    (hg : Continuous g) (hg0 : ∀ w, 0 ≤ g w) :
+    ∫⁻ w, ENNReal.ofReal (g w)
+        ∂Measure.pi (fun _ => (volume : Measure (EuclideanSpace ℝ (Fin (m + 2)))).toSphere) =
+      2⁻¹ * ∫⁻ u : sphere (0 : EuclideanSpace ℝ (Fin (m + 2))) 1,
+        ∫⁻ p in Ioo (-1 : ℝ) 1,
+          ENNReal.ofReal ((1 - p ^ 2) ^ (((m + 1 : ℝ) ^ 2 - 2) / 2)) *
+            ∫⁻ v : Fin (m + 2) → sphere (0 : EuclideanSpace ℝ (Fin (m + 1))) 1,
+              ENNReal.ofReal |(simplexEdgeMatrix (fun i => (v i).1.ofLp)).det| *
+                ENNReal.ofReal (g (sphericalBPPoint u p v))
+            ∂Measure.pi (fun _ => (volume : Measure (EuclideanSpace ℝ (Fin (m + 1)))).toSphere)
+          ∂volume ∂(volume : Measure (EuclideanSpace ℝ (Fin (m + 2)))).toSphere := by
+  -- extend `g` to a continuous `G ≥ 0` on the ambient tuple space
+  let ι : (Fin (m + 2) → sphere (0 : EuclideanSpace ℝ (Fin (m + 2))) 1) →
+      (Fin (m + 2) → EuclideanSpace ℝ (Fin (m + 2))) := fun w i => (w i).1
+  have hι : Topology.IsClosedEmbedding ι :=
+    (continuous_pi fun i => continuous_subtype_val.comp (continuous_apply i)).isClosedEmbedding
+      fun w w' h => funext fun i => Subtype.ext (congrFun h i)
+  obtain ⟨G, hG0, hGι⟩ := ContinuousMap.exists_extension_forall_mem_of_isClosedEmbedding
+    ⟨g, hg⟩ (t := Ici 0) (fun w => hg0 w) nonempty_Ici hι
+  have hG0' : ∀ x, 0 ≤ G x := fun x => hG0 x
+  have hGg : ∀ w, G (fun i => (w i).1) = g w := fun w => congrFun hGι w
+  have hGpt : ∀ (u : sphere (0 : EuclideanSpace ℝ (Fin (m + 2))) 1) {p : ℝ}, p ∈ Icc (-1 : ℝ) 1 →
+      ∀ v, G (sphericalBPMap u p v) = g (sphericalBPPoint u p v) := fun u p hp v => by
+    rw [← hGg]
+    congr 1
+    funext i
+    exact (sphericalBPPoint_coe_eq u hp v i).symm
+  have hmain := integral_sphericalBlaschkePetkantschin_toSphere_of_nonneg G.continuous hG0'
+  dsimp only [sphericalBPIntegralRHS] at hmain
+  obtain ⟨h1, h2, h3⟩ := integrable_sphericalBP_rhs G.continuous
+  have hρ0 : ∀ p ∈ Ioo (-1 : ℝ) 1, 0 ≤ (1 - p ^ 2) ^ (((m + 1 : ℝ) ^ 2 - 2) / 2) :=
+    fun p hp => Real.rpow_nonneg (by nlinarith [hp.1, hp.2]) _
+  have hint_lhs : Integrable (fun w : Fin (m + 2) → sphere (0 : EuclideanSpace ℝ (Fin (m + 2))) 1 =>
+      G (fun i => (w i).1))
+      (Measure.pi fun _ => (volume : Measure (EuclideanSpace ℝ (Fin (m + 2)))).toSphere) :=
+    (G.continuous.comp hι.continuous).integrable_of_hasCompactSupport
+      (HasCompactSupport.of_compactSpace _)
+  have hJ : ∀ (u : sphere (0 : EuclideanSpace ℝ (Fin (m + 2))) 1) (p : ℝ), p ∈ Ioo (-1 : ℝ) 1 →
+      ENNReal.ofReal (∫ v : Fin (m + 2) → sphere (0 : EuclideanSpace ℝ (Fin (m + 1))) 1,
+          |(simplexEdgeMatrix (fun i => (v i).1.ofLp)).det| * G (sphericalBPMap u p v)
+          ∂Measure.pi (fun _ => (volume : Measure (EuclideanSpace ℝ (Fin (m + 1)))).toSphere)) =
+        ∫⁻ v : Fin (m + 2) → sphere (0 : EuclideanSpace ℝ (Fin (m + 1))) 1,
+          ENNReal.ofReal |(simplexEdgeMatrix (fun i => (v i).1.ofLp)).det| *
+            ENNReal.ofReal (g (sphericalBPPoint u p v))
+          ∂Measure.pi (fun _ => (volume : Measure (EuclideanSpace ℝ (Fin (m + 1)))).toSphere) :=
+    fun u p hp => by
+      rw [ofReal_integral_eq_lintegral_ofReal (h1 u p)
+        (Eventually.of_forall fun v => mul_nonneg (abs_nonneg _) (hG0' _))]
+      refine lintegral_congr fun v => ?_
+      rw [ENNReal.ofReal_mul (abs_nonneg _), hGpt u ⟨hp.1.le, hp.2.le⟩ v]
+  have hP : ∀ u : sphere (0 : EuclideanSpace ℝ (Fin (m + 2))) 1,
+      ENNReal.ofReal (∫ p in Ioo (-1 : ℝ) 1, (1 - p ^ 2) ^ (((m + 1 : ℝ) ^ 2 - 2) / 2) *
+          ∫ v : Fin (m + 2) → sphere (0 : EuclideanSpace ℝ (Fin (m + 1))) 1,
+            |(simplexEdgeMatrix (fun i => (v i).1.ofLp)).det| * G (sphericalBPMap u p v)
+            ∂Measure.pi (fun _ => (volume : Measure (EuclideanSpace ℝ (Fin (m + 1)))).toSphere)) =
+        ∫⁻ p in Ioo (-1 : ℝ) 1,
+          ENNReal.ofReal ((1 - p ^ 2) ^ (((m + 1 : ℝ) ^ 2 - 2) / 2)) *
+            ∫⁻ v : Fin (m + 2) → sphere (0 : EuclideanSpace ℝ (Fin (m + 1))) 1,
+              ENNReal.ofReal |(simplexEdgeMatrix (fun i => (v i).1.ofLp)).det| *
+                ENNReal.ofReal (g (sphericalBPPoint u p v))
+            ∂Measure.pi (fun _ => (volume : Measure (EuclideanSpace ℝ (Fin (m + 1)))).toSphere) :=
+    fun u => by
+      rw [ofReal_integral_eq_lintegral_ofReal (h2 u)]
+      · refine setLIntegral_congr_fun measurableSet_Ioo fun p hp => ?_
+        rw [ENNReal.ofReal_mul (hρ0 p hp), hJ u p hp]
+      · filter_upwards [ae_restrict_mem measurableSet_Ioo] with p hp
+        exact mul_nonneg (hρ0 p hp) (integral_nonneg fun v => mul_nonneg (abs_nonneg _) (hG0' _))
+  have hL : ∫⁻ w, ENNReal.ofReal (g w)
+      ∂Measure.pi (fun _ => (volume : Measure (EuclideanSpace ℝ (Fin (m + 2)))).toSphere) =
+      ENNReal.ofReal (∫ w, G (fun i => (w i).1)
+        ∂Measure.pi (fun _ => (volume : Measure (EuclideanSpace ℝ (Fin (m + 2)))).toSphere)) := by
+    rw [ofReal_integral_eq_lintegral_ofReal hint_lhs (Eventually.of_forall fun w => hG0' _)]
+    simp_rw [hGg]
+  rw [hL, hmain, ENNReal.ofReal_mul (by norm_num),
+    ofReal_integral_eq_lintegral_ofReal h3 (Eventually.of_forall fun u =>
+      setIntegral_nonneg measurableSet_Ioo fun p hp => mul_nonneg (hρ0 p hp)
+        (integral_nonneg fun v => mul_nonneg (abs_nonneg _) (hG0' _))),
+    ENNReal.ofReal_inv_of_pos two_pos, ENNReal.ofReal_ofNat]
+  exact congrArg _ (lintegral_congr fun u => hP u)
+
+/-- The two sides of the spherical Blaschke–Petkantschin formula are the same measure on
+`(S^{m+1})^{m+2}`: both are finite Borel measures with the same integrals of bounded continuous
+functions. -/
+private lemma pi_toSphere_eq_sphericalBPMeasure (m : ℕ) :
+    Measure.pi (fun _ : Fin (m + 2) =>
+        (volume : Measure (EuclideanSpace ℝ (Fin (m + 2)))).toSphere) =
+      sphericalBPMeasure m := by
+  refine ext_of_forall_lintegral_eq_of_IsFiniteMeasure fun f => ?_
+  rw [lintegral_sphericalBPMeasure f.continuous.measurable.coe_nnreal_ennreal]
+  simpa only [ENNReal.ofReal_coe_nnreal] using
+    lintegral_sphericalBP_of_continuous (g := fun w => (f w : ℝ))
+      (NNReal.continuous_coe.comp f.continuous) fun w => (f w).2
+
+/-- **Spherical Blaschke–Petkantschin formula for hyperplanes** (`toSphere`, `ℝ≥0∞` form):
+for every measurable `g ≥ 0` on `(S^{m+1})^{m+2}`,
+$$\int g\,d\sigma^{\otimes (m+2)}
   = \frac{1}{2} \int_{S^{m+1}} \int_{-1}^{1} (1 - p^2)^{((m+1)^2 - 2)/2}
     \int_{(S^m)^{m+2}} \bigl|\det(\mathrm{edge}(v))\bigr|
-      \, g\bigl(\mathrm{sphericalBPMap}\,u\,p\,v\bigr)
+      \, g\bigl(\mathrm{sphericalBPPoint}\,u\,p\,v\bigr)
     \,d\sigma_m^{\otimes (m+2)}(v)\,dp\,d\sigma(u).$$ -/
-theorem integral_sphericalBlaschkePetkantschin_toSphere {m : ℕ}
-    {g : (Fin (m + 2) → EuclideanSpace ℝ (Fin (m + 2))) → ℝ} (hg : Continuous g) :
+theorem lintegral_sphericalBlaschkePetkantschin_toSphere {m : ℕ}
+    {g : (Fin (m + 2) → sphere (0 : EuclideanSpace ℝ (Fin (m + 2))) 1) → ℝ≥0∞}
+    (hg : Measurable g) :
     let E := EuclideanSpace ℝ (Fin (m + 2))
     let F := EuclideanSpace ℝ (Fin (m + 1))
-    ∫ w : Fin (m + 2) → sphere (0 : E) 1, g (fun i => (w i).1)
-        ∂Measure.pi (fun _ => (volume : Measure E).toSphere) =
+    ∫⁻ w, g w ∂Measure.pi (fun _ => (volume : Measure E).toSphere) =
+      2⁻¹ * ∫⁻ u : sphere (0 : E) 1,
+        ∫⁻ p in Ioo (-1 : ℝ) 1,
+          ENNReal.ofReal ((1 - p ^ 2) ^ (((m + 1 : ℝ) ^ 2 - 2) / 2)) *
+            ∫⁻ v : Fin (m + 2) → sphere (0 : F) 1,
+              ENNReal.ofReal |(simplexEdgeMatrix (fun i => (v i).1.ofLp)).det| *
+                g (sphericalBPPoint u p v)
+            ∂Measure.pi (fun _ => (volume : Measure F).toSphere)
+          ∂volume ∂(volume : Measure E).toSphere := by
+  intro E F
+  rw [pi_toSphere_eq_sphericalBPMeasure]
+  exact lintegral_sphericalBPMeasure hg
+
+/-- **Spherical Blaschke–Petkantschin formula for hyperplanes** (`toSphere`, Bochner form):
+for every `g` integrable on `(S^{m+1})^{m+2}`,
+$$\int g\,d\sigma^{\otimes (m+2)}
+  = \frac{1}{2} \int_{S^{m+1}} \int_{-1}^{1} (1 - p^2)^{((m+1)^2 - 2)/2}
+    \int_{(S^m)^{m+2}} \bigl|\det(\mathrm{edge}(v))\bigr|
+      \, g\bigl(\mathrm{sphericalBPPoint}\,u\,p\,v\bigr)
+    \,d\sigma_m^{\otimes (m+2)}(v)\,dp\,d\sigma(u).$$ -/
+theorem integral_sphericalBlaschkePetkantschin_toSphere {m : ℕ}
+    {g : (Fin (m + 2) → sphere (0 : EuclideanSpace ℝ (Fin (m + 2))) 1) → ℝ}
+    (hg : Integrable g (Measure.pi fun _ =>
+      (volume : Measure (EuclideanSpace ℝ (Fin (m + 2)))).toSphere)) :
+    let E := EuclideanSpace ℝ (Fin (m + 2))
+    let F := EuclideanSpace ℝ (Fin (m + 1))
+    ∫ w, g w ∂Measure.pi (fun _ => (volume : Measure E).toSphere) =
       (2 : ℝ)⁻¹ *
         ∫ u : sphere (0 : E) 1,
           ∫ p in Ioo (-1 : ℝ) 1,
             (1 - p ^ 2) ^ (((m + 1 : ℝ) ^ 2 - 2) / 2) *
               (∫ v : Fin (m + 2) → sphere (0 : F) 1,
-                |(simplexEdgeMatrix (fun i => (v i).1.ofLp)).det| * g (sphericalBPMap u p v)
+                |(simplexEdgeMatrix (fun i => (v i).1.ofLp)).det| * g (sphericalBPPoint u p v)
               ∂Measure.pi (fun _ => (volume : Measure F).toSphere))
           ∂volume ∂(volume : Measure E).toSphere := by
   intro E F
-  let gPos : (Fin (m + 2) → E) → ℝ := fun x => max (g x) 0
-  let gNeg : (Fin (m + 2) → E) → ℝ := fun x => max (-g x) 0
-  have hgPos_c : Continuous gPos := hg.max continuous_const
-  have hgNeg_c : Continuous gNeg := hg.neg.max continuous_const
-  have hg_split : ∀ x, g x = gPos x - gNeg x := fun x => by
-    dsimp only [gPos, gNeg]
-    rcases le_total (g x) 0 with h | h
-    · rw [max_eq_right h, max_eq_left (neg_nonneg.mpr h)]; ring
-    · rw [max_eq_left h, max_eq_right (neg_nonpos.mpr h)]; ring
-  have h1 :=
-    integral_sphericalBlaschkePetkantschin_toSphere_of_nonneg hgPos_c (fun _ => le_max_right _ _)
-  have h2 :=
-    integral_sphericalBlaschkePetkantschin_toSphere_of_nonneg hgNeg_c (fun _ => le_max_right _ _)
-  dsimp only [sphericalBPIntegralRHS] at h1 h2
-  let σE : Measure (Fin (m + 2) → sphere (0 : E) 1) :=
-    Measure.pi fun _ => (volume : Measure E).toSphere
-  let σF : Measure (Fin (m + 2) → sphere (0 : F) 1) :=
-    Measure.pi fun _ => (volume : Measure F).toSphere
-  let σE1 : Measure (sphere (0 : E) 1) := (volume : Measure E).toSphere
-  have : IsFiniteMeasure σE := inferInstance
-  have hcont_sphere : ∀ {f : (Fin (m + 2) → E) → ℝ}, Continuous f →
-      Integrable (fun w : Fin (m + 2) → sphere (0 : E) 1 => f (fun i => (w i).1)) σE := fun hf =>
-    (hf.comp (continuous_pi fun i => continuous_subtype_val.comp (continuous_apply i)))
-      |>.integrable_of_hasCompactSupport (HasCompactSupport.of_compactSpace _)
-  have hlhs_sub : ∫ w, g (fun i => (w i).1) ∂σE =
-      (∫ w, gPos (fun i => (w i).1) ∂σE) - (∫ w, gNeg (fun i => (w i).1) ∂σE) := by
-    simp_rw [hg_split]
-    exact integral_sub (hcont_sphere hgPos_c) (hcont_sphere hgNeg_c)
-  obtain ⟨hPos1, hPos2, hPos3⟩ := integrable_sphericalBP_rhs hgPos_c
-  obtain ⟨hNeg1, hNeg2, hNeg3⟩ := integrable_sphericalBP_rhs hgNeg_c
-  have hrhs_sub :
-      (∫ u : sphere (0 : E) 1,
-        ∫ p in Ioo (-1 : ℝ) 1,
-          (1 - p ^ 2) ^ (((m + 1 : ℝ) ^ 2 - 2) / 2) *
-            (∫ v : Fin (m + 2) → sphere (0 : F) 1,
-              |(simplexEdgeMatrix (fun i => (v i).1.ofLp)).det| * g (sphericalBPMap u p v) ∂σF)
-        ∂volume ∂σE1) =
-      (∫ u : sphere (0 : E) 1,
-        ∫ p in Ioo (-1 : ℝ) 1,
-          (1 - p ^ 2) ^ (((m + 1 : ℝ) ^ 2 - 2) / 2) *
-            (∫ v : Fin (m + 2) → sphere (0 : F) 1,
-              |(simplexEdgeMatrix (fun i => (v i).1.ofLp)).det| * gPos (sphericalBPMap u p v) ∂σF)
-        ∂volume ∂σE1) -
-      (∫ u : sphere (0 : E) 1,
-        ∫ p in Ioo (-1 : ℝ) 1,
-          (1 - p ^ 2) ^ (((m + 1 : ℝ) ^ 2 - 2) / 2) *
-            (∫ v : Fin (m + 2) → sphere (0 : F) 1,
-              |(simplexEdgeMatrix (fun i => (v i).1.ofLp)).det| * gNeg (sphericalBPMap u p v) ∂σF)
-        ∂volume ∂σE1) := by
-    rw [← integral_sub hPos3 hNeg3]
-    refine integral_congr_ae (Eventually.of_forall fun u => ?_)
-    dsimp only
-    rw [← integral_sub (hPos2 u) (hNeg2 u)]
-    refine integral_congr_ae (Eventually.of_forall fun p => ?_)
-    dsimp only
-    rw [← mul_sub, ← integral_sub (hPos1 u p) (hNeg1 u p)]
-    congr 1
-    refine integral_congr_ae (Eventually.of_forall fun v => ?_)
-    dsimp only
-    rw [← mul_sub, ← hg_split]
-  change ∫ w, g (fun i => (w i).1) ∂σE = (2 : ℝ)⁻¹ * _
-  rw [hlhs_sub, hrhs_sub, mul_sub]
-  change _ = (2 : ℝ)⁻¹ * _ - (2 : ℝ)⁻¹ * _
-  rw [← h1, ← h2]
+  have hΦ := measurable_sphericalBPPoint (m := m)
+  have hw := measurable_sphericalBPWeight m
+  have hwlt : ∀ q, sphericalBPWeight m q < ∞ := fun q =>
+    ENNReal.mul_lt_top ENNReal.ofReal_lt_top ENNReal.ofReal_lt_top
+  rw [pi_toSphere_eq_sphericalBPMeasure, sphericalBPMeasure] at hg ⊢
+  have hg1 := (integrable_smul_measure (by norm_num) (by norm_num)).mp hg
+  have hg2 := (integrable_map_measure hg1.aestronglyMeasurable hΦ.aemeasurable).mp hg1
+  have hg3 := (integrable_withDensity_iff_integrable_smul' hw
+    (Eventually.of_forall hwlt)).mp hg2
+  simp only [Function.comp_apply] at hg3
+  rw [integral_smul_measure, integral_map hΦ.aemeasurable hg1.aestronglyMeasurable,
+    integral_withDensity_eq_integral_toReal_smul hw (Eventually.of_forall hwlt),
+    integral_prod _ hg3, ENNReal.toReal_inv, ENNReal.toReal_ofNat, smul_eq_mul]
+  congr 1
+  refine integral_congr_ae ?_
+  filter_upwards [hg3.prod_right_ae] with u hu
+  refine (integral_prod _ hu).trans (setIntegral_congr_fun measurableSet_Ioo fun p hp => ?_)
+  have hρ : 0 ≤ (1 - p ^ 2) ^ (((m + 1 : ℝ) ^ 2 - 2) / 2) :=
+    Real.rpow_nonneg (by nlinarith [hp.1, hp.2]) _
+  rw [← integral_const_mul]
+  refine integral_congr_ae (Eventually.of_forall fun v => ?_)
+  simp only [sphericalBPWeight, smul_eq_mul, ENNReal.toReal_mul,
+    ENNReal.toReal_ofReal hρ, ENNReal.toReal_ofReal (abs_nonneg _), mul_assoc]
 
-/-- **Spherical Blaschke–Petkantschin Formula for Hyperplanes (`sphereProb` version):**
-for any continuous `g : (Fin (m + 2) → sphere (0 : EuclideanSpace ℝ (Fin (m + 2))) 1) → ℝ`,
+/-- On the unit sphere of `ℝ^n`, `n ≥ 1`, `sphereProb volume = a⁻¹ • toSphere` with
+`a = |S^{n-1}| > 0`. -/
+private lemma sphereProb_eq_smul_toSphere_euclidean {n : ℕ} (hn : 0 < n) :
+    0 < (volume : Measure (EuclideanSpace ℝ (Fin n))).toSphere.real Set.univ ∧
+      sphereProb (volume : Measure (EuclideanSpace ℝ (Fin n))) =
+        ENNReal.ofReal ((volume : Measure (EuclideanSpace ℝ (Fin n))).toSphere.real Set.univ)⁻¹ •
+          (volume : Measure (EuclideanSpace ℝ (Fin n))).toSphere := by
+  have ha : 0 < (volume : Measure (EuclideanSpace ℝ (Fin n))).toSphere.real Set.univ := by
+    rw [Measure.toSphere_real_apply_univ]
+    refine mul_pos (by rw [finrank_euclideanSpace_fin]; exact_mod_cast hn) ?_
+    exact ENNReal.toReal_pos (measure_ball_pos volume 0 zero_lt_one).ne' measure_ball_lt_top.ne
+  refine ⟨ha, ?_⟩
+  rw [sphereProb, ENNReal.ofReal_inv_of_pos ha, Measure.real,
+    ENNReal.ofReal_toReal (measure_ne_top _ _)]
+
+/-- The normalizing constant of the `sphereProb` form: with `a = |S^{m+1}|`, `b = |S^m|`,
+`a^{-(m+2)} / 2 = b^{m+2} / (2 a^{m+1}) · a^{-1} b^{-(m+2)}`. -/
+private lemma sphericalBP_normalization {a b : ℝ} (hb : b ≠ 0) (m : ℕ) :
+    a⁻¹ ^ (m + 2) * 2⁻¹ = b ^ (m + 2) / (2 * a ^ (m + 1)) * (a⁻¹ * b⁻¹ ^ (m + 2)) := by
+  have hbb : b ^ (m + 2) * b⁻¹ ^ (m + 2) = 1 := by rw [← mul_pow, mul_inv_cancel₀ hb, one_pow]
+  calc a⁻¹ ^ (m + 2) * 2⁻¹ = (b ^ (m + 2) * b⁻¹ ^ (m + 2)) * (a⁻¹ ^ (m + 2) * 2⁻¹) := by
+        rw [hbb, one_mul]
+    _ = _ := by ring
+
+/-- **Spherical Blaschke–Petkantschin formula for hyperplanes** (`sphereProb`, `ℝ≥0∞` form): for
+every measurable `g ≥ 0` on `(S^{m+1})^{m+2}`,
+$$\mathbb E_{w \sim \sigma^{\otimes (m+2)}}\bigl[g(w)\bigr]
+  = \frac{\sigma_m(S^m)^{m+2}}{2\,\sigma_{m+1}(S^{m+1})^{m+1}}
+    \int_{S^{m+1}} \int_{-1}^{1} (1 - p^2)^{((m+1)^2 - 2)/2}
+      \mathbb E_{v \sim \sigma_m^{\otimes (m+2)}}
+        \Bigl[\bigl|\det(\mathrm{edge}(v))\bigr|\,
+          g\bigl(\mathrm{sphericalBPPoint}\,u\,p\,v\bigr)\Bigr]
+    \,dp\,d\sigma(u),$$
+where `\sigma = sphereProb volume` on `S^{m+1}` and `\sigma_m = sphereProb volume` on `S^m`. -/
+theorem lintegral_sphericalBlaschkePetkantschin_sphereProb {m : ℕ}
+    {g : (Fin (m + 2) → sphere (0 : EuclideanSpace ℝ (Fin (m + 2))) 1) → ℝ≥0∞}
+    (hg : Measurable g) :
+    let E := EuclideanSpace ℝ (Fin (m + 2))
+    let F := EuclideanSpace ℝ (Fin (m + 1))
+    ∫⁻ w, g w ∂Measure.pi (fun _ => sphereProb (volume : Measure E)) =
+      ENNReal.ofReal (((volume : Measure F).toSphere.real Set.univ) ^ (m + 2) /
+          (2 * ((volume : Measure E).toSphere.real Set.univ) ^ (m + 1))) *
+        ∫⁻ u : sphere (0 : E) 1,
+          ∫⁻ p in Ioo (-1 : ℝ) 1,
+            ENNReal.ofReal ((1 - p ^ 2) ^ (((m + 1 : ℝ) ^ 2 - 2) / 2)) *
+              ∫⁻ v : Fin (m + 2) → sphere (0 : F) 1,
+                ENNReal.ofReal |(simplexEdgeMatrix (fun i => (v i).1.ofLp)).det| *
+                  g (sphericalBPPoint u p v)
+              ∂Measure.pi (fun _ => sphereProb (volume : Measure F))
+            ∂volume ∂sphereProb (volume : Measure E) := by
+  intro E F
+  obtain ⟨ha, hsE⟩ := sphereProb_eq_smul_toSphere_euclidean (n := m + 2) (by omega)
+  obtain ⟨hb, hsF⟩ := sphereProb_eq_smul_toSphere_euclidean (n := m + 1) (by omega)
+  set a := (volume : Measure E).toSphere.real Set.univ
+  set b := (volume : Measure F).toSphere.real Set.univ
+  have hA := lintegral_sphericalBlaschkePetkantschin_toSphere hg
+  dsimp only at hA
+  rw [hsE, measure_pi_smul_fin _ _ _ ENNReal.ofReal_ne_top, lintegral_smul_measure, hA, hsF,
+    measure_pi_smul_fin _ _ _ ENNReal.ofReal_ne_top, lintegral_smul_measure]
+  simp_rw [lintegral_smul_measure, smul_eq_mul, mul_left_comm _ (ENNReal.ofReal b⁻¹ ^ (m + 2))]
+  simp_rw [lintegral_const_mul' _ _ (ENNReal.pow_ne_top ENNReal.ofReal_ne_top)]
+  have hcoef : ENNReal.ofReal a⁻¹ ^ (m + 2) * 2⁻¹ =
+      ENNReal.ofReal (b ^ (m + 2) / (2 * a ^ (m + 1))) *
+        (ENNReal.ofReal a⁻¹ * ENNReal.ofReal b⁻¹ ^ (m + 2)) := by
+    have h2 : (2 : ℝ≥0∞)⁻¹ = ENNReal.ofReal 2⁻¹ := by
+      rw [ENNReal.ofReal_inv_of_pos two_pos, ENNReal.ofReal_ofNat]
+    rw [h2, ← ENNReal.ofReal_pow (inv_nonneg.mpr ha.le),
+      ← ENNReal.ofReal_pow (inv_nonneg.mpr hb.le),
+      ← ENNReal.ofReal_mul (pow_nonneg (inv_nonneg.mpr ha.le) _),
+      ← ENNReal.ofReal_mul (inv_nonneg.mpr ha.le),
+      ← ENNReal.ofReal_mul (div_nonneg (pow_nonneg hb.le _)
+        (by positivity : (0 : ℝ) ≤ 2 * a ^ (m + 1)))]
+    exact congrArg ENNReal.ofReal (sphericalBP_normalization hb.ne' m)
+  rw [← mul_assoc, hcoef]
+  simp only [mul_assoc]
+
+/-- **Spherical Blaschke–Petkantschin formula for hyperplanes** (`sphereProb`, Bochner form): for
+every `g` integrable on `(S^{m+1})^{m+2}`,
 $$\mathbb E_{w \sim \sigma^{\otimes (m+2)}}\bigl[g(w)\bigr]
   = \frac{\sigma_m(S^m)^{m+2}}{2\,\sigma_{m+1}(S^{m+1})^{m+1}}
     \int_{S^{m+1}} \int_{-1}^{1} (1 - p^2)^{((m+1)^2 - 2)/2}
@@ -1228,7 +1451,8 @@ $$\mathbb E_{w \sim \sigma^{\otimes (m+2)}}\bigl[g(w)\bigr]
 where `\sigma = sphereProb volume` on `S^{m+1}` and `\sigma_m = sphereProb volume` on `S^m`. -/
 theorem integral_sphericalBlaschkePetkantschin_sphereProb {m : ℕ}
     {g : (Fin (m + 2) → sphere (0 : EuclideanSpace ℝ (Fin (m + 2))) 1) → ℝ}
-    (hg : Continuous g) :
+    (hg : Integrable g (Measure.pi fun _ =>
+      sphereProb (volume : Measure (EuclideanSpace ℝ (Fin (m + 2)))))) :
     let E := EuclideanSpace ℝ (Fin (m + 2))
     let F := EuclideanSpace ℝ (Fin (m + 1))
     ∫ w : Fin (m + 2) → sphere (0 : E) 1, g w
@@ -1243,159 +1467,29 @@ theorem integral_sphericalBlaschkePetkantschin_sphereProb {m : ℕ}
               ∂Measure.pi (fun _ => sphereProb (volume : Measure F)))
           ∂volume ∂sphereProb (volume : Measure E) := by
   intro E F
-  let e0 : sphere (0 : E) 1 :=
-    ⟨EuclideanSpace.single (0 : Fin (m + 2)) (1 : ℝ), by
-      rw [mem_sphere_zero_iff_norm, PiLp.norm_single, norm_one]⟩
-  let projS : E → sphere (0 : E) 1 := fun z =>
-    if h : 0 < ‖z‖ then
-      ⟨‖z‖⁻¹ • z, by
-        rw [mem_sphere_zero_iff_norm, norm_smul, norm_inv, Real.norm_of_nonneg h.le,
-          inv_mul_cancel₀ h.ne']⟩
-    else e0
-  have hprojS_cont : ∀ z : E, 0 < ‖z‖ → ContinuousAt projS z := fun z hz => by
-    have hopen : {y : E | 0 < ‖y‖} ∈ 𝓝 z :=
-      (isOpen_lt continuous_const continuous_norm).mem_nhds hz
-    have hcont_val : ContinuousAt (fun y : E => ‖y‖⁻¹ • y) z :=
-      (continuous_norm.continuousAt.inv₀ hz.ne').smul continuousAt_id
-    have heq : (fun y : E => (projS y : E)) =ᶠ[𝓝 z] (fun y : E => ‖y‖⁻¹ • y) := by
-      filter_upwards [hopen] with y hy
-      simp [projS, norm_pos_iff.mp hy]
-    exact Topology.IsInducing.subtypeVal.continuousAt_iff.mpr (hcont_val.congr heq.symm)
-  let χ : (Fin (m + 2) → E) → ℝ := fun x =>
-    ∏ i : Fin (m + 2), max (0 : ℝ) (min (1 : ℝ) (2 * ‖x i‖ - 1))
-  let gExt : (Fin (m + 2) → E) → ℝ := fun x => χ x * g (fun i => projS (x i))
-  have hχ_cont : Continuous χ :=
-    continuous_finsetProd Finset.univ fun i _ =>
-      continuous_const.max (continuous_const.min
-        ((continuous_const.mul (continuous_norm.comp (continuous_apply i))).sub continuous_const))
-  have hgExt_cont : Continuous gExt := by
-    rw [continuous_iff_continuousAt]
-    intro x
-    by_cases hx : ∀ i : Fin (m + 2), (1 / 4 : ℝ) < ‖x i‖
-    · have hproj_x : ContinuousAt (fun y : Fin (m + 2) → E => fun i => projS (y i)) x :=
-        continuousAt_pi.mpr fun i =>
-          ContinuousAt.comp (g := projS) (f := fun y : Fin (m + 2) → E => y i)
-            (hprojS_cont (x i) (by linarith [hx i])) (continuous_apply i).continuousAt
-      exact hχ_cont.continuousAt.mul (hg.continuousAt.comp hproj_x)
-    · push Not at hx
-      obtain ⟨i₀, hi₀⟩ := hx
-      have hV : {y : Fin (m + 2) → E | ‖y i₀‖ < 1 / 2} ∈ 𝓝 x :=
-        (isOpen_lt (continuous_norm.comp (continuous_apply i₀)) continuous_const).mem_nhds
-          (show ‖x i₀‖ < 1 / 2 by linarith)
-      have hzero : gExt =ᶠ[𝓝 x] (fun _ => (0 : ℝ)) := by
-        filter_upwards [hV] with y hy
-        have hfac : max (0 : ℝ) (min (1 : ℝ) (2 * ‖y i₀‖ - 1)) = 0 := by
-          have h1 : 2 * ‖y i₀‖ - 1 < 0 := by linarith
-          rw [min_eq_right (by linarith), max_eq_left h1.le]
-        have hχ0 : χ y = 0 := Finset.prod_eq_zero (Finset.mem_univ i₀) hfac
-        simp [gExt, hχ0]
-      exact continuousAt_const.congr hzero.symm
-  have hgExt_sphere : ∀ w : Fin (m + 2) → sphere (0 : E) 1, gExt (fun i => (w i).1) = g w := by
-    intro w
-    have hχ1 : χ (fun i => (w i).1) = 1 := by
-      refine Finset.prod_eq_one fun i _ => ?_
-      rw [mem_sphere_zero_iff_norm.mp (w i).2]; norm_num
-    have hproj1 : (fun i : Fin (m + 2) => projS (w i).1) = w := by
-      ext i
-      have h1 : ‖(w i).1‖ = 1 := mem_sphere_zero_iff_norm.mp (w i).2
-      have hpos : 0 < ‖(w i).1‖ := by linarith
-      have hval : (projS (w i).1 : E) = (w i).1 := by
-        simp [projS, norm_pos_iff.mp hpos, h1]
-      exact congrArg (fun z : E => z.ofLp _) hval
-    simp [gExt, hχ1, hproj1]
-  have hmain := integral_sphericalBlaschkePetkantschin_toSphere hgExt_cont
-  have hσE_pos : 0 < (volume : Measure E).toSphere.real Set.univ := by
-    rw [Measure.toSphere_real_apply_univ]
-    have hball : 0 < (volume : Measure E).real (ball 0 1) :=
-      ENNReal.toReal_pos (measure_ball_pos volume 0 zero_lt_one).ne' measure_ball_lt_top.ne
-    have hdim : 0 < (Module.finrank ℝ E : ℝ) := by
-      dsimp only [E]; rw [finrank_euclideanSpace_fin]; positivity
-    exact mul_pos hdim hball
-  have hσF_pos : 0 < (volume : Measure F).toSphere.real Set.univ := by
-    rw [Measure.toSphere_real_apply_univ]
-    have hball : 0 < (volume : Measure F).real (ball 0 1) :=
-      ENNReal.toReal_pos (measure_ball_pos volume 0 zero_lt_one).ne' measure_ball_lt_top.ne
-    have hdim : 0 < (Module.finrank ℝ F : ℝ) := by
-      dsimp only [F]; rw [finrank_euclideanSpace_fin]; positivity
-    exact mul_pos hdim hball
-  have hσE_ne0 : (volume : Measure E).toSphere Set.univ ≠ 0 := by
-    intro h0; rw [Measure.real, h0, ENNReal.toReal_zero] at hσE_pos; exact lt_irrefl 0 hσE_pos
-  have hσF_ne0 : (volume : Measure F).toSphere Set.univ ≠ 0 := by
-    intro h0; rw [Measure.real, h0, ENNReal.toReal_zero] at hσF_pos; exact lt_irrefl 0 hσF_pos
-  have hσE_inv_ne : ((volume : Measure E).toSphere Set.univ)⁻¹ ≠ ⊤ :=
-    ENNReal.inv_ne_top.mpr hσE_ne0
-  have hσF_inv_ne : ((volume : Measure F).toSphere Set.univ)⁻¹ ≠ ⊤ :=
-    ENNReal.inv_ne_top.mpr hσF_ne0
-  have htoReal_E : (((volume : Measure E).toSphere Set.univ)⁻¹).toReal =
-      ((volume : Measure E).toSphere.real Set.univ)⁻¹ := by
-    rw [ENNReal.toReal_inv, Measure.real]
-  have htoReal_F : (((volume : Measure F).toSphere Set.univ)⁻¹).toReal =
-      ((volume : Measure F).toSphere.real Set.univ)⁻¹ := by
-    rw [ENNReal.toReal_inv, Measure.real]
-  have hlhs_norm :
-      ∫ w : Fin (m + 2) → sphere (0 : E) 1, g w
-          ∂Measure.pi (fun _ => sphereProb (volume : Measure E)) =
-        (((volume : Measure E).toSphere.real Set.univ) ^ (m + 2))⁻¹ *
-          ∫ w : Fin (m + 2) → sphere (0 : E) 1, gExt (fun i => (w i).1)
-            ∂Measure.pi (fun _ => (volume : Measure E).toSphere) := by
-    simp_rw [← hgExt_sphere, sphereProb]
-    rw [measure_pi_smul_fin (m + 2) _ ((volume : Measure E).toSphere) hσE_inv_ne,
-      integral_smul_measure, ENNReal.toReal_pow, htoReal_E, inv_pow, smul_eq_mul]
-  have hrhs_norm :
-      ∫ u : sphere (0 : E) 1,
-          ∫ p in Ioo (-1 : ℝ) 1,
-            (1 - p ^ 2) ^ (((m + 1 : ℝ) ^ 2 - 2) / 2) *
-              (∫ v : Fin (m + 2) → sphere (0 : F) 1,
-                |(simplexEdgeMatrix (fun i => (v i).1.ofLp)).det| * g (sphericalBPPoint u p v)
-              ∂Measure.pi (fun _ => sphereProb (volume : Measure F)))
-          ∂volume ∂sphereProb (volume : Measure E) =
-        (((volume : Measure E).toSphere.real Set.univ)⁻¹ *
-          (((volume : Measure F).toSphere.real Set.univ) ^ (m + 2))⁻¹) *
-        ∫ u : sphere (0 : E) 1,
-          ∫ p in Ioo (-1 : ℝ) 1,
-            (1 - p ^ 2) ^ (((m + 1 : ℝ) ^ 2 - 2) / 2) *
-              (∫ v : Fin (m + 2) → sphere (0 : F) 1,
-                |(simplexEdgeMatrix (fun i => (v i).1.ofLp)).det| * gExt (sphericalBPMap u p v)
-              ∂Measure.pi (fun _ => (volume : Measure F).toSphere))
-          ∂volume ∂(volume : Measure E).toSphere := by
-    have hinner_eq : ∀ (u : sphere (0 : E) 1) (p : ℝ), p ∈ Ioo (-1 : ℝ) 1 →
-        (∫ v : Fin (m + 2) → sphere (0 : F) 1,
-          |(simplexEdgeMatrix (fun i => (v i).1.ofLp)).det| * g (sphericalBPPoint u p v)
-          ∂Measure.pi (fun _ => sphereProb (volume : Measure F))) =
-        (((volume : Measure F).toSphere.real Set.univ) ^ (m + 2))⁻¹ *
-          ∫ v : Fin (m + 2) → sphere (0 : F) 1,
-            |(simplexEdgeMatrix (fun i => (v i).1.ofLp)).det| * gExt (sphericalBPMap u p v)
-            ∂Measure.pi (fun _ => (volume : Measure F).toSphere) := fun u p hp => by
-      have hpt : ∀ v : Fin (m + 2) → sphere (0 : F) 1,
-          g (sphericalBPPoint u p v) = gExt (sphericalBPMap u p v) := fun v => by
-        rw [← hgExt_sphere (sphericalBPPoint u p v)]
-        congr 1; ext i
-        exact congrArg (fun z : E => z.ofLp _) (sphericalBPPoint_coe_eq u ⟨hp.1.le, hp.2.le⟩ v i)
-      simp_rw [hpt, sphereProb]
-      rw [measure_pi_smul_fin (m + 2) _ ((volume : Measure F).toSphere) hσF_inv_ne,
-        integral_smul_measure, ENNReal.toReal_pow, htoReal_F, inv_pow, smul_eq_mul]
-    have hp_eq : ∀ u : sphere (0 : E) 1,
-        (∫ p in Ioo (-1 : ℝ) 1,
-          (1 - p ^ 2) ^ (((m + 1 : ℝ) ^ 2 - 2) / 2) *
-            (∫ v : Fin (m + 2) → sphere (0 : F) 1,
-              |(simplexEdgeMatrix (fun i => (v i).1.ofLp)).det| * g (sphericalBPPoint u p v)
-            ∂Measure.pi (fun _ => sphereProb (volume : Measure F)))) =
-        (((volume : Measure F).toSphere.real Set.univ) ^ (m + 2))⁻¹ *
-          ∫ p in Ioo (-1 : ℝ) 1,
-            (1 - p ^ 2) ^ (((m + 1 : ℝ) ^ 2 - 2) / 2) *
-              (∫ v : Fin (m + 2) → sphere (0 : F) 1,
-                |(simplexEdgeMatrix (fun i => (v i).1.ofLp)).det| * gExt (sphericalBPMap u p v)
-              ∂Measure.pi (fun _ => (volume : Measure F).toSphere)) := fun u => by
-      rw [← integral_const_mul]
-      refine setIntegral_congr_fun measurableSet_Ioo fun p hp => ?_
-      rw [hinner_eq u p hp]; ring
-    simp_rw [hp_eq]
-    rw [sphereProb, integral_smul_measure, htoReal_E, smul_eq_mul, integral_const_mul, mul_assoc]
-  rw [hlhs_norm, hrhs_norm, hmain]
-  have hE_ne : (volume : Measure E).toSphere.real Set.univ ≠ 0 := hσE_pos.ne'
-  have hF_ne : (volume : Measure F).toSphere.real Set.univ ≠ 0 := hσF_pos.ne'
-  field_simp [hE_ne, hF_ne]
-  ring
+  obtain ⟨ha, hsE⟩ := sphereProb_eq_smul_toSphere_euclidean (n := m + 2) (by omega)
+  obtain ⟨hb, hsF⟩ := sphereProb_eq_smul_toSphere_euclidean (n := m + 1) (by omega)
+  set a := (volume : Measure E).toSphere.real Set.univ
+  set b := (volume : Measure F).toSphere.real Set.univ
+  have hpiE : Measure.pi (fun _ : Fin (m + 2) => sphereProb (volume : Measure E)) =
+      ENNReal.ofReal a⁻¹ ^ (m + 2) • Measure.pi (fun _ => (volume : Measure E).toSphere) := by
+    rw [hsE, measure_pi_smul_fin _ _ _ ENNReal.ofReal_ne_top]
+  have hpiF : Measure.pi (fun _ : Fin (m + 2) => sphereProb (volume : Measure F)) =
+      ENNReal.ofReal b⁻¹ ^ (m + 2) • Measure.pi (fun _ => (volume : Measure F).toSphere) := by
+    rw [hsF, measure_pi_smul_fin _ _ _ ENNReal.ofReal_ne_top]
+  have hg' : Integrable g (Measure.pi fun _ => (volume : Measure E).toSphere) := by
+    rw [hpiE] at hg
+    exact (integrable_smul_measure (pow_ne_zero _ (ENNReal.ofReal_pos.mpr (inv_pos.mpr ha)).ne')
+      (ENNReal.pow_ne_top ENNReal.ofReal_ne_top)).mp hg
+  have hB := integral_sphericalBlaschkePetkantschin_toSphere hg'
+  dsimp only at hB
+  rw [hpiE, integral_smul_measure, hB, hsE, integral_smul_measure, hpiF]
+  simp_rw [integral_smul_measure, smul_eq_mul,
+    mul_left_comm _ ((ENNReal.ofReal b⁻¹ ^ (m + 2)).toReal), integral_const_mul]
+  rw [ENNReal.toReal_pow, ENNReal.toReal_pow, ENNReal.toReal_ofReal (inv_nonneg.mpr ha.le),
+    ENNReal.toReal_ofReal (inv_nonneg.mpr hb.le), ← mul_assoc,
+    sphericalBP_normalization hb.ne' m]
+  simp only [mul_assoc]
 
 end
 

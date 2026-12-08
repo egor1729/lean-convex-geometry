@@ -21,7 +21,7 @@ its affine counterpart `ConvexGeom.lintegral_affineBlaschkePetkantschin`:
 
 * `ConvexGeom.sphericalBPMap`, `ConvexGeom.sphericalBPPoint`: parametrization of `(m + 2)`-tuples
   on the spherical slice `S^{m+1} ∩ H(u, p)` from `u ∈ S^{m+1}`, `p ∈ [-1, 1]`, and
-  `v : Fin (m + 2) → S^m`.
+  `v : Fin (m + 2) → S^m`; `ConvexGeom.measurable_sphericalBPPoint` gives joint measurability.
 * `ConvexGeom.lintegral_shell_pi`: exact multi-factor polar-shell integration formula on
   `Fin k → EuclideanSpace ℝ (Fin (n + 1))` for any spherical shell `a < ‖xᵢ‖ < b` (`0 < a < b`).
 * `ConvexGeom.integrableOn_one_sub_sq_inv_sqrt`: Lebesgue integrability of `(1 - p²)^{-1/2}` on
@@ -95,6 +95,27 @@ lemma sphericalBPPoint_coe_eq {m : ℕ}
   have hq : max (-1 : ℝ) (min 1 p) = p := by
     rw [min_eq_right hp.2, max_eq_right hp.1]
   simp [sphericalBPPoint, hq]
+
+/-- Joint measurability of the sphere-valued hyperplane parametrization `sphericalBPPoint`. -/
+lemma measurable_sphericalBPPoint {m : ℕ} :
+    Measurable (fun q : sphere (0 : EuclideanSpace ℝ (Fin (m + 2))) 1 × ℝ ×
+        (Fin (m + 2) → sphere (0 : EuclideanSpace ℝ (Fin (m + 1))) 1) =>
+      sphericalBPPoint q.1 q.2.1 q.2.2) := by
+  have hc : Measurable (fun q : sphere (0 : EuclideanSpace ℝ (Fin (m + 2))) 1 × ℝ ×
+        (Fin (m + 2) → sphere (0 : EuclideanSpace ℝ (Fin (m + 1))) 1) =>
+      max (-1 : ℝ) (min 1 q.2.1)) :=
+    (continuous_const.max (continuous_const.min continuous_id)).measurable.comp
+      (measurable_fst.comp measurable_snd)
+  have hy : Measurable (fun q : sphere (0 : EuclideanSpace ℝ (Fin (m + 2))) 1 × ℝ ×
+        (Fin (m + 2) → sphere (0 : EuclideanSpace ℝ (Fin (m + 1))) 1) =>
+      fun i : Fin (m + 2) =>
+        Real.sqrt (1 - (max (-1 : ℝ) (min 1 q.2.1)) ^ 2) • (q.2.2 i).1.ofLp) :=
+    measurable_pi_iff.mpr fun i => measurable_pi_iff.mpr fun j =>
+      (Real.continuous_sqrt.measurable.comp (measurable_const.sub (hc.pow_const 2))).mul
+        (((EuclideanSpace.proj j).continuous.measurable.comp measurable_subtype_coe).comp
+          ((measurable_pi_apply i).comp (measurable_snd.comp measurable_snd)))
+  have hmap := measurable_bpHyperplaneMap.comp (measurable_fst.prodMk (hc.prodMk hy))
+  exact measurable_pi_iff.mpr fun i => ((measurable_pi_apply i).comp hmap).subtype_mk
 
 lemma continuous_bpHyperplaneMap_y {n : ℕ}
     (u : sphere (0 : EuclideanSpace ℝ (Fin (n + 1))) 1) (p : ℝ) :

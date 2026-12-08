@@ -61,6 +61,7 @@ public import ConvexGeom.Probability.LogConcave
 public import ConvexGeom.Probability.LogConcave1D
 public import ConvexGeom.Probability.LogConcaveWeak
 public import ConvexGeom.Probability.Remez
+public import ConvexGeom.Probability.Wendel
 public import ConvexGeom.Spherical
 public import ConvexGeom.Spherical.BlaschkePetkantschin
 public import ConvexGeom.Spherical.Caps

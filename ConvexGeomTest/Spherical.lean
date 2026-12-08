@@ -90,6 +90,7 @@ example {n : ℕ} {f : (Fin (n + 1) → EuclideanSpace ℝ (Fin (n + 1))) → �
         ∂(volume : Measure E).toSphere :=
   lintegral_affineBlaschkePetkantschin hf
 
+/-- The spherical Blaschke–Petkantschin formula for a continuous integrand. -/
 example {m : ℕ} {g : (Fin (m + 2) → sphere (0 : EuclideanSpace ℝ (Fin (m + 2))) 1) → ℝ}
     (hg : Continuous g) :
     let E := EuclideanSpace ℝ (Fin (m + 2))
@@ -105,7 +106,28 @@ example {m : ℕ} {g : (Fin (m + 2) → sphere (0 : EuclideanSpace ℝ (Fin (m +
                 |(simplexEdgeMatrix (fun i => (v i).1.ofLp)).det| * g (sphericalBPPoint u p v)
               ∂Measure.pi (fun _ => sphereProb (volume : Measure F)))
           ∂volume ∂sphereProb (volume : Measure E) :=
-  integral_sphericalBlaschkePetkantschin_sphereProb hg
+  integral_sphericalBlaschkePetkantschin_sphereProb
+    (hg.integrable_of_hasCompactSupport (HasCompactSupport.of_compactSpace _))
+
+/-- The spherical Blaschke–Petkantschin formula for an indicator integrand. -/
+example {m : ℕ} {S : Set (Fin (m + 2) → sphere (0 : EuclideanSpace ℝ (Fin (m + 2))) 1)}
+    (hS : MeasurableSet S) :
+    let E := EuclideanSpace ℝ (Fin (m + 2))
+    let F := EuclideanSpace ℝ (Fin (m + 1))
+    Measure.pi (fun _ => sphereProb (volume : Measure E)) S =
+      ENNReal.ofReal (((volume : Measure F).toSphere.real Set.univ) ^ (m + 2) /
+          (2 * ((volume : Measure E).toSphere.real Set.univ) ^ (m + 1))) *
+        ∫⁻ u : sphere (0 : E) 1,
+          ∫⁻ p in Set.Ioo (-1 : ℝ) 1,
+            ENNReal.ofReal ((1 - p ^ 2) ^ (((m + 1 : ℝ) ^ 2 - 2) / 2)) *
+              ∫⁻ v : Fin (m + 2) → sphere (0 : F) 1,
+                ENNReal.ofReal |(simplexEdgeMatrix (fun i => (v i).1.ofLp)).det| *
+                  S.indicator 1 (sphericalBPPoint u p v)
+              ∂Measure.pi (fun _ => sphereProb (volume : Measure F))
+            ∂volume ∂sphereProb (volume : Measure E) := by
+  intro E F
+  rw [← lintegral_indicator_one hS]
+  exact lintegral_sphericalBlaschkePetkantschin_sphereProb (measurable_one.indicator hS)
 
 /-- General polar-coordinate Bochner integration (`Polar`, `Integration`). -/
 example {E F : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] [FiniteDimensional ℝ E]
