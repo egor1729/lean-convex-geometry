@@ -554,6 +554,18 @@ lemma hasDerivAt_heatFlow_time {g : V → ℝ} (hg_cont : Continuous g)
     congr 1; ext z; dsimp only [F']; ring
   rwa [hrew] at hres
 
+omit [FiniteDimensional ℝ V] [MeasurableSpace V] [BorelSpace V] in
+private lemma abs_inner_add_smul_sub_le {y e z : V} {s R' : ℝ}
+    (hs1 : |s| ≤ 1) (hz : ‖z‖ ≤ R') :
+    |⟪y + s • e - z, e⟫| ≤ (‖y‖ + ‖e‖ + R') * ‖e‖ := by
+  have hdist : ‖y + s • e - z‖ ≤ ‖y‖ + ‖e‖ + R' := by
+    have h1 : ‖y + s • e - z‖ ≤ ‖y‖ + ‖s • e‖ + ‖z‖ := by
+      linarith [norm_sub_le (y + s • e) z, norm_add_le y (s • e)]
+    rw [norm_smul, Real.norm_eq_abs] at h1
+    have hse : |s| * ‖e‖ ≤ ‖e‖ := by nlinarith [norm_nonneg e]
+    linarith
+  exact (abs_real_inner_le_norm _ _).trans (mul_le_mul_of_nonneg_right hdist (norm_nonneg e))
+
 /-- First directional derivative of `heatFlow g t` along `e : V` at `s = 0`. -/
 lemma hasDerivAt_heatFlow_dir {g : V → ℝ} (hg_cont : Continuous g)
     (hg_supp : HasCompactSupport g) (hg_nn : ∀ z, 0 ≤ g z)
@@ -585,14 +597,8 @@ lemma hasDerivAt_heatFlow_dir {g : V → ℝ} (hg_cont : Continuous g)
       have hs1 : |s| ≤ 1 := (by simpa [mem_ball, Real.dist_eq] using hs : |s| < 1).le
       by_cases hgz : g z = 0
       · simp [F', bound, hgz]
-      · have hdist : ‖y + s • e - z‖ ≤ ‖y‖ + ‖e‖ + R' := by
-          have h1 : ‖y + s • e - z‖ ≤ ‖y‖ + ‖s • e‖ + ‖z‖ := by
-            linarith [norm_sub_le (y + s • e) z, norm_add_le y (s • e)]
-          rw [norm_smul, Real.norm_eq_abs] at h1
-          have hse : |s| * ‖e‖ ≤ ‖e‖ := by nlinarith [norm_nonneg e]
-          linarith [hR' z hgz]
-        have hinner_le : |⟪y + s • e - z, e⟫| ≤ (‖y‖ + ‖e‖ + R') * ‖e‖ :=
-          (abs_real_inner_le_norm _ _).trans (mul_le_mul_of_nonneg_right hdist (norm_nonneg e))
+      · have hinner_le : |⟪y + s • e - z, e⟫| ≤ (‖y‖ + ‖e‖ + R') * ‖e‖ :=
+          abs_inner_add_smul_sub_le hs1 (hR' z hgz)
         dsimp only [F', bound]
         rw [Real.norm_eq_abs, abs_mul, abs_mul, abs_neg, abs_div, abs_of_pos ht,
           abs_of_nonneg (hg_nn z), abs_of_nonneg (heatKernel_nonneg ht _)]
@@ -687,15 +693,8 @@ lemma hasDerivAt_heatFlowGrad_inner_dir {g : V → ℝ} (hg_cont : Continuous g)
       have hs1 : |s| ≤ 1 := (by simpa [mem_ball, Real.dist_eq] using hs : |s| < 1).le
       by_cases hgz : g z = 0
       · simp [F', bound, hgz]
-      · have hdist : ‖y + s • e - z‖ ≤ ‖y‖ + ‖e‖ + R' := by
-          have h1 : ‖y + s • e - z‖ ≤ ‖y‖ + ‖s • e‖ + ‖z‖ := by
-            linarith [norm_sub_le (y + s • e) z, norm_add_le y (s • e)]
-          rw [norm_smul, Real.norm_eq_abs] at h1
-          have hse : |s| * ‖e‖ ≤ ‖e‖ := by nlinarith [norm_nonneg e]
-          linarith [hR' z hgz]
-        have hinner_sq : ⟪y + s • e - z, e⟫ ^ 2 ≤ ((‖y‖ + ‖e‖ + R') * ‖e‖) ^ 2 := by
-          have h1 : |⟪y + s • e - z, e⟫| ≤ (‖y‖ + ‖e‖ + R') * ‖e‖ :=
-            (abs_real_inner_le_norm _ _).trans (mul_le_mul_of_nonneg_right hdist (norm_nonneg e))
+      · have hinner_sq : ⟪y + s • e - z, e⟫ ^ 2 ≤ ((‖y‖ + ‖e‖ + R') * ‖e‖) ^ 2 := by
+          have h1 := abs_inner_add_smul_sub_le (y := y) (e := e) hs1 (hR' z hgz)
           simpa [sq_abs] using pow_le_pow_left₀ (abs_nonneg _) h1 2
         have habs : |⟪y + s • e - z, e⟫ ^ 2 / t ^ 2 - ‖e‖ ^ 2 / t| ≤
             ((‖y‖ + ‖e‖ + R') * ‖e‖) ^ 2 / t ^ 2 + ‖e‖ ^ 2 / t := by

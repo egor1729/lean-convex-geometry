@@ -263,4 +263,14 @@ example {μ : MeasureTheory.Measure ℝ} [MeasureTheory.IsProbabilityMeasure μ]
       carberyWrightConst * k * t ^ (1 / (k : ℝ)) :=
   carbery_wright hμ hp_cont hp_int hk hp_deg ht
 
+example (f : ℝ →ₗ[ℝ] ℝ) : LinearMap.det (LinearMap.adjoint f) = LinearMap.det f :=
+  det_adjoint_eq_det f
+
+example (μ : MeasureTheory.Measure ℝ) [μ.IsAddHaarMeasure] :
+    ∃ c : ENNReal, c ≠ 0 ∧ c ≠ ⊤ ∧ μ = c • (MeasureTheory.volume : MeasureTheory.Measure ℝ) :=
+  addHaar_eq_smul_volume μ
+
+example {u : ℝ} (hu : ‖u‖ = 1) (S : Set ℝ) (t : ℝ) : 0 ≤ sliceProfile hu S t :=
+  sliceProfile_nonneg hu S t
+
 end ConvexGeomChecks

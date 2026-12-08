@@ -6,6 +6,7 @@ Authors: Yegor Gorodzha
 module
 
 public import ConvexGeom.Spherical.Trigonometry
+public import ConvexGeom.Spherical.Polar
 public import ConvexGeom.Spherical.Integration
 public import ConvexGeom.Spherical.Moments
 public import ConvexGeom.Spherical.Concentration

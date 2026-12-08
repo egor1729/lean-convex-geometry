@@ -231,4 +231,21 @@ example {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
         2 / 3 :=
   hensley_isotropic_slice_bounds K hiso hu hd2
 
+/-- General Hahn–Banach John decomposition, `mapAffineEquiv`, and `santaloMahlerVolume` measure
+scaling (`JohnEllipsoid`, `MahlerVolume`). -/
+example {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] [FiniteDimensional ℝ E]
+    [Nontrivial E] {C : Set E} (hC_compact : IsCompact C) (hC_unit : ∀ u ∈ C, ‖u‖ = 1)
+    (hno_sep : ∀ (H : E →ₗ[ℝ] E), H.IsSymmetric → 0 < LinearMap.trace ℝ E H →
+      ∀ v : E, ¬ (∀ u ∈ C, ⟪H u, u⟫ + ⟪v, u⟫ < 0)) :
+    ∃ (m : ℕ) (u : Fin m → E) (c : Fin m → ℝ),
+      IsJohnDecomposition u c ∧ (∑ i, c i • u i = 0) ∧ (∀ i, u i ∈ C) :=
+  exists_johnDecomposition_of_no_strict_separator hC_compact hC_unit hno_sep
+
+example {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] [FiniteDimensional ℝ E]
+    [MeasurableSpace E] (A : E ≃ᵃ[ℝ] E) (K : ConvexBody E) (μ : Measure E)
+    {c : ℝ≥0∞} (hc0 : c ≠ 0) (hc_top : c ≠ ⊤) :
+    (mapAffineEquiv A K : Set E) = A '' (K : Set E) ∧
+      santaloMahlerVolume (c • μ) (K : Set E) = c ^ 2 * santaloMahlerVolume μ (K : Set E) :=
+  ⟨coe_mapAffineEquiv A K, santaloMahlerVolume_smul_measure μ (K : Set E) hc0 hc_top⟩
+
 end ConvexGeomChecks

@@ -11,6 +11,7 @@ public import ConvexGeom.Volume.FractionalCovering
 public import ConvexGeom.Volume.Centroid
 public import ConvexGeom.Volume.BrunnMinkowski
 public import ConvexGeom.Volume.BrunnConcavity
+public import ConvexGeom.Volume.SliceDensity
 public import ConvexGeom.Volume.Isoperimetric
 public import ConvexGeom.Volume.MonotoneTransport
 public import ConvexGeom.Volume.BrunnMinkowskiEquality

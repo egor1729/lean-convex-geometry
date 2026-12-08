@@ -185,6 +185,24 @@ example {E ι : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] [FiniteD
         ∀ x ∈ convexHull ℝ (σ : Set E), piecewiseAffineMax p b x = inner ℝ (p i) x + b i) :=
   exists_conforming_triangulation_piecewiseAffineMax hb p b
 
+/-- Halfspace polyhedron basics (`HPolyhedron`) and conforming triangulation disjointness
+(`Triangulation`). -/
+example {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] [FiniteDimensional ℝ E]
+    (H : Finset (E × ℝ)) :
+    Convex ℝ (hPolyhedron H) ∧ IsClosed (hPolyhedron H) :=
+  ⟨convex_hPolyhedron H, isClosed_hPolyhedron H⟩
+
+example {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] [FiniteDimensional ℝ E]
+    [MeasurableSpace E] [BorelSpace E] {T : Finset (Finset E)}
+    (hind : ∀ σ ∈ T, AffineIndependent ℝ ((↑) : σ → E))
+    (hinter : ∀ σ₁ ∈ T, ∀ σ₂ ∈ T,
+      convexHull ℝ (σ₁ : Set E) ∩ convexHull ℝ (σ₂ : Set E) =
+        convexHull ℝ ((σ₁ : Set E) ∩ (σ₂ : Set E))) :
+    (T : Set (Finset E)).Pairwise
+      (Function.onFun (AEDisjoint (volume : Measure E))
+        (fun σ : Finset E => convexHull ℝ (σ : Set E))) :=
+  pairwise_aedisjoint_of_conforming hind hinter
+
 /-- The uniform law on a simplex is the pushforward of `stdSimplexProb` under `simplexBaryMap`. -/
 example {d : ℕ} (v : Fin (d + 1) → EuclideanSpace ℝ (Fin d)) (hv : AffineIndependent ℝ v) :
     (stdSimplexProb d).map (simplexBaryMap v) =

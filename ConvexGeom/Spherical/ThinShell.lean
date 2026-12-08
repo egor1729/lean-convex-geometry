@@ -7,6 +7,7 @@ module
 
 public import ConvexGeom.Spherical.BlaschkePetkantschin
 
+import ConvexGeom.Util.Measure
 import Mathlib.Analysis.SpecialFunctions.Integrals.Basic
 import Mathlib.Analysis.SpecialFunctions.Trigonometric.InverseDeriv
 import Mathlib.MeasureTheory.Integral.DominatedConvergence
@@ -20,7 +21,7 @@ its affine counterpart `ConvexGeom.lintegral_affineBlaschkePetkantschin`:
 
 * `ConvexGeom.sphericalBPMap`, `ConvexGeom.sphericalBPPoint`: parametrization of `(m + 2)`-tuples
   on the spherical slice `S^{m+1} ∩ H(u, p)` from `u ∈ S^{m+1}`, `p ∈ [-1, 1]`, and
-  `v : Fin (m + 2) → S^m`.
+  `v : Fin (m + 2) → S^m`; `ConvexGeom.measurable_sphericalBPPoint` gives joint measurability.
 * `ConvexGeom.lintegral_shell_pi`: exact multi-factor polar-shell integration formula on
   `Fin k → EuclideanSpace ℝ (Fin (n + 1))` for any spherical shell `a < ‖xᵢ‖ < b` (`0 < a < b`).
 * `ConvexGeom.integrableOn_one_sub_sq_inv_sqrt`: Lebesgue integrability of `(1 - p²)^{-1/2}` on
@@ -94,6 +95,27 @@ lemma sphericalBPPoint_coe_eq {m : ℕ}
   have hq : max (-1 : ℝ) (min 1 p) = p := by
     rw [min_eq_right hp.2, max_eq_right hp.1]
   simp [sphericalBPPoint, hq]
+
+/-- Joint measurability of the sphere-valued hyperplane parametrization `sphericalBPPoint`. -/
+lemma measurable_sphericalBPPoint {m : ℕ} :
+    Measurable (fun q : sphere (0 : EuclideanSpace ℝ (Fin (m + 2))) 1 × ℝ ×
+        (Fin (m + 2) → sphere (0 : EuclideanSpace ℝ (Fin (m + 1))) 1) =>
+      sphericalBPPoint q.1 q.2.1 q.2.2) := by
+  have hc : Measurable (fun q : sphere (0 : EuclideanSpace ℝ (Fin (m + 2))) 1 × ℝ ×
+        (Fin (m + 2) → sphere (0 : EuclideanSpace ℝ (Fin (m + 1))) 1) =>
+      max (-1 : ℝ) (min 1 q.2.1)) :=
+    (continuous_const.max (continuous_const.min continuous_id)).measurable.comp
+      (measurable_fst.comp measurable_snd)
+  have hy : Measurable (fun q : sphere (0 : EuclideanSpace ℝ (Fin (m + 2))) 1 × ℝ ×
+        (Fin (m + 2) → sphere (0 : EuclideanSpace ℝ (Fin (m + 1))) 1) =>
+      fun i : Fin (m + 2) =>
+        Real.sqrt (1 - (max (-1 : ℝ) (min 1 q.2.1)) ^ 2) • (q.2.2 i).1.ofLp) :=
+    measurable_pi_iff.mpr fun i => measurable_pi_iff.mpr fun j =>
+      (Real.continuous_sqrt.measurable.comp (measurable_const.sub (hc.pow_const 2))).mul
+        (((EuclideanSpace.proj j).continuous.measurable.comp measurable_subtype_coe).comp
+          ((measurable_pi_apply i).comp (measurable_snd.comp measurable_snd)))
+  have hmap := measurable_bpHyperplaneMap.comp (measurable_fst.prodMk (hc.prodMk hy))
+  exact measurable_pi_iff.mpr fun i => ((measurable_pi_apply i).comp hmap).subtype_mk
 
 lemma continuous_bpHyperplaneMap_y {n : ℕ}
     (u : sphere (0 : EuclideanSpace ℝ (Fin (n + 1))) 1) (p : ℝ) :
@@ -188,35 +210,10 @@ private lemma measurePreserving_shell_one (n : ℕ) {a b : ℝ} (ha : 0 < a) (ha
   have hS_ann : MeasurableSet {x : E | a < ‖x‖ ∧ ‖x‖ < b} :=
     (measurableSet_lt measurable_const continuous_norm.measurable).inter
       (measurableSet_lt continuous_norm.measurable measurable_const)
-  have hsub0 : S ∩ {x : E | a < ‖x‖ ∧ ‖x‖ < b} ⊆ ({(0 : E)}ᶜ : Set E) := by
-    intro x hx h0
-    rw [Set.mem_singleton_iff] at h0
-    have hnorm0 : ‖x‖ = 0 := by rw [h0, norm_zero]
-    linarith [hx.2.1]
-  have hmp_pol := (volume : Measure E).measurePreserving_homeomorphUnitSphereProd
   have hdim : Module.finrank ℝ E - 1 = n := by simp [E]
-  have hvol_eq : (volume : Measure E) (S ∩ {x : E | a < ‖x‖ ∧ ‖x‖ < b}) =
-      ((volume : Measure E).comap (Subtype.val : ({(0 : E)}ᶜ : Set E) → E))
-        ((Subtype.val : ({(0 : E)}ᶜ : Set E) → E) ⁻¹' (S ∩ {x : E | a < ‖x‖ ∧ ‖x‖ < b})) := by
-    rw [comap_subtype_coe_apply (measurableSet_singleton (0 : E)).compl volume,
-      Set.image_preimage_eq_inter_range, Subtype.range_coe, Set.inter_eq_left.mpr hsub0]
-  rw [hvol_eq]
-  have hT_meas : MeasurableSet
-      ((homeomorphUnitSphereProd E).symm ⁻¹'
-        ((Subtype.val : ({(0 : E)}ᶜ : Set E) → E) ⁻¹' (S ∩ {x : E | a < ‖x‖ ∧ ‖x‖ < b}))) :=
-    ((hS.inter hS_ann).preimage measurable_subtype_coe).preimage
-      (homeomorphUnitSphereProd E).symm.continuous.measurable
-  have hpre_eq : ((Subtype.val : ({(0 : E)}ᶜ : Set E) → E) ⁻¹'
-        (S ∩ {x : E | a < ‖x‖ ∧ ‖x‖ < b})) =
-      (homeomorphUnitSphereProd E) ⁻¹'
-        ((homeomorphUnitSphereProd E).symm ⁻¹'
-          ((Subtype.val : ({(0 : E)}ᶜ : Set E) → E) ⁻¹'
-            (S ∩ {x : E | a < ‖x‖ ∧ ‖x‖ < b}))) := by
-    ext x
-    simp only [Set.mem_preimage, Homeomorph.symm_apply_apply]
-  rw [hpre_eq, hmp_pol.measure_preimage hT_meas.nullMeasurableSet, hdim]
+  rw [addHaar_set_eq_lintegral_polar_toSphere (volume : Measure E) (hS.inter hS_ann), hdim]
   have : IsFiniteMeasure (shellRadial n a b) := isFiniteMeasure_shellRadial n ha hab
-  rw [Measure.prod_apply (hS.preimage hmeas_φ), Measure.prod_apply hT_meas]
+  rw [Measure.prod_apply (hS.preimage hmeas_φ)]
   refine lintegral_congr fun u => ?_
   let ψ : ℝ ≃ᵐ ℝ :=
     { toFun := fun s => a + (b - a) * s
@@ -252,34 +249,22 @@ private lemma measurePreserving_shell_one (n : ℕ) {a b : ℝ} (ha : 0 < a) (ha
       (a + (b - a) * p.2) • p.1.1) ⁻¹' S)) :=
     (hS.preimage hmeas_φ).preimage measurable_prodMk_left
   rw [shellRadial, withDensity_apply _ hS1_meas, Measure.restrict_restrict hS1_meas]
-  have hS2_meas : MeasurableSet (Prod.mk u ⁻¹' ((homeomorphUnitSphereProd E).symm ⁻¹'
-      ((Subtype.val : ({(0 : E)}ᶜ : Set E) → E) ⁻¹' (S ∩ {x : E | a < ‖x‖ ∧ ‖x‖ < b})))) :=
-    hT_meas.preimage measurable_prodMk_left
-  rw [Measure.volumeIoiPow, withDensity_apply _ hS2_meas,
-    setLIntegral_subtype measurableSet_Ioi _ (fun r : ℝ => ENNReal.ofReal (r ^ n))]
-  have himg : Subtype.val '' (Prod.mk u ⁻¹' ((homeomorphUnitSphereProd E).symm ⁻¹'
-        ((Subtype.val : ({(0 : E)}ᶜ : Set E) → E) ⁻¹' (S ∩ {x : E | a < ‖x‖ ∧ ‖x‖ < b})))) =
+  have hset_eq : {t : ℝ | 0 < t ∧ t • u.1 ∈ S ∩ {x : E | a < ‖x‖ ∧ ‖x‖ < b}} =
       {r : ℝ | a < r ∧ r < b ∧ r • u.1 ∈ S} := by
     ext r
-    simp only [Set.mem_image, Set.mem_preimage, Set.mem_inter_iff, Set.mem_ofPred_eq,
-      Subtype.exists]
+    simp only [Set.mem_ofPred_eq, Set.mem_inter_iff]
     constructor
-    · rintro ⟨x, hx, ⟨hSmem, hnorm⟩, rfl⟩
-      have hval : (homeomorphUnitSphereProd E).symm (u, ⟨x, hx⟩) =
-          ⟨x • u.1, smul_ne_zero (ne_of_gt hx) (ne_zero_of_mem_unit_sphere u)⟩ := rfl
-      rw [hval] at hSmem hnorm
-      have hnu : ‖x • u.1‖ = x := by
-        rw [norm_smul, Real.norm_of_nonneg (le_of_lt hx), mem_sphere_zero_iff_norm.mp u.2, mul_one]
-      rw [hnu] at hnorm
-      exact ⟨hnorm.1, hnorm.2, hSmem⟩
-    · rintro ⟨har, hrb, hSr⟩
-      have hr0 : 0 < r := lt_trans ha har
-      refine ⟨r, hr0, ?_, rfl⟩
-      have hval : ((homeomorphUnitSphereProd E).symm (u, ⟨r, hr0⟩) : E) = r • u.1 := rfl
+    · rintro ⟨hr0, hrS, hlo, hhi⟩
       have hnu : ‖r • u.1‖ = r := by
         rw [norm_smul, Real.norm_of_nonneg hr0.le, mem_sphere_zero_iff_norm.mp u.2, mul_one]
-      exact ⟨by rw [hval]; exact hSr, by rw [hval, hnu]; exact ⟨har, hrb⟩⟩
-  rw [himg]
+      rw [hnu] at hlo hhi
+      exact ⟨hlo, hhi, hrS⟩
+    · rintro ⟨hlo, hhi, hrS⟩
+      have hr0 : 0 < r := lt_trans ha hlo
+      have hnu : ‖r • u.1‖ = r := by
+        rw [norm_smul, Real.norm_of_nonneg hr0.le, mem_sphere_zero_iff_norm.mp u.2, mul_one]
+      exact ⟨hr0, hrS, by rw [hnu]; exact hlo, by rw [hnu]; exact hhi⟩
+  rw [hset_eq]
   have hset_meas : MeasurableSet {r : ℝ | a < r ∧ r < b ∧ r • u.1 ∈ S} :=
     (measurableSet_lt measurable_const measurable_id).inter
       ((measurableSet_lt measurable_id measurable_const).inter
@@ -309,39 +294,6 @@ private lemma measurePreserving_shell_one (n : ℕ) {a b : ℝ} (ha : 0 < a) (ha
       ← ENNReal.ofReal_mul (sub_pos.mpr hab).le]
     rfl
   · rw [indicator_of_notMem hs, indicator_of_notMem (mt hiff.mpr hs), mul_zero]
-
-/-- Product of measurable non-negative functions integrates to the product of integrals
-under `Measure.pi`. -/
-private lemma lintegral_pi_prod_fin {α : Type*} [MeasurableSpace α] :
-    ∀ {k : ℕ} (μ : Fin k → Measure α) [∀ i, SigmaFinite (μ i)]
-      {f : Fin k → α → ℝ≥0∞}, (∀ i, Measurable (f i)) →
-      ∫⁻ s : Fin k → α, ∏ i : Fin k, f i (s i) ∂Measure.pi μ =
-        ∏ i : Fin k, ∫⁻ x : α, f i x ∂μ i
-  | 0, μ, _, f, _ => by
-      simp [lintegral_const]
-  | k + 1, μ, _, f, hf => by
-      have hmp := measurePreserving_piFinSuccAbove (α := fun _ : Fin (k + 1) => α) μ 0
-      let g : α × (Fin k → α) → ℝ≥0∞ := fun p => f 0 p.1 * ∏ j : Fin k, f j.succ (p.2 j)
-      have heq : ∫⁻ s : Fin (k + 1) → α, ∏ i : Fin (k + 1), f i (s i) ∂Measure.pi μ =
-          ∫⁻ s : Fin (k + 1) → α,
-            g ((MeasurableEquiv.piFinSuccAbove (fun _ : Fin (k + 1) => α) 0) s) ∂Measure.pi μ :=
-        lintegral_congr fun s => by
-          simp [g, Fin.prod_univ_succ, MeasurableEquiv.piFinSuccAbove, Fin.tail]
-      rw [heq, hmp.lintegral_comp_emb (MeasurableEquiv.piFinSuccAbove _ 0).measurableEmbedding]
-      dsimp only [g]
-      have hmeas_tail : Measurable (fun g : Fin k → α => ∏ j : Fin k, f j.succ (g j)) :=
-        Finset.measurable_prod Finset.univ fun j _ => (hf j.succ).comp (measurable_pi_apply j)
-      have hmeas_p : Measurable (fun p : α × (Fin k → α) =>
-          f 0 p.1 * ∏ j : Fin k, f j.succ (p.2 j)) :=
-        ((hf 0).comp measurable_fst).mul (hmeas_tail.comp measurable_snd)
-      rw [lintegral_prod _ hmeas_p.aemeasurable]
-      simp_rw [lintegral_const_mul _ hmeas_tail]
-      rw [lintegral_mul_const _ (hf 0), Fin.prod_univ_succ]
-      congr 1
-      have hsucc : (fun j : Fin k => μ ((0 : Fin (k + 1)).succAbove j)) =
-          (fun j : Fin k => μ j.succ) := funext fun j => by rw [Fin.succAbove_zero]
-      rw [hsucc]
-      exact lintegral_pi_prod_fin (fun j => μ j.succ) (fun j => hf j.succ)
 
 /-- Product of `k` identical `shellRadial` measures equals `withDensity` of the product cube. -/
 private lemma measure_pi_shellRadial (n k : ℕ) {a b : ℝ} (ha : 0 < a) (hab : a < b) :
@@ -431,20 +383,6 @@ theorem lintegral_shell_pi {n k : ℕ} {a b : ℝ} (ha : 0 < a) (hab : a < b)
 
 /-! ### 3. Analytic Bounds and Thin-Shell Convergence -/
 
-private lemma finset_prod_le_prod_of_nonneg {ι : Type*} (s : Finset ι)
-    {f g : ι → ℝ} (hf : ∀ i ∈ s, 0 ≤ f i) (hfg : ∀ i ∈ s, f i ≤ g i) :
-    ∏ i ∈ s, f i ≤ ∏ i ∈ s, g i := by
-  classical
-  induction s using Finset.induction_on with
-  | empty => simp
-  | insert a s ha ih =>
-    rw [Finset.prod_insert ha, Finset.prod_insert ha]
-    exact mul_le_mul (hfg a (Finset.mem_insert_self a s))
-      (ih (fun i hi => hf i (Finset.mem_insert_of_mem hi))
-        (fun i hi => hfg i (Finset.mem_insert_of_mem hi)))
-      (Finset.prod_nonneg fun i hi => hf i (Finset.mem_insert_of_mem hi))
-      ((hf a (Finset.mem_insert_self a s)).trans (hfg a (Finset.mem_insert_self a s)))
-
 lemma abs_det_simplexEdgeMatrix_le {n : ℕ} {R : ℝ} (_hR : 0 ≤ R)
     (y : Fin (n + 1) → Fin n → ℝ) (hy : ∀ i j, |y i j| ≤ R) :
     |(simplexEdgeMatrix y).det| ≤ (n.factorial : ℝ) * (2 * R) ^ n := by
@@ -463,7 +401,7 @@ lemma abs_det_simplexEdgeMatrix_le {n : ℕ} {R : ℝ} (_hR : 0 ≤ R)
         calc
           ∏ i : Fin n, |simplexEdgeMatrix y (σ i) i|
             ≤ ∏ _i : Fin n, (2 * R) := by
-              refine finset_prod_le_prod_of_nonneg Finset.univ
+              refine Finset.prod_le_prod₀
                 (fun i _ => abs_nonneg _) fun i _ => ?_
               rw [simplexEdgeMatrix_apply]
               calc
@@ -477,12 +415,7 @@ lemma abs_det_simplexEdgeMatrix_le {n : ℕ} {R : ℝ} (_hR : 0 ≤ R)
 
 lemma abs_coord_le_norm_euclidean {n : ℕ} (v : EuclideanSpace ℝ (Fin n)) (j : Fin n) :
     |v.ofLp j| ≤ ‖v‖ := by
-  have h1 : |v.ofLp j| ^ 2 ≤ ‖v‖ ^ 2 := by
-    rw [EuclideanSpace.norm_sq_eq, sq_abs]
-    refine (Finset.single_le_sum (f := fun k => ‖v.ofLp k‖ ^ 2) (fun k _ => sq_nonneg _)
-      (Finset.mem_univ j)).trans_eq' ?_
-    simp [Real.norm_eq_abs, sq_abs]
-  nlinarith [abs_nonneg (v.ofLp j), norm_nonneg v]
+  simpa [Real.norm_eq_abs] using PiLp.norm_apply_le v j
 
 /-- `(1 - p²)^{-1/2}` is Lebesgue integrable on `(-1, 1)` (with integral `≤ π`). -/
 theorem integrableOn_one_sub_sq_inv_sqrt :
@@ -681,7 +614,7 @@ theorem tendsto_lhs_thinShell {m : ℕ}
       calc
         ∏ i : Fin (m + 2), (1 + ε k * ws.2 i) ^ (m + 1)
           ≤ ∏ _i : Fin (m + 2), (2 : ℝ) ^ (m + 1) :=
-            finset_prod_le_prod_of_nonneg Finset.univ
+            Finset.prod_le_prod₀
               (fun i _ => pow_nonneg (hr i).1 (m + 1))
               (fun i _ => pow_le_pow_left₀ (hr i).1 (hr i).2 (m + 1))
         _ = (2 : ℝ) ^ ((m + 1) * (m + 2)) := by
@@ -819,7 +752,7 @@ lemma interior_integrand_bound {m : ℕ} {p ε : ℝ} (hp : p ∈ Ioo (-1 : ℝ)
     calc
       ∏ i : Fin (m + 2), (ρ i) ^ m
         ≤ ∏ _i : Fin (m + 2), b ^ m :=
-          finset_prod_le_prod_of_nonneg Finset.univ
+          Finset.prod_le_prod₀
             (fun i _ => pow_nonneg (hρ_le i).1 m)
             (fun i _ => pow_le_pow_left₀ (hρ_le i).1 (hρ_le i).2 m)
       _ = b ^ (m * (m + 2)) := by

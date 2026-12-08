@@ -129,4 +129,27 @@ example {m : ℕ} {S : Set (Fin (m + 2) → sphere (0 : EuclideanSpace ℝ (Fin 
   rw [← lintegral_indicator_one hS]
   exact lintegral_sphericalBlaschkePetkantschin_sphereProb (measurable_one.indicator hS)
 
+/-- General polar-coordinate Bochner integration (`Polar`, `Integration`). -/
+example {E F : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] [FiniteDimensional ℝ E]
+    [MeasurableSpace E] [BorelSpace E] [Nontrivial E]
+    [NormedAddCommGroup F] [NormedSpace ℝ F]
+    (μ : Measure E) [μ.IsAddHaarMeasure] {f : E → F} (hf : Integrable f μ) :
+    (∫ x : E, f x ∂μ =
+        ∫ u : sphere (0 : E) 1,
+          (∫ r in Set.Ioi (0 : ℝ), r ^ (Module.finrank ℝ E - 1) • f (r • u.1)) ∂μ.toSphere) ∧
+      (∫ x : E, f x ∂μ =
+        ((Module.finrank ℝ E : ℝ) * μ.real (ball (0 : E) 1)) •
+          ∫ u : sphere (0 : E) 1,
+            (∫ r in Set.Ioi (0 : ℝ), r ^ (Module.finrank ℝ E - 1) • f (r • u.1))
+              ∂(sphereProb μ)) :=
+  ⟨integral_polar_toSphere μ hf, integral_polar_sphereProb μ hf⟩
+
+/-- General even spherical inner-product moments (`Moments`). -/
+example {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] [FiniteDimensional ℝ E]
+    [MeasurableSpace E] [BorelSpace E] [Nontrivial E] (m : ℕ) (v : E) :
+    ∫ u : sphere (0 : E) 1, inner ℝ u.1 v ^ (2 * m) ∂(sphereProb (volume : Measure E)) =
+      (∏ j ∈ Finset.range m, (2 * (j : ℝ) + 1)) * ‖v‖ ^ (2 * m) /
+        ∏ j ∈ Finset.range m, ((Module.finrank ℝ E : ℝ) + 2 * (j : ℝ)) :=
+  integral_inner_pow_two_mul_sphereProb m v
+
 end ConvexGeomChecks

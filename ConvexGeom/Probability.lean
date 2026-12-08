@@ -16,6 +16,7 @@ public import ConvexGeom.Probability.GaussianMeasure
 public import ConvexGeom.Probability.HeatFlow
 public import ConvexGeom.Probability.Localization
 public import ConvexGeom.Probability.LogConcave
+public import ConvexGeom.Probability.LogConcave1D
 public import ConvexGeom.Probability.LogConcaveWeak
 public import ConvexGeom.Probability.Remez
 public import ConvexGeom.Probability.Wendel

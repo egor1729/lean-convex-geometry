@@ -741,55 +741,6 @@ lemma powerMean_mul_arithMean_ge {p : EReal} (hp : (-1 : EReal) ≤ p)
 
 /-! ### 3. One-Dimensional Borell–Brascamp–Lieb Inequality -/
 
-/-- 1D Brunn–Minkowski for nonempty measurable subsets of `ℝ`, proved directly from
-`brunn_minkowski_compact` and inner regularity of Lebesgue measure. -/
-private lemma brunn_minkowski_one_dim_meas {A B : Set ℝ}
-    (hAm : MeasurableSet A) (hAne : A.Nonempty) (hBm : MeasurableSet B) (hBne : B.Nonempty) :
-    volume A + volume B ≤ volume (A + B) := by
-  obtain ⟨a₀, ha₀⟩ := hAne
-  obtain ⟨b₀, hb₀⟩ := hBne
-  have hcomp : ∀ K ⊆ A, IsCompact K → ∀ L ⊆ B, IsCompact L →
-      volume K + volume L ≤ volume (A + B) := fun K hKA hKc L hLB hLc => by
-    let K' := insert a₀ K
-    let L' := insert b₀ L
-    have hK'c : IsCompact K' := hKc.insert a₀
-    have hL'c : IsCompact L' := hLc.insert b₀
-    have hbm := brunn_minkowski_compact hK'c ⟨a₀, mem_insert a₀ K⟩ hL'c ⟨b₀, mem_insert b₀ L⟩
-    simp only [Module.finrank_self, Nat.cast_one, div_one, ENNReal.rpow_one] at hbm
-    have hK'A : K' ⊆ A := insert_subset ha₀ hKA
-    have hL'B : L' ⊆ B := insert_subset hb₀ hLB
-    calc
-      volume K + volume L ≤ volume K' + volume L' :=
-        add_le_add (measure_mono (subset_insert _ _)) (measure_mono (subset_insert _ _))
-      _ ≤ volume (K' + L') := hbm
-      _ ≤ volume (A + B) := measure_mono (Set.add_subset_add hK'A hL'B)
-  have hA_eq : volume A = ⨆ (K : Set ℝ) (_ : K ⊆ A) (_ : IsCompact K), volume K :=
-    hAm.measure_eq_iSup_isCompact volume
-  have hB_eq : volume B = ⨆ (L : Set ℝ) (_ : L ⊆ B) (_ : IsCompact L), volume L :=
-    hBm.measure_eq_iSup_isCompact volume
-  rw [hA_eq, hB_eq]
-  have hstep1 : ∀ K ⊆ A, IsCompact K →
-      volume K + (⨆ (L : Set ℝ) (_ : L ⊆ B) (_ : IsCompact L), volume L) ≤ volume (A + B) := by
-    intro K hKA hKc
-    have hK_le : volume K ≤ volume (A + B) := by
-      simpa using hcomp K hKA hKc ∅ (empty_subset B) isCompact_empty
-    rw [ENNReal.add_iSup]
-    refine iSup_le fun L => ?_
-    by_cases hLB : L ⊆ B
-    · by_cases hLc : IsCompact L
-      · simp only [hLB, hLc, iSup_pos]; exact hcomp K hKA hKc L hLB hLc
-      · simp [hLB, hLc, hK_le]
-    · simp [hLB, hK_le]
-  rw [ENNReal.iSup_add]
-  refine iSup_le fun K => ?_
-  have hB_le : (⨆ (L : Set ℝ) (_ : L ⊆ B) (_ : IsCompact L), volume L) ≤ volume (A + B) := by
-    simpa using hstep1 ∅ (empty_subset A) isCompact_empty
-  by_cases hKA : K ⊆ A
-  · by_cases hKc : IsCompact K
-    · simp only [hKA, hKc, iSup_pos]; exact hstep1 K hKA hKc
-    · simpa [hKA, hKc] using hB_le
-  · simpa [hKA] using hB_le
-
 /-- Bounded 1D Borell–Brascamp–Lieb via layer-cake + 1D Brunn–Minkowski + 2-term Hölder. -/
 private lemma borell_brascamp_lieb_one_dim_bounded {p : EReal} (hp : (-1 : EReal) ≤ p)
     {t : ℝ} (ht0 : 0 < t) (ht1 : t < 1)
@@ -924,53 +875,12 @@ private lemma borell_brascamp_lieb_one_dim_bounded {p : EReal} (hp : (-1 : EReal
       exact (ENNReal.ofReal_lt_ofReal_iff (by
         by_contra hle; push Not at hle
         rw [ENNReal.ofReal_of_nonpos hle] at hmin; exact not_lt_zero hmin)).mp hmin
-    have hsmul_meas : ∀ {S : Set ℝ} {c : ℝ}, MeasurableSet S → c ≠ 0 → MeasurableSet (c • S) := by
-      intro S c hSm hc
-      have hpre : c • S = (fun x : ℝ => c⁻¹ * x) ⁻¹' S := by
-        ext x; simp only [Set.mem_smul_set, smul_eq_mul, mem_preimage]
-        exact ⟨fun ⟨y, hy, hyx⟩ => by rw [← hyx, inv_mul_cancel_left₀ hc]; exact hy,
-          fun hx => ⟨c⁻¹ * x, hx, mul_inv_cancel_left₀ hc x⟩⟩
-      rw [hpre]
-      exact hSm.preimage (measurable_const.mul measurable_id)
-    calc
-      ENNReal.ofReal (1 - t) * volume As + ENNReal.ofReal t * volume Bs
-        = volume ((1 - t) • As) + volume (t • Bs) := by
-            rw [Measure.addHaar_smul, Measure.addHaar_smul]
-            simp [abs_of_nonneg h1t.le, abs_of_nonneg ht0.le]
-      _ ≤ volume ((1 - t) • As + t • Bs) :=
-            brunn_minkowski_one_dim_meas (hsmul_meas hAs_m h1t.ne') hAs_ne.smul_set
-              (hsmul_meas hBs_m ht0.ne') hBs_ne.smul_set
-      _ ≤ volume Cs := measure_mono hsub
-  have hlc_unit : ∀ {u : ℝ → ℝ}, Measurable u → (∀ x, 0 ≤ u x) → (∀ x, u x ≤ 1) →
-      ∫⁻ s in Ioo (0 : ℝ) 1, volume {x : ℝ | s < u x} = ∫⁻ x, ENNReal.ofReal (u x) := by
-    intro u hum hunn hule1
-    rw [lintegral_eq_lintegral_meas_lt (μ := volume) (Filter.Eventually.of_forall hunn)
-      hum.aemeasurable]
-    have hsplit : Ioi (0 : ℝ) = Ioo 0 1 ∪ Ici 1 := by
-      ext s; simp only [mem_Ioi, mem_union, mem_Ioo, mem_Ici]
-      constructor
-      · intro hs
-        rcases lt_or_ge s 1 with h1 | h1
-        · exact Or.inl ⟨hs, h1⟩
-        · exact Or.inr h1
-      · rintro (⟨hs, _⟩ | h1)
-        · exact hs
-        · linarith
-    have hdisj : Disjoint (Ioo (0 : ℝ) 1) (Ici 1) :=
-      Set.disjoint_left.mpr fun s ⟨_, h1⟩ h2 => not_lt_of_ge h2 h1
-    rw [hsplit, lintegral_union measurableSet_Ici hdisj]
-    have hzero : ∫⁻ s in Ici (1 : ℝ), volume {x : ℝ | s < u x} = 0 := by
-      refine setLIntegral_eq_zero measurableSet_Ici fun s hs => ?_
-      have hemp : {x : ℝ | s < u x} = ∅ := by
-        ext x; simp only [mem_ofPred_eq, mem_empty_iff_false, iff_false, not_lt]
-        exact (hule1 x).trans hs
-      simp [hemp]
-    rw [hzero, add_zero]
+    exact brunn_minkowski_one_dim_convexComb ht0 ht1 hAs_m hAs_ne hBs_m hBs_ne hsub
   have hIoo_f : ∫⁻ s in Ioo (0 : ℝ) 1, volume {x : ℝ | s < f' x} = a⁻¹ * ∫⁻ x, f x := by
-    rw [hlc_unit hf'_m (fun _ => ENNReal.toReal_nonneg) hf'_le1]
+    rw [lintegral_Ioo_meas_lt_eq hf'_m (fun _ => ENNReal.toReal_nonneg) hf'_le1]
     simp_rw [hf'_ofReal]; exact lintegral_const_mul _ hf
   have hIoo_g : ∫⁻ s in Ioo (0 : ℝ) 1, volume {y : ℝ | s < g' y} = b⁻¹ * ∫⁻ y, g y := by
-    rw [hlc_unit hg'_m (fun _ => ENNReal.toReal_nonneg) hg'_le1]
+    rw [lintegral_Ioo_meas_lt_eq hg'_m (fun _ => ENNReal.toReal_nonneg) hg'_le1]
     simp_rw [hg'_ofReal]; exact lintegral_const_mul _ hg
   have hIoo_h : ∫⁻ s in Ioo (0 : ℝ) 1, volume {z : ℝ | s < h' z} ≤ C⁻¹ * ∫⁻ z, h z := by
     have hlc := lintegral_eq_lintegral_meas_lt (μ := volume) (f := h')
@@ -1136,22 +1046,15 @@ theorem borell_brascamp_lieb {p : EReal}
     powerMean (bblExponent p (Module.finrank ℝ E)) t (∫⁻ x : E, f x) (∫⁻ y : E, g y) ≤
       ∫⁻ z : E, h z := by
   set d := Module.finrank ℝ E
-  let b := stdOrthonormalBasis ℝ E
-  let φ : (Fin d → ℝ) ≃ᵐ E :=
-    (MeasurableEquiv.toLp 2 (Fin d → ℝ)).trans b.repr.symm.toMeasurableEquiv
-  have hφ : MeasurePreserving φ volume volume :=
-    (PiLp.volume_preserving_toLp (Fin d)).trans b.repr.symm.measurePreserving
-  have hφ_lin : ∀ (u v : Fin d → ℝ),
-      φ ((1 - t) • u + t • v) = (1 - t) • φ u + t • φ v := fun u v => by
-    change b.repr.symm (WithLp.toLp 2 ((1 - t) • u + t • v)) =
-      (1 - t) • b.repr.symm (WithLp.toLp 2 u) + t • b.repr.symm (WithLp.toLp 2 v)
-    rw [WithLp.toLp_add, WithLp.toLp_smul, WithLp.toLp_smul, map_add, map_smul, map_smul]
+  let φ := orthonormalBasisPiMeasEquiv (stdOrthonormalBasis ℝ E)
+  have hφ := measurePreserving_orthonormalBasisPiMeasEquiv (stdOrthonormalBasis ℝ E)
   rw [← hφ.lintegral_comp_emb φ.measurableEmbedding,
     ← hφ.lintegral_comp_emb φ.measurableEmbedding,
     ← hφ.lintegral_comp_emb φ.measurableEmbedding]
   refine borell_brascamp_lieb_pi (Or.inr hp) ht0 ht1
     (hf.comp φ.measurable) (hg.comp φ.measurable) (hh.comp φ.measurable) fun u v => ?_
-  rw [hφ_lin]
+  rw [orthonormalBasisPiMeasEquiv_add, orthonormalBasisPiMeasEquiv_smul,
+    orthonormalBasisPiMeasEquiv_smul]
   exact hcond (φ u) (φ v)
 
 /-- **Borell–Brascamp–Lieb Inequality (arbitrary additive Haar measure `μ`):**
@@ -1165,21 +1068,10 @@ theorem borell_brascamp_lieb_addHaar (μ : Measure E) [μ.IsAddHaarMeasure]
     (hcond : ∀ x y : E, powerMean p t (f x) (g y) ≤ h ((1 - t) • x + t • y)) :
     powerMean (bblExponent p (Module.finrank ℝ E)) t (∫⁻ x : E, f x ∂μ) (∫⁻ y : E, g y ∂μ) ≤
       ∫⁻ z : E, h z ∂μ := by
-  let c : ℝ≥0∞ := (Measure.addHaarScalarFactor μ (volume : Measure E) : ℝ≥0∞)
-  have hμ : μ = c • (volume : Measure E) := by
-    have h := Measure.isAddLeftInvariant_eq_smul μ (volume : Measure E)
-    ext s _
-    rw [congrArg (fun m : Measure E => m s) h, smul_apply, smul_apply, ENNReal.smul_def,
-      smul_eq_mul]
-  have hc0 : c ≠ 0 := by
-    intro h0
-    have hpos : 0 < μ (Metric.ball (0 : E) 1) :=
-      Metric.isOpen_ball.measure_pos μ ⟨0, Metric.mem_ball_self zero_lt_one⟩
-    rw [hμ, h0, zero_smul] at hpos
-    exact lt_irrefl 0 hpos
+  obtain ⟨c, hc0, hc_top, hμ⟩ := addHaar_eq_smul_volume μ
   rw [hμ]
   simp only [lintegral_smul_measure, smul_eq_mul]
-  rw [powerMean_mul_left ht0 ht1 hc0 ENNReal.coe_ne_top]
+  rw [powerMean_mul_left ht0 ht1 hc0 hc_top]
   gcongr
   exact borell_brascamp_lieb hp ht0 ht1 hf hg hh hcond
 

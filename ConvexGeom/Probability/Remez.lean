@@ -33,15 +33,6 @@ namespace ConvexGeom
 
 open MeasureTheory Metric Set Polynomial
 
-private lemma prod_range_add_one_eq_factorial (n : ℕ) :
-    ∏ r ∈ Finset.range n, ((r + 1 : ℕ) : ℝ) = (n.factorial : ℝ) := by
-  induction n with
-  | zero => simp
-  | succ m ih =>
-    rw [Finset.prod_range_succ, ih, Nat.factorial_succ]
-    push_cast
-    ring
-
 private lemma prod_nat_dist_eq_factorial (k : ℕ) (j : Fin (k + 1)) :
     ∏ i ∈ Finset.univ.erase j, |(j : ℝ) - (i : ℝ)| =
       (j.1.factorial : ℝ) * ((k - j.1).factorial : ℝ) := by
@@ -68,7 +59,7 @@ private lemma prod_nat_dist_eq_factorial (k : ℕ) (j : Fin (k + 1)) :
   have hleft :
       ∏ i ∈ Finset.univ.filter (fun i : Fin (k + 1) => i.1 < j.1), |(j : ℝ) - (i : ℝ)| =
         (j.1.factorial : ℝ) := by
-    rw [← prod_range_add_one_eq_factorial j.1]
+    rw [← Finset.prod_range_add_one_eq_factorial j.1, Nat.cast_prod]
     refine Finset.prod_bij (fun i _ => j.1 - 1 - i.1) ?_ ?_ ?_ ?_
     · intro i hi
       simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hi
@@ -89,7 +80,7 @@ private lemma prod_nat_dist_eq_factorial (k : ℕ) (j : Fin (k + 1)) :
   have hright :
       ∏ i ∈ Finset.univ.filter (fun i : Fin (k + 1) => j.1 < i.1), |(j : ℝ) - (i : ℝ)| =
         ((k - j.1).factorial : ℝ) := by
-    rw [← prod_range_add_one_eq_factorial (k - j.1)]
+    rw [← Finset.prod_range_add_one_eq_factorial (k - j.1), Nat.cast_prod]
     refine Finset.prod_bij (fun i _ => i.1 - j.1 - 1) ?_ ?_ ?_ ?_
     · intro i hi
       simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hi
@@ -128,12 +119,6 @@ private lemma sum_inv_factorial_mul_factorial (k : ℕ) :
   simp_rw [hterm]
   rw [Fin.sum_univ_eq_sum_range (fun j => (Nat.choose k j : ℝ)) (k + 1)]
   exact_mod_cast Nat.sum_range_choose k
-
-private lemma pow_div_factorial_le_exp (k : ℕ) :
-    (k : ℝ) ^ k / (k.factorial : ℝ) ≤ Real.exp (k : ℝ) := by
-  have hsum := Real.sum_le_exp_of_nonneg (Nat.cast_nonneg k) (k + 1)
-  have hmem : k ∈ Finset.range (k + 1) := Finset.mem_range.mpr (Nat.lt_succ_self k)
-  exact (Finset.single_le_sum (fun _ _ => by positivity) hmem).trans hsum
 
 private lemma eval_abs_le_of_separated_nodes {k : ℕ} (P : Polynomial ℝ) (hdeg : P.natDegree ≤ k)
     {t : Fin (k + 1) → ℝ} {c : ℝ} (hc : 0 < c)
@@ -348,7 +333,8 @@ theorem remez_inequality_1d {k : ℕ} (hk : 1 ≤ k) (P : Polynomial ℝ) (hdeg 
     _ = ((k : ℝ) ^ k / (k.factorial : ℝ)) * (6 * (b - a) / L) ^ k := by
         rw [show (6 * (b - a) / L) = 3 * (2 * (b - a) / L) by ring, mul_pow]; ring
     _ ≤ Real.exp (k : ℝ) * (6 * (b - a) / L) ^ k :=
-        mul_le_mul_of_nonneg_right (pow_div_factorial_le_exp k) (by positivity)
+        mul_le_mul_of_nonneg_right
+          (Real.pow_div_factorial_le_exp (k : ℝ) (Nat.cast_nonneg k) k) (by positivity)
     _ = (6 * Real.exp 1 * (b - a) / L) ^ k := by
         rw [show Real.exp (k : ℝ) = (Real.exp 1) ^ k by rw [← Real.exp_nat_mul, mul_one],
           ← mul_pow]; congr 1; ring
@@ -393,7 +379,8 @@ theorem polynomial_exterior_growth_1d {k : ℕ} (hk : 1 ≤ k) (P : Polynomial �
     2 ^ k * (k : ℝ) ^ k * ((1 + d / (b - a)) ^ k / (k.factorial : ℝ))
       = 2 ^ k * (1 + d / (b - a)) ^ k * ((k : ℝ) ^ k / (k.factorial : ℝ)) := by ring
     _ ≤ 2 ^ k * (1 + d / (b - a)) ^ k * Real.exp (k : ℝ) :=
-        mul_le_mul_of_nonneg_left (pow_div_factorial_le_exp k) (by positivity)
+        mul_le_mul_of_nonneg_left
+          (Real.pow_div_factorial_le_exp (k : ℝ) (Nat.cast_nonneg k) k) (by positivity)
     _ = (2 * Real.exp 1) ^ k * (1 + d / (b - a)) ^ k := by
         rw [show Real.exp (k : ℝ) = (Real.exp 1) ^ k by rw [← Real.exp_nat_mul, mul_one],
           mul_pow]; ring

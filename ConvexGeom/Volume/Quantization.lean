@@ -68,144 +68,30 @@ theorem setIntegral_norm_sq_closedBall [Nontrivial E] {r : ℝ} (hr : 0 ≤ r) :
         volume.real (closedBall (0 : E) r) := by
   set d := Module.finrank ℝ E
   have hd_pos : 0 < d := Module.finrank_pos
-  have hd_real : (0 : ℝ) < d := Nat.cast_pos.mpr hd_pos
   rcases hr.eq_or_lt with rfl | hr_pos
   · simp [closedBall_zero]
-  · let r' : Ioi (0 : ℝ) := ⟨r, hr_pos⟩
-    have hcomp_meas : MeasurableSet (closedBall (0 : E) r \ {0}) :=
-      measurableSet_closedBall.diff (measurableSet_singleton 0)
-    have hlint_eq :
-        ∫⁻ x in closedBall (0 : E) r, ENNReal.ofReal (‖x‖ ^ 2) =
-          ∫⁻ x in closedBall (0 : E) r \ {0}, ENNReal.ofReal (‖x‖ ^ 2) := by
-      refine (setLIntegral_congr ?_).symm
-      exact sdiff_ae_eq_self.mpr (measure_mono_null Set.inter_subset_right (measure_singleton 0))
-    let S : Set (sphere (0 : E) 1 × Ioi (0 : ℝ)) := univ ×ˢ Iic r'
-    have hSm : MeasurableSet S := MeasurableSet.univ.prod measurableSet_Iic
-    have hpolar :
-        ∫⁻ x in closedBall (0 : E) r \ {0}, ENNReal.ofReal (‖x‖ ^ 2) =
-          ∫⁻ p in S, ENNReal.ofReal ((p.2 : ℝ) ^ 2)
-            ∂((volume : Measure E).toSphere.prod (Measure.volumeIoiPow (d - 1))) := by
-      have hmp := (volume : Measure E).measurePreserving_homeomorphUnitSphereProd
-      have h1 :
-          ∫⁻ p in S, ENNReal.ofReal ((p.2 : ℝ) ^ 2)
-              ∂((volume : Measure E).toSphere.prod (Measure.volumeIoiPow (d - 1))) =
-            ∫⁻ p, S.indicator (fun p : sphere (0 : E) 1 × Ioi (0 : ℝ) =>
-              ENNReal.ofReal ((p.2 : ℝ) ^ 2)) p
-              ∂((volume : Measure E).toSphere.prod (Measure.volumeIoiPow (d - 1))) :=
-        (lintegral_indicator hSm _).symm
-      rw [h1, ← hmp.lintegral_comp_emb (homeomorphUnitSphereProd E).measurableEmbedding]
-      have hemb := MeasurableEmbedding.subtype_coe (measurableSet_singleton (0 : E)).compl
-      have hmp_sub : MeasurePreserving (Subtype.val : ({0}ᶜ : Set E) → E)
-          (Measure.comap (Subtype.val : ({0}ᶜ : Set E) → E) volume)
-          (volume.restrict ({0}ᶜ : Set E)) := by
-        refine ⟨continuous_subtype_val.measurable, ?_⟩
-        ext t ht
-        rw [Measure.map_apply continuous_subtype_val.measurable ht,
-          Measure.comap_apply _ Subtype.val_injective (fun s hs => hemb.measurableSet_image.mpr hs)
-            _ (continuous_subtype_val.measurable ht),
-          Measure.restrict_apply ht]
-        congr 1
-        ext x
-        simp [and_comm]
-      have hrest :
-          ∫⁻ x in closedBall (0 : E) r \ {0}, ENNReal.ofReal (‖x‖ ^ 2) =
-            ∫⁻ x in ({0}ᶜ : Set E), (closedBall (0 : E) r \ {0}).indicator
-              (fun z : E => ENNReal.ofReal (‖z‖ ^ 2)) x := by
-        rw [← lintegral_indicator hcomp_meas,
-          ← lintegral_add_compl _ (measurableSet_singleton (0 : E)).compl,
-          compl_compl, setLIntegral_measure_zero _ _ (measure_singleton 0), add_zero]
-      rw [hrest, ← hmp_sub.lintegral_comp_emb hemb]
-      refine lintegral_congr fun ⟨x, hx⟩ => ?_
-      by_cases hxr : ‖x‖ ≤ r
-      · have hxS : homeomorphUnitSphereProd E ⟨x, hx⟩ ∈ S := by
-          change True ∧ ((homeomorphUnitSphereProd E ⟨x, hx⟩).2 : ℝ) ≤ r
-          simpa using hxr
-        have hxd : x ∈ closedBall (0 : E) r \ {0} := ⟨by simpa [mem_closedBall], hx⟩
-        simp [hxS, hxd]
-      · have hxS : homeomorphUnitSphereProd E ⟨x, hx⟩ ∉ S := by
-          change ¬ (True ∧ ((homeomorphUnitSphereProd E ⟨x, hx⟩).2 : ℝ) ≤ r)
-          simpa using hxr
-        have hxd : x ∉ closedBall (0 : E) r \ {0} :=
-          fun h => hxr (by simpa [mem_closedBall] using h.1)
-        simp [hxS, hxd]
-    have hrad :
-        ∫⁻ t in Iic r', ENNReal.ofReal ((t : ℝ) ^ 2) ∂(Measure.volumeIoiPow (d - 1)) =
-          ENNReal.ofReal (r ^ (d + 2) / ((d : ℝ) + 2)) := by
-      have hmeas_sq : Measurable (fun t : Ioi (0 : ℝ) => ENNReal.ofReal ((t : ℝ) ^ 2)) :=
-        ENNReal.measurable_ofReal.comp ((continuous_subtype_val.pow 2).measurable)
-      rw [Measure.volumeIoiPow, setLIntegral_withDensity_eq_setLIntegral_mul _
-        (by fun_prop) hmeas_sq (measurableSet_Iic (a := r'))]
-      have hmul :
-          ∀ t : Ioi (0 : ℝ),
-            ((fun u : Ioi (0 : ℝ) => ENNReal.ofReal ((u : ℝ) ^ (d - 1))) *
-              (fun u : Ioi (0 : ℝ) => ENNReal.ofReal ((u : ℝ) ^ 2))) t =
-              ENNReal.ofReal ((t : ℝ) ^ (d + 1)) := fun t => by
-        change ENNReal.ofReal ((t : ℝ) ^ (d - 1)) * ENNReal.ofReal ((t : ℝ) ^ 2) = _
-        rw [← ENNReal.ofReal_mul (pow_nonneg t.2.out.le _), ← pow_add,
-          show d - 1 + 2 = d + 1 by omega]
-      simp_rw [hmul]
-      have hemb := MeasurableEmbedding.subtype_coe (measurableSet_Ioi (a := (0 : ℝ)))
-      have hmp_ioi : MeasurePreserving (Subtype.val : Ioi (0 : ℝ) → ℝ)
-          (Measure.comap (Subtype.val : Ioi (0 : ℝ) → ℝ) volume)
-          (volume.restrict (Ioi (0 : ℝ))) := by
-        refine ⟨continuous_subtype_val.measurable, ?_⟩
-        ext s hs
-        rw [Measure.map_apply continuous_subtype_val.measurable hs,
-          Measure.comap_apply _ Subtype.val_injective (fun t ht => hemb.measurableSet_image.mpr ht)
-            _ (continuous_subtype_val.measurable hs),
-          Measure.restrict_apply hs]
-        congr 1
-        ext x
-        simp [and_comm]
-      rw [← lintegral_indicator measurableSet_Iic]
-      have hind :
-          ∫⁻ t : Ioi (0 : ℝ), (Iic r').indicator (fun u : Ioi (0 : ℝ) =>
-              ENNReal.ofReal ((u : ℝ) ^ (d + 1))) t
-              ∂(Measure.comap (Subtype.val : Ioi (0 : ℝ) → ℝ) volume) =
-            ∫⁻ x in Ioc (0 : ℝ) r, ENNReal.ofReal (x ^ (d + 1)) := by
-        have hstep :
-            ∫⁻ x in Ioc (0 : ℝ) r, ENNReal.ofReal (x ^ (d + 1)) =
-              ∫⁻ x in Ioi (0 : ℝ), (Ioc (0 : ℝ) r).indicator
-                (fun x : ℝ => ENNReal.ofReal (x ^ (d + 1))) x := by
-          rw [lintegral_indicator measurableSet_Ioc, Measure.restrict_restrict measurableSet_Ioc,
-            Ioc_inter_Ioi, max_self]
-        rw [hstep, ← hmp_ioi.lintegral_comp_emb hemb]
-        refine lintegral_congr fun t => ?_
-        by_cases ht : (t : ℝ) ≤ r
-        · have ht1 : t ∈ Iic r' := ht
-          have ht2 : (t : ℝ) ∈ Ioc (0 : ℝ) r := ⟨t.2, ht⟩
-          simp [ht1, ht2]
-        · have ht1 : t ∉ Iic r' := ht
-          have ht2 : (t : ℝ) ∉ Ioc (0 : ℝ) r := fun h => ht h.2
-          simp [ht1, ht2]
-      rw [hind, ← ofReal_integral_eq_lintegral_ofReal
-        ((continuous_pow (d + 1)).integrableOn_Ioc)
-        (ae_restrict_of_forall_mem measurableSet_Ioc fun x hx => pow_nonneg hx.1.le _),
+  · have hstep : ∫ x in closedBall (0 : E) r, ‖x‖ ^ 2 =
+        ∫ x : E, (Iic r).indicator (fun y : ℝ => y ^ 2) ‖x‖ := by
+      rw [← integral_indicator measurableSet_closedBall]
+      congr 1; ext x
+      by_cases hx : ‖x‖ ≤ r <;> simp [hx]
+    rw [hstep, integral_fun_norm_addHaar volume (fun y : ℝ => (Iic r).indicator (· ^ 2) y)]
+    have hrad : ∫ y in Ioi (0 : ℝ), y ^ (d - 1) • (Iic r).indicator (fun t : ℝ => t ^ 2) y =
+        r ^ (d + 2) / ((d : ℝ) + 2) := by
+      have hind : ∀ y ∈ Ioi (0 : ℝ),
+          y ^ (d - 1) • (Iic r).indicator (fun t : ℝ => t ^ 2) y =
+            (Ioc (0 : ℝ) r).indicator (fun t : ℝ => t ^ (d + 1)) y := fun y hy => by
+        by_cases hyr : y ≤ r
+        · rw [indicator_of_mem (show y ∈ Iic r from hyr),
+            indicator_of_mem (show y ∈ Ioc (0 : ℝ) r from ⟨hy, hyr⟩), smul_eq_mul, ← pow_add,
+            show d - 1 + 2 = d + 1 by omega]
+        · rw [indicator_of_notMem (show y ∉ Iic r from hyr),
+            indicator_of_notMem (show y ∉ Ioc (0 : ℝ) r from fun h => hyr h.2), smul_zero]
+      rw [setIntegral_congr_fun measurableSet_Ioi hind,
+        setIntegral_indicator measurableSet_Ioc, Set.inter_comm, Ioc_inter_Ioi, max_self,
         ← intervalIntegral.integral_of_le hr_pos.le, integral_pow]
       have hcast : ((d + 1 : ℕ) : ℝ) + 1 = (d : ℝ) + 2 := by push_cast; ring
       rw [zero_pow (by omega), sub_zero, hcast]
-    have hprod :
-        ∫⁻ p in S, ENNReal.ofReal ((p.2 : ℝ) ^ 2)
-            ∂((volume : Measure E).toSphere.prod (Measure.volumeIoiPow (d - 1))) =
-          (volume : Measure E).toSphere univ * ENNReal.ofReal (r ^ (d + 2) / ((d : ℝ) + 2)) := by
-      dsimp only [S]
-      rw [← Measure.prod_restrict, Measure.restrict_univ,
-        lintegral_prod (fun p : sphere (0 : E) 1 × Ioi (0 : ℝ) => ENNReal.ofReal ((p.2 : ℝ) ^ 2))
-          (by fun_prop)]
-      simp_rw [hrad, lintegral_const]
-      rw [mul_comm]
-    have htotal :
-        ∫⁻ x in closedBall (0 : E) r, ENNReal.ofReal (‖x‖ ^ 2) =
-          (volume : Measure E).toSphere univ * ENNReal.ofReal (r ^ (d + 2) / ((d : ℝ) + 2)) := by
-      rw [hlint_eq, hpolar, hprod]
-    have hi : IntegrableOn (fun x : E => ‖x‖ ^ 2) (closedBall (0 : E) r) volume :=
-      (continuous_norm.pow 2).continuousOn.integrableOn_compact (isCompact_closedBall 0 r)
-    rw [← ofReal_integral_eq_lintegral_ofReal hi (ae_of_all _ fun x => sq_nonneg _)] at htotal
-    have hreal := congrArg ENNReal.toReal htotal
-    rw [ENNReal.toReal_ofReal (setIntegral_nonneg measurableSet_closedBall fun x _ => sq_nonneg _),
-      ENNReal.toReal_mul, Measure.toSphere_apply_univ,
-      ← Measure.addHaar_closedBall_eq_addHaar_ball volume 0 1, ENNReal.toReal_mul,
-      ENNReal.toReal_natCast, ENNReal.toReal_ofReal (by positivity)] at hreal
     have hvol_r : volume.real (closedBall (0 : E) r) =
         r ^ d * volume.real (closedBall (0 : E) 1) := by
       rw [show closedBall (0 : E) r = r • closedBall (0 : E) 1 by
@@ -214,8 +100,9 @@ theorem setIntegral_norm_sq_closedBall [Nontrivial E] {r : ℝ} (hr : 0 ≤ r) :
         Measure.real, Measure.addHaar_smul_of_nonneg volume hr_pos.le, ENNReal.toReal_mul,
         ENNReal.toReal_ofReal (pow_nonneg hr_pos.le d)]
       rfl
-    rw [hreal, hvol_r]
-    change (d : ℝ) * volume.real (closedBall (0 : E) 1) * (r ^ (d + 2) / ((d : ℝ) + 2)) =
+    rw [hrad, nsmul_eq_mul, smul_eq_mul, hvol_r, Measure.real,
+      ← Measure.addHaar_closedBall_eq_addHaar_ball volume 0 1]
+    change (d : ℝ) * (volume.real (closedBall (0 : E) 1) * (r ^ (d + 2) / ((d : ℝ) + 2))) =
       ((d : ℝ) / ((d : ℝ) + 2)) * r ^ 2 * (r ^ d * volume.real (closedBall (0 : E) 1))
     rw [pow_add]
     ring

@@ -69,20 +69,6 @@ private lemma extendHomog_of_ne_zero (f : Metric.closedBall (0 : E) 1 →ᵇ ℝ
   classical
   simp [extendHomog, hu]
 
-private lemma extendHomog_supportFnOnBall (K : ConvexBody E) (u : E) :
-    extendHomog (supportFnOnBall K) u = supportFn K u := by
-  by_cases hu : u = 0
-  · subst hu; simp [extendHomog_zero]
-  · have hpos : 0 < ‖u‖ := norm_pos_iff.mpr hu
-    rw [extendHomog_of_ne_zero _ hu, supportFnOnBall_apply,
-      supportFn_smul K (inv_nonneg.mpr hpos.le), ← mul_assoc, mul_inv_cancel₀ hpos.ne', one_mul]
-
-/-- Evaluation at a point `u` is 1-Lipschitz (hence continuous) on `α →ᵇ ℝ`. -/
-private lemma continuous_eval_bcf {α : Type*} [TopologicalSpace α] (u : α) :
-    Continuous (fun f : α →ᵇ ℝ => f u) :=
-  (LipschitzWith.of_dist_le_mul (K := 1) fun f g => by
-    simpa using BoundedContinuousFunction.dist_coe_le_dist (f := f) (g := g) u).continuous
-
 /-- The image of `supportFnOnBall : ConvexBody E → (closedBall 0 1 →ᵇ ℝ)` is closed. -/
 theorem isClosed_range_supportFnOnBall :
     IsClosed (Set.range (supportFnOnBall (E := E))) := by
@@ -93,7 +79,7 @@ theorem isClosed_range_supportFnOnBall :
       Filter.Tendsto (fun n => supportFn (K n) u.1) Filter.atTop (nhds (f u)) := by
     intro u
     have hev : Filter.Tendsto (fun n => fn n u) Filter.atTop (nhds (f u)) :=
-      (continuous_eval_bcf u).continuousAt.tendsto.comp htend
+      (continuous_eval_const u).continuousAt.tendsto.comp htend
     simpa [← hK] using hev
   have hpt_ext : ∀ u : E,
       Filter.Tendsto (fun n => supportFn (K n) u) Filter.atTop (nhds (extendHomog f u)) := by
@@ -200,7 +186,7 @@ theorem isCompact_subset_closedBall (R : ℝ) :
     have heq : {f : Metric.closedBall (0 : E) 1 →ᵇ ℝ | ∀ u, f u ≤ R} =
         ⋂ u : Metric.closedBall (0 : E) 1, {f | f u ≤ R} := by ext f; simp
     rw [heq]
-    exact isClosed_iInter fun u => isClosed_le (continuous_eval_bcf u) continuous_const
+    exact isClosed_iInter fun u => isClosed_le (continuous_eval_const u) continuous_const
   rcases lt_or_ge R 0 with hRneg | hR0
   · have hA_empty : A = ∅ := by
       ext f

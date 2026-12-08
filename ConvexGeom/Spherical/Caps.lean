@@ -10,6 +10,7 @@ public import Mathlib.Analysis.SpecialFunctions.Gamma.Basic
 public import Mathlib.Probability.Distributions.Beta
 
 import ConvexGeom.Probability.GaussianMeasure
+import ConvexGeom.Util.Measure
 import Mathlib.Analysis.Complex.ExponentialBounds
 import Mathlib.Analysis.Real.Pi.Bounds
 import Mathlib.Analysis.SpecialFunctions.Gamma.BohrMollerup
@@ -273,17 +274,6 @@ private lemma measurable_one_sub_sq_rpow (p : ℝ) :
     Measurable (fun t : ℝ => (1 - t ^ 2) ^ p) :=
   (continuous_const.sub (continuous_pow 2)).measurable.pow_const p
 
-private lemma measurePreserving_subtype_comap {α : Type*} [MeasurableSpace α]
-    (μ : Measure α) {s : Set α} (hs : MeasurableSet s) :
-    MeasurePreserving (Subtype.val : s → α) (μ.comap Subtype.val) (μ.restrict s) := by
-  have hemb : MeasurableEmbedding (Subtype.val : s → α) := MeasurableEmbedding.subtype_coe hs
-  refine ⟨measurable_subtype_coe, ?_⟩
-  ext t ht
-  rw [Measure.map_apply measurable_subtype_coe ht, Measure.restrict_apply ht,
-    Measure.comap_apply _ Subtype.val_injective (fun u hu => hemb.measurableSet_image.mpr hu) _
-      (ht.preimage measurable_subtype_coe)]
-  congr 1; ext y; simp [and_comm]
-
 private lemma lintegral_neg_Ioo_one_sub_sq_rpow (d : ℕ) (h : ℝ) :
     ∫⁻ t in Ioo (-h) 0, ENNReal.ofReal ((1 - t ^ 2) ^ (((d : ℝ) - 3) / 2)) =
       ∫⁻ t in Ioo (0 : ℝ) h, ENNReal.ofReal ((1 - t ^ 2) ^ (((d : ℝ) - 3) / 2)) := by
@@ -307,26 +297,11 @@ private lemma lintegral_Ioo_zero_one_one_sub_sq_rpow {d : ℕ} (hd : 2 ≤ d) :
       ∫⁻ s in Ioo (0 : ℝ) 1,
           ENNReal.ofReal (s ^ (-(1 / 2 : ℝ)) * (1 - s) ^ (((d : ℝ) - 3) / 2)) =
         ENNReal.ofReal (ProbabilityTheory.beta (1 / 2) (((d : ℝ) - 1) / 2)) := by
-    have h1 := ProbabilityTheory.lintegral_betaPDF_eq_one
+    have h := lintegral_Ioo_rpow_mul_one_sub_rpow
       (by norm_num : (0 : ℝ) < 1 / 2) (by positivity : (0 : ℝ) < ((d : ℝ) - 1) / 2)
-    rw [ProbabilityTheory.lintegral_betaPDF] at h1
-    have hb_pos : 0 < ProbabilityTheory.beta (1 / 2) (((d : ℝ) - 1) / 2) :=
-      ProbabilityTheory.beta_pos (by norm_num) (by positivity)
-    have hfactor : ∀ s ∈ Ioo (0 : ℝ) 1,
-        ENNReal.ofReal (1 / ProbabilityTheory.beta (1 / 2) (((d : ℝ) - 1) / 2) *
-            s ^ ((1 / 2 : ℝ) - 1) * (1 - s) ^ (((d : ℝ) - 1) / 2 - 1)) =
-          ENNReal.ofReal (1 / ProbabilityTheory.beta (1 / 2) (((d : ℝ) - 1) / 2)) *
-            ENNReal.ofReal (s ^ (-(1 / 2 : ℝ)) * (1 - s) ^ (((d : ℝ) - 3) / 2)) := fun s _ => by
-      rw [show (1 / 2 : ℝ) - 1 = -(1 / 2 : ℝ) by norm_num,
-        show ((d : ℝ) - 1) / 2 - 1 = ((d : ℝ) - 3) / 2 by ring,
-        mul_assoc, ENNReal.ofReal_mul (one_div_nonneg.mpr hb_pos.le)]
-    rw [setLIntegral_congr_fun measurableSet_Ioo hfactor,
-      lintegral_const_mul' _ _ ENNReal.ofReal_ne_top] at h1
-    have hmul := congrArg (ENNReal.ofReal (ProbabilityTheory.beta (1 / 2) (((d : ℝ) - 1) / 2)) * ·)
-      h1
-    rw [← mul_assoc, ← ENNReal.ofReal_mul hb_pos.le, mul_one_div_cancel hb_pos.ne',
-      ENNReal.ofReal_one, one_mul, mul_one] at hmul
-    exact hmul
+    rw [show (1 / 2 : ℝ) - 1 = -(1 / 2 : ℝ) by norm_num,
+      show ((d : ℝ) - 1) / 2 - 1 = ((d : ℝ) - 3) / 2 by ring] at h
+    simpa [ProbabilityTheory.beta] using h
   have himg : (fun t : ℝ => t ^ 2) '' Ioo (0 : ℝ) 1 = Ioo (0 : ℝ) 1 := by
     ext s; simp only [mem_image, mem_Ioo]
     exact ⟨fun ⟨t, ⟨ht0, ht1⟩, ht⟩ => ht ▸ ⟨sq_pos_of_pos ht0, by nlinarith⟩,
@@ -381,25 +356,6 @@ private lemma integrableOn_one_sub_sq_rpow {d : ℕ} (hd : 2 ≤ d) :
   rw [lintegral_Ioo_one_sub_sq_rpow hd] at hle
   exact lt_of_le_of_lt hle ENNReal.ofReal_lt_top
 
-/-- Helper: `stdGaussianRadial E univ = 1` for nontrivial `E`. -/
-private lemma stdGaussianRadial_univ [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E]
-    [Nontrivial E] :
-    stdGaussianRadial E Set.univ = 1 := by
-  have hmp := measurePreserving_homeomorphUnitSphereProd_stdGaussian (E := E)
-  have h1 := hmp.measure_preimage MeasurableSet.univ.nullMeasurableSet
-  rw [← Set.univ_prod_univ, Measure.prod_prod, measure_univ, one_mul, Set.univ_prod_univ,
-    Set.preimage_univ] at h1
-  have hemb : MeasurableEmbedding (Subtype.val : ({0}ᶜ : Set E) → E) :=
-    MeasurableEmbedding.subtype_coe (measurableSet_singleton (0 : E)).compl
-  rw [Measure.comap_apply _ Subtype.val_injective (fun t ht => hemb.measurableSet_image.mpr ht) _
-    MeasurableSet.univ, Subtype.coe_image_univ] at h1
-  have hzero : stdGaussian E {0} = 0 := by
-    rw [stdGaussian_eq_withDensity, withDensity_apply _ (measurableSet_singleton 0),
-      setLIntegral_measure_zero _ _ (measure_singleton 0)]
-  rw [measure_compl (measurableSet_singleton 0) (measure_ne_top _ _), measure_univ, hzero,
-    tsub_zero] at h1
-  exact h1.symm
-
 /-- **Spherical Slice Formula (`ℝ≥0∞` form) on `EuclideanSpace ℝ (Fin (k + 2))`:**
 for every measurable `g : ℝ → ℝ≥0∞`, the uniform spherical integral of `g (u 0)` equals
 `((k + 1) / A_{k + 2}) ∫⁻_{(-1, 1)} g(t) (1 - t²)^((k - 1)/2) dt`. -/
@@ -417,31 +373,13 @@ private lemma lintegral_comp_coord_sphereProb_euclidean (k : ℕ)
       ∫⁻ u : sphere (0 : E2) 1, f (u.1.ofLp 0) ∂(sphereProb (volume : Measure E2)) =
         ∫⁻ x : E2, f (x.ofLp 0 / ‖x‖) ∂(stdGaussian E2) := by
     intro f hf
-    have hmp := measurePreserving_homeomorphUnitSphereProd_stdGaussian (E := E2)
-    have hcomp := hmp.lintegral_comp_emb (homeomorphUnitSphereProd E2).measurableEmbedding
-      (fun p : sphere (0 : E2) 1 × Ioi (0 : ℝ) => f (p.1.1.ofLp 0))
-    have hrhs : ∫⁻ p : sphere (0 : E2) 1 × Ioi (0 : ℝ), f (p.1.1.ofLp 0)
-        ∂((sphereProb (volume : Measure E2)).prod (stdGaussianRadial E2)) =
-        ∫⁻ u : sphere (0 : E2) 1, f (u.1.ofLp 0) ∂(sphereProb (volume : Measure E2)) := by
-      have hf1 : Measurable (fun p : sphere (0 : E2) 1 × Ioi (0 : ℝ) => f (p.1.1.ofLp 0)) :=
-        hf.comp (((PiLp.continuous_apply 2 (fun _ : Fin (k + 2) => ℝ) 0).comp
-          continuous_subtype_val).comp continuous_fst).measurable
-      rw [lintegral_prod _ hf1.aemeasurable]
-      simp_rw [lintegral_const, stdGaussianRadial_univ, mul_one]
-    rw [hrhs] at hcomp; rw [← hcomp]
-    have hemb : MeasurableEmbedding (Subtype.val : ({0}ᶜ : Set E2) → E2) :=
-      MeasurableEmbedding.subtype_coe (measurableSet_singleton (0 : E2)).compl
-    have hzero : stdGaussian E2 {0} = 0 := by
-      rw [stdGaussian_eq_withDensity, withDensity_apply _ (measurableSet_singleton 0),
-        setLIntegral_measure_zero _ _ (measure_singleton 0)]
-    have hres := (measurePreserving_subtype_comap (stdGaussian E2)
-      (measurableSet_singleton (0 : E2)).compl).lintegral_comp_emb hemb
-      (fun x : E2 => f (x.ofLp 0 / ‖x‖))
-    have hpt : ∀ x : ({0}ᶜ : Set E2),
-        f (((homeomorphUnitSphereProd E2 x).1 : E2).ofLp 0) = f (x.1.ofLp 0 / ‖x.1‖) := fun x => by
-      congr 1; rw [homeomorphUnitSphereProd_apply_fst_coe, div_eq_inv_mul]; rfl
-    simp_rw [hpt]
-    rw [hres, Measure.restrict_eq_self_of_ae_mem (by rw [ae_iff]; simpa using hzero)]
+    have hgm : Measurable (fun x : E2 => f (x.ofLp 0)) :=
+      hf.comp (PiLp.continuous_apply 2 (fun _ : Fin (k + 2) => ℝ) 0).measurable
+    rw [← lintegral_comp_normalize_stdGaussian_eq_sphereProb hgm]
+    refine lintegral_congr fun x => ?_
+    congr 1
+    change ‖x‖⁻¹ * x.ofLp 0 = x.ofLp 0 / ‖x‖
+    rw [div_eq_inv_mul]
   -- Step 2: cylindrical coordinates `(t, x') ∈ ℝ × E1` + polar on `E1` + two 1D scalings
   -- + `s = t / √(1 - t²)`.
   let I0 : ℝ≥0∞ := ∫⁻ u in Ioi (0 : ℝ), ENNReal.ofReal (u ^ (k + 1) * Real.exp (-(u ^ 2) / 2))
@@ -523,45 +461,14 @@ private lemma lintegral_comp_coord_sphereProb_euclidean (k : ℕ)
             ∫⁻ ρ in Ioi (0 : ℝ),
               ENNReal.ofReal (ρ ^ k) *
                 (ENNReal.ofReal (Real.exp (-(t ^ 2 + ρ ^ 2) / 2)) *
-                  f (t / Real.sqrt (t ^ 2 + ρ ^ 2))) := by
-      intro t
-      let h_rad : ℝ → ℝ≥0∞ := fun ρ =>
-        ENNReal.ofReal (Real.exp (-(t ^ 2 + ρ ^ 2) / 2)) * f (t / Real.sqrt (t ^ 2 + ρ ^ 2))
-      have hh_meas : Measurable h_rad :=
+                  f (t / Real.sqrt (t ^ 2 + ρ ^ 2))) := fun t => by
+      have hh_meas : Measurable (fun ρ : ℝ =>
+          ENNReal.ofReal (Real.exp (-(t ^ 2 + ρ ^ 2) / 2)) *
+            f (t / Real.sqrt (t ^ 2 + ρ ^ 2))) :=
         (ENNReal.measurable_ofReal.comp (by fun_prop)).mul
           (hf.comp (measurable_const.div (by fun_prop)))
-      have h1 : ∫⁻ x' : E1, h_rad ‖x'‖ =
-          ∫⁻ x' : ({0}ᶜ : Set E1), h_rad ‖x'.1‖ ∂((volume : Measure E1).comap Subtype.val) := by
-        have hres1 : (volume : Measure E1).restrict ({0}ᶜ : Set E1) = volume :=
-          Measure.restrict_eq_self_of_ae_mem
-            (by rw [ae_iff]; simp)
-        conv_lhs => rw [← hres1]
-        exact ((measurePreserving_subtype_comap (volume : Measure E1)
-          (measurableSet_singleton (0 : E1)).compl).lintegral_comp_emb
-          (MeasurableEmbedding.subtype_coe (measurableSet_singleton (0 : E1)).compl)
-          (fun x' : E1 => h_rad ‖x'‖)).symm
-      rw [h1]
-      have h2 := (Measure.measurePreserving_homeomorphUnitSphereProd
-        (volume : Measure E1)).lintegral_comp_emb (homeomorphUnitSphereProd E1).measurableEmbedding
-        (fun p : sphere (0 : E1) 1 × Ioi (0 : ℝ) => h_rad (p.2 : ℝ))
-      simp_rw [show ∀ x' : ({0}ᶜ : Set E1),
-        h_rad ((homeomorphUnitSphereProd E1 x').2 : ℝ) = h_rad ‖x'.1‖ from
-        fun x' => by simp [homeomorphUnitSphereProd_apply_snd_coe]] at h2
-      have hm_prod : Measurable (fun p : sphere (0 : E1) 1 × Ioi (0 : ℝ) => h_rad (p.2 : ℝ)) :=
-        hh_meas.comp (continuous_subtype_val.comp continuous_snd).measurable
-      rw [h2, lintegral_prod _ hm_prod.aemeasurable]
-      simp_rw [lintegral_const]
-      rw [mul_comm]; congr 1
-      have h_rad_m : Measurable (fun ρ : Ioi (0 : ℝ) => h_rad (ρ : ℝ)) :=
-        hh_meas.comp continuous_subtype_val.measurable
-      rw [finrank_euclideanSpace_fin, Nat.add_sub_cancel, Measure.volumeIoiPow,
-        lintegral_withDensity_eq_lintegral_mul _ (by fun_prop) h_rad_m]
-      simp only [Pi.mul_apply]
-      have hcomp_Ioi := (measurePreserving_subtype_comap (volume : Measure ℝ)
-        (measurableSet_Ioi (a := (0 : ℝ)))).lintegral_comp_emb
-        (MeasurableEmbedding.subtype_coe (measurableSet_Ioi (a := (0 : ℝ))))
-        (fun ρ : ℝ => ENNReal.ofReal (ρ ^ k) * h_rad ρ)
-      rw [← hcomp_Ioi]
+      simpa [E1, finrank_euclideanSpace_fin] using
+        lintegral_fun_norm_addHaar (volume : Measure E1) hh_meas
     simp_rw [hpolar]
     rw [lintegral_const_mul' _ _ (measure_ne_top _ _), ← mul_assoc]
     have hm_pair : Measurable (Function.uncurry fun (t ρ : ℝ) =>

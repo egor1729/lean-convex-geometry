@@ -181,28 +181,10 @@ theorem exists_polar_slices_translate_of_santaloMahlerVolume_eq_bodySteinerSymmD
     omega)
   let Φ := orthoSplitProd hu
   let KS : ConvexBody E := bodySteinerSymmDir hu K
-  have hKS_ne : (interior (KS : Set E)).Nonempty := by
-    by_contra hemp
-    rw [Set.not_nonempty_iff_eq_empty] at hemp
-    have hvol0 : volume (KS : Set E) = 0 := by
-      have hfr : (KS : Set E) = frontier (KS : Set E) := by
-        rw [frontier, KS.isClosed.closure_eq, hemp, sdiff_empty]
-      rw [hfr]; exact KS.convex.addHaar_frontier volume
-    have hvol_pos : 0 < volume (K : Set E) :=
-      (isOpen_interior.measure_pos volume hne).trans_le (measure_mono interior_subset)
-    rw [show KS = bodySteinerSymmDir hu K from rfl, volume_bodySteinerSymmDir] at hvol0
-    exact hvol_pos.ne' hvol0
-  obtain ⟨z₀, hz₀_int, hz₀_orth, hz₀_mahler_eq⟩ :=
-    exists_santaloPoint_orth hu KS hKS_ne (reflectBody_bodySteinerSymmDir hu K)
+  obtain ⟨z₀, t₀, hz₀_orth, hKS₁_eq, h0S₁, hK₁_sant, hKS₁_mahler, ht₀_int, hvol_K₀', hbal⟩ :=
+    steinerSymmDir_santalo_shift hu hd2 K hne
   let K₁ : ConvexBody E := K + bodySingleton (-z₀)
   let KS₁ : ConvexBody E := bodySteinerSymmDir hu K₁
-  have hKS₁_eq : KS₁ = KS + bodySingleton (-z₀) :=
-    bodySteinerSymmDir_translate_orth hu K (by rw [inner_neg_left, hz₀_orth, neg_zero])
-  have h0S₁ : (0 : E) ∈ interior (KS₁ : Set E) := by
-    rw [hKS₁_eq, coe_translate_neg]; exact zero_mem_interior_translate_neg hz₀_int
-  obtain ⟨t₀, ht₀_lo, ht₀_hi, hbal⟩ := exists_balanced_polar_slice_shift hu hd2 K₁ h0S₁
-  have hfib₁ := mem_interior_along_fiber_of_zero_mem_interior_steinerSymmDir hu K₁ h0S₁
-  have ht₀_int : t₀ • u ∈ interior (K₁ : Set E) := hfib₁.2 t₀ ht₀_lo ht₀_hi
   let K₀ : ConvexBody E := K + bodySingleton (-z₀ - t₀ • u)
   have hK₀_coe : (K₀ : Set E) = (fun x : E => x - t₀ • u) '' (K₁ : Set E) := by
     ext y
@@ -215,24 +197,8 @@ theorem exists_polar_slices_translate_of_santaloMahlerVolume_eq_bodySteinerSymmD
       exact ⟨x, hx, -z₀ - t₀ • u, rfl, by abel⟩
   have h0K₀ : (0 : E) ∈ interior (K₀ : Set E) := by
     rw [hK₀_coe]; exact zero_mem_interior_translate_neg ht₀_int
-  have hK₁_sant : santaloMahlerVolume (volume : Measure E) (K₁ : Set E) =
-      santaloMahlerVolume (volume : Measure E) (K : Set E) := by
-    have hcoe : (K₁ : Set E) = (fun x : E => x + (-z₀)) '' (K : Set E) := by
-      rw [coe_translate_neg]; ext y; simp [sub_eq_add_neg]
-    rw [hcoe, santaloMahlerVolume_translate]
-  have hKS₁_mahler : mahlerVolume (volume : Measure E) (KS₁ : Set E) =
-      santaloMahlerVolume (volume : Measure E) (KS : Set E) := by
-    rw [← hz₀_mahler_eq, mahlerVolumeAt, ← coe_translate_neg, ← hKS₁_eq]
   have hvol_K₀ : volume (K₀ : Set E) = volume (KS₁ : Set E) := by
-    have h1 : volume (K₀ : Set E) = volume (K₁ : Set E) := by
-      rw [hK₀_coe]
-      have hpre : (fun x : E => x - t₀ • u) '' (K₁ : Set E) =
-          (fun x : E => t₀ • u + x) ⁻¹' (K₁ : Set E) := by
-        ext y; simp only [mem_image, mem_preimage]
-        exact ⟨fun ⟨x, hx, hxy⟩ => by rw [← hxy]; simpa [add_sub_cancel] using hx,
-          fun hy => ⟨t₀ • u + y, hy, by abel⟩⟩
-      rw [hpre, measure_preimage_add]
-    rw [h1, show KS₁ = bodySteinerSymmDir hu K₁ from rfl, volume_bodySteinerSymmDir]
+    rw [hK₀_coe]; exact hvol_K₀'
   have hvol_K₀_pos : volume (K₀ : Set E) ≠ 0 :=
     ((isOpen_interior.measure_pos volume ⟨0, h0K₀⟩).trans_le (measure_mono interior_subset)).ne'
   have hvol_K₀_fin : volume (K₀ : Set E) ≠ ⊤ := K₀.isCompact.measure_lt_top.ne
@@ -309,6 +275,43 @@ theorem exists_polar_slices_translate_of_santaloMahlerVolume_eq_bodySteinerSymmD
       fun h => ⟨(-t, y), h, by simp⟩⟩
   have hg_eq : ∀ t : ℝ, volume.real {y : H | (t, y) ∈ Pneg} = g t := fun t => by
     rw [hslice_Pneg t]
+  have hmp : MeasurePreserving Φ volume volume := measurePreserving_orthoSplitProd hu
+  have hbal_P : volume (P ∩ {p : ℝ × H | 0 < p.1}) = volume (P ∩ {p : ℝ × H | p.1 < 0}) := by
+    have hpre_pos : Φ ⁻¹' (P ∩ {p : ℝ × H | 0 < p.1}) =
+        polarBody (K₀ : Set E) ∩ {x : E | 0 < ⟪x, u⟫} := by
+      ext x
+      simp only [P, mem_preimage, mem_inter_iff, mem_image, mem_ofPred_eq]
+      constructor
+      · rintro ⟨⟨y, hy, hyx⟩, hx⟩
+        have h1 : y = x := Φ.injective hyx
+        exact ⟨h1 ▸ hy, by dsimp only [Φ] at hx; rwa [orthoSplitProd_apply hu x] at hx⟩
+      · rintro ⟨hx, hxu⟩
+        exact ⟨⟨x, hx, rfl⟩, by dsimp only [Φ]; rwa [orthoSplitProd_apply hu x]⟩
+    have hpre_neg : Φ ⁻¹' (P ∩ {p : ℝ × H | p.1 < 0}) =
+        polarBody (K₀ : Set E) ∩ {x : E | ⟪x, u⟫ < 0} := by
+      ext x
+      simp only [P, mem_preimage, mem_inter_iff, mem_image, mem_ofPred_eq]
+      constructor
+      · rintro ⟨⟨y, hy, hyx⟩, hx⟩
+        have h1 : y = x := Φ.injective hyx
+        exact ⟨h1 ▸ hy, by dsimp only [Φ] at hx; rwa [orthoSplitProd_apply hu x] at hx⟩
+      · rintro ⟨hx, hxu⟩
+        exact ⟨⟨x, hx, rfl⟩, by dsimp only [Φ]; rwa [orthoSplitProd_apply hu x]⟩
+    rw [← hmp.measure_preimage
+        (hPc.isClosed.measurableSet.inter
+          (isOpen_lt continuous_const continuous_fst).measurableSet).nullMeasurableSet,
+      ← hmp.measure_preimage
+        (hPc.isClosed.measurableSet.inter
+          (isOpen_lt continuous_fst continuous_const).measurableSet).nullMeasurableSet,
+      hpre_pos, hpre_neg]
+    have hpol_fin : volume (polarBody (K₀ : Set E)) ≠ ⊤ :=
+      (isCompact_polarBody_of_zero_mem_interior h0K₀).measure_lt_top.ne
+    have hfin1 : volume (polarBody (K₀ : Set E) ∩ {x : E | 0 < ⟪x, u⟫}) ≠ ⊤ :=
+      ((measure_mono inter_subset_left).trans_lt hpol_fin.lt_top).ne
+    have hfin2 : volume (polarBody (K₀ : Set E) ∩ {x : E | ⟪x, u⟫ < 0}) ≠ ⊤ :=
+      ((measure_mono inter_subset_left).trans_lt hpol_fin.lt_top).ne
+    exact (ENNReal.toReal_eq_toReal_iff' hfin1 hfin2).mp
+      (by simpa only [hK₀_coe, Measure.real] using hbal)
   have hVg_eq : ∫ t in Ioo 0 M_g, g t = ∫ t in Ioo 0 M_f, f t := by
     have h1 : volume (Pneg ∩ {p : ℝ × H | 0 < p.1}) = volume (P ∩ {p : ℝ × H | p.1 < 0}) := by
       let swapH : ℝ × H ≃ₜ ℝ × H := (Homeomorph.neg ℝ).prodCongr (Homeomorph.refl H)
@@ -328,43 +331,6 @@ theorem exists_polar_slices_translate_of_santaloMahlerVolume_eq_bodySteinerSymmD
       rw [← hpre, hmp_neg.measure_preimage
         (hPc.isClosed.measurableSet.inter
           (isOpen_lt continuous_fst continuous_const).measurableSet).nullMeasurableSet]
-    have hbal_P : volume (P ∩ {p : ℝ × H | 0 < p.1}) = volume (P ∩ {p : ℝ × H | p.1 < 0}) := by
-      have hmp : MeasurePreserving Φ volume volume := measurePreserving_orthoSplitProd hu
-      have hpre_pos : Φ ⁻¹' (P ∩ {p : ℝ × H | 0 < p.1}) =
-          polarBody (K₀ : Set E) ∩ {x : E | 0 < ⟪x, u⟫} := by
-        ext x
-        simp only [P, mem_preimage, mem_inter_iff, mem_image, mem_ofPred_eq]
-        constructor
-        · rintro ⟨⟨y, hy, hyx⟩, hx⟩
-          have h1 : y = x := Φ.injective hyx
-          exact ⟨h1 ▸ hy, by dsimp only [Φ] at hx; rwa [orthoSplitProd_apply hu x] at hx⟩
-        · rintro ⟨hx, hxu⟩
-          exact ⟨⟨x, hx, rfl⟩, by dsimp only [Φ]; rwa [orthoSplitProd_apply hu x]⟩
-      have hpre_neg : Φ ⁻¹' (P ∩ {p : ℝ × H | p.1 < 0}) =
-          polarBody (K₀ : Set E) ∩ {x : E | ⟪x, u⟫ < 0} := by
-        ext x
-        simp only [P, mem_preimage, mem_inter_iff, mem_image, mem_ofPred_eq]
-        constructor
-        · rintro ⟨⟨y, hy, hyx⟩, hx⟩
-          have h1 : y = x := Φ.injective hyx
-          exact ⟨h1 ▸ hy, by dsimp only [Φ] at hx; rwa [orthoSplitProd_apply hu x] at hx⟩
-        · rintro ⟨hx, hxu⟩
-          exact ⟨⟨x, hx, rfl⟩, by dsimp only [Φ]; rwa [orthoSplitProd_apply hu x]⟩
-      rw [← hmp.measure_preimage
-          (hPc.isClosed.measurableSet.inter
-            (isOpen_lt continuous_const continuous_fst).measurableSet).nullMeasurableSet,
-        ← hmp.measure_preimage
-          (hPc.isClosed.measurableSet.inter
-            (isOpen_lt continuous_fst continuous_const).measurableSet).nullMeasurableSet,
-        hpre_pos, hpre_neg]
-      have hpol_fin : volume (polarBody (K₀ : Set E)) ≠ ⊤ :=
-        (isCompact_polarBody_of_zero_mem_interior h0K₀).measure_lt_top.ne
-      have hfin1 : volume (polarBody (K₀ : Set E) ∩ {x : E | 0 < ⟪x, u⟫}) ≠ ⊤ :=
-        ((measure_mono inter_subset_left).trans_lt hpol_fin.lt_top).ne
-      have hfin2 : volume (polarBody (K₀ : Set E) ∩ {x : E | ⟪x, u⟫ < 0}) ≠ ⊤ :=
-        ((measure_mono inter_subset_left).trans_lt hpol_fin.lt_top).ne
-      exact (ENNReal.toReal_eq_toReal_iff' hfin1 hfin2).mp
-        (by simpa only [hK₀_coe, Measure.real] using hbal)
     have h2 : volume.real (Pneg ∩ {p : ℝ × H | 0 < p.1}) =
         volume.real (P ∩ {p : ℝ × H | 0 < p.1}) := by
       rw [Measure.real, Measure.real, h1, hbal_P]
@@ -416,36 +382,14 @@ theorem exists_polar_slices_translate_of_santaloMahlerVolume_eq_bodySteinerSymmD
   let τ' : ℝ → ℝ := fun r =>
     2 * ((s₂ r / (s₁ r + s₂ r)) ^ 2 * (f (s₁ r))⁻¹ +
       (s₁ r / (s₁ r + s₂ r)) ^ 2 * (g (s₂ r))⁻¹)
-  have hτ_deriv : ∀ r ∈ Ioo 0 V2, HasDerivAt τ (τ' r) r := fun r hr => by
-    have hsum : 0 < s₁ r + s₂ r := add_pos (hs₁_mem r hr).1 (hs₂_mem r hr).1
-    have hnum : HasDerivAt (fun x => 2 * s₁ x * s₂ x)
-        (2 * (f (s₁ r))⁻¹ * s₂ r + 2 * s₁ r * (g (s₂ r))⁻¹) r :=
-      ((hs₁_deriv r hr).const_mul 2).mul (hs₂_deriv r hr)
-    have hden : HasDerivAt (fun x => s₁ x + s₂ x) ((f (s₁ r))⁻¹ + (g (s₂ r))⁻¹) r :=
-      (hs₁_deriv r hr).add (hs₂_deriv r hr)
-    convert hnum.div hden hsum.ne' using 1
-    dsimp only [τ']; field_simp [hsum.ne']; ring
-  have hτ'_pos : ∀ r ∈ Ioo 0 V2, 0 < τ' r := fun r hr => by
-    have hs1 := (hs₁_mem r hr).1
-    have hs2 := (hs₂_mem r hr).1
-    have hf1 := hf_pos _ (hs₁_mem r hr)
-    have hg2 : 0 < g (s₂ r) := by simpa [hg_eq] using hg_pos _ (hs₂_mem r hr)
-    dsimp only [τ']; positivity
-  have hτ_mono : StrictMonoOn τ (Ioo 0 V2) :=
-    strictMonoOn_of_deriv_pos (convex_Ioo 0 V2)
-      (fun r hr => (hτ_deriv r hr).continuousAt.continuousWithinAt)
-      (fun r hr => by
-        rw [isOpen_Ioo.interior_eq] at hr; rw [(hτ_deriv r hr).deriv]; exact hτ'_pos r hr)
+  obtain ⟨hτ_deriv, hτ'_pos, hτ_mono⟩ := harmonicTransport_hasDerivAt_and_strictMono
+    (f := f) (g := g)
+    (fun r hr => (hs₁_mem r hr).1) (fun r hr => (hs₂_mem r hr).1)
+    (fun r hr => hf_pos _ (hs₁_mem r hr))
+    (fun r hr => by simpa [hg_eq] using hg_pos _ (hs₂_mem r hr))
+    hs₁_deriv hs₂_deriv
   -- Pointwise lower bound `1 ≤ τ'(r) * h(τ(r))` (same as in `meyer_pajor_polar_volume_le`).
-  have hsliceP_compact : ∀ t : ℝ, IsCompact (sliceP t) := fun t => by
-    have hclosed : IsClosed (sliceP t) :=
-      hPc.isClosed.preimage (continuous_const.prodMk continuous_id)
-    obtain ⟨RP, hPR⟩ := hPc.isBounded.subset_closedBall ((0 : ℝ), (0 : H))
-    have hsub : sliceP t ⊆ closedBall (0 : H) RP := fun y hy => by
-      have h1 := hPR hy
-      rw [mem_closedBall, dist_eq_norm, Prod.mk_sub_mk, sub_zero, sub_zero, Prod.norm_def] at h1
-      exact mem_closedBall_zero_iff.mpr ((le_max_right _ _).trans h1)
-    exact (isCompact_closedBall (0 : H) RP).of_isClosed_subset hclosed hsub
+  have hsliceP_compact : ∀ t : ℝ, IsCompact (sliceP t) := fun t => isCompact_slice hPc t
   have hkey_pt : ∀ r ∈ Ioo 0 V2, 1 ≤ τ' r * h (τ r) := fun r hr => by
     have hs1 := (hs₁_mem r hr).1
     have hs2 := (hs₂_mem r hr).1
@@ -459,98 +403,28 @@ theorem exists_polar_slices_translate_of_santaloMahlerVolume_eq_bodySteinerSymmD
       simpa [P, Q, sliceP, sliceQ, hK₀_coe, Φ, lam, τ, KS₁, coe_bodySteinerSymmDir] using hsub
     have hf1_pos : 0 < f (s₁ r) := hf_pos _ (hs₁_mem r hr)
     have hg2_pos : 0 < g (s₂ r) := by simpa [hg_eq] using hg_pos _ (hs₂_mem r hr)
-    have hbm_real : f (s₁ r) ^ lam * g (s₂ r) ^ (1 - lam) ≤ h (τ r) := by
-      have hbm := brunn_minkowski_mul_compact (E := H) (hsliceP_compact (s₁ r))
-        (hsliceP_compact (-s₂ r)) (t := 1 - lam) (sub_pos.mpr hlam1) (by linarith)
-      rw [show (1 : ℝ) - (1 - lam) = lam by ring] at hbm
-      have hbm' := hbm.trans (measure_mono hslice_sub)
-      have hfin1 : volume (sliceP (s₁ r)) ≠ ⊤ := (hsliceP_compact (s₁ r)).measure_lt_top.ne
-      have hfin2 : volume (sliceP (-s₂ r)) ≠ ⊤ := (hsliceP_compact (-s₂ r)).measure_lt_top.ne
-      have hfinQ : volume (sliceQ (τ r)) ≠ ⊤ := by
-        obtain ⟨RQ, hQR⟩ := hQc.isBounded.subset_closedBall ((0 : ℝ), (0 : H))
-        have hsubQ : sliceQ (τ r) ⊆ closedBall (0 : H) RQ := fun y hy => by
-          have h1 := hQR hy
-          rw [mem_closedBall, dist_eq_norm, Prod.mk_sub_mk, sub_zero, sub_zero, Prod.norm_def] at h1
-          exact mem_closedBall_zero_iff.mpr ((le_max_right _ _).trans h1)
-        exact ((measure_mono hsubQ).trans_lt (isCompact_closedBall _ _).measure_lt_top).ne
-      rw [← ENNReal.ofReal_toReal hfin1, ← ENNReal.ofReal_toReal hfin2,
-        ← ENNReal.ofReal_toReal hfinQ,
-        ENNReal.ofReal_rpow_of_nonneg ENNReal.toReal_nonneg hlam0.le,
-        ENNReal.ofReal_rpow_of_nonneg ENNReal.toReal_nonneg (sub_pos.mpr hlam1).le,
-        ← ENNReal.ofReal_mul (Real.rpow_nonneg ENNReal.toReal_nonneg _)] at hbm'
-      exact (ENNReal.ofReal_le_ofReal_iff ENNReal.toReal_nonneg).mp hbm'
+    have hbm_real : f (s₁ r) ^ lam * g (s₂ r) ^ (1 - lam) ≤ h (τ r) :=
+      brunn_minkowski_slice_real_le (hsliceP_compact (s₁ r)) (hsliceP_compact (-s₂ r))
+        (isCompact_slice hQc (τ r)) hlam0 hlam1 hslice_sub
     have hderiv_lb : (f (s₁ r) ^ lam * g (s₂ r) ^ (1 - lam))⁻¹ ≤ τ' r := by
-      have hgm := Real.geom_mean_le_arith_mean2_weighted hlam0.le (sub_pos.mpr hlam1).le
-        (by positivity : (0 : ℝ) ≤ lam * (f (s₁ r))⁻¹)
-        (by positivity : (0 : ℝ) ≤ (1 - lam) * (g (s₂ r))⁻¹) (by ring)
-      rw [Real.mul_rpow hlam0.le (inv_nonneg.mpr hf1_pos.le),
-        Real.mul_rpow (sub_pos.mpr hlam1).le (inv_nonneg.mpr hg2_pos.le),
-        Real.inv_rpow hf1_pos.le, Real.inv_rpow hg2_pos.le] at hgm
-      have htau_eq : τ' r = 2 *
-        (lam * (lam * (f (s₁ r))⁻¹) + (1 - lam) * ((1 - lam) * (g (s₂ r))⁻¹)) := by
-        dsimp only [τ']; rw [← h1lam]; ring
-      have h2lam := one_le_two_mul_rpow_self hlam0 hlam1
-      have hinv_nn : 0 ≤ (f (s₁ r) ^ lam)⁻¹ * (g (s₂ r) ^ (1 - lam))⁻¹ := by positivity
-      calc
-        (f (s₁ r) ^ lam * g (s₂ r) ^ (1 - lam))⁻¹
-          = 1 * ((f (s₁ r) ^ lam)⁻¹ * (g (s₂ r) ^ (1 - lam))⁻¹) := by rw [mul_inv, one_mul]
-        _ ≤ (2 * (lam ^ lam * (1 - lam) ^ (1 - lam))) *
-              ((f (s₁ r) ^ lam)⁻¹ * (g (s₂ r) ^ (1 - lam))⁻¹) :=
-            mul_le_mul_of_nonneg_right h2lam hinv_nn
-        _ = 2 * ((lam ^ lam * (f (s₁ r) ^ lam)⁻¹) *
-              ((1 - lam) ^ (1 - lam) * (g (s₂ r) ^ (1 - lam))⁻¹)) := by ring
-        _ ≤ 2 * (lam * (lam * (f (s₁ r))⁻¹) + (1 - lam) * ((1 - lam) * (g (s₂ r))⁻¹)) :=
-            mul_le_mul_of_nonneg_left hgm (by norm_num)
-        _ = τ' r := htau_eq.symm
+      have h1 := harmonicTransport_deriv_ge_inv_geomMean hf1_pos hg2_pos hlam0 hlam1
+      rwa [show 2 * (lam ^ 2 * (f (s₁ r))⁻¹ + (1 - lam) ^ 2 * (g (s₂ r))⁻¹) = τ' r by
+        dsimp only [τ']; rw [← h1lam]] at h1
     have hprod_pos : 0 < f (s₁ r) ^ lam * g (s₂ r) ^ (1 - lam) := by positivity
     calc
       (1 : ℝ) = (f (s₁ r) ^ lam * g (s₂ r) ^ (1 - lam))⁻¹ *
         (f (s₁ r) ^ lam * g (s₂ r) ^ (1 - lam)) := (inv_mul_cancel₀ hprod_pos.ne').symm
       _ ≤ τ' r * h (τ r) := mul_le_mul hderiv_lb hbm_real hprod_pos.le (hτ'_pos r hr).le
+  have hhalf_Q : ∫⁻ t in Ioi (0 : ℝ), ENNReal.ofReal (h t) =
+      volume (Q ∩ {p : ℝ × H | 0 < p.1}) :=
+    lintegral_Ioi_slice_eq_volume_pos_halfspace hQc
   -- Equality `volume (polarBody K₀) = volume (polarBody KS₁)` forces `τ' r * h (τ r) = 1` a.e.
   have hQ_half_eq : volume (Q ∩ {p : ℝ × H | 0 < p.1}) = ENNReal.ofReal V2 := by
-    have hmp : MeasurePreserving Φ volume volume := measurePreserving_orthoSplitProd hu
     have hvol_P_eq : volume (polarBody (K₀ : Set E)) = 2 * ENNReal.ofReal V2 := by
       have hP_pos : volume (P ∩ {p : ℝ × H | 0 < p.1}) = ENNReal.ofReal V2 := by
         rw [show V2 = volume.real (P ∩ {p : ℝ × H | 0 < p.1}) from hf_int, Measure.real,
           ENNReal.ofReal_toReal ((measure_mono inter_subset_left).trans_lt hPc.measure_lt_top).ne]
       have hP_neg : volume (P ∩ {p : ℝ × H | p.1 < 0}) = ENNReal.ofReal V2 := by
-        have hbal_P : volume (P ∩ {p : ℝ × H | 0 < p.1}) = volume (P ∩ {p : ℝ × H | p.1 < 0}) := by
-          have hpre_pos : Φ ⁻¹' (P ∩ {p : ℝ × H | 0 < p.1}) =
-              polarBody (K₀ : Set E) ∩ {x : E | 0 < ⟪x, u⟫} := by
-            ext x
-            simp only [P, mem_preimage, mem_inter_iff, mem_image, mem_ofPred_eq]
-            constructor
-            · rintro ⟨⟨y, hy, hyx⟩, hx⟩
-              have h1 : y = x := Φ.injective hyx
-              exact ⟨h1 ▸ hy, by dsimp only [Φ] at hx; rwa [orthoSplitProd_apply hu x] at hx⟩
-            · rintro ⟨hx, hxu⟩
-              exact ⟨⟨x, hx, rfl⟩, by dsimp only [Φ]; rwa [orthoSplitProd_apply hu x]⟩
-          have hpre_neg : Φ ⁻¹' (P ∩ {p : ℝ × H | p.1 < 0}) =
-              polarBody (K₀ : Set E) ∩ {x : E | ⟪x, u⟫ < 0} := by
-            ext x
-            simp only [P, mem_preimage, mem_inter_iff, mem_image, mem_ofPred_eq]
-            constructor
-            · rintro ⟨⟨y, hy, hyx⟩, hx⟩
-              have h1 : y = x := Φ.injective hyx
-              exact ⟨h1 ▸ hy, by dsimp only [Φ] at hx; rwa [orthoSplitProd_apply hu x] at hx⟩
-            · rintro ⟨hx, hxu⟩
-              exact ⟨⟨x, hx, rfl⟩, by dsimp only [Φ]; rwa [orthoSplitProd_apply hu x]⟩
-          rw [← hmp.measure_preimage
-              (hPc.isClosed.measurableSet.inter
-            (isOpen_lt continuous_const continuous_fst).measurableSet).nullMeasurableSet,
-            ← hmp.measure_preimage
-              (hPc.isClosed.measurableSet.inter
-            (isOpen_lt continuous_fst continuous_const).measurableSet).nullMeasurableSet,
-            hpre_pos, hpre_neg]
-          have hpol_fin : volume (polarBody (K₀ : Set E)) ≠ ⊤ :=
-            (isCompact_polarBody_of_zero_mem_interior h0K₀).measure_lt_top.ne
-          have hfin1 : volume (polarBody (K₀ : Set E) ∩ {x : E | 0 < ⟪x, u⟫}) ≠ ⊤ :=
-            ((measure_mono inter_subset_left).trans_lt hpol_fin.lt_top).ne
-          have hfin2 : volume (polarBody (K₀ : Set E) ∩ {x : E | ⟪x, u⟫ < 0}) ≠ ⊤ :=
-            ((measure_mono inter_subset_left).trans_lt hpol_fin.lt_top).ne
-          exact (ENNReal.toReal_eq_toReal_iff' hfin1 hfin2).mp
-            (by simpa only [hK₀_coe, Measure.real] using hbal)
         rw [← hbal_P, hP_pos]
       have hzero_slice : volume (P ∩ {p : ℝ × H | p.1 = 0}) = 0 := by
         have hsub0 : P ∩ {p : ℝ × H | p.1 = 0} ⊆ ({(0 : ℝ)} : Set ℝ) ×ˢ (Set.univ : Set H) :=
@@ -629,33 +503,6 @@ theorem exists_polar_slices_translate_of_santaloMahlerVolume_eq_bodySteinerSymmD
         _ = volume (polarBody (KS₁ : Set E)) := by
               rw [← hpreQ, hmp.measure_preimage hQc.isClosed.measurableSet.nullMeasurableSet]
     have hcov_le : ENNReal.ofReal V2 ≤ volume (Q ∩ {p : ℝ × H | 0 < p.1}) := by
-      have hhalf_Q : ∫⁻ t in Ioi (0 : ℝ), ENNReal.ofReal (h t) =
-          volume (Q ∩ {p : ℝ × H | 0 < p.1}) := by
-        have hm_set : MeasurableSet (Q ∩ {p : ℝ × H | 0 < p.1}) :=
-          hQc.isClosed.measurableSet.inter (isOpen_lt continuous_const continuous_fst).measurableSet
-        rw [Measure.volume_eq_prod, Measure.prod_apply hm_set]
-        have hfib : ∀ t : ℝ, volume (Prod.mk t ⁻¹' (Q ∩ {p : ℝ × H | 0 < p.1})) =
-            (Ioi (0 : ℝ)).indicator (fun s => ENNReal.ofReal (h s)) t := fun t => by
-          by_cases ht : 0 < t
-          · rw [indicator_of_mem ht]
-            have hpre : Prod.mk t ⁻¹' (Q ∩ {p : ℝ × H | 0 < p.1}) = sliceQ t := by
-              ext y; simp [sliceQ, ht]
-            have hfinQ : volume (sliceQ t) ≠ ⊤ := by
-              obtain ⟨RQ, hQR⟩ := hQc.isBounded.subset_closedBall ((0 : ℝ), (0 : H))
-              have hsubQ : sliceQ t ⊆ closedBall (0 : H) RQ := fun y hy => by
-                have h1 := hQR hy
-                rw [mem_closedBall, dist_eq_norm, Prod.mk_sub_mk, sub_zero, sub_zero,
-                  Prod.norm_def] at h1
-                exact mem_closedBall_zero_iff.mpr ((le_max_right _ _).trans h1)
-              exact ((measure_mono hsubQ).trans_lt (isCompact_closedBall _ _).measure_lt_top).ne
-            dsimp only [h]
-            rw [hpre, Measure.real, ENNReal.ofReal_toReal hfinQ]
-          · rw [indicator_of_notMem ht]
-            have hemp : Prod.mk t ⁻¹' (Q ∩ {p : ℝ × H | 0 < p.1}) = ∅ := by
-              ext y; simp [ht]
-            rw [hemp, measure_empty]
-        simp_rw [hfib]
-        rw [lintegral_indicator measurableSet_Ioi]
       rw [← hhalf_Q]
       have hcov := lintegral_image_eq_lintegral_abs_deriv_mul measurableSet_Ioo
         (fun r hr => (hτ_deriv r hr).hasDerivWithinAt) hτ_mono.injOn
@@ -705,31 +552,6 @@ theorem exists_polar_slices_translate_of_santaloMahlerVolume_eq_bodySteinerSymmD
         (fun t => ENNReal.ofReal (h t))
       have himg_sub : τ '' Ioo 0 V2 ⊆ Ioi (0 : ℝ) := fun _ ⟨r, hr, hEq⟩ =>
         hEq ▸ (hτ_mem_Ioo r hr).1
-      have hhalf_Q : ∫⁻ t in Ioi (0 : ℝ), ENNReal.ofReal (h t) =
-          volume (Q ∩ {p : ℝ × H | 0 < p.1}) := by
-        have hm_set : MeasurableSet (Q ∩ {p : ℝ × H | 0 < p.1}) :=
-          hQc.isClosed.measurableSet.inter (isOpen_lt continuous_const continuous_fst).measurableSet
-        rw [Measure.volume_eq_prod, Measure.prod_apply hm_set]
-        have hfib : ∀ t : ℝ, volume (Prod.mk t ⁻¹' (Q ∩ {p : ℝ × H | 0 < p.1})) =
-            (Ioi (0 : ℝ)).indicator (fun s => ENNReal.ofReal (h s)) t := fun t => by
-          by_cases ht : 0 < t
-          · rw [indicator_of_mem ht]
-            have hpre : Prod.mk t ⁻¹' (Q ∩ {p : ℝ × H | 0 < p.1}) = sliceQ t := by
-              ext y; simp [sliceQ, ht]
-            have hfinQ : volume (sliceQ t) ≠ ⊤ := by
-              obtain ⟨RQ, hQR⟩ := hQc.isBounded.subset_closedBall ((0 : ℝ), (0 : H))
-              have hsubQ : sliceQ t ⊆ closedBall (0 : H) RQ := fun y hy => by
-                have h1 := hQR hy
-                rw [mem_closedBall, dist_eq_norm, Prod.mk_sub_mk, sub_zero, sub_zero,
-                  Prod.norm_def] at h1
-                exact mem_closedBall_zero_iff.mpr ((le_max_right _ _).trans h1)
-              exact ((measure_mono hsubQ).trans_lt (isCompact_closedBall _ _).measure_lt_top).ne
-            dsimp only [h]
-            rw [hpre, Measure.real, ENNReal.ofReal_toReal hfinQ]
-          · rw [indicator_of_notMem ht]
-            have hemp : Prod.mk t ⁻¹' (Q ∩ {p : ℝ × H | 0 < p.1}) = ∅ := by ext y; simp [ht]
-            rw [hemp, measure_empty]
-        simp_rw [hfib]; rw [lintegral_indicator measurableSet_Ioi]
       apply le_antisymm
       · calc
           ∫⁻ r in Ioo 0 V2, ENNReal.ofReal (τ' r * h (τ r))
@@ -808,26 +630,9 @@ theorem exists_polar_slices_translate_of_santaloMahlerVolume_eq_bodySteinerSymmD
     have hslice_sub : lam • sliceP (s₁ r) + (1 - lam) • sliceP (-s₂ r) ⊆ sliceQ (τ r) := by
       have hsub := meyer_pajor_slice_subset hu K₁ t₀ hs1 hs2
       simpa [P, Q, sliceP, sliceQ, hK₀_coe, Φ, lam, τ, KS₁, coe_bodySteinerSymmDir] using hsub
-    have hbm_real : f (s₁ r) ^ lam * g (s₂ r) ^ (1 - lam) ≤ h (τ r) := by
-      have hbm := brunn_minkowski_mul_compact (E := H) (hsliceP_compact (s₁ r))
-        (hsliceP_compact (-s₂ r)) (t := 1 - lam) (sub_pos.mpr hlam1) (by linarith)
-      rw [show (1 : ℝ) - (1 - lam) = lam by ring] at hbm
-      have hbm' := hbm.trans (measure_mono hslice_sub)
-      have hfin1 : volume (sliceP (s₁ r)) ≠ ⊤ := (hsliceP_compact (s₁ r)).measure_lt_top.ne
-      have hfin2 : volume (sliceP (-s₂ r)) ≠ ⊤ := (hsliceP_compact (-s₂ r)).measure_lt_top.ne
-      have hfinQ : volume (sliceQ (τ r)) ≠ ⊤ := by
-        obtain ⟨RQ, hQR⟩ := hQc.isBounded.subset_closedBall ((0 : ℝ), (0 : H))
-        have hsubQ : sliceQ (τ r) ⊆ closedBall (0 : H) RQ := fun y hy => by
-          have h1 := hQR hy
-          rw [mem_closedBall, dist_eq_norm, Prod.mk_sub_mk, sub_zero, sub_zero, Prod.norm_def] at h1
-          exact mem_closedBall_zero_iff.mpr ((le_max_right _ _).trans h1)
-        exact ((measure_mono hsubQ).trans_lt (isCompact_closedBall _ _).measure_lt_top).ne
-      rw [← ENNReal.ofReal_toReal hfin1, ← ENNReal.ofReal_toReal hfin2,
-        ← ENNReal.ofReal_toReal hfinQ,
-        ENNReal.ofReal_rpow_of_nonneg ENNReal.toReal_nonneg hlam0.le,
-        ENNReal.ofReal_rpow_of_nonneg ENNReal.toReal_nonneg (sub_pos.mpr hlam1).le,
-        ← ENNReal.ofReal_mul (Real.rpow_nonneg ENNReal.toReal_nonneg _)] at hbm'
-      exact (ENNReal.ofReal_le_ofReal_iff ENNReal.toReal_nonneg).mp hbm'
+    have hbm_real : f (s₁ r) ^ lam * g (s₂ r) ^ (1 - lam) ≤ h (τ r) :=
+      brunn_minkowski_slice_real_le (hsliceP_compact (s₁ r)) (hsliceP_compact (-s₂ r))
+        (isCompact_slice hQc (τ r)) hlam0 hlam1 hslice_sub
     have hgm := Real.geom_mean_le_arith_mean2_weighted hlam0.le (sub_pos.mpr hlam1).le
       (by positivity : (0 : ℝ) ≤ lam * (f (s₁ r))⁻¹)
       (by positivity : (0 : ℝ) ≤ (1 - lam) * (g (s₂ r))⁻¹) (by ring)

@@ -6,17 +6,15 @@ Authors: Yegor Gorodzha
 module
 
 public import ConvexGeom.Affine.JohnEllipsoid
+public import ConvexGeom.Probability.LogConcave1D
 public import ConvexGeom.Volume.Centroid
 
-import ConvexGeom.Volume.BrunnConcavity
-import ConvexGeom.Volume.DirectionalSteiner
+import ConvexGeom.Volume.SliceDensity
 import Mathlib.Analysis.Complex.ExponentialBounds
 import Mathlib.Analysis.MeanInequalities
-import Mathlib.Analysis.SpecialFunctions.Integrals.Basic
-import Mathlib.MeasureTheory.Integral.IntervalIntegral.FundThmCalculus
-import Mathlib.MeasureTheory.Integral.Prod
+import Mathlib.MeasureTheory.Group.Integral
+import Mathlib.MeasureTheory.Measure.Haar.Unique
 import Mathlib.MeasureTheory.Measure.OpenPos
-import Mathlib.MeasureTheory.Measure.Prod
 
 /-!
 # Covariance Operator, Isotropic Position, Isotropic Constant, and Hensley's Theorem
@@ -289,18 +287,8 @@ theorem covarianceOp_affineEquiv_eq (μ : Measure E) [μ.IsAddHaarMeasure]
   rw [hrew, ← inner_covarianceOp, LinearMap.comp_apply, LinearMap.comp_apply,
     LinearMap.adjoint_inner_right]
 
-omit [MeasurableSpace E] [BorelSpace E] in
-/-- In a real finite-dimensional inner product space, `det (L†) = det L`. -/
-theorem det_adjoint_real (L : E →ₗ[ℝ] E) :
-    LinearMap.det (LinearMap.adjoint L) = LinearMap.det L := by
-  let b := stdOrthonormalBasis ℝ E
-  rw [← LinearMap.det_toMatrix b.toBasis, ← LinearMap.det_toMatrix b.toBasis,
-    ← Matrix.det_transpose]
-  congr 1
-  ext i j
-  simp only [Matrix.transpose_apply, LinearMap.toMatrix_apply, OrthonormalBasis.coe_toBasis,
-    OrthonormalBasis.coe_toBasis_repr_apply, OrthonormalBasis.repr_apply_apply]
-  rw [LinearMap.adjoint_inner_right, real_inner_comm]
+@[deprecated det_adjoint_eq_det (since := "2026-12-07")]
+alias det_adjoint_real := det_adjoint_eq_det
 
 /-- Determinant of the covariance operator is strictly positive when `μ K ≠ 0`. -/
 theorem det_covarianceOp_pos (μ : Measure E) [μ.IsAddHaarMeasure]
@@ -328,7 +316,7 @@ theorem det_covarianceOp_affineEquiv (μ : Measure E) [μ.IsAddHaarMeasure]
     LinearMap.det (covarianceOp μ K') =
       LinearMap.det (A.linear : E →ₗ[ℝ] E) ^ 2 * LinearMap.det (covarianceOp μ K) := by
   rw [covarianceOp_affineEquiv_eq μ A hK hK', LinearMap.det_comp, LinearMap.det_comp,
-    det_adjoint_real]
+    det_adjoint_eq_det]
   ring
 
 end CovarianceOperator
@@ -992,38 +980,29 @@ theorem volume_closedBall_ge_cube [Nontrivial E] :
       volume.real (closedBall (0 : E) 1) := by
   set d := Module.finrank ℝ E
   have hd_pos : (0 : ℝ) < d := Nat.cast_pos.mpr Module.finrank_pos
-  let b := stdOrthonormalBasis ℝ E
-  let e : E ≃ₗᵢ[ℝ] EuclideanSpace ℝ (Fin d) := b.repr
+  let e := orthonormalBasisPiMeasEquiv (stdOrthonormalBasis ℝ E)
   let Q : Set (Fin d → ℝ) := Set.univ.pi fun _ => Icc (-(1 / Real.sqrt d)) (1 / Real.sqrt d)
-  let Q_E : Set E := (fun x : Fin d → ℝ => e.symm (WithLp.toLp 2 x)) '' Q
+  let Q_E : Set E := e '' Q
   have hQ_sub : Q_E ⊆ closedBall (0 : E) 1 := by
     rintro _ ⟨v, hvQ, rfl⟩
-    rw [mem_closedBall_zero_iff, e.symm.norm_map, EuclideanSpace.norm_eq]
-    refine Real.sqrt_le_one.mpr ?_
-    calc
-      ∑ i : Fin d, ‖v i‖ ^ 2 ≤ ∑ _i : Fin d, (1 / Real.sqrt d) ^ 2 := by
-        refine Finset.sum_le_sum fun i _ => ?_
-        have hvi : |v i| ≤ 1 / Real.sqrt d := abs_le.mpr (hvQ i (mem_univ i))
-        rw [Real.norm_eq_abs]
-        exact pow_le_pow_left₀ (abs_nonneg _) hvi 2
-      _ = (d : ℝ) * (1 / Real.sqrt d) ^ 2 := by simp
-      _ = 1 := by
-        rw [one_div, inv_pow, Real.sq_sqrt hd_pos.le, mul_inv_cancel₀ hd_pos.ne']
+    rw [mem_closedBall_zero_iff]
+    have hsq : ‖e v‖ ^ 2 ≤ 1 := by
+      rw [orthonormalBasisPiMeasEquiv_norm_sq]
+      calc
+        ∑ i : Fin d, (v i) ^ 2 ≤ ∑ _i : Fin d, (1 / Real.sqrt d) ^ 2 := by
+          refine Finset.sum_le_sum fun i _ => ?_
+          have hvi : |v i| ≤ 1 / Real.sqrt d := abs_le.mpr (hvQ i (mem_univ i))
+          rw [← sq_abs (v i)]
+          exact pow_le_pow_left₀ (abs_nonneg _) hvi 2
+        _ = (d : ℝ) * (1 / Real.sqrt d) ^ 2 := by simp
+        _ = 1 := by
+          rw [one_div, inv_pow, Real.sq_sqrt hd_pos.le, mul_inv_cancel₀ hd_pos.ne']
+    nlinarith [norm_nonneg (e v)]
   have hQ_vol : volume Q_E = ENNReal.ofReal ((2 / Real.sqrt d) ^ d) := by
-    have hmp : MeasurePreserving (fun x : Fin d → ℝ => e.symm (WithLp.toLp 2 x)) volume volume :=
-      e.symm.measurePreserving.comp (PiLp.volume_preserving_toLp (Fin d))
-    have hQ_meas : MeasurableSet Q :=
-      MeasurableSet.univ_pi fun _ => measurableSet_Icc
-    have hinj : Function.Injective (fun x : Fin d → ℝ => e.symm (WithLp.toLp 2 x)) :=
-      e.symm.injective.comp (WithLp.toLp_injective 2)
-    have hpre : (fun x : Fin d → ℝ => e.symm (WithLp.toLp 2 x)) ⁻¹' Q_E = Q :=
-      Set.preimage_image_eq Q hinj
-    have hQE_meas : MeasurableSet Q_E := by
-      have hemb1 : MeasurableEmbedding e.symm := e.symm.toHomeomorph.measurableEmbedding
-      have hemb2 : MeasurableEmbedding (WithLp.toLp 2 : (Fin d → ℝ) → EuclideanSpace ℝ (Fin d)) :=
-        (MeasurableEquiv.toLp 2 (Fin d → ℝ)).measurableEmbedding
-      exact (hemb1.comp hemb2).measurableSet_image.mpr hQ_meas
-    rw [← hmp.measure_preimage hQE_meas.nullMeasurableSet, hpre, volume_pi_pi]
+    have hQ_meas : MeasurableSet Q := MeasurableSet.univ_pi fun _ => measurableSet_Icc
+    have hQE_meas : MeasurableSet Q_E := e.measurableEmbedding.measurableSet_image.mpr hQ_meas
+    rw [← (measurePreserving_orthonormalBasisPiMeasEquiv _).measure_preimage
+      hQE_meas.nullMeasurableSet, Set.preimage_image_eq Q e.injective, volume_pi_pi]
     simp only [Real.volume_Icc]
     have hlen : 1 / Real.sqrt d - -(1 / Real.sqrt d) = 2 / Real.sqrt d := by ring
     simp_rw [hlen]
@@ -1133,526 +1112,15 @@ theorem isotropicConstant_le [Nontrivial E]
   have hint : (interior (K : Set E)).Nonempty :=
     ⟨centroid volume K, centroid_mem_interior volume K hK⟩
   obtain ⟨A, _, hB_sub, hA_sub⟩ := john_theorem K hint
-  let KA : ConvexBody E := mapLinear A.linear.toContinuousLinearMap K + bodySingleton (A 0)
-  have hKA_coe : (KA : Set E) = A '' (K : Set E) := by
-    ext y
-    simp only [KA, ConvexBody.coe_add, coe_mapLinear, coe_bodySingleton, Set.mem_add,
-      Set.mem_image, Set.mem_singleton_iff]
-    constructor
-    · rintro ⟨_, ⟨x, hx, rfl⟩, _, rfl, rfl⟩
-      refine ⟨x, hx, ?_⟩
-      simpa [vadd_eq_add, add_comm] using A.map_vadd (0 : E) x
-    · rintro ⟨x, hx, rfl⟩
-      refine ⟨A.linear x, ⟨x, hx, rfl⟩, A 0, rfl, ?_⟩
-      simpa [vadd_eq_add, add_comm] using (A.map_vadd (0 : E) x).symm
+  let KA : ConvexBody E := mapAffineEquiv A K
+  have hKA_coe : (KA : Set E) = A '' (K : Set E) := coe_mapAffineEquiv A K
   rw [← isotropicConstant_affineEquiv_eq A hK hKA_coe]
   exact isotropicConstant_le_of_sandwich KA (Nat.cast_pos.mpr Module.finrank_pos)
     (hKA_coe ▸ hB_sub) (hKA_coe ▸ hA_sub)
 
 end IsotropicBounds
 
-/-! ### 5. One-Dimensional Fradelizi and Hensley Inequalities -/
-
-section OneDimLogConcave
-
-private lemma measurePreserving_neg_real :
-    MeasurePreserving (fun s : ℝ => -s) (volume : Measure ℝ) (volume : Measure ℝ) :=
-  let negIso : ℝ ≃ₗᵢ[ℝ] ℝ := { LinearEquiv.neg ℝ with norm_map' := fun x => norm_neg x }
-  negIso.measurePreserving
-
-private lemma integrable_comp_neg_real {ϕ : ℝ → ℝ} (hϕ : Integrable ϕ volume) :
-    Integrable (fun s : ℝ => ϕ (-s)) volume :=
-  (measurePreserving_neg_real.integrable_comp_emb
-    (MeasurableEquiv.neg ℝ).measurableEmbedding).mpr hϕ
-
-private lemma integral_comp_neg_real (ϕ : ℝ → ℝ) :
-    (∫ s : ℝ, ϕ (-s)) = ∫ u : ℝ, ϕ u :=
-  measurePreserving_neg_real.integral_comp
-    (MeasurableEquiv.neg ℝ).measurableEmbedding ϕ
-
-/-- **Fradelizi's One-Dimensional Inequality (1997):**
-if `f : ℝ → ℝ` is nonnegative, vanishes outside `[a, b]` (`a < 0 < b`), is log-concave on
-`[a, b]`, integrable, satisfies `∫ t * f t = 0`, and `f 0 > 0`, then `f t ≤ e * f 0` for all
-`t : ℝ`. -/
-theorem fradelizi_one_dim {a b : ℝ} (ha : a < 0) (hb : 0 < b) {f : ℝ → ℝ}
-    (hf_nn : ∀ t, 0 ≤ f t) (hf_zero : ∀ t, t ∉ Icc a b → f t = 0)
-    (hf_lc : ∀ x ∈ Icc a b, ∀ y ∈ Icc a b, ∀ θ : ℝ, 0 < θ → θ < 1 →
-      f x ^ (1 - θ) * f y ^ θ ≤ f ((1 - θ) * x + θ * y))
-    (hf_int : Integrable f volume) (hf0 : 0 < f 0) (hf_cent : ∫ t, t * f t = 0) :
-    ∀ t : ℝ, f t ≤ Real.exp 1 * f 0 := by
-  -- Helper proving the bound for any `t₀ > 0` (then apply to `t ↦ f (-t)` for `t₀ < 0`).
-  have hpos_side : ∀ {a' b' : ℝ} (_ha' : a' < 0) (_hb' : 0 < b') {g : ℝ → ℝ}
-      (_hg_nn : ∀ t, 0 ≤ g t) (_hg_zero : ∀ t, t ∉ Icc a' b' → g t = 0)
-      (_hg_lc : ∀ x ∈ Icc a' b', ∀ y ∈ Icc a' b', ∀ θ : ℝ, 0 < θ → θ < 1 →
-        g x ^ (1 - θ) * g y ^ θ ≤ g ((1 - θ) * x + θ * y))
-      (_hg_int : Integrable g volume) (_hg0 : 0 < g 0) (_hg_cent : ∫ t, t * g t = 0)
-      {t₀ : ℝ} (_ht₀ : 0 < t₀), g t₀ ≤ Real.exp 1 * g 0 := by
-    intro a' b' ha' hb' g hg_nn hg_zero hg_lc hg_int hg0 hg_cent t₀ ht₀
-    by_cases hle : g t₀ ≤ g 0
-    · exact hle.trans (le_mul_of_one_le_left hg0.le (Real.one_le_exp zero_le_one))
-    have hgt : g 0 < g t₀ := not_le.mp hle
-    have ht₀_le : t₀ ≤ b' := by
-      by_contra hnb
-      have := hg_zero t₀ (fun hm => hnb hm.2)
-      linarith
-    have ht₀_mem : t₀ ∈ Icc a' b' := ⟨ha'.le.trans ht₀.le, ht₀_le⟩
-    have h0_mem : (0 : ℝ) ∈ Icc a' b' := ⟨ha'.le, hb'.le⟩
-    set α : ℝ := Real.log (g t₀ / g 0) / t₀
-    have hratio : 1 < g t₀ / g 0 := (one_lt_div hg0).mpr hgt
-    have hα_pos : 0 < α := div_pos (Real.log_pos hratio) ht₀
-    have hg_t0_eq : g t₀ = g 0 * Real.exp (α * t₀) := by
-      have : α * t₀ = Real.log (g t₀ / g 0) := div_mul_cancel₀ _ ht₀.ne'
-      rw [this, Real.exp_log (div_pos (hg0.trans hgt) hg0), mul_div_cancel₀ _ hg0.ne']
-    -- Upper bound on `[a', 0)`: `g t ≤ g 0 * exp (α * t)`.
-    have hupper_neg : ∀ t ∈ Icc a' 0, g t ≤ g 0 * Real.exp (α * t) := fun t ht => by
-      rcases ht.2.eq_or_lt with rfl | ht_neg
-      · simp
-      by_cases hgt0 : g t = 0
-      · rw [hgt0]; positivity
-      have hgt_pos : 0 < g t := lt_of_le_of_ne (hg_nn t) (Ne.symm hgt0)
-      have ht_mem : t ∈ Icc a' b' := ⟨ht.1, ht_neg.le.trans hb'.le⟩
-      have hden : 0 < t₀ - t := by linarith
-      set θ : ℝ := (-t) / (t₀ - t)
-      have hθ0 : 0 < θ := div_pos (neg_pos.mpr ht_neg) hden
-      have hθ1 : θ < 1 := (div_lt_one hden).mpr (by linarith)
-      have h1θ : 1 - θ = t₀ / (t₀ - t) := by dsimp only [θ]; field_simp [hden.ne']; ring
-      have h1θ_pos : 0 < 1 - θ := sub_pos.mpr hθ1
-      have hcomb := hg_lc t ht_mem t₀ ht₀_mem θ hθ0 hθ1
-      have harg : (1 - θ) * t + θ * t₀ = 0 := by
-        rw [h1θ]; dsimp only [θ]; field_simp [hden.ne']; ring
-      rw [harg, hg_t0_eq, Real.mul_rpow hg0.le (Real.exp_pos _).le, ← Real.exp_mul] at hcomb
-      have hpow1 : g 0 = g 0 ^ (1 - θ) * g 0 ^ θ := by
-        rw [← Real.rpow_add hg0, sub_add_cancel, Real.rpow_one]
-      have hdiv : g t ^ (1 - θ) * Real.exp (α * t₀ * θ) ≤ g 0 ^ (1 - θ) := by
-        have h' : g t ^ (1 - θ) * Real.exp (α * t₀ * θ) * g 0 ^ θ ≤
-            g 0 ^ (1 - θ) * g 0 ^ θ := by
-          calc
-            g t ^ (1 - θ) * Real.exp (α * t₀ * θ) * g 0 ^ θ
-              = g t ^ (1 - θ) * (g 0 ^ θ * Real.exp (α * t₀ * θ)) := by ring
-            _ ≤ g 0 := hcomb
-            _ = g 0 ^ (1 - θ) * g 0 ^ θ := hpow1
-        exact le_of_mul_le_mul_right h' (Real.rpow_pos_of_pos hg0 θ)
-      have hrp := Real.rpow_le_rpow (by positivity) hdiv (inv_nonneg.mpr h1θ_pos.le)
-      rw [Real.mul_rpow (Real.rpow_nonneg hgt_pos.le _) (Real.exp_pos _).le,
-        ← Real.rpow_mul hgt_pos.le, ← Real.rpow_mul hg0.le, mul_inv_cancel₀ h1θ_pos.ne',
-        Real.rpow_one, Real.rpow_one, ← Real.exp_mul] at hrp
-      have hexp_eq : α * t₀ * θ * (1 - θ)⁻¹ = -(α * t) := by
-        rw [h1θ]; dsimp only [θ]; field_simp [hden.ne', ht₀.ne']
-      rw [hexp_eq] at hrp
-      have hmul := mul_le_mul_of_nonneg_right hrp (Real.exp_pos (α * t)).le
-      rw [mul_assoc, ← Real.exp_add, neg_add_cancel, Real.exp_zero, mul_one] at hmul
-      exact hmul
-    -- Lower bound on `[0, t₀]`: `g 0 * exp (α * t) ≤ g t`.
-    have hlower_pos : ∀ t ∈ Icc 0 t₀, g 0 * Real.exp (α * t) ≤ g t := fun t ht => by
-      rcases ht.1.eq_or_lt with rfl | ht_pos
-      · simp
-      rcases ht.2.eq_or_lt with rfl | ht_lt
-      · exact hg_t0_eq.ge
-      set θ : ℝ := t / t₀
-      have hθ0 : 0 < θ := div_pos ht_pos ht₀
-      have hθ1 : θ < 1 := (div_lt_one ht₀).mpr ht_lt
-      have hcomb := hg_lc 0 h0_mem t₀ ht₀_mem θ hθ0 hθ1
-      have harg : (1 - θ) * 0 + θ * t₀ = t := by
-        dsimp only [θ]; rw [mul_zero, zero_add, div_mul_cancel₀ _ ht₀.ne']
-      rw [harg, hg_t0_eq, Real.mul_rpow hg0.le (Real.exp_pos _).le, ← Real.exp_mul] at hcomb
-      have hlhs : g 0 ^ (1 - θ) * (g 0 ^ θ * Real.exp (α * t₀ * θ)) = g 0 * Real.exp (α * t) := by
-        rw [← mul_assoc, ← Real.rpow_add hg0, sub_add_cancel, Real.rpow_one]
-        congr 2; dsimp only [θ]; field_simp [ht₀.ne']
-      rwa [hlhs] at hcomb
-    -- Integrate `t * g t` on `[a', 0]` and `[0, t₀]` via finite FTC.
-    have htg_int : Integrable (fun t : ℝ => t * g t) volume := by
-      refine (hg_int.const_mul (max |a'| |b'|)).mono'
-        (continuous_id.aestronglyMeasurable.mul hg_int.aestronglyMeasurable)
-        (ae_of_all _ fun t => ?_)
-      by_cases ht : t ∈ Icc a' b'
-      · have habs : |t| ≤ max |a'| |b'| := by
-          rw [abs_le]
-          exact ⟨by linarith [ht.1, neg_abs_le a', le_max_left |a'| |b'|],
-            by linarith [ht.2, le_abs_self b', le_max_right |a'| |b'|]⟩
-        rw [Real.norm_eq_abs, abs_mul, abs_of_nonneg (hg_nn t)]
-        exact mul_le_mul_of_nonneg_right habs (hg_nn t)
-      · simp [hg_zero t ht]
-    set F : ℝ → ℝ := fun t => ((α * t - 1) / α ^ 2) * Real.exp (α * t)
-    have hF_deriv : ∀ t : ℝ, HasDerivAt F (t * Real.exp (α * t)) t := fun t => by
-      have h1 : HasDerivAt (fun x : ℝ => (α * x - 1) / α ^ 2) (α / α ^ 2) t := by
-        have := (((hasDerivAt_id t).const_mul α).fun_sub (hasDerivAt_const t (1 : ℝ))).div_const
-          (α ^ 2)
-        simpa only [id_eq, mul_one, sub_zero] using this
-      have h2 : HasDerivAt (fun x : ℝ => Real.exp (α * x)) (Real.exp (α * t) * α) t := by
-        have := ((hasDerivAt_id t).const_mul α).exp
-        simpa only [id_eq, mul_one] using this
-      have hm := h1.fun_mul h2
-      convert hm using 1
-      field_simp [hα_pos.ne']
-      ring
-    have hexp_cont : Continuous (fun t : ℝ => t * Real.exp (α * t)) :=
-      continuous_id.mul (Real.continuous_exp.comp (continuous_const.mul continuous_id))
-    -- Split `0 = ∫ t * g t = ∫_{a'}^0 t * g t + ∫_0^{b'} t * g t`.
-    have htot_Icc : ∫ t, t * g t =
-        (∫ t in Ioc a' 0, t * g t) + ∫ t in Ioc 0 b', t * g t := by
-      have hsupp : (fun t : ℝ => t * g t) = (Icc a' b').indicator (fun t => t * g t) := by
-        ext t; by_cases ht : t ∈ Icc a' b' <;> simp [hg_zero, ht]
-      have hunion : Ioc a' 0 ∪ Ioc 0 b' = Ioc a' b' := Ioc_union_Ioc_eq_Ioc ha'.le hb'.le
-      have hdisj : Disjoint (Ioc a' 0) (Ioc 0 b') :=
-        Set.disjoint_left.mpr fun t ht1 ht2 => not_lt_of_ge ht1.2 ht2.1
-      have hIcc : ∫ t, t * g t = ∫ t in Icc a' b', t * g t := by
-        conv_lhs => rw [hsupp]
-        exact integral_indicator measurableSet_Icc
-      rw [hIcc, integral_Icc_eq_integral_Ioc, ← hunion,
-        setIntegral_union hdisj measurableSet_Ioc htg_int.integrableOn htg_int.integrableOn]
-    have hneg_ge : g 0 * (F 0 - F a') ≤ ∫ t in Ioc a' 0, t * g t := by
-      have hftc : ∫ t in Ioc a' 0, g 0 * (t * Real.exp (α * t)) = g 0 * (F 0 - F a') := by
-        rw [← intervalIntegral.integral_of_le ha'.le, intervalIntegral.integral_const_mul,
-          intervalIntegral.integral_eq_sub_of_hasDerivAt (fun t _ => hF_deriv t)
-            (hexp_cont.intervalIntegrable a' 0)]
-      rw [← hftc]
-      refine setIntegral_mono_on
-        ((continuous_const.mul hexp_cont).continuousOn.integrableOn_compact
-          isCompact_Icc |>.mono_set Ioc_subset_Icc_self)
-        htg_int.integrableOn measurableSet_Ioc fun t ht => ?_
-      have hle' := hupper_neg t (Ioc_subset_Icc_self ht)
-      have ht_le : t ≤ 0 := ht.2
-      nlinarith
-    have hpos_ge : g 0 * (F t₀ - F 0) ≤ ∫ t in Ioc 0 b', t * g t := by
-      have hsub : ∫ t in Ioc 0 t₀, t * g t ≤ ∫ t in Ioc 0 b', t * g t :=
-        setIntegral_mono_set htg_int.integrableOn
-          (ae_restrict_of_forall_mem measurableSet_Ioc fun t ht => mul_nonneg ht.1.le (hg_nn t))
-          (Eventually.of_forall (Ioc_subset_Ioc_right ht₀_le))
-      have hftc : ∫ t in Ioc 0 t₀, g 0 * (t * Real.exp (α * t)) = g 0 * (F t₀ - F 0) := by
-        rw [← intervalIntegral.integral_of_le ht₀.le, intervalIntegral.integral_const_mul,
-          intervalIntegral.integral_eq_sub_of_hasDerivAt (fun t _ => hF_deriv t)
-            (hexp_cont.intervalIntegrable 0 t₀)]
-      refine le_trans ?_ hsub
-      rw [← hftc]
-      refine setIntegral_mono_on
-        ((continuous_const.mul hexp_cont).continuousOn.integrableOn_compact
-          isCompact_Icc |>.mono_set Ioc_subset_Icc_self)
-        htg_int.integrableOn measurableSet_Ioc fun t ht => ?_
-      have hge' := hlower_pos t (Ioc_subset_Icc_self ht)
-      have ht_nn : 0 ≤ t := ht.1.le
-      nlinarith
-    have hFa_neg : F a' < 0 := by
-      dsimp only [F]
-      have hnum : α * a' - 1 < 0 := by nlinarith [mul_neg_of_pos_of_neg hα_pos ha']
-      exact mul_neg_of_neg_of_pos (div_neg_of_neg_of_pos hnum (sq_pos_of_pos hα_pos))
-        (Real.exp_pos _)
-    have hFt0_le : F t₀ ≤ 0 := by
-      have hsum_le : g 0 * (F t₀ - F a') ≤ 0 := by linarith [htot_Icc, hg_cent]
-      have hdiff_le : F t₀ - F a' ≤ 0 := nonpos_of_mul_nonpos_right hsum_le hg0
-      linarith
-    have hαt0_le : α * t₀ ≤ 1 := by
-      dsimp only [F] at hFt0_le
-      have h1 : (α * t₀ - 1) / α ^ 2 ≤ 0 := nonpos_of_mul_nonpos_left hFt0_le (Real.exp_pos _)
-      have h2 : α * t₀ - 1 ≤ 0 := by
-        have := mul_nonpos_of_nonpos_of_nonneg h1 (sq_nonneg α)
-        rwa [div_mul_cancel₀ _ (sq_pos_of_pos hα_pos).ne'] at this
-      linarith
-    rw [hg_t0_eq, mul_comm (g 0)]
-    gcongr
-  intro t
-  rcases lt_trichotomy t 0 with ht_neg | rfl | ht_pos
-  · -- Apply `hpos_side` to the reflected density `g s = f (-s)`.
-    let g : ℝ → ℝ := fun s => f (-s)
-    have hg_nn : ∀ s, 0 ≤ g s := fun s => hf_nn (-s)
-    have hg_zero : ∀ s, s ∉ Icc (-b) (-a) → g s = 0 := fun s hs =>
-      hf_zero (-s) fun hmem => hs ⟨by linarith [hmem.2], by linarith [hmem.1]⟩
-    have hg_lc : ∀ x ∈ Icc (-b) (-a), ∀ y ∈ Icc (-b) (-a), ∀ θ : ℝ, 0 < θ → θ < 1 →
-        g x ^ (1 - θ) * g y ^ θ ≤ g ((1 - θ) * x + θ * y) := fun x hx y hy θ hθ0 hθ1 => by
-      have h1 := hf_lc (-x) ⟨by linarith [hx.2], by linarith [hx.1]⟩
-        (-y) ⟨by linarith [hy.2], by linarith [hy.1]⟩ θ hθ0 hθ1
-      have harg : (1 - θ) * -x + θ * -y = -((1 - θ) * x + θ * y) := by ring
-      simpa only [g, harg] using h1
-    have hg_int : Integrable g volume := integrable_comp_neg_real hf_int
-    have hg0 : 0 < g 0 := by simpa [g] using hf0
-    have hg_cent : ∫ s, s * g s = 0 := by
-      have h1 : ∫ s : ℝ, s * f (-s) = ∫ u : ℝ, (-u) * f u := by
-        simpa only [neg_neg] using integral_comp_neg_real (fun u : ℝ => (-u) * f u)
-      rw [show (∫ s, s * g s) = ∫ s, s * f (-s) from rfl, h1]
-      have h2 : (fun u : ℝ => (-u) * f u) = fun u => -(u * f u) := by ext u; ring
-      rw [h2, integral_neg, hf_cent, neg_zero]
-    simpa [g] using hpos_side (neg_lt_zero.mpr hb) (neg_pos.mpr ha) hg_nn hg_zero hg_lc
-      hg_int hg0 hg_cent (neg_pos.mpr ht_neg)
-  · exact le_mul_of_one_le_left hf0.le (Real.one_le_exp zero_le_one)
-  · exact hpos_side ha hb hf_nn hf_zero hf_lc hf_int hf0 hf_cent ht_pos
-
-/-- **One-Dimensional Hensley Lower Bound:**
-for any nonnegative compactly supported integrable density `f : ℝ → ℝ` with `∫ f = 1` and
-`f ≤ M` everywhere (`0 < M`), `1 / (12 * M²) ≤ ∫ t, t² * f t`. -/
-theorem hensley_lower_one_dim {a b M : ℝ} (hM : 0 < M) {f : ℝ → ℝ}
-    (hf_nn : ∀ t, 0 ≤ f t) (hf_le : ∀ t, f t ≤ M) (hf_zero : ∀ t, t ∉ Icc a b → f t = 0)
-    (hf_int : Integrable f volume) (hf_one : ∫ t, f t = 1) :
-    1 / (12 * M ^ 2) ≤ ∫ t, t ^ 2 * f t := by
-  set r : ℝ := 1 / (2 * M)
-  have hr_pos : 0 < r := by positivity
-  set h : ℝ → ℝ := (Icc (-r) r).indicator (fun _ => M)
-  have hh_int : Integrable h volume :=
-    (integrable_indicator_iff measurableSet_Icc).mpr
-      (continuous_const.continuousOn.integrableOn_compact isCompact_Icc)
-  have hth2_int : Integrable (fun t : ℝ => t ^ 2 * h t) volume := by
-    have heq : (fun t : ℝ => t ^ 2 * h t) = (Icc (-r) r).indicator (fun t => M * t ^ 2) := by
-      ext t; by_cases ht : t ∈ Icc (-r) r <;> simp [h, ht, mul_comm]
-    rw [heq, integrable_indicator_iff measurableSet_Icc]
-    exact (continuous_const.mul (continuous_id.pow 2)).continuousOn.integrableOn_compact
-      isCompact_Icc
-  have htf2_int : Integrable (fun t : ℝ => t ^ 2 * f t) volume := by
-    refine (hf_int.const_mul ((max |a| |b|) ^ 2)).mono'
-      ((continuous_id.pow 2).aestronglyMeasurable.mul hf_int.aestronglyMeasurable)
-      (ae_of_all _ fun t => ?_)
-    by_cases ht : t ∈ Icc a b
-    · have habs : |t| ≤ max |a| |b| := by
-        rw [abs_le]
-        exact ⟨by linarith [ht.1, neg_abs_le a, le_max_left |a| |b|],
-          by linarith [ht.2, le_abs_self b, le_max_right |a| |b|]⟩
-      rw [Real.norm_eq_abs, abs_mul, abs_of_nonneg (sq_nonneg t), abs_of_nonneg (hf_nn t)]
-      exact mul_le_mul_of_nonneg_right
-        (by rw [← sq_abs t]; exact pow_le_pow_left₀ (abs_nonneg t) habs 2) (hf_nn t)
-    · simp [hf_zero t ht]
-  have hh_one : ∫ t, h t = 1 := by
-    rw [integral_indicator measurableSet_Icc, setIntegral_const, smul_eq_mul, Measure.real,
-      Real.volume_Icc, ENNReal.toReal_ofReal (by linarith)]
-    dsimp only [r]; field_simp [hM.ne']; ring
-  have hh_sq : ∫ t, t ^ 2 * h t = 1 / (12 * M ^ 2) := by
-    have heq : (fun t : ℝ => t ^ 2 * h t) = (Icc (-r) r).indicator (fun t => M * t ^ 2) := by
-      ext t; by_cases ht : t ∈ Icc (-r) r <;> simp [h, ht, mul_comm]
-    rw [heq, integral_indicator measurableSet_Icc, integral_Icc_eq_integral_Ioc,
-      ← intervalIntegral.integral_of_le (by linarith : -r ≤ r),
-      intervalIntegral.integral_const_mul, integral_pow]
-    have hmul : 2 * M * r = 1 := by dsimp only [r]; field_simp [hM.ne']
-    have hval : M * ((r ^ (2 + 1) - (-r) ^ (2 + 1)) / ((2 : ℕ) + 1)) = 2 * M * r ^ 3 / 3 := by
-      norm_num; ring
-    rw [hval]
-    have h1 : 12 * M ^ 2 * (2 * M * r ^ 3 / 3) = (2 * M * r) ^ 3 := by ring
-    rw [hmul, one_pow] at h1
-    field_simp [hM.ne']
-    linarith
-  have hpoint : ∀ t : ℝ, 0 ≤ (t ^ 2 - r ^ 2) * (f t - h t) := fun t => by
-    by_cases ht : t ∈ Icc (-r) r
-    · have ht_sq : t ^ 2 ≤ r ^ 2 := by
-        rw [← sq_abs t]
-        exact pow_le_pow_left₀ (abs_nonneg t) (abs_le.mpr ht) 2
-      have hht : h t = M := indicator_of_mem ht _
-      rw [hht]
-      exact mul_nonneg_of_nonpos_of_nonpos (sub_nonpos.mpr ht_sq) (sub_nonpos.mpr (hf_le t))
-    · have ht_gt : r < |t| := by
-        by_contra hle; exact ht (abs_le.mp (not_lt.mp hle))
-      have ht_sq : r ^ 2 ≤ t ^ 2 := by
-        rw [← sq_abs t]
-        exact pow_le_pow_left₀ hr_pos.le ht_gt.le 2
-      have hht : h t = 0 := indicator_of_notMem ht _
-      rw [hht, sub_zero]
-      exact mul_nonneg (sub_nonneg.mpr ht_sq) (hf_nn t)
-  have hint_diff : 0 ≤ ∫ t, (t ^ 2 - r ^ 2) * (f t - h t) := integral_nonneg hpoint
-  have hsplit : (fun t : ℝ => (t ^ 2 - r ^ 2) * (f t - h t)) =
-      fun t => (t ^ 2 * f t - t ^ 2 * h t) - r ^ 2 * (f t - h t) := by ext t; ring
-  have h1 : Integrable (fun t : ℝ => t ^ 2 * f t - t ^ 2 * h t) volume :=
-    htf2_int.sub hth2_int
-  have h2 : Integrable (fun t : ℝ => r ^ 2 * (f t - h t)) volume :=
-    (hf_int.sub hh_int).const_mul (r ^ 2)
-  rw [hsplit, integral_sub h1 h2, integral_sub htf2_int hth2_int, integral_const_mul,
-    integral_sub hf_int hh_int, hf_one, hh_one, sub_self, mul_zero, sub_zero, hh_sq] at hint_diff
-  linarith
-
-/-- **One-Dimensional Hensley Half-Line Upper Bound:**
-if `f : ℝ → ℝ` is nonnegative, vanishes outside `[a, b]` (`a < 0 < b`), is log-concave on
-`[a, b]`, integrable, with `f 0 > 0` and `I_pos = ∫_{Ioi 0} f > 0`, then
-`∫ t in Ioi 0, t² * f t ≤ 2 * I_pos³ / f 0²`. -/
-theorem hensley_upper_half_one_dim {a b : ℝ} (ha : a < 0) (hb : 0 < b) {f : ℝ → ℝ}
-    (hf_nn : ∀ t, 0 ≤ f t) (hf_zero : ∀ t, t ∉ Icc a b → f t = 0)
-    (hf_lc : ∀ x ∈ Icc a b, ∀ y ∈ Icc a b, ∀ θ : ℝ, 0 < θ → θ < 1 →
-      f x ^ (1 - θ) * f y ^ θ ≤ f ((1 - θ) * x + θ * y))
-    (hf_int : Integrable f volume) (hf0 : 0 < f 0)
-    (hI_pos : 0 < ∫ t in Ioi (0 : ℝ), f t) :
-    ∫ t in Ioi (0 : ℝ), t ^ 2 * f t ≤ 2 * (∫ t in Ioi (0 : ℝ), f t) ^ 3 / f 0 ^ 2 := by
-  set I_pos : ℝ := ∫ t in Ioi (0 : ℝ), f t
-  set lam : ℝ := f 0 / I_pos
-  have hlam : 0 < lam := div_pos hf0 hI_pos
-  set h : ℝ → ℝ := fun t => f 0 * Real.exp (-lam * t)
-  have hh_cont : Continuous h :=
-    continuous_const.mul (Real.continuous_exp.comp (continuous_const.mul continuous_id))
-  -- Antiderivatives for `h t` and `t² * h t`.
-  set G : ℝ → ℝ := fun t => -(I_pos) * Real.exp (-lam * t)
-  have hG_deriv : ∀ t : ℝ, HasDerivAt G (h t) t := fun t => by
-    have h1 : HasDerivAt (fun x : ℝ => -lam * x) (-lam) t := by
-      simpa only [id_eq, mul_one] using (hasDerivAt_id t).const_mul (-lam)
-    have h2 := h1.exp.const_mul (-I_pos)
-    convert h2 using 1
-    dsimp only [h, lam]; field_simp [hI_pos.ne']
-  set F : ℝ → ℝ := fun t =>
-    -((lam ^ 2 * t ^ 2 + 2 * lam * t + 2) / lam ^ 3) * Real.exp (-lam * t)
-  have hF_deriv : ∀ t : ℝ, HasDerivAt (fun x => f 0 * F x) (t ^ 2 * h t) t := fun t => by
-    have hp : HasDerivAt (fun x : ℝ => -(lam ^ 2 * x ^ 2 + 2 * lam * x + 2) / lam ^ 3)
-        (-(2 * lam ^ 2 * t + 2 * lam) / lam ^ 3) t := by
-      have ha1 : HasDerivAt (fun x : ℝ => lam ^ 2 * x ^ 2) (lam ^ 2 * (2 * t)) t := by
-        convert (hasDerivAt_pow 2 t).const_mul (lam ^ 2) using 1
-        norm_num
-      have ha2 : HasDerivAt (fun x : ℝ => 2 * lam * x) (2 * lam) t := by
-        simpa only [id_eq, mul_one] using (hasDerivAt_id t).const_mul (2 * lam)
-      have ha3 := ((ha1.fun_add ha2).fun_add (hasDerivAt_const t (2 : ℝ))).neg.div_const
-        (lam ^ 3)
-      convert ha3 using 1; ring
-    have he : HasDerivAt (fun x : ℝ => Real.exp (-lam * x))
-        (Real.exp (-lam * t) * (-lam)) t := by
-      have := ((hasDerivAt_id t).const_mul (-lam)).exp
-      simpa only [id_eq, mul_one] using this
-    have hmul := (hp.fun_mul he).const_mul (f 0)
-    have hF_eq : (fun x : ℝ => f 0 * F x) =
-        fun x => f 0 * (-(lam ^ 2 * x ^ 2 + 2 * lam * x + 2) / lam ^ 3 * Real.exp (-lam * x)) := by
-      ext x; simp only [F]; ring
-    rw [hF_eq]
-    convert hmul using 1
-    dsimp only [h]
-    field_simp [hlam.ne']
-    ring
-  have hI_pos_Ioc : ∀ N : ℝ, b ≤ N → ∫ t in Ioc 0 N, f t = I_pos := fun N hN => by
-    dsimp only [I_pos]
-    rw [← integral_indicator measurableSet_Ioc, ← integral_indicator measurableSet_Ioi]
-    congr 1; ext t
-    by_cases ht0 : 0 < t
-    · by_cases htN : t ≤ N
-      · rw [indicator_of_mem (⟨ht0, htN⟩ : t ∈ Ioc 0 N), indicator_of_mem ht0]
-      · rw [indicator_of_notMem (fun (hm : t ∈ Ioc 0 N) => htN hm.2), indicator_of_mem ht0,
-          hf_zero t (fun hm => htN (hm.2.trans hN))]
-    · rw [indicator_of_notMem (fun (hm : t ∈ Ioc 0 N) => ht0 hm.1), indicator_of_notMem ht0]
-  have hI_pos_sq_Ioc : ∀ N : ℝ, b ≤ N →
-      ∫ t in Ioc 0 N, t ^ 2 * f t = ∫ t in Ioi (0 : ℝ), t ^ 2 * f t := fun N hN => by
-    rw [← integral_indicator measurableSet_Ioc, ← integral_indicator measurableSet_Ioi]
-    congr 1; ext t
-    by_cases ht0 : 0 < t
-    · by_cases htN : t ≤ N
-      · rw [indicator_of_mem (⟨ht0, htN⟩ : t ∈ Ioc 0 N), indicator_of_mem ht0]
-      · rw [indicator_of_notMem (fun (hm : t ∈ Ioc 0 N) => htN hm.2), indicator_of_mem ht0,
-          hf_zero t (fun hm => htN (hm.2.trans hN)), mul_zero]
-    · rw [indicator_of_notMem (fun (hm : t ∈ Ioc 0 N) => ht0 hm.1), indicator_of_notMem ht0]
-  -- Crossing point `t₁ = sSup {t ∈ Ioc 0 b | h t ≤ f t}`.
-  set S : Set ℝ := {t ∈ Ioc 0 b | h t ≤ f t}
-  have hS_ne : S.Nonempty := by
-    by_contra hS_empty
-    rw [Set.not_nonempty_iff_eq_empty] at hS_empty
-    have hle_h : ∀ t ∈ Ioc 0 b, f t ≤ h t := fun t ht => by
-      by_contra hgt
-      have hmem : t ∈ S := ⟨ht, (not_le.mp hgt).le⟩
-      rw [hS_empty] at hmem; exact hmem
-    have hint_le : ∫ t in Ioc 0 b, f t ≤ ∫ t in Ioc 0 b, h t :=
-      setIntegral_mono_on hf_int.integrableOn
-        ((hh_cont.continuousOn.integrableOn_compact isCompact_Icc).mono_set Ioc_subset_Icc_self)
-        measurableSet_Ioc hle_h
-    have hh_int_b : ∫ t in Ioc 0 b, h t = I_pos * (1 - Real.exp (-lam * b)) := by
-      rw [← intervalIntegral.integral_of_le hb.le,
-        intervalIntegral.integral_eq_sub_of_hasDerivAt (fun t _ => hG_deriv t)
-          (hh_cont.intervalIntegrable 0 b)]
-      simp only [G, mul_zero, Real.exp_zero, mul_one]; ring
-    rw [hI_pos_Ioc b le_rfl, hh_int_b] at hint_le
-    have hexp_pos : 0 < Real.exp (-lam * b) := Real.exp_pos _
-    nlinarith
-  have hS_bdd : BddAbove S := ⟨b, fun _ ht => ht.1.2⟩
-  set t₁ : ℝ := sSup S
-  have hpoint : ∀ t ∈ Ioi (0 : ℝ), (t ^ 2 - t₁ ^ 2) * (f t - h t) ≤ 0 := fun t ht => by
-    have ht_pos : 0 < t := ht
-    rcases lt_trichotomy t t₁ with hlt | rfl | hgt
-    · obtain ⟨u, huS, htu⟩ := exists_lt_of_lt_csSup hS_ne hlt
-      have hu_pos : 0 < u := huS.1.1
-      set θ : ℝ := t / u
-      have hθ0 : 0 < θ := div_pos ht_pos hu_pos
-      have hθ1 : θ < 1 := (div_lt_one hu_pos).mpr htu
-      have hcomb := hf_lc 0 ⟨ha.le, hb.le⟩ u ⟨ha.le.trans hu_pos.le, huS.1.2⟩ θ hθ0 hθ1
-      have harg : (1 - θ) * 0 + θ * u = t := by
-        dsimp only [θ]; rw [mul_zero, zero_add, div_mul_cancel₀ _ hu_pos.ne']
-      rw [harg] at hcomb
-      have hge : h t ≤ f t := by
-        calc
-          h t = f 0 * Real.exp (-lam * u * θ) := by
-            dsimp only [h, θ]; congr 2; field_simp [hu_pos.ne']
-          _ = f 0 ^ (1 - θ) * (f 0 * Real.exp (-lam * u)) ^ θ := by
-            rw [Real.mul_rpow hf0.le (Real.exp_pos _).le, ← Real.exp_mul, ← mul_assoc,
-              ← Real.rpow_add hf0, sub_add_cancel, Real.rpow_one]
-          _ ≤ f 0 ^ (1 - θ) * f u ^ θ := by
-            gcongr; exact huS.2
-          _ ≤ f t := hcomb
-      have hsq_le : t ^ 2 ≤ t₁ ^ 2 := pow_le_pow_left₀ ht_pos.le hlt.le 2
-      exact mul_nonpos_of_nonpos_of_nonneg (sub_nonpos.mpr hsq_le) (sub_nonneg.mpr hge)
-    · simp
-    · have hle : f t ≤ h t := by
-        by_cases htb : t ≤ b
-        · have hnotS : t ∉ S := fun hm => not_lt_of_ge (le_csSup hS_bdd hm) hgt
-          by_contra hgt'
-          exact hnotS ⟨⟨ht_pos, htb⟩, (not_le.mp hgt').le⟩
-        · rw [hf_zero t (fun hm => htb hm.2)]
-          dsimp only [h]; positivity
-      have ht₁_nn : 0 ≤ t₁ := by
-        obtain ⟨u₀, hu₀S⟩ := hS_ne
-        exact hu₀S.1.1.le.trans (le_csSup hS_bdd hu₀S)
-      have hsq_ge : t₁ ^ 2 ≤ t ^ 2 := pow_le_pow_left₀ ht₁_nn hgt.le 2
-      exact mul_nonpos_of_nonneg_of_nonpos (sub_nonneg.mpr hsq_ge) (sub_nonpos.mpr hle)
-  -- For every `N ≥ b`, integrate `(t² - t₁²) * (f t - h t) ≤ 0` on `Ioc 0 N` and let `N → ∞`.
-  have htf2_int : Integrable (fun t : ℝ => t ^ 2 * f t) volume := by
-    refine (hf_int.const_mul ((max |a| |b|) ^ 2)).mono'
-      ((continuous_id.pow 2).aestronglyMeasurable.mul hf_int.aestronglyMeasurable)
-      (ae_of_all _ fun t => ?_)
-    by_cases ht : t ∈ Icc a b
-    · have habs : |t| ≤ max |a| |b| := by
-        rw [abs_le]
-        exact ⟨by linarith [ht.1, neg_abs_le a, le_max_left |a| |b|],
-          by linarith [ht.2, le_abs_self b, le_max_right |a| |b|]⟩
-      rw [Real.norm_eq_abs, abs_mul, abs_of_nonneg (sq_nonneg t), abs_of_nonneg (hf_nn t)]
-      exact mul_le_mul_of_nonneg_right
-        (by rw [← sq_abs t]; exact pow_le_pow_left₀ (abs_nonneg t) habs 2) (hf_nn t)
-    · simp [hf_zero t ht]
-  have hN_bound : ∀ N : ℝ, b ≤ N →
-      ∫ t in Ioi (0 : ℝ), t ^ 2 * f t ≤
-        2 * I_pos ^ 3 / f 0 ^ 2 + t₁ ^ 2 * I_pos * Real.exp (-lam * N) := fun N hN => by
-    have hN_pos : 0 < N := hb.trans_le hN
-    have hint_neg : ∫ t in Ioc 0 N, (t ^ 2 - t₁ ^ 2) * (f t - h t) ≤ 0 :=
-      setIntegral_nonpos measurableSet_Ioc fun t ht => hpoint t ht.1
-    have hsplit : (fun t : ℝ => (t ^ 2 - t₁ ^ 2) * (f t - h t)) =
-        fun t => (t ^ 2 * f t - t ^ 2 * h t) - t₁ ^ 2 * (f t - h t) := by ext t; ring
-    have hh_Ioc : IntegrableOn h (Ioc 0 N) volume :=
-      (hh_cont.continuousOn.integrableOn_compact isCompact_Icc).mono_set Ioc_subset_Icc_self
-    have hth2_Ioc : IntegrableOn (fun t : ℝ => t ^ 2 * h t) (Ioc 0 N) volume :=
-      (((continuous_id.pow 2).mul hh_cont).continuousOn.integrableOn_compact
-        isCompact_Icc).mono_set Ioc_subset_Icc_self
-    have hsub1 : IntegrableOn (fun t : ℝ => t ^ 2 * f t - t ^ 2 * h t) (Ioc 0 N) volume :=
-      htf2_int.integrableOn.sub hth2_Ioc
-    have hsub2 : IntegrableOn (fun t : ℝ => t₁ ^ 2 * (f t - h t)) (Ioc 0 N) volume :=
-      (hf_int.integrableOn.sub hh_Ioc).const_mul (t₁ ^ 2)
-    rw [hsplit, integral_sub hsub1 hsub2, integral_sub htf2_int.integrableOn hth2_Ioc,
-      integral_const_mul, integral_sub hf_int.integrableOn hh_Ioc, hI_pos_Ioc N hN,
-      hI_pos_sq_Ioc N hN] at hint_neg
-    have hh_val : ∫ t in Ioc 0 N, h t = I_pos * (1 - Real.exp (-lam * N)) := by
-      rw [← intervalIntegral.integral_of_le hN_pos.le,
-        intervalIntegral.integral_eq_sub_of_hasDerivAt (fun t _ => hG_deriv t)
-          (hh_cont.intervalIntegrable 0 N)]
-      simp only [G, mul_zero, Real.exp_zero, mul_one]; ring
-    have hth2_val : ∫ t in Ioc 0 N, t ^ 2 * h t = f 0 * F N - f 0 * F 0 := by
-      rw [← intervalIntegral.integral_of_le hN_pos.le,
-        intervalIntegral.integral_eq_sub_of_hasDerivAt (fun t _ => hF_deriv t)
-          (((continuous_id.pow 2).mul hh_cont).intervalIntegrable 0 N)]
-    have hFN_nonpos : F N ≤ 0 := by
-      dsimp only [F]
-      have hnum : 0 ≤ lam ^ 2 * N ^ 2 + 2 * lam * N + 2 := by positivity
-      exact mul_nonpos_of_nonpos_of_nonneg (neg_nonpos.mpr (div_nonneg hnum (by positivity)))
-        (Real.exp_pos _).le
-    have hF0_val : -(f 0 * F 0) = 2 * I_pos ^ 3 / f 0 ^ 2 := by
-      have hF0 : F 0 = -(2 / lam ^ 3) := by simp [F]
-      rw [hF0, mul_neg, neg_neg]
-      dsimp only [lam]
-      field_simp [hf0.ne', hI_pos.ne']
-    rw [hh_val, hth2_val] at hint_neg
-    have h1 : I_pos - I_pos * (1 - Real.exp (-lam * N)) = I_pos * Real.exp (-lam * N) := by ring
-    nlinarith [mul_nonpos_of_nonneg_of_nonpos hf0.le hFN_nonpos]
-  -- Let `N → ∞`: `exp (-lam * N) → 0`.
-  have htend : Tendsto (fun N : ℝ => 2 * I_pos ^ 3 / f 0 ^ 2 +
-      t₁ ^ 2 * I_pos * Real.exp (-lam * N)) atTop (𝓝 (2 * I_pos ^ 3 / f 0 ^ 2)) := by
-    have h1 : Tendsto (fun N : ℝ => -lam * N) atTop atBot :=
-      Tendsto.const_mul_atTop_of_neg (neg_lt_zero.mpr hlam) tendsto_id
-    have h2 : Tendsto (fun N : ℝ => Real.exp (-lam * N)) atTop (𝓝 0) :=
-      Real.tendsto_exp_atBot.comp h1
-    simpa only [mul_zero, add_zero] using
-      tendsto_const_nhds.add (h2.const_mul (t₁ ^ 2 * I_pos))
-  exact ge_of_tendsto htend (eventually_atTop.mpr ⟨b, hN_bound⟩)
-
-end OneDimLogConcave
-
-/-! ### 6. Fradelizi's Central Section Theorem and Hensley's Hyperplane-Slice Theorem -/
+/-! ### 5. Fradelizi's Central Section Theorem and Hensley's Hyperplane-Slice Theorem -/
 
 section Hensley
 
@@ -1682,83 +1150,25 @@ private lemma centered_slice_density_props
       (Real.exp (-1) ≤ ∫ t in Ioi (0 : ℝ), f t) ∧
       (Real.exp (-1) ≤ ∫ t in Iio (0 : ℝ), f t) := by
   intro c H Φ K' f
-  have hmp : MeasurePreserving Φ (volume : Measure E) (volume : Measure (ℝ × H)) :=
-    measurePreserving_orthoSplitProd hu
-  have hemb : MeasurableEmbedding Φ := Φ.toContinuousLinearEquiv.toHomeomorph.measurableEmbedding
   have hvol_pos : 0 < volume.real (K : Set E) := ENNReal.toReal_pos hK K.isCompact.measure_lt_top.ne
   set Kc : Set E := (-c) +ᵥ (K : Set E)
   have hKc_comp : IsCompact Kc := K.isCompact.vadd (-c)
   have hKc_conv : Convex ℝ Kc := K.convex.vadd (-c)
-  have hK'_comp : IsCompact K' := hKc_comp.image (continuous_orthoSplitProd hu)
-  have hK'_conv : Convex ℝ K' := hKc_conv.linear_image Φ.toLinearMap
-  have hK'_ne : K'.Nonempty := by
+  have hKc_ne : Kc.Nonempty := by
     obtain ⟨x0, hx0⟩ := K.nonempty
-    exact ⟨Φ (-c + x0), ⟨-c + x0, ⟨x0, hx0, rfl⟩, rfl⟩⟩
-  have hK'_meas : MeasurableSet K' := hK'_comp.isClosed.measurableSet
-  -- Fubini identities for `t ↦ volume.real (slice K' t)`.
-  set g : ℝ → ℝ := fun t => volume.real (slice K' t)
-  have hhint_one : Integrable (K'.indicator (fun _ : ℝ × H => (1 : ℝ)))
-      ((volume : Measure ℝ).prod (volume : Measure H)) := by
-    rw [← Measure.volume_eq_prod]
-    exact (integrable_indicator_iff hK'_meas).mpr
-      (continuous_const.continuousOn.integrableOn_compact hK'_comp)
-  have hhint_fst : Integrable (K'.indicator (fun q : ℝ × H => q.1))
-      ((volume : Measure ℝ).prod (volume : Measure H)) := by
-    rw [← Measure.volume_eq_prod]
-    exact (integrable_indicator_iff hK'_meas).mpr
-      (continuous_fst.continuousOn.integrableOn_compact hK'_comp)
-  have hhint_sq : Integrable (K'.indicator (fun q : ℝ × H => q.1 ^ 2))
-      ((volume : Measure ℝ).prod (volume : Measure H)) := by
-    rw [← Measure.volume_eq_prod]
-    exact (integrable_indicator_iff hK'_meas).mpr
-      ((continuous_fst.pow 2).continuousOn.integrableOn_compact hK'_comp)
-  have hfib_one : ∀ t : ℝ, (∫ y : H, K'.indicator (fun _ : ℝ × H => (1 : ℝ)) (t, y)) = g t :=
-    fun t => by
-      have hind : (fun y : H => K'.indicator (fun _ : ℝ × H => (1 : ℝ)) (t, y)) =
-          (slice K' t).indicator (fun _ => (1 : ℝ)) := by
-        ext y; by_cases hy : (t, y) ∈ K' <;> simp [slice, hy]
-      rw [hind, integral_indicator (isCompact_slice hK'_comp t).isClosed.measurableSet,
-        setIntegral_const, smul_eq_mul, mul_one]
-  have hfib_fst : ∀ t : ℝ, (∫ y : H, K'.indicator (fun q : ℝ × H => q.1) (t, y)) = t * g t :=
-    fun t => by
-      have hind : (fun y : H => K'.indicator (fun q : ℝ × H => q.1) (t, y)) =
-          (slice K' t).indicator (fun _ => t) := by
-        ext y; by_cases hy : (t, y) ∈ K' <;> simp [slice, hy]
-      rw [hind, integral_indicator (isCompact_slice hK'_comp t).isClosed.measurableSet,
-        setIntegral_const, smul_eq_mul, mul_comm]
-  have hfib_sq : ∀ t : ℝ, (∫ y : H, K'.indicator (fun q : ℝ × H => q.1 ^ 2) (t, y)) =
-      t ^ 2 * g t := fun t => by
-    have hind : (fun y : H => K'.indicator (fun q : ℝ × H => q.1 ^ 2) (t, y)) =
-        (slice K' t).indicator (fun _ => t ^ 2) := by
-      ext y; by_cases hy : (t, y) ∈ K' <;> simp [slice, hy]
-    rw [hind, integral_indicator (isCompact_slice hK'_comp t).isClosed.measurableSet,
-      setIntegral_const, smul_eq_mul, mul_comm]
-  have hg_int : Integrable g volume := by
-    simpa only [hfib_one] using hhint_one.integral_prod_left
+    exact ⟨-c + x0, ⟨x0, hx0, rfl⟩⟩
+  set g : ℝ → ℝ := sliceProfile hu Kc
+  have hf_eq : ∀ t : ℝ, f t = g t / volume.real (K : Set E) := fun _ => rfl
+  have hg_int : Integrable g volume := integrable_sliceProfile hu hKc_comp
   have hf_int : Integrable f volume := hg_int.div_const (volume.real (K : Set E))
   have hg_tot : ∫ t, g t = volume.real (K : Set E) := by
-    have h1 : ∫ t, g t = ∫ p : ℝ × H, K'.indicator (fun _ : ℝ × H => (1 : ℝ)) p := by
-      rw [Measure.volume_eq_prod, integral_prod _ hhint_one]; simp_rw [hfib_one]
-    rw [h1, integral_indicator hK'_meas, setIntegral_const, smul_eq_mul, mul_one, Measure.real]
-    have hpre : Φ ⁻¹' K' = Kc := Φ.preimage_image Kc
-    rw [← hmp.measure_preimage hK'_meas.nullMeasurableSet, hpre, measure_vadd]
+    rw [integral_sliceProfile hu hKc_comp, Measure.real, measure_vadd]
     rfl
   have hf_one : ∫ t, f t = 1 := by
-    dsimp only [f]
+    simp_rw [hf_eq]
     rw [integral_div, hg_tot, div_self hvol_pos.ne']
   have hg_cent : ∫ t, t * g t = 0 := by
-    have h1 : ∫ t, t * g t = ∫ p : ℝ × H, K'.indicator (fun q : ℝ × H => q.1) p := by
-      rw [Measure.volume_eq_prod, integral_prod _ hhint_fst]; simp_rw [hfib_fst]
-    rw [h1, ← hmp.integral_comp hemb]
-    have hcomp : (fun x : E => K'.indicator (fun q : ℝ × H => q.1) (Φ x)) =
-        Kc.indicator (fun x => ⟪x, u⟫) := by
-      ext x
-      have hmem : Φ x ∈ K' ↔ x ∈ Kc :=
-        ⟨fun ⟨z, hz, hzx⟩ => Φ.injective hzx ▸ hz, fun hx => ⟨x, hx, rfl⟩⟩
-      by_cases hx : x ∈ Kc
-      · rw [indicator_of_mem (hmem.mpr hx), indicator_of_mem hx, orthoSplitProd_apply]
-      · rw [indicator_of_notMem (mt hmem.mp hx), indicator_of_notMem hx]
-    rw [hcomp, integral_indicator hKc_comp.isClosed.measurableSet,
+    rw [integral_id_mul_sliceProfile hu hKc_comp,
       setIntegral_vadd volume K.isClosed.measurableSet (-c)]
     have hsub : (fun x : E => ⟪-c + x, u⟫) = fun x => ⟪x - c, u⟫ := by
       ext x; rw [neg_add_eq_sub]
@@ -1766,50 +1176,23 @@ private lemma centered_slice_density_props
     exact integral_inner_sub_centroid_eq_zero volume K hK u
   have hf_cent : ∫ t, t * f t = 0 := by
     have heq : (fun t : ℝ => t * f t) = fun t => (t * g t) / volume.real (K : Set E) := by
-      ext t; dsimp only [f, g]; ring
+      ext t; dsimp only [f, g, sliceProfile]; ring
     rw [heq, integral_div, hg_cent, zero_div]
   have hf_sq : ∫ t, t ^ 2 * f t = ⟪covarianceOp volume K u, u⟫ := by
     have heq : (fun t : ℝ => t ^ 2 * f t) =
         fun t => (t ^ 2 * g t) / volume.real (K : Set E) := by
-      ext t; dsimp only [f, g]; ring
+      ext t; dsimp only [f, g, sliceProfile]; ring
     rw [heq, integral_div, inner_covarianceOp_self, setAverage_eq, smul_eq_mul, inv_mul_eq_div]
     congr 1
-    have h1 : ∫ t, t ^ 2 * g t = ∫ p : ℝ × H, K'.indicator (fun q : ℝ × H => q.1 ^ 2) p := by
-      rw [Measure.volume_eq_prod, integral_prod _ hhint_sq]; simp_rw [hfib_sq]
-    rw [h1, ← hmp.integral_comp hemb]
-    have hcomp : (fun x : E => K'.indicator (fun q : ℝ × H => q.1 ^ 2) (Φ x)) =
-        Kc.indicator (fun x => ⟪x, u⟫ ^ 2) := by
-      ext x
-      have hmem : Φ x ∈ K' ↔ x ∈ Kc :=
-        ⟨fun ⟨z, hz, hzx⟩ => Φ.injective hzx ▸ hz, fun hx => ⟨x, hx, rfl⟩⟩
-      by_cases hx : x ∈ Kc
-      · rw [indicator_of_mem (hmem.mpr hx), indicator_of_mem hx, orthoSplitProd_apply]
-      · rw [indicator_of_notMem (mt hmem.mp hx), indicator_of_notMem hx]
-    rw [hcomp, integral_indicator hKc_comp.isClosed.measurableSet,
+    rw [integral_sq_mul_sliceProfile hu hKc_comp,
       setIntegral_vadd volume K.isClosed.measurableSet (-c)]
     refine setIntegral_congr_fun K.isClosed.measurableSet fun x _ => ?_
     rw [neg_add_eq_sub]
-  -- Support interval `P = Prod.fst '' K' = Icc a b`.
-  set P : Set ℝ := Prod.fst '' K'
-  have hP_comp : IsCompact P := hK'_comp.image continuous_fst
-  have hP_conv : Convex ℝ P := hK'_conv.linear_image (LinearMap.fst ℝ ℝ H)
-  have hP_ne : P.Nonempty := hK'_ne.image Prod.fst
-  set a : ℝ := sInf P
-  set b : ℝ := sSup P
-  have ha_mem : a ∈ P := hP_comp.isClosed.csInf_mem hP_ne hP_comp.bddBelow
-  have hb_mem : b ∈ P := hP_comp.isClosed.csSup_mem hP_ne hP_comp.bddAbove
-  have hP_eq : P = Icc a b :=
-    Subset.antisymm (fun t ht => ⟨csInf_le hP_comp.bddBelow ht, le_csSup hP_comp.bddAbove ht⟩)
-      (hP_conv.ordConnected.out ha_mem hb_mem)
-  have hslice_ne_iff : ∀ t : ℝ, (slice K' t).Nonempty ↔ t ∈ Icc a b := fun t => by
-    rw [← hP_eq]
-    constructor
-    · rintro ⟨y, hy⟩; exact ⟨(t, y), hy, rfl⟩
-    · rintro ⟨⟨t', y⟩, hy, rfl⟩; exact ⟨y, hy⟩
+  -- Support interval `Icc a b`, strict bounds `a < 0 < b`, and `f 0 > 0`.
+  obtain ⟨a, b, _, hP_eq, _, hg_zero⟩ :=
+    exists_support_Icc_sliceProfile hu hKc_comp hKc_conv hKc_ne
   have hf_zero : ∀ t, t ∉ Icc a b → f t = 0 := fun t ht => by
-    have hemp : slice K' t = ∅ := Set.not_nonempty_iff_eq_empty.mp (mt (hslice_ne_iff t).mp ht)
-    simp [f, hemp]
-  -- Interior membership of `c` gives `a < 0 < b` and `f 0 > 0`.
+    rw [hf_eq, show g t = sliceProfile hu Kc t from rfl, hg_zero t ht, zero_div]
   have hc_int : c ∈ interior (K : Set E) := centroid_mem_interior volume K hK
   obtain ⟨ρ, hρ_pos, hρ_sub⟩ := Metric.isOpen_iff.mp isOpen_interior c hc_int
   have h0_int_Kc : ball (0 : E) ρ ⊆ Kc := fun x hx => by
@@ -1817,48 +1200,13 @@ private lemma centered_slice_density_props
       rw [mem_ball, dist_eq_norm, add_sub_cancel_left]; exact mem_ball_zero_iff.mp hx
     refine ⟨c + x, interior_subset (hρ_sub hcx), ?_⟩
     simp [vadd_eq_add]
-  have ha_neg : a < 0 := by
-    have hm : -(ρ / 2) • u ∈ Kc := h0_int_Kc (by
-      rw [mem_ball_zero_iff, norm_smul, norm_neg, Real.norm_eq_abs,
-        abs_of_pos (half_pos hρ_pos), hu, mul_one]
-      exact half_lt_self hρ_pos)
-    have hP_mem : -(ρ / 2) ∈ P := by
-      refine ⟨Φ (-(ρ / 2) • u), ⟨-(ρ / 2) • u, hm, rfl⟩, ?_⟩
-      rw [show (Φ (-(ρ / 2) • u)).1 = ⟪-((ρ / 2) • u), u⟫ from by simp [Φ, orthoSplitProd_apply],
-        inner_neg_left, inner_smul_left, RCLike.conj_to_real, real_inner_self_eq_norm_sq, hu,
-        one_pow, mul_one]
-    exact lt_of_le_of_lt (csInf_le hP_comp.bddBelow hP_mem) (neg_lt_zero.mpr (half_pos hρ_pos))
-  have hb_pos : 0 < b := by
-    have hm : (ρ / 2) • u ∈ Kc := h0_int_Kc (by
-      rw [mem_ball_zero_iff, norm_smul, Real.norm_eq_abs,
-        abs_of_pos (half_pos hρ_pos), hu, mul_one]
-      exact half_lt_self hρ_pos)
-    have hP_mem : ρ / 2 ∈ P := by
-      refine ⟨Φ ((ρ / 2) • u), ⟨(ρ / 2) • u, hm, rfl⟩, ?_⟩
-      rw [show (Φ ((ρ / 2) • u)).1 = ⟪(ρ / 2) • u, u⟫ from by simp only [Φ, orthoSplitProd_apply],
-        inner_smul_left, RCLike.conj_to_real, real_inner_self_eq_norm_sq, hu, one_pow, mul_one]
-    exact lt_of_lt_of_le (half_pos hρ_pos) (le_csSup hP_comp.bddAbove hP_mem)
-  have hf0_pos : 0 < f 0 := by
-    dsimp only [f]
-    refine div_pos ?_ hvol_pos
-    have hball_H : ball (0 : H) ρ ⊆ slice K' 0 := fun y hy => by
-      have hyE : (y : E) ∈ Kc := h0_int_Kc (by
-        simpa [mem_ball_zero_iff] using hy)
-      refine ⟨(y : E), hyE, ?_⟩
-      apply Φ.symm.injective
-      rw [Φ.symm_apply_apply, orthoSplitProd_symm_apply, zero_smul, zero_add]
-    have hpos_slice : 0 < volume (slice K' 0) :=
-      (isOpen_ball.measure_pos volume ⟨0, mem_ball_self hρ_pos⟩).trans_le (measure_mono hball_H)
-    exact ENNReal.toReal_pos hpos_slice.ne' (isCompact_slice hK'_comp 0).measure_lt_top.ne
-  -- Log-concavity of `f` from `logConcave_sections`.
+  obtain ⟨ha_neg, hb_pos, hg0_pos⟩ :=
+    sliceProfile_bounds_of_ball_subset hu hKc_comp hρ_pos h0_int_Kc hP_eq
+  have hf0_pos : 0 < f 0 := div_pos hg0_pos hvol_pos
+  -- Log-concavity of `f` from `sliceProfile_logConcave`.
   have hf_lc : ∀ x ∈ Icc a b, ∀ y ∈ Icc a b, ∀ θ : ℝ, 0 < θ → θ < 1 →
       f x ^ (1 - θ) * f y ^ θ ≤ f ((1 - θ) * x + θ * y) := fun x _ y _ θ hθ0 hθ1 => by
-    have hlc := logConcave_sections hK'_conv hK'_comp x y hθ0 hθ1
-    have hfin : ∀ t : ℝ, volume (slice K' t) ≠ ⊤ :=
-      fun t => (isCompact_slice hK'_comp t).measure_lt_top.ne
-    have hreal : g x ^ (1 - θ) * g y ^ θ ≤ g ((1 - θ) * x + θ * y) := by
-      have hto := ENNReal.toReal_mono (hfin _) hlc
-      rwa [ENNReal.toReal_mul, ← ENNReal.toReal_rpow, ← ENNReal.toReal_rpow] at hto
+    have hreal := sliceProfile_logConcave hu hKc_comp hKc_conv x y hθ0 hθ1
     dsimp only [f]
     rw [Real.div_rpow measureReal_nonneg hvol_pos.le,
       Real.div_rpow measureReal_nonneg hvol_pos.le, div_mul_div_comm,
@@ -1866,6 +1214,19 @@ private lemma centered_slice_density_props
     exact div_le_div_of_nonneg_right hreal hvol_pos.le
   -- Half-line mass bounds `≥ exp (-1)` from Grünbaum's inequality.
   have : Nontrivial E := Module.nontrivial_of_finrank_pos (by omega : 0 < Module.finrank ℝ E)
+  have hhalf_set : ∀ {I : Set ℝ}, MeasurableSet I →
+      ∫ t in I, g t = volume.real {x ∈ (K : Set E) | ⟪x - c, u⟫ ∈ I} := fun {I} hI => by
+    rw [setIntegral_sliceProfile hu hKc_comp hI]
+    have hset : {x ∈ Kc | ⟪x, u⟫ ∈ I} = (-c) +ᵥ {x ∈ (K : Set E) | ⟪x - c, u⟫ ∈ I} := by
+      ext x
+      simp only [Kc, mem_vadd_set, mem_ofPred_eq, vadd_eq_add]
+      constructor
+      · rintro ⟨⟨y, hyK, rfl⟩, hyI⟩
+        exact ⟨y, ⟨hyK, by rwa [← neg_add_eq_sub]⟩, rfl⟩
+      · rintro ⟨y, ⟨hyK, hyI⟩, rfl⟩
+        exact ⟨⟨y, hyK, rfl⟩, by rwa [neg_add_eq_sub]⟩
+    rw [hset, Measure.real, measure_vadd]
+    rfl
   have hI_pos_ge : Real.exp (-1) ≤ ∫ t in Ioi (0 : ℝ), f t := by
     have hgr := grunbaum_inequality_exp volume K u
     have hgr_real : Real.exp (-1) * volume.real (K : Set E) ≤
@@ -1875,59 +1236,11 @@ private lemma centered_slice_density_props
           from fun _ hx => hx.1)).trans_lt K.isCompact.measure_lt_top).ne
       have hto := ENNReal.toReal_mono hfin_sub hgr
       rwa [ENNReal.toReal_mul, ENNReal.toReal_ofReal (Real.exp_pos _).le] at hto
-    have hIci_eq : ∫ t in Ici (0 : ℝ), g t = volume.real {x ∈ (K : Set E) | 0 ≤ ⟪x - c, u⟫} := by
-      set A' : Set (ℝ × H) := K' ∩ {q : ℝ × H | 0 ≤ q.1}
-      have hA'_meas : MeasurableSet A' :=
-        hK'_meas.inter (measurableSet_le measurable_const measurable_fst)
-      have hhint_A' : Integrable (A'.indicator (fun _ : ℝ × H => (1 : ℝ)))
-          ((volume : Measure ℝ).prod (volume : Measure H)) := by
-        rw [← Measure.volume_eq_prod]
-        exact (integrable_indicator_iff hA'_meas).mpr
-          ((continuous_const.continuousOn.integrableOn_compact hK'_comp).mono_set
-            inter_subset_left)
-      have hfib_A' : ∀ t : ℝ, (∫ y : H, A'.indicator (fun _ : ℝ × H => (1 : ℝ)) (t, y)) =
-          (Ici (0 : ℝ)).indicator g t := fun t => by
-        by_cases ht : 0 ≤ t
-        · rw [indicator_of_mem ht, ← hfib_one t]
-          congr 1; ext y
-          have hmem : (t, y) ∈ A' ↔ (t, y) ∈ K' := by simp [A', ht]
-          by_cases hy : (t, y) ∈ K'
-          · rw [indicator_of_mem (hmem.mpr hy), indicator_of_mem hy]
-          · rw [indicator_of_notMem (mt hmem.mp hy), indicator_of_notMem hy]
-        · rw [indicator_of_notMem ht]
-          have h0 : ∀ y : H, A'.indicator (fun _ : ℝ × H => (1 : ℝ)) (t, y) = 0 := fun y =>
-            indicator_of_notMem (fun (hm : (t, y) ∈ A') => ht hm.2) _
-          simp [h0]
-      have h1 : ∫ t in Ici (0 : ℝ), g t =
-          ∫ p : ℝ × H, A'.indicator (fun _ : ℝ × H => (1 : ℝ)) p := by
-        rw [← integral_indicator measurableSet_Ici, Measure.volume_eq_prod,
-          integral_prod _ hhint_A']
-        simp_rw [hfib_A']
-      rw [h1, integral_indicator hA'_meas, setIntegral_const, smul_eq_mul, mul_one, Measure.real]
-      have hpreA : Φ ⁻¹' A' = (-c) +ᵥ {x ∈ (K : Set E) | 0 ≤ ⟪x - c, u⟫} := by
-        ext x
-        simp only [mem_preimage, A', mem_inter_iff]
-        constructor
-        · rintro ⟨⟨z, ⟨y, hyK, rfl⟩, hzx⟩, hxpos⟩
-          have hxe : x = -c + y := (Φ.injective hzx).symm
-          have hxinner : 0 ≤ ⟪x, u⟫ := by
-            have h' : 0 ≤ (Φ x).1 := hxpos
-            rwa [show (Φ x).1 = ⟪x, u⟫ from by simp [Φ, orthoSplitProd_apply]] at h'
-          refine ⟨y, ⟨hyK, ?_⟩, hxe.symm⟩
-          rwa [← neg_add_eq_sub, ← hxe]
-        · rintro ⟨y, ⟨hyK, hypos⟩, rfl⟩
-          refine ⟨⟨-c + y, ⟨y, hyK, rfl⟩, rfl⟩, ?_⟩
-          change 0 ≤ (Φ (-c + y)).1
-          rw [show (Φ (-c + y)).1 = ⟪-c + y, u⟫ from by simp [Φ, orthoSplitProd_apply],
-            neg_add_eq_sub]
-          exact hypos
-      rw [← hmp.measure_preimage hA'_meas.nullMeasurableSet, hpreA, measure_vadd]
-      rfl
     have hIoi_eq : ∫ t in Ioi (0 : ℝ), f t =
         (∫ t in Ici (0 : ℝ), g t) / volume.real (K : Set E) := by
-      dsimp only [f]
+      simp_rw [hf_eq]
       rw [integral_div, integral_Ici_eq_integral_Ioi]
-    rw [hIoi_eq, hIci_eq, le_div_iff₀ hvol_pos]
+    rw [hIoi_eq, hhalf_set measurableSet_Ici, le_div_iff₀ hvol_pos]
     exact hgr_real
   have hI_neg_ge : Real.exp (-1) ≤ ∫ t in Iio (0 : ℝ), f t := by
     have hgr := grunbaum_inequality_exp volume K (-u)
@@ -1942,59 +1255,11 @@ private lemma centered_slice_density_props
           from fun _ hx => hx.1)).trans_lt K.isCompact.measure_lt_top).ne
       have hto := ENNReal.toReal_mono hfin_sub hgr
       rwa [ENNReal.toReal_mul, ENNReal.toReal_ofReal (Real.exp_pos _).le] at hto
-    have hIic_eq : ∫ t in Iic (0 : ℝ), g t = volume.real {x ∈ (K : Set E) | ⟪x - c, u⟫ ≤ 0} := by
-      set A' : Set (ℝ × H) := K' ∩ {q : ℝ × H | q.1 ≤ 0}
-      have hA'_meas : MeasurableSet A' :=
-        hK'_meas.inter (measurableSet_le measurable_fst measurable_const)
-      have hhint_A' : Integrable (A'.indicator (fun _ : ℝ × H => (1 : ℝ)))
-          ((volume : Measure ℝ).prod (volume : Measure H)) := by
-        rw [← Measure.volume_eq_prod]
-        exact (integrable_indicator_iff hA'_meas).mpr
-          ((continuous_const.continuousOn.integrableOn_compact hK'_comp).mono_set
-            inter_subset_left)
-      have hfib_A' : ∀ t : ℝ, (∫ y : H, A'.indicator (fun _ : ℝ × H => (1 : ℝ)) (t, y)) =
-          (Iic (0 : ℝ)).indicator g t := fun t => by
-        by_cases ht : t ≤ 0
-        · rw [indicator_of_mem ht, ← hfib_one t]
-          congr 1; ext y
-          have hmem : (t, y) ∈ A' ↔ (t, y) ∈ K' := by simp [A', ht]
-          by_cases hy : (t, y) ∈ K'
-          · rw [indicator_of_mem (hmem.mpr hy), indicator_of_mem hy]
-          · rw [indicator_of_notMem (mt hmem.mp hy), indicator_of_notMem hy]
-        · rw [indicator_of_notMem ht]
-          have h0 : ∀ y : H, A'.indicator (fun _ : ℝ × H => (1 : ℝ)) (t, y) = 0 := fun y =>
-            indicator_of_notMem (fun (hm : (t, y) ∈ A') => ht hm.2) _
-          simp [h0]
-      have h1 : ∫ t in Iic (0 : ℝ), g t =
-          ∫ p : ℝ × H, A'.indicator (fun _ : ℝ × H => (1 : ℝ)) p := by
-        rw [← integral_indicator measurableSet_Iic, Measure.volume_eq_prod,
-          integral_prod _ hhint_A']
-        simp_rw [hfib_A']
-      rw [h1, integral_indicator hA'_meas, setIntegral_const, smul_eq_mul, mul_one, Measure.real]
-      have hpreA : Φ ⁻¹' A' = (-c) +ᵥ {x ∈ (K : Set E) | ⟪x - c, u⟫ ≤ 0} := by
-        ext x
-        simp only [mem_preimage, A', mem_inter_iff]
-        constructor
-        · rintro ⟨⟨z, ⟨y, hyK, rfl⟩, hzx⟩, hxpos⟩
-          have hxe : x = -c + y := (Φ.injective hzx).symm
-          have hxinner : ⟪x, u⟫ ≤ 0 := by
-            have h' : (Φ x).1 ≤ 0 := hxpos
-            rwa [show (Φ x).1 = ⟪x, u⟫ from by simp [Φ, orthoSplitProd_apply]] at h'
-          refine ⟨y, ⟨hyK, ?_⟩, hxe.symm⟩
-          rwa [← neg_add_eq_sub, ← hxe]
-        · rintro ⟨y, ⟨hyK, hypos⟩, rfl⟩
-          refine ⟨⟨-c + y, ⟨y, hyK, rfl⟩, rfl⟩, ?_⟩
-          change (Φ (-c + y)).1 ≤ 0
-          rw [show (Φ (-c + y)).1 = ⟪-c + y, u⟫ from by simp [Φ, orthoSplitProd_apply],
-            neg_add_eq_sub]
-          exact hypos
-      rw [← hmp.measure_preimage hA'_meas.nullMeasurableSet, hpreA, measure_vadd]
-      rfl
     have hIio_eq : ∫ t in Iio (0 : ℝ), f t =
         (∫ t in Iic (0 : ℝ), g t) / volume.real (K : Set E) := by
-      dsimp only [f]
+      simp_rw [hf_eq]
       rw [integral_div, integral_Iic_eq_integral_Iio]
-    rw [hIio_eq, hIic_eq, le_div_iff₀ hvol_pos]
+    rw [hIio_eq, hhalf_set measurableSet_Iic, le_div_iff₀ hvol_pos]
     exact hgr_real
   exact ⟨a, b, ha_neg, hb_pos, fun _ => div_nonneg measureReal_nonneg hvol_pos.le,
     hf_zero, hf_lc, hf_int, hf0_pos, hf_one, hf_cent, hf_sq, hI_pos_ge, hI_neg_ge⟩
@@ -2035,35 +1300,9 @@ theorem hensley_slice_bounds_symmetric
       volume.real (K : Set E)
   have hf_even : ∀ t : ℝ, f (-t) = f t := fun t => by
     dsimp only [f]
-    congr 1
     rw [hc0, neg_zero, zero_vadd]
-    have hneg_slice : slice (orthoSplitProd hu '' (K : Set E)) (-t) =
-        (LinearEquiv.neg ℝ (M := orthoHyperplane u)) ''
-          slice (orthoSplitProd hu '' (K : Set E)) t := by
-      ext y
-      simp only [slice, mem_image, mem_ofPred_eq, LinearEquiv.neg_apply]
-      constructor
-      · rintro ⟨x, hxK, hxy⟩
-        refine ⟨-y, ⟨-x, hsym x hxK, ?_⟩, neg_neg y⟩
-        rw [map_neg, hxy]; ext <;> simp
-      · rintro ⟨z, ⟨x, hxK, hxz⟩, rfl⟩
-        refine ⟨-x, hsym x hxK, ?_⟩
-        rw [map_neg, hxz]; ext <;> simp
-    rw [hneg_slice, Measure.real]
-    have hdet_neg : |LinearMap.det ((LinearEquiv.neg ℝ (M := orthoHyperplane u)) :
-        orthoHyperplane u →ₗ[ℝ] orthoHyperplane u)| = 1 := by
-      have hsq : ((LinearEquiv.neg ℝ (M := orthoHyperplane u)) :
-          orthoHyperplane u →ₗ[ℝ] orthoHyperplane u) ∘ₗ
-          ((LinearEquiv.neg ℝ (M := orthoHyperplane u)) :
-            orthoHyperplane u →ₗ[ℝ] orthoHyperplane u) = LinearMap.id := by ext z; simp
-      have h2 : LinearMap.det ((LinearEquiv.neg ℝ (M := orthoHyperplane u)) :
-          orthoHyperplane u →ₗ[ℝ] orthoHyperplane u) ^ 2 = 1 := by
-        rw [sq, ← LinearMap.det_comp, hsq, LinearMap.det_id]
-      rcases sq_eq_one_iff.mp h2 with h | h <;> simp [h]
-    change (volume (((LinearEquiv.neg ℝ (M := orthoHyperplane u)) :
-        orthoHyperplane u →ₗ[ℝ] orthoHyperplane u) '' _)).toReal = _
-    rw [Measure.addHaar_image_linearMap, hdet_neg, ENNReal.ofReal_one, one_mul]
-    rfl
+    exact congrArg (· / volume.real (K : Set E))
+      (sliceProfile_neg_of_isOriginSymmetric hu hsym t)
   -- For even log-concave `f`, `f t ≤ f 0` everywhere.
   have hf_le0 : ∀ t : ℝ, f t ≤ f 0 := fun t => by
     by_cases ht : t ∈ Icc a b
@@ -2081,50 +1320,25 @@ theorem hensley_slice_bounds_symmetric
     · rw [hf_zero t ht]; exact hf0.le
   have hlow := hensley_lower_one_dim hf0 hf_nn hf_le0 hf_zero hf_int hf_one
   -- Split integrals into `Iio 0` and `Ioi 0`; by evenness both halves equal `1/2` and `σ²/2`.
-  have hsplit : ∀ {ϕ : ℝ → ℝ}, Integrable ϕ volume →
-      ∫ t, ϕ t = (∫ t in Iio (0 : ℝ), ϕ t) + ∫ t in Ioi (0 : ℝ), ϕ t := fun {ϕ} hϕ => by
-    have hunion : Iio (0 : ℝ) ∪ Ioi (0 : ℝ) = ({0} : Set ℝ)ᶜ := by
-      ext t; simp only [mem_union, mem_Iio, mem_Ioi, mem_compl_iff, mem_singleton_iff]
-      exact lt_or_lt_iff_ne
-    have hae : (Iio (0 : ℝ) ∪ Ioi (0 : ℝ) : Set ℝ) =ᵐ[volume] (univ : Set ℝ) := by
-      rw [hunion, ae_eq_set]
-      refine ⟨measure_mono_null (by simp) measure_empty, ?_⟩
-      have hdiff : (univ : Set ℝ) \ ({0} : Set ℝ)ᶜ = {0} := by ext t; simp
-      rw [hdiff, Real.volume_singleton]
-    have hdisj : Disjoint (Iio (0 : ℝ)) (Ioi (0 : ℝ)) :=
-      Set.disjoint_left.mpr fun t ht1 ht2 => not_lt_of_gt ht2 ht1
-    rw [← setIntegral_univ, ← setIntegral_congr_set hae,
-      setIntegral_union hdisj measurableSet_Ioi hϕ.integrableOn hϕ.integrableOn]
   have hneg_eq_pos : ∀ {ϕ : ℝ → ℝ}, (∀ t, ϕ (-t) = ϕ t) →
       ∫ t in Iio (0 : ℝ), ϕ t = ∫ t in Ioi (0 : ℝ), ϕ t := fun {ϕ} hev => by
     rw [← integral_indicator measurableSet_Iio, ← integral_indicator measurableSet_Ioi,
-      ← integral_comp_neg_real ((Ioi (0 : ℝ)).indicator ϕ)]
+      ← integral_neg_eq_self ((Ioi (0 : ℝ)).indicator ϕ) volume]
     congr 1; ext t
     by_cases ht : t < 0
     · rw [indicator_of_mem ht, indicator_of_mem (neg_pos.mpr ht), hev]
     · rw [indicator_of_notMem ht, indicator_of_notMem (by linarith : ¬ 0 < -t)]
   have hI_pos_eq : ∫ t in Ioi (0 : ℝ), f t = 1 / 2 := by
-    have hsp := hsplit hf_int
+    have hsp := integral_Iio_zero_add_Ioi_zero hf_int
     rw [hf_one, hneg_eq_pos hf_even] at hsp
     linarith
-  have htf2_int : Integrable (fun t : ℝ => t ^ 2 * f t) volume := by
-    refine (hf_int.const_mul ((max |a| |b|) ^ 2)).mono'
-      ((continuous_id.pow 2).aestronglyMeasurable.mul hf_int.aestronglyMeasurable)
-      (ae_of_all _ fun t => ?_)
-    by_cases ht : t ∈ Icc a b
-    · have habs : |t| ≤ max |a| |b| := by
-        rw [abs_le]
-        exact ⟨by linarith [ht.1, neg_abs_le a, le_max_left |a| |b|],
-          by linarith [ht.2, le_abs_self b, le_max_right |a| |b|]⟩
-      rw [Real.norm_eq_abs, abs_mul, abs_of_nonneg (sq_nonneg t), abs_of_nonneg (hf_nn t)]
-      exact mul_le_mul_of_nonneg_right
-        (by rw [← sq_abs t]; exact pow_le_pow_left₀ (abs_nonneg t) habs 2) (hf_nn t)
-    · simp [hf_zero t ht]
+  have htf2_int : Integrable (fun t : ℝ => t ^ 2 * f t) volume :=
+    integrable_pow_mul_of_eq_zero_outside_Icc hf_int hf_zero 2
   have hsq_half := hensley_upper_half_one_dim ha hb hf_nn hf_zero hf_lc hf_int hf0
     (by rw [hI_pos_eq]; norm_num)
   rw [hI_pos_eq] at hsq_half
   have hsq_tot : ∫ t, t ^ 2 * f t ≤ 1 / (2 * f 0 ^ 2) := by
-    have hsp := hsplit htf2_int
+    have hsp := integral_Iio_zero_add_Ioi_zero htf2_int
     rw [hneg_eq_pos (fun t => by rw [neg_sq, hf_even t])] at hsp
     have h1 : 2 * (1 / 2 : ℝ) ^ 3 / f 0 ^ 2 = 1 / (4 * f 0 ^ 2) := by ring
     have h2 : 1 / (4 * f 0 ^ 2) + 1 / (4 * f 0 ^ 2) = 1 / (2 * f 0 ^ 2) := by ring
@@ -2167,20 +1381,6 @@ theorem hensley_slice_bounds
   have hlow :=
     hensley_lower_one_dim (mul_pos (Real.exp_pos 1) hf0) hf_nn hf_le hf_zero hf_int hf_one
   -- Upper bound via half-line Hensley on both sides + Grünbaum (`I_+, I_- ≥ e⁻¹ > 1/3`).
-  have hsplit : ∀ {ϕ : ℝ → ℝ}, Integrable ϕ volume →
-      ∫ t, ϕ t = (∫ t in Iio (0 : ℝ), ϕ t) + ∫ t in Ioi (0 : ℝ), ϕ t := fun {ϕ} hϕ => by
-    have hunion : Iio (0 : ℝ) ∪ Ioi (0 : ℝ) = ({0} : Set ℝ)ᶜ := by
-      ext t; simp only [mem_union, mem_Iio, mem_Ioi, mem_compl_iff, mem_singleton_iff]
-      exact lt_or_lt_iff_ne
-    have hae : (Iio (0 : ℝ) ∪ Ioi (0 : ℝ) : Set ℝ) =ᵐ[volume] (univ : Set ℝ) := by
-      rw [hunion, ae_eq_set]
-      refine ⟨measure_mono_null (by simp) measure_empty, ?_⟩
-      have hdiff : (univ : Set ℝ) \ ({0} : Set ℝ)ᶜ = {0} := by ext t; simp
-      rw [hdiff, Real.volume_singleton]
-    have hdisj : Disjoint (Iio (0 : ℝ)) (Ioi (0 : ℝ)) :=
-      Set.disjoint_left.mpr fun t ht1 ht2 => not_lt_of_gt ht2 ht1
-    rw [← setIntegral_univ, ← setIntegral_congr_set hae,
-      setIntegral_union hdisj measurableSet_Ioi hϕ.integrableOn hϕ.integrableOn]
   have hI_pos : 0 < ∫ t in Ioi (0 : ℝ), f t := (Real.exp_pos (-1)).trans_le hI_pos_ge
   have hI_neg : 0 < ∫ t in Iio (0 : ℝ), f t := (Real.exp_pos (-1)).trans_le hI_neg_ge
   have hpos_up := hensley_upper_half_one_dim ha hb hf_nn hf_zero hf_lc hf_int hf0 hI_pos
@@ -2197,38 +1397,27 @@ theorem hensley_slice_bounds
     simpa only [g, harg] using h1
   have hneg_Ioi : ∫ s in Ioi (0 : ℝ), g s = ∫ t in Iio (0 : ℝ), f t := by
     rw [← integral_indicator measurableSet_Ioi, ← integral_indicator measurableSet_Iio,
-      ← integral_comp_neg_real ((Iio (0 : ℝ)).indicator f)]
+      ← integral_neg_eq_self ((Iio (0 : ℝ)).indicator f) volume]
     congr 1; ext s
     by_cases hs : 0 < s
     · rw [indicator_of_mem hs, indicator_of_mem (neg_lt_zero.mpr hs)]
     · rw [indicator_of_notMem hs, indicator_of_notMem (by linarith : ¬ -s < 0)]
   have hneg_sq_Ioi : ∫ s in Ioi (0 : ℝ), s ^ 2 * g s = ∫ t in Iio (0 : ℝ), t ^ 2 * f t := by
     rw [← integral_indicator measurableSet_Ioi, ← integral_indicator measurableSet_Iio,
-      ← integral_comp_neg_real ((Iio (0 : ℝ)).indicator fun t => t ^ 2 * f t)]
+      ← integral_neg_eq_self ((Iio (0 : ℝ)).indicator fun t => t ^ 2 * f t) volume]
     congr 1; ext s
     by_cases hs : 0 < s
     · rw [indicator_of_mem hs, indicator_of_mem (neg_lt_zero.mpr hs), neg_sq]
     · rw [indicator_of_notMem hs, indicator_of_notMem (by linarith : ¬ -s < 0)]
   have hneg_up := hensley_upper_half_one_dim (neg_lt_zero.mpr hb) (neg_pos.mpr ha)
-    hg_nn hg_zero hg_lc (integrable_comp_neg_real hf_int) (by simpa [g] using hf0)
+    hg_nn hg_zero hg_lc hf_int.comp_neg (by simpa [g] using hf0)
     (by rwa [hneg_Ioi])
   rw [hneg_sq_Ioi, hneg_Ioi] at hneg_up
   simp only [g, neg_zero] at hneg_up
-  have htf2_int : Integrable (fun t : ℝ => t ^ 2 * f t) volume := by
-    refine (hf_int.const_mul ((max |a| |b|) ^ 2)).mono'
-      ((continuous_id.pow 2).aestronglyMeasurable.mul hf_int.aestronglyMeasurable)
-      (ae_of_all _ fun t => ?_)
-    by_cases ht : t ∈ Icc a b
-    · have habs : |t| ≤ max |a| |b| := by
-        rw [abs_le]
-        exact ⟨by linarith [ht.1, neg_abs_le a, le_max_left |a| |b|],
-          by linarith [ht.2, le_abs_self b, le_max_right |a| |b|]⟩
-      rw [Real.norm_eq_abs, abs_mul, abs_of_nonneg (sq_nonneg t), abs_of_nonneg (hf_nn t)]
-      exact mul_le_mul_of_nonneg_right
-        (by rw [← sq_abs t]; exact pow_le_pow_left₀ (abs_nonneg t) habs 2) (hf_nn t)
-    · simp [hf_zero t ht]
+  have htf2_int : Integrable (fun t : ℝ => t ^ 2 * f t) volume :=
+    integrable_pow_mul_of_eq_zero_outside_Icc hf_int hf_zero 2
   have hI_sum : (∫ t in Iio (0 : ℝ), f t) + (∫ t in Ioi (0 : ℝ), f t) = 1 := by
-    rw [← hsplit hf_int, hf_one]
+    rw [← integral_Iio_zero_add_Ioi_zero hf_int, hf_one]
   -- Since `e < 3`, `1 / 3 ≤ I_+, I_- ≤ 2 / 3`, hence `2 * (I_+³ + I_-³) ≤ 2 / 3`.
   have hexp_ge_third : (1 / 3 : ℝ) ≤ Real.exp (-1) := by
     rw [Real.exp_neg, one_div]
@@ -2252,7 +1441,7 @@ theorem hensley_slice_bounds
     rwa [h1] at hmul
   · have htot_le : ∫ t, t ^ 2 * f t ≤
         (2 * ((∫ t in Iio (0 : ℝ), f t) ^ 3 + (∫ t in Ioi (0 : ℝ), f t) ^ 3)) / f 0 ^ 2 := by
-      rw [hsplit htf2_int]
+      rw [integral_Iio_zero_add_Ioi_zero htf2_int]
       have hsum := add_le_add hneg_up hpos_up
       convert hsum using 1; ring
     have hmul := mul_le_mul_of_nonneg_left htot_le (sq_nonneg (f 0))

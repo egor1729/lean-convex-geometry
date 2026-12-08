@@ -165,6 +165,18 @@ theorem santaloMahlerVolume_affineEquiv [FiniteDimensional ℝ E] [MeasurableSpa
   refine iInf_congr fun z => ?_
   exact mahlerVolumeAt_affineEquiv μ A S z.1
 
+/-- Scaling an ambient measure by `c ∈ (0, ∞)` scales `santaloMahlerVolume` by `c ^ 2`. -/
+theorem santaloMahlerVolume_smul_measure [MeasurableSpace E] (μ : Measure E) (S : Set E)
+    {c : ℝ≥0∞} (hc0 : c ≠ 0) (hc_top : c ≠ ⊤) :
+    santaloMahlerVolume (c • μ) S = c ^ 2 * santaloMahlerVolume μ S := by
+  unfold santaloMahlerVolume mahlerVolumeAt mahlerVolume
+  have hfun : ∀ z : E,
+      (c • μ) ((fun x => x - z) '' S) * (c • μ) (polarBody ((fun x => x - z) '' S)) =
+      c ^ 2 * (μ ((fun x => x - z) '' S) * μ (polarBody ((fun x => x - z) '' S))) := fun z => by
+    simp only [smul_apply, smul_eq_mul]; ring
+  simp_rw [hfun]
+  rw [← ENNReal.mul_iInf_of_ne (pow_ne_zero 2 hc0) (ENNReal.pow_ne_top hc_top)]
+
 end
 
 end ConvexGeom
