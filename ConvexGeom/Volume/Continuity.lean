@@ -40,6 +40,11 @@ equipped with an additive Haar measure `μ`.
 * `ConvexGeom.continuous_symmDiffVolReal_convexBody` ,
   `ConvexGeom.continuous_symmDiffVol_convexBody` :
   joint continuity of symmetric-difference volume in the Hausdorff metric.
+* `ConvexGeom.closedBall_subset_of_closedBall_sdiff_lt`,
+  `ConvexGeom.subset_closedBall_of_sdiff_closedBall_lt`,
+  `ConvexGeom.closedBall_sandwiched_of_symmDiffVol_lt`,
+  `ConvexGeom.norm_sub_le_of_supporting_sandwiched`:
+  Nikodym-to-Hausdorff ball sandwiching and supporting-hyperplane cap diameter bounds.
 
 ## References
 
@@ -1038,6 +1043,242 @@ theorem continuous_symmDiffVol_convexBody (μ : Measure E) [μ.IsAddHaarMeasure]
       K.isCompact.measure_lt_top.ne L.isCompact.measure_lt_top.ne)).symm
   rw [heq]
   exact ENNReal.continuous_ofReal.comp (continuous_symmDiffVolReal_convexBody μ)
+
+/-! ### 5. Nikodym-to-Hausdorff Stability for the Unit Ball -/
+
+section BallNikodymStability
+
+/-- **Inner ball inclusion from inner symmetric-difference bound:**
+if `K : Set E` is closed and convex, `0 < ε ≤ 1`, and
+`μ (closedBall 0 1 \ K) < (ε^d / 2) * μ (closedBall 0 1)`, then `closedBall 0 (1 - ε) ⊆ K`. -/
+theorem closedBall_subset_of_closedBall_sdiff_lt [Nontrivial E] (μ : Measure E) [μ.IsAddHaarMeasure]
+    {K : Set E} (hKconv : Convex ℝ K) (hKclosed : IsClosed K)
+    {ε : ℝ} (hε0 : 0 < ε) (hε1 : ε ≤ 1)
+    (hlt : μ (Metric.closedBall (0 : E) 1 \ K) <
+      ENNReal.ofReal (ε ^ Module.finrank ℝ E / 2) * μ (Metric.closedBall (0 : E) 1)) :
+    Metric.closedBall (0 : E) (1 - ε) ⊆ K := by
+  set d := Module.finrank ℝ E
+  have hd : 1 ≤ d := Module.finrank_pos
+  have hBpos : 0 < μ (Metric.closedBall (0 : E) 1) :=
+    lt_of_lt_of_le (Metric.isOpen_ball.measure_pos μ ⟨0, Metric.mem_ball_self zero_lt_one⟩)
+      (measure_mono Metric.ball_subset_closedBall)
+  have hBfin : μ (Metric.closedBall (0 : E) 1) ≠ ⊤ :=
+    (isCompact_closedBall (0 : E) 1).measure_lt_top.ne
+  intro x hx
+  by_contra hxK
+  have hx_norm : ‖x‖ ≤ 1 - ε := by simpa [Metric.mem_closedBall, dist_zero_right] using hx
+  -- If `K = ∅`, then `closedBall 0 1 \ K = closedBall 0 1`, contradicting `ε^d / 2 < 1`.
+  have hKne : K.Nonempty := by
+    by_contra hemp
+    rw [Set.not_nonempty_iff_eq_empty] at hemp
+    rw [hemp, Set.sdiff_empty] at hlt
+    have hcoeff : ENNReal.ofReal (ε ^ d / 2) < 1 := by
+      rw [← ENNReal.ofReal_one]
+      refine ENNReal.ofReal_lt_ofReal_iff zero_lt_one |>.mpr ?_
+      have hpow : ε ^ d ≤ 1 := pow_le_one₀ hε0.le hε1
+      linarith
+    have hle : ENNReal.ofReal (ε ^ d / 2) * μ (Metric.closedBall (0 : E) 1) <
+        1 * μ (Metric.closedBall (0 : E) 1) := by
+      rw [mul_comm, mul_comm (1 : ℝ≥0∞)]
+      exact ENNReal.mul_lt_mul_right hBpos.ne' hBfin hcoeff
+    rw [one_mul] at hle
+    exact (hlt.trans hle).false
+  obtain ⟨y₀, hy₀⟩ := hKne
+  obtain ⟨f, s, hKs, hfx⟩ := geometric_hahn_banach_closed_point hKconv hKclosed hxK
+  let u : E := (InnerProductSpace.toDual ℝ E).symm f
+  have hf_eq : ∀ z : E, f z = ⟪z, u⟫ := fun z => by
+    rw [real_inner_comm]; simp [u, InnerProductSpace.toDual_symm_apply]
+  have hu_ne : u ≠ 0 := by
+    intro hu0
+    have h1 := hKs y₀ hy₀
+    rw [hf_eq y₀, hu0, inner_zero_right] at h1
+    rw [hf_eq x, hu0, inner_zero_right] at hfx
+    linarith
+  let H : Set E := x +ᵥ (Metric.closedBall (0 : E) ε ∩ {w : E | 0 ≤ ⟪w, u⟫})
+  have hH_sub : H ⊆ Metric.closedBall (0 : E) 1 \ K := by
+    rintro _ ⟨w, ⟨hwB, hwu⟩, rfl⟩
+    have hw_norm : ‖w‖ ≤ ε := by simpa [Metric.mem_closedBall, dist_zero_right] using hwB
+    refine ⟨?_, ?_⟩
+    · dsimp only
+      rw [Metric.mem_closedBall, dist_zero_right, vadd_eq_add]
+      exact (norm_add_le x w).trans (by linarith)
+    · intro hmem
+      have h1 := hKs (x +ᵥ w) hmem
+      rw [hf_eq (x +ᵥ w), vadd_eq_add, inner_add_left] at h1
+      rw [hf_eq x] at hfx
+      have hwu' : 0 ≤ ⟪w, u⟫ := hwu
+      linarith
+  have hH_meas : μ H = ENNReal.ofReal (ε ^ d / 2) * μ (Metric.closedBall (0 : E) 1) := by
+    have hpre : H = (fun z : E => -x + z) ⁻¹'
+        (Metric.closedBall (0 : E) ε ∩ {w : E | 0 ≤ ⟪w, u⟫}) := by
+      ext z; simp only [H, Set.mem_vadd_set, mem_preimage, vadd_eq_add]
+      exact ⟨fun ⟨w, hw, hwz⟩ => by rwa [← hwz, neg_add_cancel_left],
+        fun hz => ⟨-x + z, hz, add_neg_cancel_left x z⟩⟩
+    rw [hpre, measure_preimage_add, addHaar_halfBall μ hu_ne ε,
+      Measure.addHaar_closedBall μ (0 : E) hε0.le,
+      Measure.addHaar_closedBall_eq_addHaar_ball μ (0 : E) 1,
+      div_eq_mul_inv, mul_right_comm, show (2 : ℝ≥0∞) = ENNReal.ofReal 2 by norm_num,
+      ← ENNReal.ofReal_inv_of_pos two_pos,
+      ← ENNReal.ofReal_mul (pow_nonneg hε0.le d), ← div_eq_mul_inv]
+  exact not_lt_of_ge (hH_meas ▸ measure_mono hH_sub) hlt
+
+/-- **Outer ball inclusion from outer symmetric-difference bound:**
+if `K : Set E` is convex, `closedBall 0 (1 / 2) ⊆ K`, `0 < ε ≤ 1 / 2`, and
+`μ (K \ closedBall 0 1) < (ε / 8)^d * μ (closedBall 0 1)`, then `K ⊆ closedBall 0 (1 + ε)`. -/
+theorem subset_closedBall_of_sdiff_closedBall_lt [Nontrivial E] (μ : Measure E) [μ.IsAddHaarMeasure]
+    {K : Set E} (hKconv : Convex ℝ K) (hKhalf : Metric.closedBall (0 : E) (1 / 2) ⊆ K)
+    {ε : ℝ} (hε0 : 0 < ε) (hε1 : ε ≤ 1 / 2)
+    (hlt : μ (K \ Metric.closedBall (0 : E) 1) <
+      ENNReal.ofReal ((ε / 8) ^ Module.finrank ℝ E) * μ (Metric.closedBall (0 : E) 1)) :
+    K ⊆ Metric.closedBall (0 : E) (1 + ε) := by
+  set d := Module.finrank ℝ E
+  intro p hpK
+  by_contra hpB
+  have hp_gt : 1 + ε < ‖p‖ := by
+    simpa [Metric.mem_closedBall, dist_zero_right, not_le] using hpB
+  have hp_pos : 0 < ‖p‖ := by linarith
+  have h0K : (0 : E) ∈ K := hKhalf (Metric.mem_closedBall_self (by norm_num))
+  set s : ℝ := (1 + ε) / ‖p‖
+  have hs0 : 0 ≤ s := div_nonneg (by linarith) hp_pos.le
+  have hs1 : s ≤ 1 := (div_le_one hp_pos).mpr hp_gt.le
+  set q : E := s • p
+  have hqK : q ∈ K := by
+    have hcomb : (1 - s) • (0 : E) + s • p = q := by simp [q]
+    rw [← hcomb]
+    exact hKconv h0K hpK (sub_nonneg.mpr hs1) hs0 (sub_add_cancel 1 s)
+  have hq_norm : ‖q‖ = 1 + ε := by
+    dsimp only [q, s]
+    rw [norm_smul, Real.norm_eq_abs, abs_of_nonneg hs0, div_mul_cancel₀ _ hp_pos.ne']
+  set t : ℝ := ε / (2 * ε + 3)
+  have ht0 : 0 < t := div_pos hε0 (by linarith)
+  have ht1 : t < 1 := (div_lt_one (by linarith)).mpr (by linarith)
+  set c : E := (1 - t) • q
+  let B : Set E := Metric.ball c (t / 2)
+  have hB_sub : B ⊆ K \ Metric.closedBall (0 : E) 1 := by
+    intro z hz
+    have hz_dist : ‖z - c‖ < t / 2 := by simpa [B, Metric.mem_ball, dist_eq_norm] using hz
+    refine ⟨?_, ?_⟩
+    · let w : E := t⁻¹ • (z - c)
+      have hw_mem : w ∈ Metric.closedBall (0 : E) (1 / 2) := by
+        rw [Metric.mem_closedBall, dist_zero_right, norm_smul, Real.norm_eq_abs,
+          abs_of_pos (inv_pos.mpr ht0), inv_mul_le_iff₀ ht0]
+        linarith
+      have hz_eq : (1 - t) • q + t • w = z := by
+        dsimp only [w]; rw [smul_inv_smul₀ ht0.ne']; dsimp only [c]; abel
+      rw [← hz_eq]
+      exact hKconv hqK (hKhalf hw_mem) (sub_nonneg.mpr ht1.le) ht0.le (sub_add_cancel 1 t)
+    · rw [Metric.mem_closedBall, dist_zero_right, not_le]
+      have hc_norm : ‖c‖ = (1 - t) * (1 + ε) := by
+        dsimp only [c]; rw [norm_smul, Real.norm_eq_abs, abs_of_nonneg (sub_nonneg.mpr ht1.le),
+          hq_norm]
+      have htri : ‖c‖ - ‖z - c‖ ≤ ‖z‖ := by
+        have := norm_sub_norm_le c (c - z)
+        simpa [norm_sub_rev] using this
+      have hcalc : (1 - t) * (1 + ε) - t / 2 = 1 + ε / 2 := by
+        dsimp only [t]; field_simp [(by linarith : 2 * ε + 3 ≠ 0)]; ring
+      linarith
+  have hle_rad : ε / 8 ≤ t / 2 := by
+    dsimp only [t]
+    rw [div_div, div_le_div_iff₀ (by norm_num : (0 : ℝ) < 8) (by linarith : 0 < (2 * ε + 3) * 2)]
+    nlinarith
+  have hB_meas : ENNReal.ofReal ((ε / 8) ^ d) * μ (Metric.closedBall (0 : E) 1) ≤ μ B := by
+    rw [Measure.addHaar_ball μ c (half_pos ht0).le,
+      ← Measure.addHaar_closedBall_eq_addHaar_ball μ (0 : E) 1]
+    exact mul_le_mul_left (ENNReal.ofReal_le_ofReal
+      (pow_le_pow_left₀ (by positivity) hle_rad d)) _
+  exact not_lt_of_ge (hB_meas.trans (measure_mono hB_sub)) hlt
+
+/-- **Nikodym-to-Hausdorff Ball Sandwich:**
+if `K : Set E` is closed and convex, `0 < ε ≤ 1 / 2`, and
+`symmDiffVol μ K (closedBall 0 1) < (ε / 8)^d * μ (closedBall 0 1)`, then
+`closedBall 0 (1 - ε) ⊆ K ⊆ closedBall 0 (1 + ε)`. -/
+theorem closedBall_sandwiched_of_symmDiffVol_lt [Nontrivial E] (μ : Measure E) [μ.IsAddHaarMeasure]
+    {K : Set E} (hKconv : Convex ℝ K) (hKclosed : IsClosed K)
+    {ε : ℝ} (hε0 : 0 < ε) (hε1 : ε ≤ 1 / 2)
+    (hlt : symmDiffVol μ K (Metric.closedBall (0 : E) 1) <
+      ENNReal.ofReal ((ε / 8) ^ Module.finrank ℝ E) * μ (Metric.closedBall (0 : E) 1)) :
+    Metric.closedBall (0 : E) (1 - ε) ⊆ K ∧ K ⊆ Metric.closedBall (0 : E) (1 + ε) := by
+  set d := Module.finrank ℝ E
+  have hd : 1 ≤ d := Module.finrank_pos
+  have hsdiff1 : μ (Metric.closedBall (0 : E) 1 \ K) ≤
+      symmDiffVol μ K (Metric.closedBall (0 : E) 1) :=
+    measure_mono (Set.subset_union_right)
+  have hsdiff2 : μ (K \ Metric.closedBall (0 : E) 1) ≤
+      symmDiffVol μ K (Metric.closedBall (0 : E) 1) :=
+    measure_mono (Set.subset_union_left)
+  have h8 : (ε / 8) ^ d ≤ ε ^ d / 2 := by
+    rw [div_pow]
+    have hpow8 : (2 : ℝ) ≤ (8 : ℝ) ^ d := by
+      calc (2 : ℝ) ≤ 8 := by norm_num
+        _ = (8 : ℝ) ^ 1 := (pow_one _).symm
+        _ ≤ (8 : ℝ) ^ d := pow_le_pow_right₀ (by norm_num) hd
+    exact div_le_div_of_nonneg_left (pow_nonneg hε0.le d) two_pos hpow8
+  have hlt1 : μ (Metric.closedBall (0 : E) 1 \ K) <
+      ENNReal.ofReal (ε ^ d / 2) * μ (Metric.closedBall (0 : E) 1) :=
+    lt_of_le_of_lt hsdiff1 (lt_of_lt_of_le hlt (mul_le_mul_left (ENNReal.ofReal_le_ofReal h8) _))
+  have hin : Metric.closedBall (0 : E) (1 - ε) ⊆ K :=
+    closedBall_subset_of_closedBall_sdiff_lt μ hKconv hKclosed hε0 (by linarith) hlt1
+  have hhalf : Metric.closedBall (0 : E) (1 / 2) ⊆ K :=
+    (Metric.closedBall_subset_closedBall (by linarith)).trans hin
+  have hout : K ⊆ Metric.closedBall (0 : E) (1 + ε) :=
+    subset_closedBall_of_sdiff_closedBall_lt μ hKconv hhalf hε0 hε1 (lt_of_le_of_lt hsdiff2 hlt)
+  exact ⟨hin, hout⟩
+
+omit [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E] in
+/-- **Supporting-Hyperplane Cap Radius & Diameter for a Sandwiched Body:**
+if `closedBall 0 (1 - ε) ⊆ K ⊆ closedBall 0 (1 + ε)` (`0 ≤ ε < 1`), and `u` supports `K` at
+height `1` (`∀ x ∈ K, ⟪x, u⟫ ≤ 1` and `∃ x₀ ∈ K, ⟪x₀, u⟫ = 1`), then `u ≠ 0`,
+`1 - ε ≤ ‖u‖⁻¹ ≤ 1 + ε`, and every point `x ∈ K` on `{z | ⟪z, u⟫ = 1}` lies within distance
+`2 √ε` of `(‖u‖ ^ 2)⁻¹ • u` (so the exposed face has diameter at most `4 √ε`). -/
+theorem norm_sub_le_of_supporting_sandwiched {K : Set E} {ε : ℝ} (hε0 : 0 ≤ ε) (hε1 : ε < 1)
+    (hin : Metric.closedBall (0 : E) (1 - ε) ⊆ K)
+    (hout : K ⊆ Metric.closedBall (0 : E) (1 + ε))
+    {u : E} (hsup : ∀ x ∈ K, ⟪x, u⟫ ≤ 1) (htouch : ∃ x₀ ∈ K, ⟪x₀, u⟫ = 1) :
+    u ≠ 0 ∧ 1 - ε ≤ ‖u‖⁻¹ ∧ ‖u‖⁻¹ ≤ 1 + ε ∧
+      ∀ x ∈ K, ⟪x, u⟫ = 1 → ‖x - (‖u‖ ^ 2)⁻¹ • u‖ ≤ 2 * Real.sqrt ε := by
+  obtain ⟨x₀, hx₀K, hx₀u⟩ := htouch
+  have hu_ne : u ≠ 0 := by
+    intro hu0; rw [hu0, inner_zero_right] at hx₀u; norm_num at hx₀u
+  have hu_pos : 0 < ‖u‖ := norm_pos_iff.mpr hu_ne
+  have h1e_pos : 0 < 1 - ε := sub_pos.mpr hε1
+  have hlo : 1 - ε ≤ ‖u‖⁻¹ := by
+    have hmem : ((1 - ε) * ‖u‖⁻¹) • u ∈ Metric.closedBall (0 : E) (1 - ε) := by
+      rw [Metric.mem_closedBall, dist_zero_right, norm_smul, Real.norm_eq_abs,
+        abs_of_nonneg (mul_nonneg h1e_pos.le (inv_nonneg.mpr hu_pos.le)), mul_assoc,
+        inv_mul_cancel₀ hu_pos.ne', mul_one]
+    have hle := hsup _ (hin hmem)
+    rw [inner_smul_left, RCLike.conj_to_real, real_inner_self_eq_norm_sq] at hle
+    have h1 : (1 - ε) * ‖u‖ ≤ 1 := by
+      have : (1 - ε) * ‖u‖⁻¹ * ‖u‖ ^ 2 = (1 - ε) * ‖u‖ := by field_simp [hu_pos.ne']
+      linarith
+    have h2 : ‖u‖ ≤ (1 - ε)⁻¹ := by
+      rw [← one_div]
+      exact (le_div_iff₀' h1e_pos).mpr h1
+    exact (le_inv_comm₀ h1e_pos hu_pos).mpr h2
+  have hhi : ‖u‖⁻¹ ≤ 1 + ε := by
+    have hx₀_norm : ‖x₀‖ ≤ 1 + ε := by
+      simpa [Metric.mem_closedBall, dist_zero_right] using hout hx₀K
+    have hcs : 1 ≤ (1 + ε) * ‖u‖ := by
+      calc (1 : ℝ) = ⟪x₀, u⟫ := hx₀u.symm
+        _ ≤ ‖x₀‖ * ‖u‖ := real_inner_le_norm x₀ u
+        _ ≤ (1 + ε) * ‖u‖ := mul_le_mul_of_nonneg_right hx₀_norm hu_pos.le
+    exact (inv_le_iff_one_le_mul₀' hu_pos).mpr (by linarith)
+  refine ⟨hu_ne, hlo, hhi, fun x hxK hxu => ?_⟩
+  have hx_norm : ‖x‖ ≤ 1 + ε := by
+    simpa [Metric.mem_closedBall, dist_zero_right] using hout hxK
+  have hsq : ‖x - (‖u‖ ^ 2)⁻¹ • u‖ ^ 2 = ‖x‖ ^ 2 - (‖u‖⁻¹) ^ 2 := by
+    rw [norm_sub_sq_real, inner_smul_right, hxu, mul_one, norm_smul, Real.norm_eq_abs,
+      abs_of_nonneg (inv_nonneg.mpr (sq_nonneg ‖u‖))]
+    field_simp [hu_pos.ne']
+    ring
+  have hbound : ‖x - (‖u‖ ^ 2)⁻¹ • u‖ ^ 2 ≤ (2 * Real.sqrt ε) ^ 2 := by
+    rw [hsq, mul_pow, Real.sq_sqrt hε0]
+    have h1 : ‖x‖ ^ 2 ≤ (1 + ε) ^ 2 := pow_le_pow_left₀ (norm_nonneg x) hx_norm 2
+    have h2 : (1 - ε) ^ 2 ≤ (‖u‖⁻¹) ^ 2 := pow_le_pow_left₀ h1e_pos.le hlo 2
+    nlinarith
+  nlinarith [norm_nonneg (x - (‖u‖ ^ 2)⁻¹ • u), Real.sqrt_nonneg ε]
+
+end BallNikodymStability
 
 end
 

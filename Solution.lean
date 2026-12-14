@@ -12,7 +12,7 @@ public section
 /-!
 # Comparator Proofs (`Solution`)
 
-Connects the 34 Mathlib-only statements in `Challenge.lean` to their completed proofs in
+Connects the 37 Mathlib-only statements in `Challenge.lean` to their completed proofs in
 `ConvexGeom`. Run `./scripts/verify-comparator.sh` (or `lake comparator --paranoid`) to verify that
 every declaration matches `Challenge.lean` identically, uses only `{propext, Quot.sound,
 Classical.choice}`, and is accepted by Lean's kernel and the bundled independent checkers.
@@ -59,6 +59,118 @@ noncomputable def bblExponent (p : EReal) (d : ℕ) : EReal :=
   else if p = ⊤ then (((d : ℝ)⁻¹ : ℝ) : EReal)
   else if 0 < 1 + (d : ℝ) * p.toReal then ((p.toReal / (1 + (d : ℝ) * p.toReal) : ℝ) : EReal)
   else ⊥
+
+@[expose]
+def unitCube (m : ℕ) : Set (EuclideanSpace ℝ (Fin m)) :=
+  {x | ∀ i, x i ∈ Set.Icc (0 : ℝ) 1}
+
+@[expose]
+noncomputable def triangInterpGap {m : ℕ} (T : Finset (Finset (EuclideanSpace ℝ (Fin m))))
+    (x : EuclideanSpace ℝ (Fin m)) : ℝ := by
+  classical
+  exact if h : ∃ σ ∈ T, x ∈ convexHull ℝ (σ : Set (EuclideanSpace ℝ (Fin m))) then
+    if hnd : AffineIndependent ℝ ((↑) : h.choose → EuclideanSpace ℝ (Fin m)) ∧
+        affineSpan ℝ (Set.range ((↑) : h.choose → EuclideanSpace ℝ (Fin m))) = ⊤ then
+      ∑ v : h.choose,
+        ((⟨(↑), hnd.1, hnd.2⟩ : AffineBasis h.choose ℝ (EuclideanSpace ℝ (Fin m))).coord v x) *
+          ‖(v : EuclideanSpace ℝ (Fin m))‖ ^ 2 - ‖x‖ ^ 2
+    else 0
+  else 0
+
+@[expose]
+noncomputable def delErr (m N : ℕ) : ℝ≥0∞ := by
+  classical
+  exact ⨅ (T : Finset (Finset (EuclideanSpace ℝ (Fin m))))
+    (_ : (∀ σ ∈ T, σ.card = m + 1) ∧
+         (∀ σ ∈ T, AffineIndependent ℝ ((↑) : σ → EuclideanSpace ℝ (Fin m))) ∧
+         (⋃ σ ∈ T, convexHull ℝ (σ : Set (EuclideanSpace ℝ (Fin m)))) = unitCube m ∧
+         (∀ σ₁ ∈ T, ∀ σ₂ ∈ T,
+           convexHull ℝ (σ₁ : Set (EuclideanSpace ℝ (Fin m))) ∩
+             convexHull ℝ (σ₂ : Set (EuclideanSpace ℝ (Fin m))) =
+           convexHull ℝ ((σ₁ : Set (EuclideanSpace ℝ (Fin m))) ∩
+             (σ₂ : Set (EuclideanSpace ℝ (Fin m))))))
+    (_ : (T.biUnion id).card ≤ N),
+    ENNReal.ofReal (∫ x in unitCube m, triangInterpGap T x)
+
+@[expose]
+noncomputable def ldelErr (m N : ℕ) : ℝ≥0∞ :=
+  ⨅ (n : ℕ) (p : Fin (n + 1) → EuclideanSpace ℝ (Fin m)) (b : Fin (n + 1) → ℝ)
+    (_ : (⋃ i : Fin (n + 1),
+      (unitCube m ∩ {x | ∀ j, ⟪p j, x⟫ + b j ≤ ⟪p i, x⟫ + b i}).extremePoints ℝ).ncard ≤ N),
+    ENNReal.ofReal (∫ x in unitCube m,
+      |Finset.univ.sup' Finset.univ_nonempty (fun i => ⟪p i, x⟫ + b i) - ‖x‖ ^ 2|)
+
+@[expose]
+noncomputable def ldelConst (m : ℕ) : ℝ :=
+  (Filter.limUnder Filter.atTop fun N : ℕ =>
+    (N : ℝ≥0∞) ^ ((2 : ℝ) / (m : ℝ)) * ldelErr m N).toReal
+
+@[expose]
+noncomputable def bestVertexErr {d : ℕ}
+    (K : Set (EuclideanSpace ℝ (Fin d))) (N : ℕ) : ℝ :=
+  sInf ((fun P : Set (EuclideanSpace ℝ (Fin d)) =>
+    volume.real (symmDiff K P) / volume.real K) ''
+    {P | ∃ V : Finset (EuclideanSpace ℝ (Fin d)),
+      V.Nonempty ∧ V.card ≤ N ∧ P = convexHull ℝ (V : Set (EuclideanSpace ℝ (Fin d)))})
+
+private lemma triangInterpGap_eq {m : ℕ} (T : Finset (Finset (EuclideanSpace ℝ (Fin m))))
+    (x : EuclideanSpace ℝ (Fin m)) :
+    triangInterpGap T x = ConvexGeom.triangInterpGap T x := by
+  unfold triangInterpGap ConvexGeom.triangInterpGap ConvexGeom.interpGap
+  by_cases h : ∃ σ ∈ T, x ∈ convexHull ℝ (σ : Set (EuclideanSpace ℝ (Fin m)))
+  · simp only [h, ↓reduceDIte]
+    by_cases hnd : ConvexGeom.IsNondegSimplex h.choose
+    · have hnd' : AffineIndependent ℝ ((↑) : h.choose → EuclideanSpace ℝ (Fin m)) ∧
+          affineSpan ℝ (Set.range ((↑) : h.choose → EuclideanSpace ℝ (Fin m))) = ⊤ := hnd
+      simp only [hnd, hnd', ↓reduceDIte]
+      rfl
+    · have hnd' : ¬(AffineIndependent ℝ ((↑) : h.choose → EuclideanSpace ℝ (Fin m)) ∧
+          affineSpan ℝ (Set.range ((↑) : h.choose → EuclideanSpace ℝ (Fin m))) = ⊤) := hnd
+      simp only [hnd, hnd', ↓reduceDIte]
+  · simp only [h, ↓reduceDIte]
+
+private lemma delErr_eq (m N : ℕ) : delErr m N = ConvexGeom.delErr m N := by
+  classical
+  unfold delErr ConvexGeom.delErr
+  refine iInf_congr fun T => ?_
+  have hiff : ((∀ σ ∈ T, σ.card = m + 1) ∧
+      (∀ σ ∈ T, AffineIndependent ℝ ((↑) : σ → EuclideanSpace ℝ (Fin m))) ∧
+      (⋃ σ ∈ T, convexHull ℝ (σ : Set (EuclideanSpace ℝ (Fin m)))) = unitCube m ∧
+      (∀ σ₁ ∈ T, ∀ σ₂ ∈ T,
+        convexHull ℝ (σ₁ : Set (EuclideanSpace ℝ (Fin m))) ∩
+          convexHull ℝ (σ₂ : Set (EuclideanSpace ℝ (Fin m))) =
+        convexHull ℝ ((σ₁ : Set (EuclideanSpace ℝ (Fin m))) ∩
+          (σ₂ : Set (EuclideanSpace ℝ (Fin m)))))) ↔
+      ConvexGeom.IsConformingTriangulation (ConvexGeom.unitCube m) T := by
+    constructor
+    · rintro ⟨h1, h2, h3, h4⟩
+      exact ⟨fun σ hσ => by rw [finrank_euclideanSpace_fin]; exact h1 σ hσ, h2, h3, h4⟩
+    · intro hT
+      exact ⟨fun σ hσ => by simpa [finrank_euclideanSpace_fin] using hT.card_eq σ hσ,
+        hT.affineIndependent, hT.iUnion_eq, hT.inter_eq⟩
+  have hcard : (T.biUnion id).card = (ConvexGeom.triangVertices T).card := by
+    congr 1; ext x; simp [ConvexGeom.mem_triangVertices]
+  simp_rw [hiff, hcard, triangInterpGap_eq]
+  rfl
+
+private lemma ldelErr_eq (m N : ℕ) : ldelErr m N = ConvexGeom.ldelErr m N := by
+  classical
+  unfold ldelErr ConvexGeom.ldelErr
+  refine iInf_congr fun n => iInf_congr fun p => iInf_congr fun b => ?_
+  have hset : (⋃ i : Fin (n + 1),
+      (unitCube m ∩ {x | ∀ j, ⟪p j, x⟫ + b j ≤ ⟪p i, x⟫ + b i}).extremePoints ℝ) =
+      (ConvexGeom.laguerreVertices (ConvexGeom.cubeHalfspaces m) p b :
+        Set (EuclideanSpace ℝ (Fin m))) := by
+    ext v
+    simp only [Set.mem_iUnion, Finset.mem_coe, ConvexGeom.mem_laguerreVertices,
+      ConvexGeom.mem_clippedLaguerreVertices, ConvexGeom.hPolyhedron_cubeHalfspaces]
+    rfl
+  rw [hset, Set.ncard_coe_finset]
+  rfl
+
+private lemma ldelConst_eq (m : ℕ) : ldelConst m = ConvexGeom.ldelConst m := by
+  unfold ldelConst ConvexGeom.ldelConst
+  simp_rw [ldelErr_eq]
 
 /-! ### 1. Metric & Duality -/
 
@@ -114,6 +226,35 @@ theorem weyl_minkowski_halfspaces {E : Type*} [NormedAddCommGroup E] [InnerProdu
     [FiniteDimensional ℝ E] {S : Finset E} (h0 : (0 : E) ∈ interior (convexHull ℝ (S : Set E))) :
     ∃ U : Finset E, convexHull ℝ (S : Set E) = {x : E | ∀ u ∈ U, ⟪x, u⟫ ≤ 1} :=
   ⟨ConvexGeom.facetNormals S, ConvexGeom.weyl_minkowski_halfspaces h0⟩
+
+theorem gruber_paraboloid_asymptotics {m : ℕ} (hm : 1 ≤ m) :
+    ∃ L : ℝ, 0 ≤ L ∧
+      Filter.Tendsto (fun N : ℕ => (N : ℝ≥0∞) ^ ((2 : ℝ) / (m : ℝ)) * delErr m N)
+        Filter.atTop (nhds (ENNReal.ofReal L)) := by
+  simp_rw [delErr_eq]
+  exact ConvexGeom.tendsto_delErr hm
+
+theorem ludwig_paraboloid_asymptotics {m : ℕ} (hm : 1 ≤ m) :
+    0 < ldelConst m ∧
+      Filter.Tendsto (fun N : ℕ => (N : ℝ≥0∞) ^ ((2 : ℝ) / (m : ℝ)) * ldelErr m N)
+        Filter.atTop (nhds (ENNReal.ofReal (ldelConst m))) := by
+  obtain ⟨L, hL_nn, hL_tend⟩ := ConvexGeom.tendsto_ldelErr hm
+  have hL_eq : ConvexGeom.ldelConst m = L := by
+    rw [ConvexGeom.ldelConst, hL_tend.limUnder_eq, ENNReal.toReal_ofReal hL_nn]
+  simp_rw [ldelConst_eq, ldelErr_eq]
+  exact ⟨ConvexGeom.ldelConst_pos hm, hL_eq ▸ hL_tend⟩
+
+theorem ludwig_ball_approximation {d : ℕ} (hd : 2 ≤ d) :
+    Filter.Tendsto
+      (fun N : ℕ => (N : ℝ) ^ ((2 : ℝ) / ((d : ℝ) - 1)) *
+        bestVertexErr (Metric.closedBall (0 : EuclideanSpace ℝ (Fin d)) 1) N)
+      Filter.atTop
+      (nhds (ldelConst (d - 1) / 2 *
+        ((d : ℝ) * volume.real (Metric.closedBall (0 : EuclideanSpace ℝ (Fin d)) 1)) ^
+          (((d : ℝ) + 1) / ((d : ℝ) - 1)) /
+        volume.real (Metric.closedBall (0 : EuclideanSpace ℝ (Fin d)) 1))) := by
+  rw [ldelConst_eq]
+  exact ConvexGeom.tendsto_bestVertexErr_closedBall hd
 
 /-! ### 3. Volume, Isoperimetry & Measure Bridges -/
 

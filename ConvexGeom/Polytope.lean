@@ -15,3 +15,15 @@ public import ConvexGeom.Polytope.SimplexAnalysis
 public import ConvexGeom.Polytope.Polyhedral
 public import ConvexGeom.Polytope.Triangulation
 public import ConvexGeom.Polytope.Laguerre
+public import ConvexGeom.Polytope.ConformingTriangulation
+public import ConvexGeom.Polytope.LowerEnvelope
+public import ConvexGeom.Polytope.ParaboloidLocal
+public import ConvexGeom.Polytope.ParaboloidStability
+public import ConvexGeom.Polytope.ParaboloidGluing
+public import ConvexGeom.Polytope.LudwigLocal
+public import ConvexGeom.Polytope.GnomonicApproximation
+public import ConvexGeom.Polytope.SphereCubePacking
+public import ConvexGeom.Polytope.PolytopeApproximation
+public import ConvexGeom.Polytope.BallPolytopeConstruction
+public import ConvexGeom.Polytope.BallApproximationUpper
+public import ConvexGeom.Polytope.BallApproximation
