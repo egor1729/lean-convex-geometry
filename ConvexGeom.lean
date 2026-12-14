@@ -38,6 +38,7 @@ public import ConvexGeom.Metric.SupportFunction
 public import ConvexGeom.Polytope
 public import ConvexGeom.Polytope.Basic
 public import ConvexGeom.Polytope.Combinatorial
+public import ConvexGeom.Polytope.ConformingTriangulation
 public import ConvexGeom.Polytope.Faces
 public import ConvexGeom.Polytope.GeneralPosition
 public import ConvexGeom.Polytope.HPolyhedron

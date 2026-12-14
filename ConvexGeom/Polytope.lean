@@ -15,3 +15,4 @@ public import ConvexGeom.Polytope.SimplexAnalysis
 public import ConvexGeom.Polytope.Polyhedral
 public import ConvexGeom.Polytope.Triangulation
 public import ConvexGeom.Polytope.Laguerre
+public import ConvexGeom.Polytope.ConformingTriangulation
