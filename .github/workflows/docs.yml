@@ -67,6 +67,19 @@ jobs:
             exit 0
           fi
 
+          EXISTING=$(curl -fsSL \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/workflows/docs.yml/runs?head_sha=${HEAD_SHA}&per_page=10" \
+            | jq -r --arg self "${GITHUB_RUN_ID}" \
+              '[.workflow_runs[] | select((.id | tostring) != $self and (.status == "in_progress" or .status == "queued" or .conclusion == "success"))] | length' \
+            || echo 0)
+          if [ "${EXISTING:-0}" -gt 0 ]; then
+            echo "API docs already queued, running, or succeeded for ${HEAD_SHA}; skipping duplicate trigger."
+            echo "should_build=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
           LAST_SHA=$(curl -fsSL \
             -H "Authorization: Bearer ${GH_TOKEN}" \
             -H "Accept: application/vnd.github+json" \
@@ -165,12 +178,13 @@ jobs:
           if [ ! -f lake-manifest.json ]; then
             MATHLIB_NO_CACHE_ON_UPDATE=1 lake update lean-convex-geometry
           fi
-          # Always regenerate project docInfo (for fresh HEAD source links),
-          # bibPrepass (which writes doc/references.bib as a side effect), and HTML
+          # Always regenerate project docInfo (for fresh HEAD source links) and HTML
           # from the cached DB, while reusing cached Mathlib/dependency docInfo entries.
+          # Keep doc-data/references.json* intact (touching it invalidates all cached
+          # Mathlib :docInfo traces) and ensure doc/references.bib exists for fromDb.
+          mkdir -p .lake/build/doc
+          [ -f .lake/build/doc/references.bib ] || : > .lake/build/doc/references.bib
           rm -f .lake/build/doc-data/*.docs_built \
-                .lake/build/doc-data/references.json \
-                .lake/build/doc-data/references.json.trace \
                 .lake/build/doc-data/ConvexGeom.doc \
                 .lake/build/doc-data/ConvexGeom.doc.trace \
                 .lake/build/doc-data/ConvexGeom.*.doc \
@@ -179,10 +193,8 @@ jobs:
           cd ..
           mkdir -p _site
           cp -r docbuild/.lake/build/doc _site/docs
-          # Strip project-specific and bibPrepass markers before saving the dependency cache.
+          # Strip project-specific markers before saving the dependency cache.
           rm -f docbuild/.lake/build/doc-data/*.docs_built \
-                docbuild/.lake/build/doc-data/references.json \
-                docbuild/.lake/build/doc-data/references.json.trace \
                 docbuild/.lake/build/doc-data/ConvexGeom.doc \
                 docbuild/.lake/build/doc-data/ConvexGeom.doc.trace \
                 docbuild/.lake/build/doc-data/ConvexGeom.*.doc \
