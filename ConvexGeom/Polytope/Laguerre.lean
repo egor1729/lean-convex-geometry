@@ -347,6 +347,11 @@ noncomputable def clippedLaguerreVertices (H : Finset (E × ℝ))
     (p : ι → E) (b : ι → ℝ) (i : ι) : Finset E :=
   (finite_extremePoints_hPolyhedron (clippedLaguerreHalfspaces H p b i)).toFinset
 
+lemma mem_clippedLaguerreVertices {H : Finset (E × ℝ)} {p : ι → E} {b : ι → ℝ} {i : ι} {v : E} :
+    v ∈ clippedLaguerreVertices H p b i ↔
+      v ∈ (hPolyhedron H ∩ laguerreCell p b i).extremePoints ℝ := by
+  rw [clippedLaguerreVertices, Set.Finite.mem_toFinset, hPolyhedron_clippedLaguerreHalfspaces]
+
 /-- Every clipped Laguerre cell in a bounded polyhedron `hPolyhedron H` is a V-polytope equal to
 `convexHull ℝ (clippedLaguerreVertices H p b i)`. -/
 theorem convexHull_clippedLaguerreVertices {H : Finset (E × ℝ)}
