@@ -16,3 +16,4 @@ public import ConvexGeom.Polytope.Polyhedral
 public import ConvexGeom.Polytope.Triangulation
 public import ConvexGeom.Polytope.Laguerre
 public import ConvexGeom.Polytope.ConformingTriangulation
+public import ConvexGeom.Polytope.LowerEnvelope
