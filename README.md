@@ -1,4 +1,4 @@
-# `lean-convex-geometry`
+# `High-dimensional convex geometry in Lean`
 
 [![CI](https://github.com/egor1729/lean-convex-geometry/actions/workflows/ci.yml/badge.svg)](https://github.com/egor1729/lean-convex-geometry/actions/workflows/ci.yml)
 [![API Docs](https://github.com/egor1729/lean-convex-geometry/actions/workflows/docs.yml/badge.svg)](https://egor1729.github.io/lean-convex-geometry/docs/)
