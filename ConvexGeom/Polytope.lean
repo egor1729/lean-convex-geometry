@@ -26,3 +26,4 @@ public import ConvexGeom.Polytope.SphereCubePacking
 public import ConvexGeom.Polytope.PolytopeApproximation
 public import ConvexGeom.Polytope.BallPolytopeConstruction
 public import ConvexGeom.Polytope.BallApproximationUpper
+public import ConvexGeom.Polytope.BallApproximation

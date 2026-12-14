@@ -36,6 +36,7 @@ public import ConvexGeom.Metric.Projection
 public import ConvexGeom.Metric.SteinerPoint
 public import ConvexGeom.Metric.SupportFunction
 public import ConvexGeom.Polytope
+public import ConvexGeom.Polytope.BallApproximation
 public import ConvexGeom.Polytope.BallApproximationUpper
 public import ConvexGeom.Polytope.BallPolytopeConstruction
 public import ConvexGeom.Polytope.Basic
