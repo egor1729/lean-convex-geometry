@@ -209,4 +209,16 @@ example {d : ℕ} (v : Fin (d + 1) → EuclideanSpace ℝ (Fin d)) (hv : AffineI
       (volume (convexHull ℝ (Set.range v)))⁻¹ • volume.restrict (convexHull ℝ (Set.range v)) :=
   map_simplexBaryMap_stdSimplexProb volume (finrank_euclideanSpace_fin) hv
 
+/-- Local Gruber (`delErr`) and Ludwig (`ldelErr`) paraboloid approximation limits and positivity
+of `ldelConst`. -/
+example {m : ℕ} (hm : 1 ≤ m) :
+    (∃ L : ℝ, 0 ≤ L ∧
+      Filter.Tendsto (fun N : ℕ => (N : ℝ≥0∞) ^ ((2 : ℝ) / (m : ℝ)) * delErr m N)
+        Filter.atTop (nhds (ENNReal.ofReal L))) ∧
+    (∃ L : ℝ, 0 ≤ L ∧
+      Filter.Tendsto (fun N : ℕ => (N : ℝ≥0∞) ^ ((2 : ℝ) / (m : ℝ)) * ldelErr m N)
+        Filter.atTop (nhds (ENNReal.ofReal L))) ∧
+    0 < ldelConst m :=
+  ⟨tendsto_delErr hm, tendsto_ldelErr hm, ldelConst_pos hm⟩
+
 end ConvexGeomChecks

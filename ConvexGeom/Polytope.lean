@@ -20,3 +20,4 @@ public import ConvexGeom.Polytope.LowerEnvelope
 public import ConvexGeom.Polytope.ParaboloidLocal
 public import ConvexGeom.Polytope.ParaboloidStability
 public import ConvexGeom.Polytope.ParaboloidGluing
+public import ConvexGeom.Polytope.LudwigLocal
