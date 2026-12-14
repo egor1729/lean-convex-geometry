@@ -45,6 +45,7 @@ public import ConvexGeom.Polytope.HPolyhedron
 public import ConvexGeom.Polytope.Laguerre
 public import ConvexGeom.Polytope.LowerEnvelope
 public import ConvexGeom.Polytope.ParaboloidLocal
+public import ConvexGeom.Polytope.ParaboloidStability
 public import ConvexGeom.Polytope.Polyhedral
 public import ConvexGeom.Polytope.SimplexAnalysis
 public import ConvexGeom.Polytope.SimplexVolume
