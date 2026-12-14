@@ -209,4 +209,28 @@ example {d : ℕ} (v : Fin (d + 1) → EuclideanSpace ℝ (Fin d)) (hv : AffineI
       (volume (convexHull ℝ (Set.range v)))⁻¹ • volume.restrict (convexHull ℝ (Set.range v)) :=
   map_simplexBaryMap_stdSimplexProb volume (finrank_euclideanSpace_fin) hv
 
+/-- Local Gruber (`delErr`) and Ludwig (`ldelErr`) paraboloid approximation limits and positivity
+of `ldelConst`. -/
+example {m : ℕ} (hm : 1 ≤ m) :
+    (∃ L : ℝ, 0 ≤ L ∧
+      Filter.Tendsto (fun N : ℕ => (N : ℝ≥0∞) ^ ((2 : ℝ) / (m : ℝ)) * delErr m N)
+        Filter.atTop (nhds (ENNReal.ofReal L))) ∧
+    (∃ L : ℝ, 0 ≤ L ∧
+      Filter.Tendsto (fun N : ℕ => (N : ℝ≥0∞) ^ ((2 : ℝ) / (m : ℝ)) * ldelErr m N)
+        Filter.atTop (nhds (ENNReal.ofReal L))) ∧
+    0 < ldelConst m :=
+  ⟨tendsto_delErr hm, tendsto_ldelErr hm, ldelConst_pos hm⟩
+
+/-- Ludwig's asymptotic polytopal approximation theorem for the Euclidean unit ball. -/
+example {d : ℕ} (hd : 2 ≤ d) :
+    Filter.Tendsto
+      (fun N : ℕ => (N : ℝ) ^ ((2 : ℝ) / ((d : ℝ) - 1)) *
+        bestVertexErr (Metric.closedBall (0 : EuclideanSpace ℝ (Fin d)) 1) N)
+      Filter.atTop
+      (nhds (ldelConst (d - 1) / 2 *
+        ((d : ℝ) * volume.real (Metric.closedBall (0 : EuclideanSpace ℝ (Fin d)) 1)) ^
+          (((d : ℝ) + 1) / ((d : ℝ) - 1)) /
+        volume.real (Metric.closedBall (0 : EuclideanSpace ℝ (Fin d)) 1))) :=
+  tendsto_bestVertexErr_closedBall hd
+
 end ConvexGeomChecks
