@@ -53,6 +53,7 @@ public import ConvexGeom.Polytope.Polyhedral
 public import ConvexGeom.Polytope.PolytopeApproximation
 public import ConvexGeom.Polytope.SimplexAnalysis
 public import ConvexGeom.Polytope.SimplexVolume
+public import ConvexGeom.Polytope.SphereCubePacking
 public import ConvexGeom.Polytope.Triangulation
 public import ConvexGeom.Probability
 public import ConvexGeom.Probability.CarberyWright

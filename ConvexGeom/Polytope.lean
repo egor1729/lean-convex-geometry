@@ -22,4 +22,5 @@ public import ConvexGeom.Polytope.ParaboloidStability
 public import ConvexGeom.Polytope.ParaboloidGluing
 public import ConvexGeom.Polytope.LudwigLocal
 public import ConvexGeom.Polytope.GnomonicApproximation
+public import ConvexGeom.Polytope.SphereCubePacking
 public import ConvexGeom.Polytope.PolytopeApproximation
