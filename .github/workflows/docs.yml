@@ -165,9 +165,12 @@ jobs:
           if [ ! -f lake-manifest.json ]; then
             MATHLIB_NO_CACHE_ON_UPDATE=1 lake update lean-convex-geometry
           fi
-          # Always regenerate project docInfo (for fresh HEAD source links) and HTML
+          # Always regenerate project docInfo (for fresh HEAD source links),
+          # bibPrepass (which writes doc/references.bib as a side effect), and HTML
           # from the cached DB, while reusing cached Mathlib/dependency docInfo entries.
           rm -f .lake/build/doc-data/*.docs_built \
+                .lake/build/doc-data/references.json \
+                .lake/build/doc-data/references.json.trace \
                 .lake/build/doc-data/ConvexGeom.doc \
                 .lake/build/doc-data/ConvexGeom.doc.trace \
                 .lake/build/doc-data/ConvexGeom.*.doc \
@@ -176,8 +179,10 @@ jobs:
           cd ..
           mkdir -p _site
           cp -r docbuild/.lake/build/doc _site/docs
-          # Strip project-specific markers before saving the dependency cache.
+          # Strip project-specific and bibPrepass markers before saving the dependency cache.
           rm -f docbuild/.lake/build/doc-data/*.docs_built \
+                docbuild/.lake/build/doc-data/references.json \
+                docbuild/.lake/build/doc-data/references.json.trace \
                 docbuild/.lake/build/doc-data/ConvexGeom.doc \
                 docbuild/.lake/build/doc-data/ConvexGeom.doc.trace \
                 docbuild/.lake/build/doc-data/ConvexGeom.*.doc \
