@@ -24,3 +24,4 @@ public import ConvexGeom.Polytope.LudwigLocal
 public import ConvexGeom.Polytope.GnomonicApproximation
 public import ConvexGeom.Polytope.SphereCubePacking
 public import ConvexGeom.Polytope.PolytopeApproximation
+public import ConvexGeom.Polytope.BallPolytopeConstruction
