@@ -166,6 +166,30 @@ sources:
       Heat-flow monotonicity proof of the higher-rank geometric Brascamp-Lieb
       inequality (brascamp_lieb_geometric) in
       ConvexGeom.IntegralInequalities.GeometricBrascampLieb.
+  - title: "Asymptotic estimates for best and stepwise approximation of convex bodies I"
+    authors:
+      - "Peter M. Gruber"
+    id: "https://doi.org/10.1515/form.1993.5.281"
+    type: "article"
+    location: "Forum Mathematicum 5 (1993), 281-297"
+    relationship: "formalizes"
+    author_endorsement: "n/a"
+    note: >-
+      Local Delone paraboloid approximation limit (tendsto_delErr) in
+      ConvexGeom.Polytope.ParaboloidLocal.
+  - title: "Asymptotic approximation of smooth convex bodies by general polytopes"
+    authors:
+      - "Monika Ludwig"
+    id: "https://doi.org/10.1112/S0025579300007609"
+    type: "article"
+    location: "Mathematika 46 (1999), 103-125, Section 2 and Theorem 1 (Euclidean ball)"
+    relationship: "formalizes"
+    author_endorsement: "not-contacted"
+    note: >-
+      Local Laguerre-Delone paraboloid limit and positivity
+      (ConvexGeom.Polytope.LudwigLocal) and asymptotic polytopal approximation
+      of the Euclidean unit ball in the symmetric-difference metric
+      (ConvexGeom.Polytope.BallApproximation).
 
 related_formalizations:
   - id: "https://github.com/leanprover-community/mathlib4"
@@ -184,7 +208,7 @@ related_formalizations:
 
 status:
   scope: >-
-    Challenge.lean states 34 theorems in Mathlib-only terms.
+    Challenge.lean states 37 theorems in Mathlib-only terms.
     Its deliberate Comparator holes are filled by Solution.lean.
   sorry_count: 0
   sorry_in_definitions: 0
@@ -193,6 +217,21 @@ status:
     - "Classical.choice"
     - "Quot.sound"
   main_results:
+    - declaration: "ConvexGeomChallenge.gruber_paraboloid_asymptotics"
+      file: "Solution.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator.json"
+    - declaration: "ConvexGeomChallenge.ludwig_paraboloid_asymptotics"
+      file: "Solution.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator.json"
+    - declaration: "ConvexGeomChallenge.ludwig_ball_approximation"
+      file: "Solution.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator.json"
     - declaration: "ConvexGeomChallenge.borell_brascamp_lieb"
       file: "Solution.lean"
       sorry_count: 0
@@ -340,6 +379,21 @@ alignment:
       lean: "ConvexGeom.weyl_minkowski_halfspaces"
       module: "ConvexGeom.Polytope.Faces"
       status: "proved"
+    - source: "Local Delone Paraboloid Approximation Limit (Gruber 1993)"
+      lean: "ConvexGeom.tendsto_delErr"
+      module: "ConvexGeom.Polytope.ParaboloidLocal"
+      status: "proved"
+      note: "Proves existence of lim_{N -> infinity} N^{2/m} delErr m N via mirrored k^m-subdivision submultiplicativity."
+    - source: "Local Laguerre-Delone Paraboloid Approximation Limit (Ludwig 1999, Lemmas 3-4)"
+      lean: "ConvexGeom.tendsto_ldelErr"
+      module: "ConvexGeom.Polytope.LudwigLocal"
+      status: "proved"
+      note: "Upgrades interior-site submultiplicativity via L^1->L^infinity stability and random-shift K-shell boundary gluing (ConvexGeom.Polytope.ParaboloidGluing), with strict positivity 0 < ldelConst m (ldelConst_pos)."
+    - source: "Asymptotic Polytopal Approximation of the Euclidean Ball (Ludwig 1999, Theorem 1)"
+      lean: "ConvexGeom.tendsto_bestVertexErr_closedBall"
+      module: "ConvexGeom.Polytope.BallApproximation"
+      status: "proved"
+      note: "Exact asymptotic limit for bestVertexErr (closedBall 0 1) N in dimension d >= 2 via gnomonic convex-lifting transfers, equal-side spherical cube packings with Bernoulli-grid gaps, boundary gluing, Nikodym-to-Hausdorff ball sandwiching, and Jensen's inequality."
     - source: "Prekopa-Leindler Inequality (Ball Lec. 1)"
       lean: "ConvexGeom.prekopa_leindler"
       module: "ConvexGeom.Volume.BrunnMinkowski"

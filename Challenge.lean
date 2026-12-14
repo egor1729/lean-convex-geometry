@@ -14,7 +14,9 @@ public import Mathlib.Analysis.SpecialFunctions.Pow.Real
 public import Mathlib.Analysis.SpecialFunctions.Trigonometric.Basic
 public import Mathlib.Data.EReal.Operations
 public import Mathlib.Data.Nat.Choose.Basic
+public import Mathlib.Data.Set.Card
 public import Mathlib.Geometry.Euclidean.Volume.Measure
+public import Mathlib.LinearAlgebra.AffineSpace.Basis
 public import Mathlib.LinearAlgebra.Matrix.Determinant.Basic
 public import Mathlib.MeasureTheory.Constructions.HaarToSphere
 public import Mathlib.MeasureTheory.Integral.Bochner.Basic
@@ -29,12 +31,14 @@ public section
 
 This module is the compact, trusted statement surface audited by `lake comparator` against
 `Solution.lean` (see `comparator.json`). It imports **only Lean core and Mathlib** (no modules from
-`ConvexGeom`) and states 34 theorems.
+`ConvexGeom`) and states 37 theorems.
 
 1. **Metric & Duality:** Blaschke Selection Theorem, Bipolar Theorem, Supporting Hyperplane Theorem.
-2. **Polytopes & Combinatorial Convexity:** $d$-Simplex Volume, Helly's Theorem,
+2. **Polytopes, Combinatorial Convexity & Approximation:** $d$-Simplex Volume, Helly's Theorem,
    Minkowski–Carathéodory (finite-dimensional Krein–Milman), Jung's Circumradius Theorem,
-   Weyl–Minkowski $V \to H$ Duality.
+   Weyl–Minkowski $V \to H$ Duality, Gruber's Local Delone Paraboloid Limit, Ludwig's Local
+   Laguerre–Delone Paraboloid Limit, and Ludwig's Asymptotic Polytopal Approximation of the
+   Euclidean Ball.
 3. **Volume, Isoperimetry & Measure Bridges:** Prékopa–Leindler Inequality, Borell–Brascamp–Lieb
    Inequality, Brunn–Minkowski Inequality, Bieberbach's Isodiametric Inequality, Rogers–Shephard
    Inequality, Euclidean Isoperimetric Inequality, Minkowski Surface Area = Frontier Hausdorff
@@ -103,6 +107,69 @@ noncomputable def bblExponent (p : EReal) (d : ℕ) : EReal :=
   else if 0 < 1 + (d : ℝ) * p.toReal then ((p.toReal / (1 + (d : ℝ) * p.toReal) : ℝ) : EReal)
   else ⊥
 
+/-- The unit cube `[0, 1]^m ⊆ ℝ^m`. -/
+@[expose]
+def unitCube (m : ℕ) : Set (EuclideanSpace ℝ (Fin m)) :=
+  {x | ∀ i, x i ∈ Set.Icc (0 : ℝ) 1}
+
+/-- Piecewise quadratic interpolation gap `I_𝒯(‖·‖²)(x) - ‖x‖²` of a triangulation `T`. -/
+@[expose]
+noncomputable def triangInterpGap {m : ℕ} (T : Finset (Finset (EuclideanSpace ℝ (Fin m))))
+    (x : EuclideanSpace ℝ (Fin m)) : ℝ := by
+  classical
+  exact if h : ∃ σ ∈ T, x ∈ convexHull ℝ (σ : Set (EuclideanSpace ℝ (Fin m))) then
+    if hnd : AffineIndependent ℝ ((↑) : h.choose → EuclideanSpace ℝ (Fin m)) ∧
+        affineSpan ℝ (Set.range ((↑) : h.choose → EuclideanSpace ℝ (Fin m))) = ⊤ then
+      ∑ v : h.choose,
+        ((⟨(↑), hnd.1, hnd.2⟩ : AffineBasis h.choose ℝ (EuclideanSpace ℝ (Fin m))).coord v x) *
+          ‖(v : EuclideanSpace ℝ (Fin m))‖ ^ 2 - ‖x‖ ^ 2
+    else 0
+  else 0
+
+/-- Best `L¹` quadratic-interpolation error `e_N^{del}([0, 1]^m)` over conforming triangulations
+of `[0, 1]^m` with at most `N` vertices. -/
+@[expose]
+noncomputable def delErr (m N : ℕ) : ℝ≥0∞ := by
+  classical
+  exact ⨅ (T : Finset (Finset (EuclideanSpace ℝ (Fin m))))
+    (_ : (∀ σ ∈ T, σ.card = m + 1) ∧
+         (∀ σ ∈ T, AffineIndependent ℝ ((↑) : σ → EuclideanSpace ℝ (Fin m))) ∧
+         (⋃ σ ∈ T, convexHull ℝ (σ : Set (EuclideanSpace ℝ (Fin m)))) = unitCube m ∧
+         (∀ σ₁ ∈ T, ∀ σ₂ ∈ T,
+           convexHull ℝ (σ₁ : Set (EuclideanSpace ℝ (Fin m))) ∩
+             convexHull ℝ (σ₂ : Set (EuclideanSpace ℝ (Fin m))) =
+           convexHull ℝ ((σ₁ : Set (EuclideanSpace ℝ (Fin m))) ∩
+             (σ₂ : Set (EuclideanSpace ℝ (Fin m))))))
+    (_ : (T.biUnion id).card ≤ N),
+    ENNReal.ofReal (∫ x in unitCube m, triangInterpGap T x)
+
+/-- Best `L¹` paraboloid approximation error `e_N^{ldel}([0, 1]^m)` by convex piecewise-affine
+maxima `x ↦ max_i (⟪p i, x⟫ + b i)` whose Laguerre cells clipped to `[0, 1]^m` have at most `N`
+extreme points in total. -/
+@[expose]
+noncomputable def ldelErr (m N : ℕ) : ℝ≥0∞ :=
+  ⨅ (n : ℕ) (p : Fin (n + 1) → EuclideanSpace ℝ (Fin m)) (b : Fin (n + 1) → ℝ)
+    (_ : (⋃ i : Fin (n + 1),
+      (unitCube m ∩ {x | ∀ j, ⟪p j, x⟫ + b j ≤ ⟪p i, x⟫ + b i}).extremePoints ℝ).ncard ≤ N),
+    ENNReal.ofReal (∫ x in unitCube m,
+      |Finset.univ.sup' Finset.univ_nonempty (fun i => ⟪p i, x⟫ + b i) - ‖x‖ ^ 2|)
+
+/-- The asymptotic Laguerre–Delone constant `ldel_m = lim_{N → ∞} N^{2/m} e_N^{ldel}([0, 1]^m)`. -/
+@[expose]
+noncomputable def ldelConst (m : ℕ) : ℝ :=
+  (Filter.limUnder Filter.atTop fun N : ℕ =>
+    (N : ℝ≥0∞) ^ ((2 : ℝ) / (m : ℝ)) * ldelErr m N).toReal
+
+/-- Best relative symmetric-difference volume error of approximating `K ⊆ ℝ^d` by a polytope with
+at most `N` vertices. -/
+@[expose]
+noncomputable def bestVertexErr {d : ℕ}
+    (K : Set (EuclideanSpace ℝ (Fin d))) (N : ℕ) : ℝ :=
+  sInf ((fun P : Set (EuclideanSpace ℝ (Fin d)) =>
+    volume.real (symmDiff K P) / volume.real K) ''
+    {P | ∃ V : Finset (EuclideanSpace ℝ (Fin d)),
+      V.Nonempty ∧ V.card ≤ N ∧ P = convexHull ℝ (V : Set (EuclideanSpace ℝ (Fin d)))})
+
 /-! ### 1. Metric & Duality -/
 
 /-- **Blaschke Selection Theorem:** every sequence of convex bodies contained in a compact set `C`
@@ -168,6 +235,41 @@ finite intersection of closed halfspaces `{x | ⟪x, u⟫ ≤ 1}`. -/
 theorem weyl_minkowski_halfspaces {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
     [FiniteDimensional ℝ E] {S : Finset E} (h0 : (0 : E) ∈ interior (convexHull ℝ (S : Set E))) :
     ∃ U : Finset E, convexHull ℝ (S : Set E) = {x : E | ∀ u ∈ U, ⟪x, u⟫ ≤ 1} := by
+  sorry
+
+/-- **Gruber's Local Delone Paraboloid Limit (Gruber 1993):** for every dimension `m ≥ 1`, there
+exists `L ≥ 0` such that `N^{2/m} * delErr m N → ENNReal.ofReal L` as `N → ∞`. -/
+theorem gruber_paraboloid_asymptotics {m : ℕ} (hm : 1 ≤ m) :
+    ∃ L : ℝ, 0 ≤ L ∧
+      Filter.Tendsto (fun N : ℕ => (N : ℝ≥0∞) ^ ((2 : ℝ) / (m : ℝ)) * delErr m N)
+        Filter.atTop (nhds (ENNReal.ofReal L)) := by
+  sorry
+
+/-- **Ludwig's Local Laguerre–Delone Paraboloid Limit (Ludwig 1999, Lemmas 3–4):** for every
+dimension `m ≥ 1`, the asymptotic Laguerre–Delone constant `ldelConst m` is strictly positive and
+`N^{2/m} * ldelErr m N → ENNReal.ofReal (ldelConst m)` as `N → ∞`. -/
+theorem ludwig_paraboloid_asymptotics {m : ℕ} (hm : 1 ≤ m) :
+    0 < ldelConst m ∧
+      Filter.Tendsto (fun N : ℕ => (N : ℝ≥0∞) ^ ((2 : ℝ) / (m : ℝ)) * ldelErr m N)
+        Filter.atTop (nhds (ENNReal.ofReal (ldelConst m))) := by
+  sorry
+
+/-- **Ludwig's Asymptotic Polytopal Approximation of the Euclidean Ball (Ludwig 1999, Theorem 1):**
+for every dimension `d ≥ 2`, the best relative symmetric-difference error of approximating the
+Euclidean unit ball `B_d ⊆ ℝ^d` by polytopes with at most `N` vertices satisfies
+$$N^{2/(d-1)} \operatorname{bestVertexErr}(B_d, N) \longrightarrow
+  \frac{\operatorname{ldel}_{d-1}}{2}
+    \frac{(d\,|B_d|)^{(d+1)/(d-1)}}{|B_d|}$$
+as `N → ∞`. -/
+theorem ludwig_ball_approximation {d : ℕ} (hd : 2 ≤ d) :
+    Filter.Tendsto
+      (fun N : ℕ => (N : ℝ) ^ ((2 : ℝ) / ((d : ℝ) - 1)) *
+        bestVertexErr (Metric.closedBall (0 : EuclideanSpace ℝ (Fin d)) 1) N)
+      Filter.atTop
+      (nhds (ldelConst (d - 1) / 2 *
+        ((d : ℝ) * volume.real (Metric.closedBall (0 : EuclideanSpace ℝ (Fin d)) 1)) ^
+          (((d : ℝ) + 1) / ((d : ℝ) - 1)) /
+        volume.real (Metric.closedBall (0 : EuclideanSpace ℝ (Fin d)) 1))) := by
   sorry
 
 /-! ### 3. Volume, Isoperimetry & Measure Bridges -/
