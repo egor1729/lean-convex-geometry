@@ -43,6 +43,7 @@ open scoped ENNReal Pointwise
 section CarberyWright1DDensity
 
 /-- Explicit universal constant in the Carbery–Wright anticoncentration inequality. -/
+@[expose]
 noncomputable def carberyWrightConst : ℝ := 432 * 60 * Real.exp 5
 
 lemma carberyWrightConst_pos : 0 < carberyWrightConst := by

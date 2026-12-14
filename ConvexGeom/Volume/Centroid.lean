@@ -72,6 +72,7 @@ variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
   [MeasurableSpace E]
 
 /-- The centroid of `K` with respect to `μ`, using Mathlib's set average. -/
+@[expose]
 noncomputable def centroid (μ : Measure E) (K : ConvexBody E) : E :=
   ⨍ x in (K : Set E), x ∂μ
 

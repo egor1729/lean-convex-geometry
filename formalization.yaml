@@ -277,11 +277,6 @@ status:
       sorry_count: 0
       axioms: ["propext", "Classical.choice", "Quot.sound"]
       comparator_config: "comparator.json"
-    - declaration: "ConvexGeomChallenge.dvoretzky_theorem"
-      file: "Solution.lean"
-      sorry_count: 0
-      axioms: ["propext", "Classical.choice", "Quot.sound"]
-      comparator_config: "comparator.json"
     - declaration: "ConvexGeomChallenge.dvoretzky_theorem_polynomial"
       file: "Solution.lean"
       sorry_count: 0
@@ -293,6 +288,111 @@ status:
       axioms: ["propext", "Classical.choice", "Quot.sound"]
       comparator_config: "comparator.json"
     - declaration: "ConvexGeomChallenge.urysohn_inequality"
+      file: "Solution.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator.json"
+    - declaration: "ConvexGeomChallenge.fenchel_moreau"
+      file: "Solution.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator.json"
+    - declaration: "ConvexGeomChallenge.minkowski_weyl_h_to_v"
+      file: "Solution.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator.json"
+    - declaration: "ConvexGeomChallenge.brunn_minkowski_equality"
+      file: "Solution.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator.json"
+    - declaration: "ConvexGeomChallenge.isoperimetric_equality"
+      file: "Solution.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator.json"
+    - declaration: "ConvexGeomChallenge.grunbaum_inequality"
+      file: "Solution.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator.json"
+    - declaration: "ConvexGeomChallenge.graf_luschgy_quantization"
+      file: "Solution.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator.json"
+    - declaration: "ConvexGeomChallenge.loewner_theorem"
+      file: "Solution.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator.json"
+    - declaration: "ConvexGeomChallenge.banach_mazur_compactum"
+      file: "Solution.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator.json"
+    - declaration: "ConvexGeomChallenge.barthe_outer_volume_ratio_symmetric"
+      file: "Solution.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator.json"
+    - declaration: "ConvexGeomChallenge.blaschke_santalo_equality"
+      file: "Solution.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator.json"
+    - declaration: "ConvexGeomChallenge.urysohn_equality"
+      file: "Solution.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator.json"
+    - declaration: "ConvexGeomChallenge.isotropic_position_existence"
+      file: "Solution.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator.json"
+    - declaration: "ConvexGeomChallenge.hensley_slice_bounds_symmetric"
+      file: "Solution.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator.json"
+    - declaration: "ConvexGeomChallenge.borell_lemma"
+      file: "Solution.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator.json"
+    - declaration: "ConvexGeomChallenge.kahane_khintchine_logConcave"
+      file: "Solution.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator.json"
+    - declaration: "ConvexGeomChallenge.localization_theorem"
+      file: "Solution.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator.json"
+    - declaration: "ConvexGeomChallenge.carbery_wright"
+      file: "Solution.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator.json"
+    - declaration: "ConvexGeomChallenge.wendel_theorem"
+      file: "Solution.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator.json"
+    - declaration: "ConvexGeomChallenge.miles_random_simplex_second_moment"
+      file: "Solution.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator.json"
+    - declaration: "ConvexGeomChallenge.affine_blaschke_petkantschin"
+      file: "Solution.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator.json"
+    - declaration: "ConvexGeomChallenge.spherical_blaschke_petkantschin"
       file: "Solution.lean"
       sorry_count: 0
       axioms: ["propext", "Classical.choice", "Quot.sound"]
@@ -463,6 +563,52 @@ alignment:
       module: "ConvexGeom.Affine.BlaschkeSantalo"
       status: "proved"
       note: "Dual Urysohn in ConvexGeom.Spherical.Integration; Urysohn inequality (including arbitrary additive Haar measures) in ConvexGeom.Affine.BlaschkeSantalo and closed-ball equality characterization in ConvexGeom.Affine.BlaschkeSantaloEquality."
+    - source: "Fenchel-Moreau Biconjugation Theorem (Rockafellar 1970)"
+      lean: "ConvexGeom.legendreTransform_legendreTransform"
+      module: "ConvexGeom.Metric.Legendre"
+      status: "proved"
+    - source: "Radon, Straszewicz, Minkowski-Weyl H->V Duality & Pulling Triangulations (Gruber; De Loera-Rambau-Santos)"
+      lean: "ConvexGeom.exists_finset_convexHull_eq_hPolyhedron"
+      module: "ConvexGeom.Polytope.HPolyhedron"
+      status: "proved"
+      note: "Radon and Straszewicz in ConvexGeom.Polytope.Combinatorial; conforming pulling triangulations in ConvexGeom.Polytope.Triangulation; simplex covariance-trace isoperimetry in ConvexGeom.Polytope.SimplexAnalysis."
+    - source: "Grunbaum's Halfspace Inequality (Grunbaum 1960)"
+      lean: "ConvexGeom.grunbaum_inequality"
+      module: "ConvexGeom.Volume.Centroid"
+      status: "proved"
+    - source: "Graf-Luschgy Finite Quantization Lower Bound (Graf-Luschgy 2000)"
+      lean: "ConvexGeom.setIntegral_inf_dist_sq_ge"
+      module: "ConvexGeom.Volume.Quantization"
+      status: "proved"
+    - source: "Isotropic Position, Ball Lower Bound, Fradelizi & Hensley Slice Theorems (Hensley 1980; Fradelizi 1997)"
+      lean: "ConvexGeom.exists_isotropicPosition"
+      module: "ConvexGeom.Affine.Isotropic"
+      status: "proved"
+    - source: "Borell's Exponential Tail Lemma & Kahane-Khintchine Reverse Holder (Borell 1975)"
+      lean: "ConvexGeom.borell_lemma"
+      module: "ConvexGeom.Probability.LogConcave"
+      status: "proved"
+    - source: "Needle Localization Theorem (Lovasz-Simonovits; Fradelizi-Guedon 2004)"
+      lean: "ConvexGeom.localization_theorem"
+      module: "ConvexGeom.Probability.Localization"
+      status: "proved"
+    - source: "1D Remez & Multivariate Carbery-Wright Anticoncentration (Carbery-Wright 2001)"
+      lean: "ConvexGeom.carbery_wright"
+      module: "ConvexGeom.Probability.CarberyWright"
+      status: "proved"
+    - source: "Schlafli Sign-Vector Count & Wendel's Theorem (Wendel 1962)"
+      lean: "ConvexGeom.measureReal_zero_notMem_convexHull_eq_wendelProb"
+      module: "ConvexGeom.Probability.Wendel"
+      status: "proved"
+    - source: "Miles's Second Moment of a Random Spherical Simplex (Miles 1971)"
+      lean: "ConvexGeom.integral_volume_sq_random_spherical_simplex"
+      module: "ConvexGeom.Spherical.Moments"
+      status: "proved"
+    - source: "Affine & Spherical Blaschke-Petkantschin Formulas for Hyperplanes"
+      lean: "ConvexGeom.lintegral_sphericalBlaschkePetkantschin_sphereProb"
+      module: "ConvexGeom.Spherical.SphericalBlaschkePetkantschin"
+      status: "proved"
+      note: "Affine Blaschke-Petkantschin in ConvexGeom.Spherical.BlaschkePetkantschin."
 
 acknowledgements: >-
   Built on Lean 4 and Mathlib4. Thanks to the Lean FRO and

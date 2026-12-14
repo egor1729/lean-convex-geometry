@@ -48,6 +48,7 @@ open scoped ENNReal RealInnerProductSpace Pointwise
 /-- Coordinate-free polynomial-degree predicate: `p : E → ℝ` has *line degree at most `k`* if its
 restriction to every affine line `t ↦ x + t • v` agrees with a real univariate polynomial of
 degree at most `k`. -/
+@[expose]
 def HasLineDegreeLe {E : Type*} [AddCommGroup E] [Module ℝ E] (p : E → ℝ) (k : ℕ) : Prop :=
   ∀ x v : E, ∃ P : Polynomial ℝ, P.natDegree ≤ k ∧ ∀ t : ℝ, p (x + t • v) = P.eval t
 
