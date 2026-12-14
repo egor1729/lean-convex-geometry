@@ -50,6 +50,7 @@ public import ConvexGeom.Polytope.ParaboloidGluing
 public import ConvexGeom.Polytope.ParaboloidLocal
 public import ConvexGeom.Polytope.ParaboloidStability
 public import ConvexGeom.Polytope.Polyhedral
+public import ConvexGeom.Polytope.PolytopeApproximation
 public import ConvexGeom.Polytope.SimplexAnalysis
 public import ConvexGeom.Polytope.SimplexVolume
 public import ConvexGeom.Polytope.Triangulation
