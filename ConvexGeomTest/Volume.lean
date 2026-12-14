@@ -242,4 +242,22 @@ example {t : ℝ} (ht0 : 0 < t) (ht1 : t < 1) {A B C : Set ℝ}
     ENNReal.ofReal (1 - t) * volume A + ENNReal.ofReal t * volume B ≤ volume C :=
   brunn_minkowski_one_dim_convexComb ht0 ht1 hAm hAne hBm hBne hsub
 
+/-- Nikodym-to-Hausdorff ball sandwiching and supporting-cap diameter bounds (`Continuity`). -/
+example {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
+    [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E] [Nontrivial E]
+    {K : Set E} (hKconv : Convex ℝ K) (hKclosed : IsClosed K)
+    {ε : ℝ} (hε0 : 0 < ε) (hε1 : ε ≤ 1 / 2)
+    (hlt : symmDiffVol volume K (closedBall (0 : E) 1) <
+      ENNReal.ofReal ((ε / 8) ^ Module.finrank ℝ E) * volume (closedBall (0 : E) 1)) :
+    closedBall (0 : E) (1 - ε) ⊆ K ∧ K ⊆ closedBall (0 : E) (1 + ε) :=
+  closedBall_sandwiched_of_symmDiffVol_lt volume hKconv hKclosed hε0 hε1 hlt
+
+example {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
+    {K : Set E} {ε : ℝ} (hε0 : 0 ≤ ε) (hε1 : ε < 1)
+    (hin : closedBall (0 : E) (1 - ε) ⊆ K) (hout : K ⊆ closedBall (0 : E) (1 + ε))
+    {u : E} (hsup : ∀ x ∈ K, inner ℝ x u ≤ 1) (htouch : ∃ x₀ ∈ K, inner ℝ x₀ u = 1) :
+    u ≠ 0 ∧ 1 - ε ≤ ‖u‖⁻¹ ∧ ‖u‖⁻¹ ≤ 1 + ε ∧
+      ∀ x ∈ K, inner ℝ x u = 1 → ‖x - (‖u‖ ^ 2)⁻¹ • u‖ ≤ 2 * Real.sqrt ε :=
+  norm_sub_le_of_supporting_sandwiched hε0 hε1 hin hout hsup htouch
+
 end ConvexGeomChecks
