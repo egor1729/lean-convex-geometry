@@ -1,26 +1,27 @@
 name: Build and Deploy API Docs
 
-# This mirrors leanprover-community/docgen-action (scripts/build_docs.sh at
-# 56dff2bb89f3e9b8c1b6d5c8410362c19de2d904), split into a build job and a deploy job:
-#  * The upstream action uploads the Pages artifact and calls deploy-pages in the
-#    same job, and deploy-pages sometimes runs before the new artifact is listed
-#    ("No artifacts named github-pages were found"). A separate deploy job only starts
-#    once the upload has finished.
-#  * The upstream action saves its docs cache in a post-job step that is skipped
-#    whenever the job fails, so one failed deploy forced the next run to rebuild
-#    every dependency's HTML again. Here the cache is saved as soon as the docs build
-#    succeeds, whatever happens afterwards.
+# Split into check, build, and deploy jobs:
+#  * Triggered via `workflow_run` after `CI` succeeds on `main` (plus direct
+#    pushes to `docs.yml` and `workflow_dispatch`), so API docs never build for
+#    failing commits and reuse the warm `.lake` cache just saved by `CI`.
+#  * The `check` job skips the build when no `ConvexGeom` / build-config files
+#    changed since the last successful docs run.
+#  * `doc-gen4` v4.36.0 stores intermediate module documentation in
+#    `docbuild/.lake/build/api-docs.db` and `docbuild/.lake/build/doc-data/`.
+#    Caching those alongside `doc-gen4` and its dependencies avoids rebuilding
+#    ~3,400 Mathlib/dependency `:docInfo` targets on every run, while clearing
+#    `*.docs_built` and `ConvexGeom*.doc*` ensures fresh HTML and `HEAD` links.
+#  * The cache is saved as soon as the docs build succeeds, before Pages deploy.
 
 on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
   push:
     branches:
       - main
     paths:
-      - "ConvexGeom/**"
-      - "ConvexGeom.lean"
-      - "lakefile.toml"
-      - "lake-manifest.json"
-      - "lean-toolchain"
       - ".github/workflows/docs.yml"
   workflow_dispatch:
 
@@ -28,8 +29,79 @@ permissions:
   contents: read
 
 jobs:
+  check:
+    name: Check API Docs Relevance
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.conclusion == 'success')
+    outputs:
+      should_build: ${{ steps.filter.outputs.should_build }}
+      head_sha: ${{ steps.filter.outputs.head_sha }}
+    steps:
+      - name: Checkout repository
+        if: github.event_name == 'workflow_run'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+
+      - name: Determine whether API docs need rebuilding
+        id: filter
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          echo "head_sha=${HEAD_SHA}" >> "$GITHUB_OUTPUT"
+
+          if [ "$EVENT_NAME" != "workflow_run" ]; then
+            echo "Triggered by ${EVENT_NAME}: building API docs."
+            echo "should_build=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          LAST_SHA=$(curl -fsSL \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/workflows/docs.yml/runs?branch=main&status=success&per_page=1" \
+            | jq -r '.workflow_runs[0].head_sha // empty' || true)
+
+          if [ -n "$LAST_SHA" ] && git cat-file -e "${LAST_SHA}^{commit}" 2>/dev/null; then
+            if [ "$LAST_SHA" = "$HEAD_SHA" ]; then
+              echo "API docs already built for ${HEAD_SHA}; skipping."
+              echo "should_build=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            changed=$(git -c core.quotepath=false diff --name-only "$LAST_SHA" "$HEAD_SHA")
+          elif git rev-parse --verify HEAD^1 >/dev/null 2>&1; then
+            changed=$(git -c core.quotepath=false diff --name-only HEAD^1 HEAD)
+          else
+            echo "No prior commit found: building API docs."
+            echo "should_build=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          echo "Changed files since last docs run (${LAST_SHA:-HEAD^1}):"
+          printf '%s\n' "$changed"
+
+          if grep -Eq '^(ConvexGeom/|ConvexGeom\.lean$|lakefile\.toml$|lake-manifest\.json$|lean-toolchain$|\.github/workflows/docs\.yml$)' <<< "$changed"; then
+            echo "should_build=true" | tee -a "$GITHUB_OUTPUT"
+          else
+            echo "No API-doc-relevant changes; skipping docs build."
+            echo "should_build=false" | tee -a "$GITHUB_OUTPUT"
+          fi
+
   build:
     name: Build doc-gen4 API Docs
+    needs: check
+    if: needs.check.outputs.should_build == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     # A newer push to main makes an in-progress docs build pointless.
@@ -37,26 +109,23 @@ jobs:
       group: docs-build-${{ github.ref }}
       cancel-in-progress: true
     env:
-      # Dependency docs that do not change unless lake-manifest.json / lean-toolchain do.
-      DEP_DOC_DIRS: |
-        docbuild/.lake/build/doc/Mathlib
-        docbuild/.lake/build/doc/Archive
-        docbuild/.lake/build/doc/Counterexamples
-        docbuild/.lake/build/doc/Plausible
-        docbuild/.lake/build/doc/LeanSearchClient
-        docbuild/.lake/build/doc/ImportGraph
-        docbuild/.lake/build/doc/ProofWidgets
-        docbuild/.lake/build/doc/Aesop
-        docbuild/.lake/build/doc/Qq
-        docbuild/.lake/build/doc/Batteries
-        docbuild/.lake/build/doc/Cli
-        docbuild/.lake/build/doc/Init
-        docbuild/.lake/build/doc/Lake
-        docbuild/.lake/build/doc/Lean
-        docbuild/.lake/build/doc/Std
+      # doc-gen4 SQLite DB, dependency docInfo markers, and doc-gen4 packages.
+      # These do not change unless lake-manifest.json or lean-toolchain do.
+      DOCGEN_CACHE_PATHS: |
+        docbuild/lake-manifest.json
+        docbuild/.lake/build/api-docs.db
+        docbuild/.lake/build/doc-data
+        .lake/packages/doc-gen4
+        .lake/packages/leansqlite
+        .lake/packages/MD4Lean
+        .lake/packages/BibtexQuery
+        .lake/packages/UnicodeBasic
+        .lake/packages/Cli/.lake/build
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.check.outputs.head_sha }}
 
       - name: Build library
         uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee # v1.7.1
@@ -68,14 +137,15 @@ jobs:
         id: docs-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ${{ env.DEP_DOC_DIRS }}
-          key: docgen-deps-${{ hashFiles('lake-manifest.json', 'lean-toolchain') }}
+          path: ${{ env.DOCGEN_CACHE_PATHS }}
+          key: docgen-deps-v2-${{ hashFiles('lake-manifest.json', 'lean-toolchain') }}
 
       - name: Build API documentation
         id: docs
         run: |
           set -euo pipefail
           mkdir -p docbuild
+          cp lean-toolchain docbuild/lean-toolchain
           cat > docbuild/lakefile.toml <<EOF
           name = "docbuild"
           reservoir = false
@@ -92,17 +162,32 @@ jobs:
           rev = "$(cut -f 2 -d: < lean-toolchain)"
           EOF
           cd docbuild
-          MATHLIB_NO_CACHE_ON_UPDATE=1 lake update lean-convex-geometry
+          if [ ! -f lake-manifest.json ]; then
+            MATHLIB_NO_CACHE_ON_UPDATE=1 lake update lean-convex-geometry
+          fi
+          # Always regenerate project docInfo (for fresh HEAD source links) and HTML
+          # from the cached DB, while reusing cached Mathlib/dependency docInfo entries.
+          rm -f .lake/build/doc-data/*.docs_built \
+                .lake/build/doc-data/ConvexGeom.doc \
+                .lake/build/doc-data/ConvexGeom.doc.trace \
+                .lake/build/doc-data/ConvexGeom.*.doc \
+                .lake/build/doc-data/ConvexGeom.*.doc.trace
           lake build --log-level=warning ConvexGeom:docs
           cd ..
           mkdir -p _site
           cp -r docbuild/.lake/build/doc _site/docs
+          # Strip project-specific markers before saving the dependency cache.
+          rm -f docbuild/.lake/build/doc-data/*.docs_built \
+                docbuild/.lake/build/doc-data/ConvexGeom.doc \
+                docbuild/.lake/build/doc-data/ConvexGeom.doc.trace \
+                docbuild/.lake/build/doc-data/ConvexGeom.*.doc \
+                docbuild/.lake/build/doc-data/ConvexGeom.*.doc.trace
 
       - name: Save dependency docs cache
         if: always() && steps.docs.outcome == 'success' && steps.docs-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ${{ env.DEP_DOC_DIRS }}
+          path: ${{ env.DOCGEN_CACHE_PATHS }}
           key: ${{ steps.docs-cache.outputs.cache-primary-key }}
 
       - name: Upload Pages artifact
