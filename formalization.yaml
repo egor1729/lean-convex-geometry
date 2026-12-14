@@ -208,7 +208,7 @@ related_formalizations:
 
 status:
   scope: >-
-    Challenge.lean states 37 theorems in Mathlib-only terms.
+    Challenge.lean states the main theorems in Mathlib-only terms.
     Its deliberate Comparator holes are filled by Solution.lean.
   sorry_count: 0
   sorry_in_definitions: 0
@@ -304,31 +304,15 @@ automation:
       models:
         - "Gemini 4 Neon"
       framework: "Antigravity"
-      tool_setup: >-
-        Interactive coding agent running across several sessions in Antigravity
-        with direct Lean 4 compiler (--wfail), lake test, lake lint,
-        leanchecker, axiom-audit, and lake comparator feedback under human
-        maintainer direction.
-      cost:
-        wall_time: "~1 week across several runs"
-        spend_usd: "Pro subscription"
-        hardware: "Cloud VM (Antigravity)"
     - method: "agent"
       models:
         - "Claude Opus 5.5"
       framework: "Claude Code"
-      tool_setup: >-
-        Used for independent code, mathematical statement, and verification
-        review, and for CI and infrastructure work (GitHub Actions workflows,
-        API docs build and deployment, dependency-update automation, and
-        project metadata). Not used for proof generation.
     - method: "agent"
       models:
         - "GPT-6.2 Sol"
       framework: "Codex"
-      tool_setup: >-
-        Used for proof optimization, module organization, and documentation updates.
-  spend_usd: "Pro subscription"
+  spend_usd: "subscription-based usage"
 
 fidelity:
   divergences: >-
@@ -340,8 +324,7 @@ review:
   reviewers:
     - "Claude Opus 5.5 (Claude Code)"
   notes: >-
-    The listed reviewer is from the initial formalization. CI checks the
-    library and the Comparator statements.
+    Audit of statements, proof routes and module structure.
 
 alignment:
   namespace: "ConvexGeom"
