@@ -41,6 +41,7 @@ public import ConvexGeom.Polytope.Combinatorial
 public import ConvexGeom.Polytope.ConformingTriangulation
 public import ConvexGeom.Polytope.Faces
 public import ConvexGeom.Polytope.GeneralPosition
+public import ConvexGeom.Polytope.GnomonicApproximation
 public import ConvexGeom.Polytope.HPolyhedron
 public import ConvexGeom.Polytope.Laguerre
 public import ConvexGeom.Polytope.LowerEnvelope
