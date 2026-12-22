@@ -152,14 +152,395 @@ private lemma norm_unit_sub_le_of_norm_ge {E : Type*} [NormedAddCommGroup E] [No
         rw [norm_smul, norm_smul, Real.norm_eq_abs, Real.norm_eq_abs, abs_of_pos (inv_pos.mpr hx0)]
     _ ≤ 4 * ‖x - y‖ := by nlinarith [norm_nonneg (x - y)]
 
+private lemma cubeSet_zero_eq {d : ℕ} {r δ_pack : ℝ}
+    (Pkg : SphereCubePacking d r δ_pack) (k : Fin Pkg.K) :
+    Pkg.cubeSet k 0 = (fun x => Pkg.Φ k (Pkg.c k + Pkg.a • x)) '' unitCube (d - 1) := by
+  simp only [SphereCubePacking.cubeSet, SphereCubePacking.chart, innerCube, sub_zero, unitCube]; rfl
+
+private lemma isCompact_cubeSet_zero {d : ℕ} {r δ_pack : ℝ}
+    (Pkg : SphereCubePacking d r δ_pack) (k : Fin Pkg.K) :
+    IsCompact (Pkg.cubeSet k 0) := by
+  rw [cubeSet_zero_eq]
+  exact (isCompact_unitCube (d - 1)).image
+    ((Pkg.Φ k).continuous.comp (continuous_const.add (continuous_const_smul Pkg.a)))
+
+open Classical in
+/-- Active projected facets `U_k` meeting the ray cone over `Pkg.cubeSet k δ_pack` for a single
+cube `k`, together with their projected vertex sets, interior nonemptiness, containment, affine
+gauge formula, and covering of `Pkg.cubeSet k δ_pack`. -/
+private lemma lower_bound_active_facets_proj {d : ℕ} (hd : 2 ≤ d)
+    {r δ_pack ρ_sep ε : ℝ} (hε0 : 0 < ε) (hε1 : ε ≤ 1 / 16) (hε_sep : 16 * Real.sqrt ε < ρ_sep)
+    (Pkg : SphereCubePacking d r δ_pack) (k : Fin Pkg.K)
+    (hρ_sep : ∀ (a b : sphere (0 : EuclideanSpace ℝ (Fin d)) 1),
+      a ∈ hyperplaneRadialProj (Pkg.u k) 1 (Pkg.cubeSet k δ_pack) →
+      ‖a.val - b.val‖ < ρ_sep →
+      b ∈ hyperplaneRadialProj (Pkg.u k) 1 (interior (Pkg.cubeSet k 0)))
+    {V : Finset (EuclideanSpace ℝ (Fin d))}
+    (hP_in : closedBall (0 : EuclideanSpace ℝ (Fin d)) (1 - ε) ⊆ convexHull ℝ (V : Set _))
+    (hP_out : convexHull ℝ (V : Set _) ⊆ closedBall (0 : EuclideanSpace ℝ (Fin d)) (1 + ε)) :
+    let P : Set (EuclideanSpace ℝ (Fin d)) := convexHull ℝ (V : Set _)
+    let V_k := V.filter fun v => v ∈ hyperplaneFullCone (Pkg.u k) 1 (interior (Pkg.cubeSet k 0))
+    let W_u : EuclideanSpace ℝ (Fin d) → Finset (ℝ ∙ Pkg.u k)ᗮ := fun u =>
+      (tightVertices V u).image (gnomonicProj (Pkg.u k))
+    ∃ U_k : Finset (EuclideanSpace ℝ (Fin d)),
+      (∀ u ∈ U_k,
+        (interior (convexHull ℝ (W_u u : Set (ℝ ∙ Pkg.u k)ᗮ))).Nonempty ∧
+        convexHull ℝ (W_u u : Set (ℝ ∙ Pkg.u k)ᗮ) ⊆ Pkg.cubeSet k 0 ∧
+        W_u u ⊆ V_k.image (gnomonicProj (Pkg.u k)) ∧
+        ∀ y ∈ convexHull ℝ (W_u u : Set (ℝ ∙ Pkg.u k)ᗮ),
+          gauge P (Pkg.u k + (y : EuclideanSpace ℝ (Fin d))) =
+            ⟪(ℝ ∙ Pkg.u k)ᗮ.orthogonalProjectionOnto u, y⟫ + ⟪Pkg.u k, u⟫) ∧
+      Pkg.cubeSet k δ_pack ⊆ ⋃ u ∈ U_k, convexHull ℝ (W_u u : Set (ℝ ∙ Pkg.u k)ᗮ) := by
+  classical
+  have : Nonempty (Fin d) := ⟨⟨0, by omega⟩⟩
+  have : Nontrivial (EuclideanSpace ℝ (Fin d)) := nontrivial_euclidean_of_two_le hd
+  set P : Set (EuclideanSpace ℝ (Fin d)) := convexHull ℝ (V : Set _)
+  have h0P : (0 : EuclideanSpace ℝ (Fin d)) ∈ interior P :=
+    mem_interior_iff_mem_nhds.mpr
+      (Filter.mem_of_superset (closedBall_mem_nhds 0 (by linarith)) hP_in)
+  have hfacet_norm : ∀ u ∈ facetNormals V, ∀ x ∈ polytopeFacet V u,
+      1 - ε ≤ ‖x‖ ∧ ∀ y ∈ polytopeFacet V u, ‖x - y‖ ≤ 4 * Real.sqrt ε := fun u hu x hx => by
+    have hpol : ∀ p ∈ P, ⟪p, u⟫ ≤ 1 := by
+      have hu_p := facetNormals_subset_polarBody V hu
+      rwa [← polarBody_convexHull] at hu_p
+    obtain ⟨_, hulo, _, hcap⟩ := norm_sub_le_of_supporting_sandwiched hε0.le (by linarith)
+      hP_in hP_out hpol ⟨x, hx.1, hx.2⟩
+    have hx_ge : 1 - ε ≤ ‖x‖ := by
+      have hu_pos : 0 < ‖u‖ := norm_pos_iff.mpr fun h => zero_notMem_facetNormals (h ▸ hu)
+      have h1 : 1 ≤ ‖x‖ * ‖u‖ := hx.2 ▸ real_inner_le_norm x u
+      have h2 : ‖u‖⁻¹ ≤ ‖x‖ := (inv_le_iff_one_le_mul₀' hu_pos).mpr (by linarith)
+      linarith
+    refine ⟨hx_ge, fun y hy => ?_⟩
+    calc ‖x - y‖ = ‖(x - (‖u‖ ^ 2)⁻¹ • u) - (y - (‖u‖ ^ 2)⁻¹ • u)‖ := by congr 1; abel
+      _ ≤ ‖x - (‖u‖ ^ 2)⁻¹ • u‖ + ‖y - (‖u‖ ^ 2)⁻¹ • u‖ := norm_sub_le _ _
+      _ ≤ 4 * Real.sqrt ε := by linarith [hcap x hx.1 hx.2, hcap y hy.1 hy.2]
+  have hgauge_facet : ∀ u ∈ facetNormals V, ∀ w ∈ polytopeFacet V u, gauge P w = 1 := by
+    intro u hu w hw
+    have hpol : ∀ p ∈ P, ⟪p, u⟫ ≤ 1 := by
+      have hu_p := facetNormals_subset_polarBody V hu; rwa [← polarBody_convexHull] at hu_p
+    refine le_antisymm (csInf_le ⟨0, fun _ hr => hr.1.le⟩ ⟨one_pos, w, hw.1, by simp⟩)
+      (le_csInf (absorbent_nhds_zero (mem_interior_iff_mem_nhds.mp h0P)).gauge_set_nonempty ?_)
+    rintro s ⟨hs0, p, hpP, hEq⟩
+    have h1 : ⟪s • p, u⟫ ≤ s := by
+      rw [inner_smul_left, RCLike.conj_to_real]; nlinarith [hpol p hpP]
+    dsimp only at hEq; rwa [hEq, hw.2] at h1
+  let U_k : Finset (EuclideanSpace ℝ (Fin d)) :=
+    (facetNormals V).filter fun u => ∃ y ∈ Pkg.cubeSet k δ_pack, ∃ t : ℝ, 0 < t ∧
+      t • (Pkg.u k + (y : EuclideanSpace ℝ (Fin d))) ∈ polytopeFacet V u
+  have hUk_in_cone : ∀ u ∈ U_k, ∀ w ∈ polytopeFacet V u,
+      w ∈ hyperplaneFullCone (Pkg.u k) 1 (interior (Pkg.cubeSet k 0)) ∧
+      0 < ⟪w, Pkg.u k⟫ ∧ gnomonicProj (Pkg.u k) w ∈ interior (Pkg.cubeSet k 0) := by
+    intro u hu w hw
+    obtain ⟨huF, y₀, hy₀Q, t₀, ht₀, hw₀⟩ := Finset.mem_filter.mp hu
+    set w₀ := t₀ • (Pkg.u k + (y₀ : EuclideanSpace ℝ (Fin d)))
+    obtain ⟨hw₀_ge, hw₀_diam⟩ := hfacet_norm u huF w₀ hw₀
+    obtain ⟨hw_ge, _⟩ := hfacet_norm u huF w hw
+    have hw₀_pos : 0 < ‖w₀‖ := by linarith
+    have hw_pos : 0 < ‖w‖ := by linarith
+    let a_s : sphere (0 : EuclideanSpace ℝ (Fin d)) 1 :=
+      ⟨‖w₀‖⁻¹ • w₀, mem_sphere_zero_iff_norm.mpr (by
+        rw [norm_smul, Real.norm_eq_abs, abs_of_pos (inv_pos.mpr hw₀_pos),
+          inv_mul_cancel₀ hw₀_pos.ne'])⟩
+    let b_s : sphere (0 : EuclideanSpace ℝ (Fin d)) 1 :=
+      ⟨‖w‖⁻¹ • w, mem_sphere_zero_iff_norm.mpr (by
+        rw [norm_smul, Real.norm_eq_abs, abs_of_pos (inv_pos.mpr hw_pos),
+          inv_mul_cancel₀ hw_pos.ne'])⟩
+    have ha_in : a_s ∈ hyperplaneRadialProj (Pkg.u k) 1 (Pkg.cubeSet k δ_pack) :=
+      ⟨‖w₀‖⁻¹ * t₀, mul_pos (inv_pos.mpr hw₀_pos) ht₀, y₀, hy₀Q, by
+        change ‖w₀‖⁻¹ • (t₀ • (Pkg.u k + (y₀ : EuclideanSpace ℝ (Fin d)))) = _
+        rw [one_smul, smul_smul]⟩
+    have hdist : ‖a_s.val - b_s.val‖ < ρ_sep :=
+      (norm_unit_sub_le_of_norm_ge (by linarith) hw₀_ge hw_ge).trans_lt
+        ((mul_le_mul_of_nonneg_left (hw₀_diam w hw) (by norm_num)).trans_lt (by linarith))
+    obtain ⟨t_b, ht_b, y_b, hy_b, hb_eq⟩ := hρ_sep a_s b_s ha_in hdist
+    have hw_eq : w = (‖w‖ * t_b) • (Pkg.u k + (y_b : EuclideanSpace ℝ (Fin d))) := by
+      have h1 : w = ‖w‖ • b_s.val := by
+        change w = ‖w‖ • (‖w‖⁻¹ • w); rw [smul_smul, mul_inv_cancel₀ hw_pos.ne', one_smul]
+      conv_lhs => rw [h1, hb_eq, one_smul, smul_smul]
+    have hwin : ⟪w, Pkg.u k⟫ = ‖w‖ * t_b := by
+      conv_lhs => rw [hw_eq]
+      rw [inner_smul_left, inner_add_left, RCLike.conj_to_real, real_inner_self_eq_norm_sq,
+        Pkg.hu k, one_pow, Submodule.mem_orthogonal_singleton_iff_inner_left.mp y_b.property,
+        add_zero, mul_one]
+    exact ⟨⟨‖w‖ * t_b, mul_pos hw_pos ht_b, y_b, hy_b, by rw [one_smul, ← hw_eq]⟩,
+      hwin ▸ mul_pos hw_pos ht_b,
+      by rw [hw_eq, gnomonicProj_smul_add (Pkg.hu k) (mul_pos hw_pos ht_b).ne' y_b]; exact hy_b⟩
+  let W_u : EuclideanSpace ℝ (Fin d) → Finset (ℝ ∙ Pkg.u k)ᗮ := fun u =>
+    (tightVertices V u).image (gnomonicProj (Pkg.u k))
+  have hproj_eq : ∀ u ∈ U_k,
+      gnomonicProj (Pkg.u k) '' polytopeFacet V u = convexHull ℝ (W_u u : Set _) := fun u hu => by
+    have huF : u ∈ facetNormals V := (Finset.mem_filter.mp hu).1
+    rw [polytopeFacet_eq_convexHull_tightVertices (facetNormals_subset_polarBody V huF),
+      gnomonicProj_image_convexHull (Pkg.hu k) fun v hv => (hUk_in_cone u hu v
+        ⟨subset_convexHull ℝ _ (tightVertices_subset V u hv), (mem_tightVertices.mp hv).2⟩).2.1]
+    simp [W_u]
+  refine ⟨U_k, fun u hu => ?_, fun y hyQ => ?_⟩
+  · have huF : u ∈ facetNormals V := (Finset.mem_filter.mp hu).1
+    have htv_in : ∀ v ∈ tightVertices V u, v ∈ polytopeFacet V u := fun v hv =>
+      ⟨subset_convexHull ℝ _ (tightVertices_subset V u hv), (mem_tightVertices.mp hv).2⟩
+    have hspan_top : affineSpan ℝ (W_u u : Set (ℝ ∙ Pkg.u k)ᗮ) = ⊤ := by
+      rw [show (W_u u : Set (ℝ ∙ Pkg.u k)ᗮ) = gnomonicProj (Pkg.u k) '' (tightVertices V u : Set _)
+        by simp [W_u]]
+      exact affineSpan_gnomonicProj_eq_top (Pkg.hu k)
+        (span_tightVertices_eq_top_of_mem_extremePoints_polarBody (mem_facetNormals.mp huF))
+        fun v hv => (hUk_in_cone u hu v (htv_in v hv)).2.1
+    refine ⟨(Convex.interior_nonempty_iff_affineSpan_eq_top (convex_convexHull ℝ _)).mpr
+        (by rw [affineSpan_convexHull]; exact hspan_top),
+      by rw [← hproj_eq u hu]; rintro _ ⟨w, hw, rfl⟩
+         exact interior_subset (hUk_in_cone u hu w hw).2.2,
+      fun y hy => by
+        rcases Finset.mem_image.mp hy with ⟨v, hv, rfl⟩
+        exact Finset.mem_image_of_mem _ (Finset.mem_filter.mpr
+          ⟨tightVertices_subset V u hv, (hUk_in_cone u hu v (htv_in v hv)).1⟩),
+      fun y hy => ?_⟩
+    rw [← hproj_eq u hu] at hy; rcases hy with ⟨w, hw, rfl⟩
+    have hwin : 0 < ⟪w, Pkg.u k⟫ := (hUk_in_cone u hu w hw).2.1
+    have hval := gnomonicProj_val (Pkg.hu k) hwin.ne'
+    have h1 : gauge P (Pkg.u k + (gnomonicProj (Pkg.u k) w : EuclideanSpace ℝ (Fin d))) =
+        ⟪w, Pkg.u k⟫⁻¹ := by
+      rw [hval, gauge_smul_of_nonneg (inv_nonneg.mpr hwin.le), hgauge_facet u huF w hw,
+        smul_eq_mul, mul_one]
+    have h2 : ⟪Pkg.u k + (gnomonicProj (Pkg.u k) w : EuclideanSpace ℝ (Fin d)), u⟫ =
+        ⟪w, Pkg.u k⟫⁻¹ := by
+      rw [hval, inner_smul_left, RCLike.conj_to_real, hw.2, mul_one]
+    rw [h1, ← h2, inner_add_left, add_comm]; congr 1
+    rw [← (ℝ ∙ Pkg.u k)ᗮ.inner_orthogonalProjectionOnto_eq_of_mem_left
+      (gnomonicProj (Pkg.u k) w) u, real_inner_comm]
+  · let s : ℝ := (1 - ε) / (2 * gnomonicNorm y)
+    have hs0 : 0 < s := div_pos (by linarith) (mul_pos two_pos (gnomonicNorm_pos y))
+    have hzP : s • (Pkg.u k + (y : EuclideanSpace ℝ (Fin d))) ∈ P := hP_in (by
+      rw [mem_closedBall_zero_iff, norm_smul, Real.norm_eq_abs, abs_of_pos hs0,
+        norm_add_orthogonal_eq_gnomonicNorm (Pkg.hu k)]
+      dsimp only [s]; field_simp [(gnomonicNorm_pos y).ne']; linarith)
+    rw [show P = convexHull ℝ (V : Set _) from rfl, ← iUnion_facetCone_eq h0P] at hzP
+    rcases mem_iUnion₂.mp hzP with ⟨u, huF, hz_cone⟩
+    have hF_ne : (polytopeFacet V u).Nonempty := by
+      have htop :=
+        span_tightVertices_eq_top_of_mem_extremePoints_polarBody (mem_facetNormals.mp huF)
+      have hne : (tightVertices V u).Nonempty := by
+        by_contra hemp; rw [Finset.not_nonempty_iff_eq_empty] at hemp
+        rw [hemp, Finset.coe_empty, Submodule.span_empty] at htop; exact bot_ne_top htop
+      obtain ⟨v, hv⟩ := hne
+      exact ⟨v, subset_convexHull ℝ _ (tightVertices_subset V u hv), (mem_tightVertices.mp hv).2⟩
+    obtain ⟨lam, hlam, w, hwF, hzw⟩ :=
+      (mem_facetCone_iff (facetNormals_subset_polarBody V huF) hF_ne).mp hz_cone
+    have hlam_pos : 0 < lam := lt_of_le_of_ne hlam.1 fun h0 => by
+      rw [← h0, zero_smul] at hzw; have hnorm := congrArg norm hzw
+      rw [norm_smul, Real.norm_eq_abs, abs_of_pos hs0,
+        norm_add_orthogonal_eq_gnomonicNorm (Pkg.hu k), norm_zero] at hnorm
+      linarith [mul_pos hs0 (gnomonicNorm_pos y)]
+    have hw_eq : (s / lam) • (Pkg.u k + (y : EuclideanSpace ℝ (Fin d))) = w := by
+      rw [div_eq_inv_mul, mul_smul, hzw, smul_smul, inv_mul_cancel₀ hlam_pos.ne', one_smul]
+    have huUk : u ∈ U_k :=
+      Finset.mem_filter.mpr ⟨huF, y, hyQ, s / lam, div_pos hs0 hlam_pos, hw_eq ▸ hwF⟩
+    refine mem_biUnion huUk ?_
+    rw [← hproj_eq u huUk]
+    exact ⟨w, hwF, by
+      rw [← hw_eq]; exact gnomonicProj_smul_add (Pkg.hu k) (div_pos hs0 hlam_pos).ne' y⟩
+
+open Classical in
+/-- Per-cube triangulation, Transfer 1 (`transfer_gnomonic_to_paraboloid`), and pullback to
+`unitCube (d - 1)` for a single cube `k : Fin Pkg.K`. -/
+private lemma lower_bound_cube_pullback_one {d : ℕ} (hd : 2 ≤ d)
+    {r δ_pack ρ_sep ε : ℝ} (hr0 : 0 < r)
+    (hcurv : 1 - gnomonicLambda r <
+      4 / ((((d - 1 : ℕ) : ℝ) + 2) * (((d - 1 : ℕ) : ℝ) + 3) * (((d - 1 : ℕ) : ℝ) + 4)))
+    (hδ0 : 0 < δ_pack) (hδ1 : δ_pack ≤ 1 / 12) (hε0 : 0 < ε) (hε1 : ε ≤ 1 / 16)
+    (hε_sep : 16 * Real.sqrt ε < ρ_sep) (Pkg : SphereCubePacking d r δ_pack) (k : Fin Pkg.K)
+    (hρ_sep : ∀ (a b : sphere (0 : EuclideanSpace ℝ (Fin d)) 1),
+      a ∈ hyperplaneRadialProj (Pkg.u k) 1 (Pkg.cubeSet k δ_pack) →
+      ‖a.val - b.val‖ < ρ_sep →
+      b ∈ hyperplaneRadialProj (Pkg.u k) 1 (interior (Pkg.cubeSet k 0)))
+    {V : Finset (EuclideanSpace ℝ (Fin d))} (hV_ne : V.Nonempty)
+    (hP_in : closedBall (0 : EuclideanSpace ℝ (Fin d)) (1 - ε) ⊆ convexHull ℝ (V : Set _))
+    (hP_out : convexHull ℝ (V : Set _) ⊆ closedBall (0 : EuclideanSpace ℝ (Fin d)) (1 + ε)) :
+    let m := d - 1
+    let c_m : ℝ := 4 / (((m : ℝ) + 2) * ((m : ℝ) + 3) * ((m : ℝ) + 4))
+    let C_T1 : ℝ := 2 * c_m / (c_m - (1 - gnomonicLambda r))
+    let a_Q : ℝ := (1 - 2 * δ_pack) * Pkg.a
+    let V_k := V.filter fun v => v ∈ hyperplaneFullCone (Pkg.u k) 1 (interior (Pkg.cubeSet k 0))
+    ∃ S : Finset (EuclideanSpace ℝ (Fin m) × ℝ),
+      S.card ≤ V_k.card ∧
+      unitCube m ⊆ convexHull ℝ (Prod.fst '' (S : Set (EuclideanSpace ℝ (Fin m) × ℝ))) ∧
+      a_Q ^ (m + 2) * ∫ x in unitCube m, |lowerEnvelope S x - ‖x‖ ^ 2| ≤
+        C_T1 * ∫ y in Pkg.cubeSet k 0,
+          |gauge (convexHull ℝ (V : Set _)) (Pkg.u k + (y : EuclideanSpace ℝ (Fin d))) -
+            gnomonicNorm y| := by
+  classical
+  have : Nonempty (Fin d) := ⟨⟨0, by omega⟩⟩
+  have : Nontrivial (EuclideanSpace ℝ (Fin d)) := nontrivial_euclidean_of_two_le hd
+  let m := d - 1
+  set c_m : ℝ := 4 / (((m : ℝ) + 2) * ((m : ℝ) + 3) * ((m : ℝ) + 4))
+  set C_T1 : ℝ := 2 * c_m / (c_m - (1 - gnomonicLambda r))
+  set a_Q : ℝ := (1 - 2 * δ_pack) * Pkg.a
+  have haQ_pos : 0 < a_Q := mul_pos (by linarith) Pkg.ha
+  set P : Set (EuclideanSpace ℝ (Fin d)) := convexHull ℝ (V : Set _)
+  have h0P : (0 : EuclideanSpace ℝ (Fin d)) ∈ interior P :=
+    mem_interior_iff_mem_nhds.mpr
+      (Filter.mem_of_superset (closedBall_mem_nhds 0 (by linarith)) hP_in)
+  let P_body : ConvexBody (EuclideanSpace ℝ (Fin d)) :=
+    { carrier := P, convex' := convex_convexHull ℝ _,
+      isCompact' := V.finite_toSet.isCompact_convexHull ℝ,
+      nonempty' := hV_ne.to_set.mono (subset_convexHull ℝ _) }
+  have hdim_k : Module.finrank ℝ (ℝ ∙ Pkg.u k)ᗮ = m := finrank_orth_eq hd (Pkg.hu k)
+  have hC0_conv : Convex ℝ (Pkg.cubeSet k 0) := by
+    rw [cubeSet_zero_eq]
+    exact (convex_unitCube m).affine_image (chartAffineEquiv (Pkg.Φ k) (Pkg.c k) Pkg.ha).toAffineMap
+  let V_k := V.filter fun v => v ∈ hyperplaneFullCone (Pkg.u k) 1 (interior (Pkg.cubeSet k 0))
+  let W_u : EuclideanSpace ℝ (Fin d) → Finset (ℝ ∙ Pkg.u k)ᗮ := fun u =>
+    (tightVertices V u).image (gnomonicProj (Pkg.u k))
+  obtain ⟨U_k, hFu_props, hUk_cov⟩ :=
+    lower_bound_active_facets_proj hd hε0 hε1 hε_sep Pkg k hρ_sep hP_in hP_out
+  choose Tu hTu_conf hTu_verts using fun u : U_k =>
+    exists_conforming_triangulation_convexHull (hFu_props u.val u.property).1
+  let T_k : Finset (Finset (ℝ ∙ Pkg.u k)ᗮ) := U_k.attach.biUnion Tu
+  have hTk_cov : Pkg.cubeSet k δ_pack ⊆ ⋃ σ ∈ T_k, convexHull ℝ (σ : Set _) := fun y hyQ => by
+    rcases mem_iUnion₂.mp (hUk_cov hyQ) with ⟨u, huUk, hyF⟩
+    rw [← (hTu_conf ⟨u, huUk⟩).iUnion_eq] at hyF
+    rcases mem_iUnion₂.mp hyF with ⟨σ, hσu, hyσ⟩
+    exact mem_biUnion (Finset.mem_biUnion.mpr ⟨⟨u, huUk⟩, Finset.mem_attach _ _, hσu⟩) hyσ
+  have hTk_disj : (T_k : Set (Finset (ℝ ∙ Pkg.u k)ᗮ)).Pairwise
+      (Function.onFun (AEDisjoint volume) fun σ : Finset (ℝ ∙ Pkg.u k)ᗮ =>
+        convexHull ℝ (σ : Set (ℝ ∙ Pkg.u k)ᗮ)) := by
+    intro σ₁ hσ₁ σ₂ hσ₂ hne
+    rcases Finset.mem_biUnion.mp hσ₁ with ⟨u₁, _, hσ₁u⟩
+    rcases Finset.mem_biUnion.mp hσ₂ with ⟨u₂, _, hσ₂u⟩
+    by_cases hu12 : u₁ = u₂
+    · subst hu12
+      exact pairwise_aedisjoint_of_conforming (hTu_conf u₁).affineIndependent
+        (hTu_conf u₁).inter_eq hσ₁u hσ₂u hne
+    · change volume (convexHull ℝ (σ₁ : Set (ℝ ∙ Pkg.u k)ᗮ) ∩
+          convexHull ℝ (σ₂ : Set (ℝ ∙ Pkg.u k)ᗮ)) = 0
+      have hsub_F : convexHull ℝ (σ₁ : Set (ℝ ∙ Pkg.u k)ᗮ) ∩
+            convexHull ℝ (σ₂ : Set (ℝ ∙ Pkg.u k)ᗮ) ⊆
+          convexHull ℝ (W_u u₁.val : Set (ℝ ∙ Pkg.u k)ᗮ) ∩
+            convexHull ℝ (W_u u₂.val : Set (ℝ ∙ Pkg.u k)ᗮ) :=
+        inter_subset_inter ((hTu_conf u₁).convexHull_subset hσ₁u)
+          ((hTu_conf u₂).convexHull_subset hσ₂u)
+      rcases (convexHull ℝ (W_u u₁.val : Set (ℝ ∙ Pkg.u k)ᗮ) ∩
+          convexHull ℝ (W_u u₂.val : Set (ℝ ∙ Pkg.u k)ᗮ)).eq_empty_or_nonempty
+        with hemp | ⟨y₀, hy₀₁, hy₀₂⟩
+      · exact measure_mono_null (hsub_F.trans hemp.subset) measure_empty
+      · let w_d : (ℝ ∙ Pkg.u k)ᗮ := (ℝ ∙ Pkg.u k)ᗮ.orthogonalProjectionOnto (u₁.val - u₂.val)
+        have hwd_ne : w_d ≠ 0 := fun h0 => by
+          have hmem_span : u₁.val - u₂.val ∈ ℝ ∙ Pkg.u k := by
+            rw [← Submodule.orthogonal_orthogonal (ℝ ∙ Pkg.u k),
+              ← Submodule.orthogonalProjectionOnto_eq_zero_iff]; exact h0
+          rcases Submodule.mem_span_singleton.mp hmem_span with ⟨c, hc⟩
+          have hproj_in : ∀ u : EuclideanSpace ℝ (Fin d),
+              ⟪Pkg.u k + (y₀ : EuclideanSpace ℝ (Fin d)), u⟫ =
+                ⟪(ℝ ∙ Pkg.u k)ᗮ.orthogonalProjectionOnto u, y₀⟫ + ⟪Pkg.u k, u⟫ := fun u => by
+            rw [inner_add_left, add_comm]; congr 1
+            rw [← (ℝ ∙ Pkg.u k)ᗮ.inner_orthogonalProjectionOnto_eq_of_mem_left y₀ u,
+              real_inner_comm]
+          have hzero : ⟪Pkg.u k + (y₀ : EuclideanSpace ℝ (Fin d)), u₁.val - u₂.val⟫ = 0 := by
+            rw [inner_sub_right, hproj_in u₁.val, hproj_in u₂.val]
+            linarith [(hFu_props u₁.val u₁.property).2.2.2 y₀ hy₀₁,
+              (hFu_props u₂.val u₂.property).2.2.2 y₀ hy₀₂]
+          rw [← hc, inner_smul_right, inner_add_left, real_inner_self_eq_norm_sq, Pkg.hu k,
+            one_pow, Submodule.mem_orthogonal_singleton_iff_inner_left.mp y₀.property, add_zero,
+            mul_one] at hzero
+          rw [hzero, zero_smul] at hc; exact hu12 (Subtype.ext (sub_eq_zero.mp hc.symm))
+        let H_aff : AffineSubspace ℝ (ℝ ∙ Pkg.u k)ᗮ :=
+          AffineSubspace.mk' y₀ (LinearMap.ker (innerSL ℝ w_d).toLinearMap)
+        have hH_ne : H_aff ≠ ⊤ := fun htop => by
+          have hw_ker : w_d ∈ LinearMap.ker (innerSL ℝ w_d).toLinearMap := by
+            simpa [H_aff, AffineSubspace.mem_mk'] using
+              (show y₀ + w_d ∈ H_aff by rw [htop]; trivial)
+          exact hwd_ne (inner_self_eq_zero.mp hw_ker)
+        refine measure_mono_null (hsub_F.trans fun y ⟨hy₁, hy₂⟩ => ?_)
+          (Measure.addHaar_affineSubspace volume H_aff hH_ne)
+        change y -ᵥ y₀ ∈ LinearMap.ker (innerSL ℝ w_d).toLinearMap
+        simp only [LinearMap.mem_ker, ContinuousLinearMap.coe_coe, innerSL_apply_apply, vsub_eq_sub]
+        dsimp only [w_d]
+        rw [map_sub, inner_sub_left, inner_sub_right, inner_sub_right]
+        linarith [(hFu_props u₁.val u₁.property).2.2.2 y hy₁,
+          (hFu_props u₂.val u₂.property).2.2.2 y hy₂,
+          (hFu_props u₁.val u₁.property).2.2.2 y₀ hy₀₁,
+          (hFu_props u₂.val u₂.property).2.2.2 y₀ hy₀₂]
+  have hg_conv : ConvexOn ℝ (Pkg.cubeSet k 0)
+      (fun y : (ℝ ∙ Pkg.u k)ᗮ => gauge P (Pkg.u k + (y : EuclideanSpace ℝ (Fin d)))) :=
+    ⟨hC0_conv, fun y₁ _ y₂ _ α β hα hβ hαβ => by
+      have hadd : Pkg.u k + ((α • y₁ + β • y₂ : (ℝ ∙ Pkg.u k)ᗮ) : EuclideanSpace ℝ (Fin d)) =
+          α • (Pkg.u k + (y₁ : EuclideanSpace ℝ (Fin d))) +
+          β • (Pkg.u k + (y₂ : EuclideanSpace ℝ (Fin d))) := by
+        rw [Submodule.coe_add, Submodule.coe_smul_of_tower, Submodule.coe_smul_of_tower,
+          smul_add, smul_add, show α • Pkg.u k + α • (y₁ : EuclideanSpace ℝ (Fin d)) +
+            (β • Pkg.u k + β • (y₂ : EuclideanSpace ℝ (Fin d))) =
+            (α + β) • Pkg.u k + (α • (y₁ : EuclideanSpace ℝ (Fin d)) +
+              β • (y₂ : EuclideanSpace ℝ (Fin d))) by rw [add_smul]; abel, hαβ, one_smul]
+      dsimp only; rw [hadd]
+      exact (gauge_add_le (convex_convexHull ℝ _)
+        (absorbent_nhds_zero (mem_interior_iff_mem_nhds.mp h0P)) _ _).trans
+        (by rw [gauge_smul_of_nonneg hα, gauge_smul_of_nonneg hβ])⟩
+  have hg_int : IntegrableOn (fun y : (ℝ ∙ Pkg.u k)ᗮ =>
+      |gauge P (Pkg.u k + (y : EuclideanSpace ℝ (Fin d))) - gnomonicNorm y|) (Pkg.cubeSet k 0) :=
+    ((((continuous_gauge_of_zero_mem_interior P_body h0P).comp
+      (continuous_const.add continuous_subtypeVal)).sub continuous_gnomonicNorm).abs
+      |>.continuousOn).integrableOn_compact (isCompact_cubeSet_zero Pkg k)
+  have hT1 := transfer_gnomonic_to_paraboloid (u₀ := Pkg.u k) (by omega : 1 ≤ Module.finrank ℝ _)
+    hr0.le (by rw [hdim_k]; exact hcurv) (by rw [cubeSet_zero_eq]; exact Pkg.hball k) hC0_conv
+    hg_conv hg_int
+    (fun σ hσ => let ⟨u, _, hσu⟩ := Finset.mem_biUnion.mp hσ; (hTu_conf u).card_eq σ hσu)
+    (fun σ hσ => let ⟨u, _, hσu⟩ := Finset.mem_biUnion.mp hσ; (hTu_conf u).affineIndependent σ hσu)
+    hTk_cov
+    (fun σ hσ => let ⟨u, _, hσu⟩ := Finset.mem_biUnion.mp hσ
+      ((hTu_conf u).convexHull_subset hσu).trans (hFu_props u.val u.property).2.1)
+    hTk_disj
+    (fun σ hσ => let ⟨u, _, hσu⟩ := Finset.mem_biUnion.mp hσ
+      ⟨(ℝ ∙ Pkg.u k)ᗮ.orthogonalProjectionOnto u.val, ⟪Pkg.u k, u.val⟫,
+        fun y hy => (hFu_props u.val u.property).2.2.2 y ((hTu_conf u).convexHull_subset hσu hy)⟩)
+  have hCT1_eq : 2 * (4 / (((Module.finrank ℝ (ℝ ∙ Pkg.u k)ᗮ : ℝ) + 2) *
+      ((Module.finrank ℝ (ℝ ∙ Pkg.u k)ᗮ : ℝ) + 3) *
+      ((Module.finrank ℝ (ℝ ∙ Pkg.u k)ᗮ : ℝ) + 4))) /
+    ((4 / (((Module.finrank ℝ (ℝ ∙ Pkg.u k)ᗮ : ℝ) + 2) *
+      ((Module.finrank ℝ (ℝ ∙ Pkg.u k)ᗮ : ℝ) + 3) *
+      ((Module.finrank ℝ (ℝ ∙ Pkg.u k)ᗮ : ℝ) + 4))) - (1 - gnomonicLambda r)) = C_T1 := by
+    rw [hdim_k]
+  obtain ⟨S_par, hSpar_card, hT1_dom, hT1_int⟩ : ∃ S_par : Finset ((ℝ ∙ Pkg.u k)ᗮ × ℝ),
+      S_par.card ≤ V_k.card ∧
+      Pkg.cubeSet k δ_pack ⊆ convexHull ℝ (Prod.fst '' (S_par : Set ((ℝ ∙ Pkg.u k)ᗮ × ℝ))) ∧
+      ∫ y in Pkg.cubeSet k δ_pack, |lowerEnvelope S_par y - ‖y‖ ^ 2| ≤
+        C_T1 * ∫ y in Pkg.cubeSet k 0,
+          |gauge P (Pkg.u k + (y : EuclideanSpace ℝ (Fin d))) - gnomonicNorm y| := by
+    refine ⟨_, ?_, hT1.2.1, by simpa only [hCT1_eq, Submodule.norm_coe] using hT1.2.2⟩
+    have htv_sub : triangVertices T_k ⊆ V_k.image (gnomonicProj (Pkg.u k)) := fun v hv => by
+      rcases mem_triangVertices.mp hv with ⟨σ, hσ, hvσ⟩
+      rcases Finset.mem_biUnion.mp hσ with ⟨u, _, hσu⟩
+      exact (hFu_props u.val u.property).2.2.1 (hTu_verts u (mem_triangVertices.mpr ⟨σ, hσu, hvσ⟩))
+    convert (Finset.card_image_le (s := triangVertices T_k)
+      (f := fun v => (v, 2 * (gauge P (Pkg.u k + (v : EuclideanSpace ℝ (Fin d))) +
+        gnomonicPsi v)))).trans ((Finset.card_le_card htv_sub).trans Finset.card_image_le)
+  let cQ : EuclideanSpace ℝ (Fin m) :=
+    Pkg.c k + (δ_pack * Pkg.a) • WithLp.toLp 2 (fun _ : Fin m => (1 : ℝ))
+  have hQ_eq : (fun x => Pkg.Φ k (cQ + a_Q • x)) '' unitCube m = Pkg.cubeSet k δ_pack := by
+    ext y; simp only [SphereCubePacking.cubeSet, SphereCubePacking.chart, mem_image]
+    constructor
+    · rintro ⟨x, hx, rfl⟩
+      refine ⟨WithLp.toLp 2 fun i => δ_pack + (1 - 2 * δ_pack) * x i,
+        fun i => ⟨by nlinarith [(hx i).1], by nlinarith [(hx i).2]⟩, ?_⟩
+      congr 1; ext i; change Pkg.c k i + Pkg.a * (δ_pack + (1 - 2 * δ_pack) * x i) =
+        (Pkg.c k i + δ_pack * Pkg.a * 1) + ((1 - 2 * δ_pack) * Pkg.a) * x i; ring
+    · rintro ⟨x', hx', rfl⟩
+      have h12 : (0 : ℝ) < 1 - 2 * δ_pack := by linarith
+      refine ⟨WithLp.toLp 2 fun i => (x' i - δ_pack) / (1 - 2 * δ_pack),
+        fun i => ⟨div_nonneg (by linarith [(hx' i).1]) h12.le,
+          (div_le_one h12).mpr (by linarith [(hx' i).2])⟩, ?_⟩
+      congr 1; ext i; change (Pkg.c k i + δ_pack * Pkg.a * 1) +
+          ((1 - 2 * δ_pack) * Pkg.a) * ((x' i - δ_pack) / (1 - 2 * δ_pack)) =
+        Pkg.c k i + Pkg.a * x' i
+      rw [mul_comm (1 - 2 * δ_pack) Pkg.a, mul_assoc Pkg.a, mul_div_cancel₀ _ h12.ne']; ring
+  obtain ⟨S, hS_card, hS_dom, hS_int⟩ := lowerEnvelope_chart_pullback (Pkg.Φ k) cQ haQ_pos S_par
+  have hQ_sub : (fun x => Pkg.Φ k (cQ + a_Q • x)) '' unitCube m ⊆
+      convexHull ℝ (Prod.fst '' (S_par : Set ((ℝ ∙ Pkg.u k)ᗮ × ℝ))) := hQ_eq.symm ▸ hT1_dom
+  exact ⟨S, hS_card.trans hSpar_card, hS_dom (unitCube m) hQ_sub, by
+    rw [hS_int (unitCube m) (measurableSet_unitCube m) hQ_sub, hQ_eq]; exact hT1_int⟩
+
 /-- **Lower-Bound Cube Pullback:** Given an equal-side packing `Pkg : SphereCubePacking d r δ_pack`
 with uniform spherical margin `ρ_sep > 0` between `S(Q_k)` and `S(interior C_k)ᶜ`, and a polytope
 `P = conv V` sandwiched in `[1 - ε, 1 + ε]` with `16 √ε < ρ_sep`, every cube `k` receives a lifted
-paraboloid set `S_k` on `unitCube (d - 1)` such that:
-1. `∑ k, (S_k k).card ≤ V.card`,
-2. `unitCube (d - 1) ⊆ convexHull ℝ (Prod.fst '' S_k k)` for every `k`,
-3. `((1 - 2 δ_pack) Pkg.a)^{m + 2} * ∑ k, ∫_I |lowerEnvelope (S_k k) - q|` is bounded by
-   `C_T1 * (1 + 2 ε + r²)^{d + 1} * |B_1 △ P|`. -/
+paraboloid set `S_k` on `unitCube (d - 1)` with `∑ k, (S_k k).card ≤ V.card` and total `L¹` error
+bounded by `C_T1 * (1 + 2 ε + r²)^{d + 1} * |B_1 △ P|`. -/
 private lemma lower_bound_cube_pullback {d : ℕ} (hd : 2 ≤ d)
     {r δ_pack ρ_sep ε : ℝ} (hr0 : 0 < r) (hr1 : r ≤ 1 / 2)
     (hcurv : 1 - gnomonicLambda r <
@@ -191,517 +572,109 @@ private lemma lower_bound_cube_pullback {d : ℕ} (hd : 2 ≤ d)
   have : Nonempty (Fin d) := ⟨⟨0, by omega⟩⟩
   have : Nontrivial (EuclideanSpace ℝ (Fin d)) := nontrivial_euclidean_of_two_le hd
   let m := d - 1
-  have hm : 1 ≤ m := by omega
-  have hd_pos : (0 : ℝ) < d := Nat.cast_pos.mpr (by omega)
   set c_m : ℝ := 4 / (((m : ℝ) + 2) * ((m : ℝ) + 3) * ((m : ℝ) + 4))
   set C_T1 : ℝ := 2 * c_m / (c_m - (1 - gnomonicLambda r))
   have hCT1_pos : 0 < C_T1 := by
-    have hc_pos : 0 < c_m := by positivity
-    have hden : 0 < c_m - (1 - gnomonicLambda r) := sub_pos.mpr hcurv
+    have : 0 < c_m := by positivity
+    have : 0 < c_m - (1 - gnomonicLambda r) := sub_pos.mpr hcurv
     positivity
   set a_Q : ℝ := (1 - 2 * δ_pack) * Pkg.a
-  have haQ_pos : 0 < a_Q := mul_pos (by linarith) Pkg.ha
   set P : Set (EuclideanSpace ℝ (Fin d)) := convexHull ℝ (V : Set _)
-  have hP_conv : Convex ℝ P := convex_convexHull ℝ _
-  have hP_comp : IsCompact P := V.finite_toSet.isCompact_convexHull ℝ
   have h0P : (0 : EuclideanSpace ℝ (Fin d)) ∈ interior P :=
     mem_interior_iff_mem_nhds.mpr
       (Filter.mem_of_superset (closedBall_mem_nhds 0 (by linarith)) hP_in)
   let P_body : ConvexBody (EuclideanSpace ℝ (Fin d)) :=
-    { carrier := P, convex' := hP_conv, isCompact' := hP_comp,
+    { carrier := P, convex' := convex_convexHull ℝ _,
+      isCompact' := V.finite_toSet.isCompact_convexHull ℝ,
       nonempty' := hV_ne.to_set.mono (subset_convexHull ℝ _) }
-  -- Facet-point diameter and gauge = 1 on facets.
-  have hfacet_norm : ∀ u ∈ facetNormals V, ∀ x ∈ polytopeFacet V u,
-      1 - ε ≤ ‖x‖ ∧ ‖x‖ ≤ 1 + ε ∧
-      ∀ y ∈ polytopeFacet V u, ‖x - y‖ ≤ 4 * Real.sqrt ε := by
-    intro u hu x hx
-    have hpol : ∀ p ∈ P, ⟪p, u⟫ ≤ 1 := by
-      have hu_p := facetNormals_subset_polarBody V hu
-      rw [← polarBody_convexHull] at hu_p; exact hu_p
-    obtain ⟨_, hulo, _, hcap⟩ := norm_sub_le_of_supporting_sandwiched hε0.le (by linarith)
-      hP_in hP_out hpol ⟨x, hx.1, hx.2⟩
-    have hx_le : ‖x‖ ≤ 1 + ε := mem_closedBall_zero_iff.mp (hP_out hx.1)
-    have hx_ge : 1 - ε ≤ ‖x‖ := by
-      have hu_pos : 0 < ‖u‖ := norm_pos_iff.mpr (zero_notMem_facetNormals (S := V) |>
-        fun h0 h => h0 (h ▸ hu))
-      have h1 : 1 ≤ ‖x‖ * ‖u‖ := hx.2 ▸ real_inner_le_norm x u
-      have h2 : ‖u‖⁻¹ ≤ ‖x‖ := (inv_le_iff_one_le_mul₀' hu_pos).mpr (by linarith)
-      linarith
-    refine ⟨hx_ge, hx_le, fun y hy => ?_⟩
-    have hdx := hcap x hx.1 hx.2
-    have hdy := hcap y hy.1 hy.2
-    calc ‖x - y‖ = ‖(x - (‖u‖ ^ 2)⁻¹ • u) - (y - (‖u‖ ^ 2)⁻¹ • u)‖ := by congr 1; abel
-      _ ≤ ‖x - (‖u‖ ^ 2)⁻¹ • u‖ + ‖y - (‖u‖ ^ 2)⁻¹ • u‖ := norm_sub_le _ _
-      _ ≤ 4 * Real.sqrt ε := by linarith
-  have hgauge_facet : ∀ u ∈ facetNormals V, ∀ w ∈ polytopeFacet V u, gauge P w = 1 := by
-    intro u hu w hw
-    have hpol : ∀ p ∈ P, ⟪p, u⟫ ≤ 1 := by
-      have hu_p := facetNormals_subset_polarBody V hu
-      rw [← polarBody_convexHull] at hu_p; exact hu_p
-    apply le_antisymm
-    · exact csInf_le ⟨0, fun _ hr => hr.1.le⟩ ⟨one_pos, w, hw.1, by simp⟩
-    · refine le_csInf
-        (absorbent_nhds_zero (mem_interior_iff_mem_nhds.mp h0P)).gauge_set_nonempty ?_
-      rintro s ⟨hs0, p, hpP, hEq⟩
-      dsimp only at hEq
-      have h1 : ⟪s • p, u⟫ ≤ s := by
-        rw [inner_smul_left, RCLike.conj_to_real]; nlinarith [hpol p hpP]
-      rwa [hEq, hw.2] at h1
-  -- Disjoint vertex subsets `V_k` lying in the open cones over `interior (Pkg.cubeSet k 0)`.
   let V_k : Fin Pkg.K → Finset (EuclideanSpace ℝ (Fin d)) := fun k =>
     V.filter fun v => v ∈ hyperplaneFullCone (Pkg.u k) 1 (interior (Pkg.cubeSet k 0))
   have hVk_disj : Pairwise (Function.onFun Disjoint V_k) := fun k₁ k₂ hne => by
-    have hC0 : ∀ k, Pkg.cubeSet k 0 =
-        (fun x => Pkg.Φ k (Pkg.c k + Pkg.a • x)) '' unitCube (d - 1) := fun k => by
-      simp only [SphereCubePacking.cubeSet, SphereCubePacking.chart, innerCube, sub_zero,
-        unitCube]; rfl
-    rw [Function.onFun, Finset.disjoint_left]
-    intro v hv₁ hv₂
+    rw [Function.onFun, Finset.disjoint_left]; intro v hv₁ hv₂
     exact Set.disjoint_left.mp (Pkg.hcone_disj k₁ k₂ hne)
-      (hC0 k₁ ▸ (Finset.mem_filter.mp hv₁).2) (hC0 k₂ ▸ (Finset.mem_filter.mp hv₂).2)
+      (cubeSet_zero_eq Pkg k₁ ▸ (Finset.mem_filter.mp hv₁).2)
+      (cubeSet_zero_eq Pkg k₂ ▸ (Finset.mem_filter.mp hv₂).2)
   have hVk_sum : (∑ k : Fin Pkg.K, (V_k k).card) ≤ V.card := by
     rw [← Finset.card_biUnion fun k₁ _ k₂ _ hne => hVk_disj hne]
     exact Finset.card_le_card (Finset.biUnion_subset.mpr fun k _ => Finset.filter_subset _ V)
-  -- Per-cube triangulation + Transfer 1 + pullback to `unitCube m`.
-  have hex_S : ∀ k : Fin Pkg.K, ∃ S : Finset (EuclideanSpace ℝ (Fin m) × ℝ),
-      S.card ≤ (V_k k).card ∧
-      unitCube m ⊆ convexHull ℝ (Prod.fst '' (S : Set (EuclideanSpace ℝ (Fin m) × ℝ))) ∧
-      a_Q ^ (m + 2) * ∫ x in unitCube m, |lowerEnvelope S x - ‖x‖ ^ 2| ≤
-        C_T1 * ∫ y in Pkg.cubeSet k 0,
-          |gauge P (Pkg.u k + (y : EuclideanSpace ℝ (Fin d))) - gnomonicNorm y| := by
-    intro k
-    have hdim_k : Module.finrank ℝ (ℝ ∙ Pkg.u k)ᗮ = m := finrank_orth_eq hd (Pkg.hu k)
-    have hC0 : Pkg.cubeSet k 0 = Pkg.chart k '' unitCube m := by
-      simp only [SphereCubePacking.cubeSet, innerCube, sub_zero, unitCube]; rfl
-    have hC0_conv : Convex ℝ (Pkg.cubeSet k 0) := by
-      rw [hC0]
-      exact (convex_unitCube m).affine_image
-        (chartAffineEquiv (Pkg.Φ k) (Pkg.c k) Pkg.ha).toAffineMap
-    have hC0_comp : IsCompact (Pkg.cubeSet k 0) := by
-      rw [hC0]
-      exact (isCompact_unitCube m).image
-        ((Pkg.Φ k).continuous.comp (continuous_const.add (continuous_const_smul Pkg.a)))
-    -- Active facets `U_k` meeting the ray cone over `Pkg.cubeSet k δ_pack`.
-    let U_k : Finset (EuclideanSpace ℝ (Fin d)) :=
-      (facetNormals V).filter fun u =>
-        ∃ y ∈ Pkg.cubeSet k δ_pack, ∃ t : ℝ, 0 < t ∧
-          t • (Pkg.u k + (y : EuclideanSpace ℝ (Fin d))) ∈ polytopeFacet V u
-    have hUk_in_cone : ∀ u ∈ U_k, ∀ w ∈ polytopeFacet V u,
-        w ∈ hyperplaneFullCone (Pkg.u k) 1 (interior (Pkg.cubeSet k 0)) ∧
-        0 < ⟪w, Pkg.u k⟫ ∧ gnomonicProj (Pkg.u k) w ∈ interior (Pkg.cubeSet k 0) := by
-      intro u hu w hw
-      obtain ⟨huF, y₀, hy₀Q, t₀, ht₀, hw₀⟩ := Finset.mem_filter.mp hu
-      set w₀ := t₀ • (Pkg.u k + (y₀ : EuclideanSpace ℝ (Fin d)))
-      obtain ⟨hw₀_ge, _, hw₀_diam⟩ := hfacet_norm u huF w₀ hw₀
-      obtain ⟨hw_ge, _, _⟩ := hfacet_norm u huF w hw
-      have hw₀_pos : 0 < ‖w₀‖ := by linarith
-      have hw_pos : 0 < ‖w‖ := by linarith
-      let a_s : sphere (0 : EuclideanSpace ℝ (Fin d)) 1 :=
-        ⟨‖w₀‖⁻¹ • w₀, mem_sphere_zero_iff_norm.mpr (by
-          rw [norm_smul, Real.norm_eq_abs, abs_of_pos (inv_pos.mpr hw₀_pos),
-            inv_mul_cancel₀ hw₀_pos.ne'])⟩
-      let b_s : sphere (0 : EuclideanSpace ℝ (Fin d)) 1 :=
-        ⟨‖w‖⁻¹ • w, mem_sphere_zero_iff_norm.mpr (by
-          rw [norm_smul, Real.norm_eq_abs, abs_of_pos (inv_pos.mpr hw_pos),
-            inv_mul_cancel₀ hw_pos.ne'])⟩
-      have ha_in : a_s ∈ hyperplaneRadialProj (Pkg.u k) 1 (Pkg.cubeSet k δ_pack) :=
-        ⟨‖w₀‖⁻¹ * t₀, mul_pos (inv_pos.mpr hw₀_pos) ht₀, y₀, hy₀Q, by
-          change ‖w₀‖⁻¹ • (t₀ • (Pkg.u k + (y₀ : EuclideanSpace ℝ (Fin d)))) = _
-          rw [one_smul, smul_smul]⟩
-      have hdist : ‖a_s.val - b_s.val‖ < ρ_sep :=
-        (norm_unit_sub_le_of_norm_ge (by linarith) hw₀_ge hw_ge).trans_lt
-          ((mul_le_mul_of_nonneg_left (hw₀_diam w hw) (by norm_num)).trans_lt (by linarith))
-      obtain ⟨t_b, ht_b, y_b, hy_b, hb_eq⟩ := hρ_sep k a_s b_s ha_in hdist
-      have hw_eq : w = (‖w‖ * t_b) • (Pkg.u k + (y_b : EuclideanSpace ℝ (Fin d))) := by
-        have h1 : w = ‖w‖ • b_s.val := by
-          change w = ‖w‖ • (‖w‖⁻¹ • w); rw [smul_smul, mul_inv_cancel₀ hw_pos.ne', one_smul]
-        conv_lhs => rw [h1, hb_eq, one_smul, smul_smul]
-      have hcone : w ∈ hyperplaneFullCone (Pkg.u k) 1 (interior (Pkg.cubeSet k 0)) :=
-        ⟨‖w‖ * t_b, mul_pos hw_pos ht_b, y_b, hy_b, by rw [one_smul, ← hw_eq]⟩
-      have hwin : ⟪w, Pkg.u k⟫ = ‖w‖ * t_b := by
-        conv_lhs => rw [hw_eq]
-        rw [inner_smul_left, inner_add_left, RCLike.conj_to_real,
-          real_inner_self_eq_norm_sq, Pkg.hu k, one_pow,
-          Submodule.mem_orthogonal_singleton_iff_inner_left.mp y_b.property, add_zero, mul_one]
-      have hproj : gnomonicProj (Pkg.u k) w = y_b := by
-        rw [hw_eq]; exact gnomonicProj_smul_add (Pkg.hu k) (mul_pos hw_pos ht_b).ne' y_b
-      exact ⟨hcone, hwin ▸ mul_pos hw_pos ht_b, hproj ▸ hy_b⟩
-    -- Triangulate each projected active facet `F̃_u = conv (W_u)`.
-    let W_u : EuclideanSpace ℝ (Fin d) → Finset (ℝ ∙ Pkg.u k)ᗮ := fun u =>
-      (tightVertices V u).image (gnomonicProj (Pkg.u k))
-    have hFu_props : ∀ u ∈ U_k,
-        gnomonicProj (Pkg.u k) '' polytopeFacet V u = convexHull ℝ (W_u u : Set (ℝ ∙ Pkg.u k)ᗮ) ∧
-        (interior (convexHull ℝ (W_u u : Set (ℝ ∙ Pkg.u k)ᗮ))).Nonempty ∧
-        convexHull ℝ (W_u u : Set (ℝ ∙ Pkg.u k)ᗮ) ⊆ Pkg.cubeSet k 0 ∧
-        W_u u ⊆ (V_k k).image (gnomonicProj (Pkg.u k)) ∧
-        ∀ y ∈ convexHull ℝ (W_u u : Set (ℝ ∙ Pkg.u k)ᗮ),
-          gauge P (Pkg.u k + (y : EuclideanSpace ℝ (Fin d))) =
-            ⟪(ℝ ∙ Pkg.u k)ᗮ.orthogonalProjectionOnto u, y⟫ + ⟪Pkg.u k, u⟫ := by
-      intro u hu
-      have huF : u ∈ facetNormals V := (Finset.mem_filter.mp hu).1
-      have hF_eq : polytopeFacet V u = convexHull ℝ (tightVertices V u : Set _) :=
-        polytopeFacet_eq_convexHull_tightVertices (facetNormals_subset_polarBody V huF)
-      have htv_in : ∀ v ∈ tightVertices V u, v ∈ polytopeFacet V u := fun v hv =>
-        ⟨subset_convexHull ℝ _ (tightVertices_subset V u hv), (mem_tightVertices.mp hv).2⟩
-      have hpos_tv : ∀ v ∈ (tightVertices V u : Set _), 0 < ⟪v, Pkg.u k⟫ := fun v hv =>
-        (hUk_in_cone u hu v (htv_in v hv)).2.1
-      have hproj_eq :
-          gnomonicProj (Pkg.u k) '' polytopeFacet V u = convexHull ℝ (W_u u : Set _) := by
-        rw [hF_eq, gnomonicProj_image_convexHull (Pkg.hu k) hpos_tv]; simp [W_u]
-      have hspan_top : affineSpan ℝ (W_u u : Set (ℝ ∙ Pkg.u k)ᗮ) = ⊤ := by
-        have h1 : (W_u u : Set (ℝ ∙ Pkg.u k)ᗮ) =
-            gnomonicProj (Pkg.u k) '' (tightVertices V u : Set _) := by simp [W_u]
-        rw [h1]
-        exact affineSpan_gnomonicProj_eq_top (Pkg.hu k)
-          (span_tightVertices_eq_top_of_mem_extremePoints_polarBody (mem_facetNormals.mp huF))
-          hpos_tv
-      have hint_ne : (interior (convexHull ℝ (W_u u : Set (ℝ ∙ Pkg.u k)ᗮ))).Nonempty :=
-        (Convex.interior_nonempty_iff_affineSpan_eq_top (convex_convexHull ℝ _)).mpr
-          (by rw [affineSpan_convexHull]; exact hspan_top)
-      have hsub_C : convexHull ℝ (W_u u : Set (ℝ ∙ Pkg.u k)ᗮ) ⊆ Pkg.cubeSet k 0 := by
-        rw [← hproj_eq]; rintro _ ⟨w, hw, rfl⟩
-        exact interior_subset (hUk_in_cone u hu w hw).2.2
-      have hW_sub : W_u u ⊆ (V_k k).image (gnomonicProj (Pkg.u k)) := fun y hy => by
-        rcases Finset.mem_image.mp hy with ⟨v, hv, rfl⟩
-        exact Finset.mem_image_of_mem _ (Finset.mem_filter.mpr
-          ⟨tightVertices_subset V u hv, (hUk_in_cone u hu v (htv_in v hv)).1⟩)
-      have haff : ∀ y ∈ convexHull ℝ (W_u u : Set (ℝ ∙ Pkg.u k)ᗮ),
-          gauge P (Pkg.u k + (y : EuclideanSpace ℝ (Fin d))) =
-            ⟪(ℝ ∙ Pkg.u k)ᗮ.orthogonalProjectionOnto u, y⟫ + ⟪Pkg.u k, u⟫ := by
-        intro y hy
-        rw [← hproj_eq] at hy
-        rcases hy with ⟨w, hw, rfl⟩
-        have hwin : 0 < ⟪w, Pkg.u k⟫ := (hUk_in_cone u hu w hw).2.1
-        have hval := gnomonicProj_val (Pkg.hu k) hwin.ne'
-        have h1 : gauge P (Pkg.u k + (gnomonicProj (Pkg.u k) w : EuclideanSpace ℝ (Fin d))) =
-            ⟪w, Pkg.u k⟫⁻¹ := by
-          rw [hval, gauge_smul_of_nonneg (inv_nonneg.mpr hwin.le), hgauge_facet u huF w hw,
-            smul_eq_mul, mul_one]
-        have h2 : ⟪Pkg.u k + (gnomonicProj (Pkg.u k) w : EuclideanSpace ℝ (Fin d)), u⟫ =
-            ⟪w, Pkg.u k⟫⁻¹ := by
-          rw [hval, inner_smul_left, RCLike.conj_to_real, hw.2, mul_one]
-        rw [h1, ← h2, inner_add_left, add_comm]
-        congr 1
-        rw [← (ℝ ∙ Pkg.u k)ᗮ.inner_orthogonalProjectionOnto_eq_of_mem_left
-          (gnomonicProj (Pkg.u k) w) u, real_inner_comm]
-      exact ⟨hproj_eq, hint_ne, hsub_C, hW_sub, haff⟩
-    -- Choose conforming triangulations `T_u` for each `u ∈ U_k` and form `T_k = U_k.biUnion T_u`.
-    have hex_Tu : ∀ u : U_k, ∃ T : Finset (Finset (ℝ ∙ Pkg.u k)ᗮ),
-        IsConformingTriangulation (convexHull ℝ (W_u u.val : Set _)) T ∧
-        triangVertices T ⊆ W_u u.val := fun u =>
-      exists_conforming_triangulation_convexHull (hFu_props u.val u.property).2.1
-    choose Tu hTu_conf hTu_verts using hex_Tu
-    let T_k : Finset (Finset (ℝ ∙ Pkg.u k)ᗮ) := U_k.attach.biUnion Tu
-    -- Verify the 6 hypotheses of `transfer_gnomonic_to_paraboloid` for `T_k`.
-    have hTk_card : ∀ σ ∈ T_k, σ.card = Module.finrank ℝ (ℝ ∙ Pkg.u k)ᗮ + 1 := fun σ hσ => by
-      rcases Finset.mem_biUnion.mp hσ with ⟨u, _, hσu⟩; exact (hTu_conf u).card_eq σ hσu
-    have hTk_ind : ∀ σ ∈ T_k, AffineIndependent ℝ ((↑) : σ → (ℝ ∙ Pkg.u k)ᗮ) := fun σ hσ => by
-      rcases Finset.mem_biUnion.mp hσ with ⟨u, _, hσu⟩; exact (hTu_conf u).affineIndependent σ hσu
-    have hTk_cov : Pkg.cubeSet k δ_pack ⊆ ⋃ σ ∈ T_k, convexHull ℝ (σ : Set _) := by
-      intro y hyQ
-      let s : ℝ := (1 - ε) / (2 * gnomonicNorm y)
-      have hs0 : 0 < s := div_pos (by linarith) (mul_pos two_pos (gnomonicNorm_pos y))
-      have hzP : s • (Pkg.u k + (y : EuclideanSpace ℝ (Fin d))) ∈ P := hP_in (by
-        rw [mem_closedBall_zero_iff, norm_smul, Real.norm_eq_abs, abs_of_pos hs0,
-          norm_add_orthogonal_eq_gnomonicNorm (Pkg.hu k)]
-        dsimp only [s]; field_simp [(gnomonicNorm_pos y).ne']; linarith)
-      dsimp only [P] at hzP
-      rw [← iUnion_facetCone_eq h0P] at hzP
-      rcases mem_iUnion₂.mp hzP with ⟨u, huF, hz_cone⟩
-      have hF_ne : (polytopeFacet V u).Nonempty := by
-        have htop := span_tightVertices_eq_top_of_mem_extremePoints_polarBody
-          (mem_facetNormals.mp huF)
-        have hne : (tightVertices V u).Nonempty := by
-          by_contra hemp; rw [Finset.not_nonempty_iff_eq_empty] at hemp
-          rw [hemp, Finset.coe_empty, Submodule.span_empty] at htop; exact bot_ne_top htop
-        obtain ⟨v, hv⟩ := hne
-        exact ⟨v, subset_convexHull ℝ _ (tightVertices_subset V u hv), (mem_tightVertices.mp hv).2⟩
-      obtain ⟨lam, hlam, w, hwF, hzw⟩ :=
-        (mem_facetCone_iff (facetNormals_subset_polarBody V huF) hF_ne).mp hz_cone
-      have hlam_pos : 0 < lam := lt_of_le_of_ne hlam.1 fun h0 => by
-        rw [← h0, zero_smul] at hzw
-        have hnorm := congrArg norm hzw
-        rw [norm_smul, Real.norm_eq_abs, abs_of_pos hs0,
-          norm_add_orthogonal_eq_gnomonicNorm (Pkg.hu k), norm_zero] at hnorm
-        linarith [mul_pos hs0 (gnomonicNorm_pos y)]
-      have hw_eq : (s / lam) • (Pkg.u k + (y : EuclideanSpace ℝ (Fin d))) = w := by
-        rw [div_eq_inv_mul, mul_smul, hzw, smul_smul, inv_mul_cancel₀ hlam_pos.ne', one_smul]
-      have huUk : u ∈ U_k :=
-        Finset.mem_filter.mpr ⟨huF, y, hyQ, s / lam, div_pos hs0 hlam_pos, hw_eq ▸ hwF⟩
-      have hy_F : y ∈ convexHull ℝ (W_u u : Set _) := by
-        rw [← (hFu_props u huUk).1]
-        exact ⟨w, hwF, (by
-          rw [← hw_eq]; exact gnomonicProj_smul_add (Pkg.hu k) (div_pos hs0 hlam_pos).ne' y)⟩
-      rw [← (hTu_conf ⟨u, huUk⟩).iUnion_eq] at hy_F
-      rcases mem_iUnion₂.mp hy_F with ⟨σ, hσu, hyσ⟩
-      exact mem_biUnion (Finset.mem_biUnion.mpr ⟨⟨u, huUk⟩, Finset.mem_attach _ _, hσu⟩) hyσ
-    have hTk_sub : ∀ σ ∈ T_k, convexHull ℝ (σ : Set _) ⊆ Pkg.cubeSet k 0 := fun σ hσ => by
-      rcases Finset.mem_biUnion.mp hσ with ⟨u, _, hσu⟩
-      exact ((hTu_conf u).convexHull_subset hσu).trans (hFu_props u.val u.property).2.2.1
-    have hTk_aff : ∀ σ ∈ T_k, ∃ (aL : (ℝ ∙ Pkg.u k)ᗮ) (bL : ℝ),
-        ∀ y ∈ convexHull ℝ (σ : Set (ℝ ∙ Pkg.u k)ᗮ),
-          gauge P (Pkg.u k + (y : EuclideanSpace ℝ (Fin d))) = ⟪aL, y⟫ + bL := fun σ hσ => by
-      rcases Finset.mem_biUnion.mp hσ with ⟨u, _, hσu⟩
-      exact ⟨(ℝ ∙ Pkg.u k)ᗮ.orthogonalProjectionOnto u.val, ⟪Pkg.u k, u.val⟫,
-        fun y hy => (hFu_props u.val u.property).2.2.2.2 y ((hTu_conf u).convexHull_subset hσu hy)⟩
-    have hTk_disj : (T_k : Set (Finset (ℝ ∙ Pkg.u k)ᗮ)).Pairwise
-        (Function.onFun (AEDisjoint volume) fun σ : Finset (ℝ ∙ Pkg.u k)ᗮ =>
-          convexHull ℝ (σ : Set (ℝ ∙ Pkg.u k)ᗮ)) := by
-      intro σ₁ hσ₁ σ₂ hσ₂ hne
-      rcases Finset.mem_biUnion.mp hσ₁ with ⟨u₁, _, hσ₁u⟩
-      rcases Finset.mem_biUnion.mp hσ₂ with ⟨u₂, _, hσ₂u⟩
-      by_cases hu12 : u₁ = u₂
-      · subst hu12
-        exact pairwise_aedisjoint_of_conforming (hTu_conf u₁).affineIndependent
-          (hTu_conf u₁).inter_eq hσ₁u hσ₂u hne
-      · change volume (convexHull ℝ (σ₁ : Set (ℝ ∙ Pkg.u k)ᗮ) ∩
-            convexHull ℝ (σ₂ : Set (ℝ ∙ Pkg.u k)ᗮ)) = 0
-        have hsub_F : convexHull ℝ (σ₁ : Set (ℝ ∙ Pkg.u k)ᗮ) ∩
-              convexHull ℝ (σ₂ : Set (ℝ ∙ Pkg.u k)ᗮ) ⊆
-            convexHull ℝ (W_u u₁.val : Set (ℝ ∙ Pkg.u k)ᗮ) ∩
-              convexHull ℝ (W_u u₂.val : Set (ℝ ∙ Pkg.u k)ᗮ) :=
-          inter_subset_inter ((hTu_conf u₁).convexHull_subset hσ₁u)
-            ((hTu_conf u₂).convexHull_subset hσ₂u)
-        rcases (convexHull ℝ (W_u u₁.val : Set (ℝ ∙ Pkg.u k)ᗮ) ∩
-            convexHull ℝ (W_u u₂.val : Set (ℝ ∙ Pkg.u k)ᗮ)).eq_empty_or_nonempty
-          with hemp | ⟨y₀, hy₀₁, hy₀₂⟩
-        · exact measure_mono_null (hsub_F.trans hemp.subset) measure_empty
-        · let w_d : (ℝ ∙ Pkg.u k)ᗮ := (ℝ ∙ Pkg.u k)ᗮ.orthogonalProjectionOnto (u₁.val - u₂.val)
-          have hwd_ne : w_d ≠ 0 := fun h0 => by
-            have hmem_span : u₁.val - u₂.val ∈ ℝ ∙ Pkg.u k := by
-              rw [← Submodule.orthogonal_orthogonal (ℝ ∙ Pkg.u k),
-                ← Submodule.orthogonalProjectionOnto_eq_zero_iff]
-              exact h0
-            rcases Submodule.mem_span_singleton.mp hmem_span with ⟨c, hc⟩
-            have h1 := (hFu_props u₁.val u₁.property).2.2.2.2 y₀ hy₀₁
-            have h2 := (hFu_props u₂.val u₂.property).2.2.2.2 y₀ hy₀₂
-            have hzero : ⟪Pkg.u k + (y₀ : EuclideanSpace ℝ (Fin d)), u₁.val - u₂.val⟫ = 0 := by
-              have hproj_in : ∀ u : EuclideanSpace ℝ (Fin d),
-                  ⟪Pkg.u k + (y₀ : EuclideanSpace ℝ (Fin d)), u⟫ =
-                    ⟪(ℝ ∙ Pkg.u k)ᗮ.orthogonalProjectionOnto u, y₀⟫ + ⟪Pkg.u k, u⟫ := fun u => by
-                rw [inner_add_left, add_comm]; congr 1
-                rw [← (ℝ ∙ Pkg.u k)ᗮ.inner_orthogonalProjectionOnto_eq_of_mem_left y₀ u,
-                  real_inner_comm]
-              rw [inner_sub_right, hproj_in u₁.val, hproj_in u₂.val]; linarith
-            rw [← hc, inner_smul_right, inner_add_left, real_inner_self_eq_norm_sq, Pkg.hu k,
-              one_pow, Submodule.mem_orthogonal_singleton_iff_inner_left.mp y₀.property, add_zero,
-              mul_one] at hzero
-            rw [hzero, zero_smul] at hc
-            exact hu12 (Subtype.ext (sub_eq_zero.mp hc.symm))
-          let H_aff : AffineSubspace ℝ (ℝ ∙ Pkg.u k)ᗮ :=
-            AffineSubspace.mk' y₀ (LinearMap.ker (innerSL ℝ w_d).toLinearMap)
-          have hH_ne : H_aff ≠ ⊤ := fun htop => by
-            have hw_in : y₀ + w_d ∈ H_aff := by rw [htop]; trivial
-            have hw_ker : w_d ∈ LinearMap.ker (innerSL ℝ w_d).toLinearMap := by
-              simpa [H_aff, AffineSubspace.mem_mk'] using hw_in
-            have h0 : ⟪w_d, w_d⟫ = 0 := hw_ker
-            exact hwd_ne (inner_self_eq_zero.mp h0)
-          refine measure_mono_null (hsub_F.trans fun y ⟨hy₁, hy₂⟩ => ?_)
-            (Measure.addHaar_affineSubspace volume H_aff hH_ne)
-          have h1 := (hFu_props u₁.val u₁.property).2.2.2.2 y hy₁
-          have h2 := (hFu_props u₂.val u₂.property).2.2.2.2 y hy₂
-          have h10 := (hFu_props u₁.val u₁.property).2.2.2.2 y₀ hy₀₁
-          have h20 := (hFu_props u₂.val u₂.property).2.2.2.2 y₀ hy₀₂
-          change y -ᵥ y₀ ∈ LinearMap.ker (innerSL ℝ w_d).toLinearMap
-          simp only [LinearMap.mem_ker, ContinuousLinearMap.coe_coe, innerSL_apply_apply,
-            vsub_eq_sub]
-          dsimp only [w_d]
-          rw [map_sub, inner_sub_left, inner_sub_right, inner_sub_right]; linarith
-    -- Integrability of `|gauge P (u_k + y) - gnomonicNorm y|` on `Pkg.cubeSet k 0`.
-    have hg_conv : ConvexOn ℝ (Pkg.cubeSet k 0)
-        (fun y : (ℝ ∙ Pkg.u k)ᗮ => gauge P (Pkg.u k + (y : EuclideanSpace ℝ (Fin d)))) :=
-      ⟨hC0_conv, fun y₁ _ y₂ _ α β hα hβ hαβ => by
-        have hadd : Pkg.u k + ((α • y₁ + β • y₂ : (ℝ ∙ Pkg.u k)ᗮ) : EuclideanSpace ℝ (Fin d)) =
-            α • (Pkg.u k + (y₁ : EuclideanSpace ℝ (Fin d))) +
-            β • (Pkg.u k + (y₂ : EuclideanSpace ℝ (Fin d))) := by
-          calc Pkg.u k + ((α • y₁ + β • y₂ : (ℝ ∙ Pkg.u k)ᗮ) : EuclideanSpace ℝ (Fin d))
-              = (α + β) • Pkg.u k + (α • (y₁ : EuclideanSpace ℝ (Fin d)) +
-                  β • (y₂ : EuclideanSpace ℝ (Fin d))) := by
-                rw [hαβ, one_smul, Submodule.coe_add, Submodule.coe_smul_of_tower,
-                  Submodule.coe_smul_of_tower]
-            _ = α • (Pkg.u k + (y₁ : EuclideanSpace ℝ (Fin d))) +
-                  β • (Pkg.u k + (y₂ : EuclideanSpace ℝ (Fin d))) := by
-                rw [add_smul, smul_add, smul_add]; abel
-        dsimp only
-        rw [hadd]
-        exact (gauge_add_le hP_conv
-          (absorbent_nhds_zero (mem_interior_iff_mem_nhds.mp h0P)) _ _).trans
-          (by rw [gauge_smul_of_nonneg hα, gauge_smul_of_nonneg hβ])⟩
-    have hg_int : IntegrableOn
-        (fun y : (ℝ ∙ Pkg.u k)ᗮ =>
-          |gauge P (Pkg.u k + (y : EuclideanSpace ℝ (Fin d))) - gnomonicNorm y|)
-        (Pkg.cubeSet k 0) :=
-      ((((continuous_gauge_of_zero_mem_interior P_body h0P).comp
-        (continuous_const.add continuous_subtypeVal)).sub continuous_gnomonicNorm).abs
-          |>.continuousOn)
-        |>.integrableOn_compact hC0_comp
-    have hT1 := transfer_gnomonic_to_paraboloid (u₀ := Pkg.u k) (by omega : 1 ≤ Module.finrank ℝ _)
-      hr0.le (by rw [hdim_k]; exact hcurv) (by rw [hC0]; exact Pkg.hball k) hC0_conv hg_conv hg_int
-      hTk_card hTk_ind hTk_cov hTk_sub hTk_disj hTk_aff
-    have hCT1_eq : 2 * (4 / (((Module.finrank ℝ (ℝ ∙ Pkg.u k)ᗮ : ℝ) + 2) *
-        ((Module.finrank ℝ (ℝ ∙ Pkg.u k)ᗮ : ℝ) + 3) *
-        ((Module.finrank ℝ (ℝ ∙ Pkg.u k)ᗮ : ℝ) + 4))) /
-      ((4 / (((Module.finrank ℝ (ℝ ∙ Pkg.u k)ᗮ : ℝ) + 2) *
-        ((Module.finrank ℝ (ℝ ∙ Pkg.u k)ᗮ : ℝ) + 3) *
-        ((Module.finrank ℝ (ℝ ∙ Pkg.u k)ᗮ : ℝ) + 4))) - (1 - gnomonicLambda r)) = C_T1 := by
-      rw [hdim_k]
-    -- Pull `S_par` back from `Pkg.cubeSet k δ_pack` to `unitCube m`.
-    obtain ⟨S_par, hSpar_card, hT1_dom, hT1_int⟩ : ∃ S_par : Finset ((ℝ ∙ Pkg.u k)ᗮ × ℝ),
-        S_par.card ≤ (V_k k).card ∧
-        Pkg.cubeSet k δ_pack ⊆ convexHull ℝ (Prod.fst '' (S_par : Set ((ℝ ∙ Pkg.u k)ᗮ × ℝ))) ∧
-        ∫ y in Pkg.cubeSet k δ_pack, |lowerEnvelope S_par y - ‖y‖ ^ 2| ≤
-          C_T1 * ∫ y in Pkg.cubeSet k 0,
-            |gauge P (Pkg.u k + (y : EuclideanSpace ℝ (Fin d))) - gnomonicNorm y| := by
-      refine ⟨_, ?_, hT1.2.1, ?_⟩
-      · have htv_sub : triangVertices T_k ⊆ (V_k k).image (gnomonicProj (Pkg.u k)) := by
-          intro v hv
-          rcases mem_triangVertices.mp hv with ⟨σ, hσ, hvσ⟩
-          rcases Finset.mem_biUnion.mp hσ with ⟨u, _, hσu⟩
-          exact (hFu_props u.val u.property).2.2.2.1 (hTu_verts u (mem_triangVertices.mpr ⟨σ, hσu,
-            hvσ⟩))
-        convert (Finset.card_image_le (s := triangVertices T_k)
-          (f := fun v => (v, 2 * (gauge P (Pkg.u k + (v : EuclideanSpace ℝ (Fin d))) +
-            gnomonicPsi v)))).trans
-          ((Finset.card_le_card htv_sub).trans Finset.card_image_le)
-      · simpa only [hCT1_eq, Submodule.norm_coe] using hT1.2.2
-    let cQ : EuclideanSpace ℝ (Fin m) :=
-      Pkg.c k + (δ_pack * Pkg.a) • WithLp.toLp 2 (fun _ : Fin m => (1 : ℝ))
-    have hQ_eq : (fun x => Pkg.Φ k (cQ + a_Q • x)) '' unitCube m = Pkg.cubeSet k δ_pack := by
-      ext y; simp only [SphereCubePacking.cubeSet, SphereCubePacking.chart, mem_image]
-      constructor
-      · rintro ⟨x, hx, rfl⟩
-        let x' : EuclideanSpace ℝ (Fin m) :=
-          WithLp.toLp 2 fun i => δ_pack + (1 - 2 * δ_pack) * x i
-        refine ⟨x', fun i => ?_, ?_⟩
-        · change δ_pack + (1 - 2 * δ_pack) * x i ∈ Icc δ_pack (1 - δ_pack)
-          exact ⟨by nlinarith [(hx i).1], by nlinarith [(hx i).2]⟩
-        · congr 1; ext i
-          change Pkg.c k i + Pkg.a * (δ_pack + (1 - 2 * δ_pack) * x i) =
-            (Pkg.c k i + δ_pack * Pkg.a * 1) + ((1 - 2 * δ_pack) * Pkg.a) * x i
-          ring
-      · rintro ⟨x', hx', rfl⟩
-        let x : EuclideanSpace ℝ (Fin m) :=
-          WithLp.toLp 2 fun i => (x' i - δ_pack) / (1 - 2 * δ_pack)
-        have h12 : (0 : ℝ) < 1 - 2 * δ_pack := by linarith
-        refine ⟨x, fun i => ?_, ?_⟩
-        · change (x' i - δ_pack) / (1 - 2 * δ_pack) ∈ Icc 0 1
-          exact ⟨div_nonneg (by linarith [(hx' i).1]) h12.le,
-            (div_le_one h12).mpr (by linarith [(hx' i).2])⟩
-        · congr 1; ext i
-          change (Pkg.c k i + δ_pack * Pkg.a * 1) +
-              ((1 - 2 * δ_pack) * Pkg.a) * ((x' i - δ_pack) / (1 - 2 * δ_pack)) =
-            Pkg.c k i + Pkg.a * x' i
-          rw [mul_comm (1 - 2 * δ_pack) Pkg.a, mul_assoc Pkg.a, mul_div_cancel₀ _ h12.ne']; ring
-    obtain ⟨S, hS_card, hS_dom, hS_int⟩ := lowerEnvelope_chart_pullback (Pkg.Φ k) cQ haQ_pos S_par
-    have hQ_sub : (fun x => Pkg.Φ k (cQ + a_Q • x)) '' unitCube m ⊆
-        convexHull ℝ (Prod.fst '' (S_par : Set ((ℝ ∙ Pkg.u k)ᗮ × ℝ))) := hQ_eq.symm ▸ hT1_dom
-    refine ⟨S, hS_card.trans hSpar_card, hS_dom (unitCube m) hQ_sub, ?_⟩
-    rw [hS_int (unitCube m) (measurableSet_unitCube m) hQ_sub, hQ_eq]
-    exact hT1_int
-  choose S_k hSk_card hSk_dom hSk_int using hex_S
-  -- Sum the per-cube bounds and compare with `volume.real (symmDiff B_1 P)` via `hsph_aedisj`.
+  choose S_k hSk_card hSk_dom hSk_int using fun k =>
+    lower_bound_cube_pullback_one hd hr0 hcurv hδ0 hδ1 hε0 hε1 hε_sep Pkg k (hρ_sep k)
+      hV_ne hP_in hP_out
   set σd := sphereProb (volume : Measure (EuclideanSpace ℝ (Fin d)))
   set f_sph : sphere (0 : EuclideanSpace ℝ (Fin d)) 1 → ℝ := fun u => |(gauge P u.val)⁻¹ ^ d - 1|
-  have hf_cont : Continuous f_sph :=
-    ((((continuous_gauge_of_zero_mem_interior P_body h0P).comp continuous_subtypeVal).inv₀
-      fun u =>
-        (gauge_pos_of_mem_sphere P_body h0P u.property).ne').pow d |>.sub continuous_const).abs
   have hf_int : Integrable f_sph σd :=
-    hf_cont.integrable_of_hasCompactSupport (HasCompactSupport.of_compactSpace _)
+    (((((continuous_gauge_of_zero_mem_interior P_body h0P).comp continuous_subtypeVal).inv₀
+      fun u => (gauge_pos_of_mem_sphere P_body h0P u.property).ne').pow d
+      |>.sub continuous_const).abs).integrable_of_hasCompactSupport
+        (HasCompactSupport.of_compactSpace _)
   have hper_cube : ∀ k : Fin Pkg.K,
       ∫ y in Pkg.cubeSet k 0,
           |gauge P (Pkg.u k + (y : EuclideanSpace ℝ (Fin d))) - gnomonicNorm y| ≤
         (1 + 2 * ε + r ^ 2) ^ (d + 1) *
           (volume.real (closedBall (0 : EuclideanSpace ℝ (Fin d)) 1) *
-            ∫ u in hyperplaneRadialProj (Pkg.u k) 1 (Pkg.cubeSet k 0), f_sph u ∂σd) := by
-    intro k
-    have hC0 : Pkg.cubeSet k 0 = Pkg.chart k '' unitCube m := by
-      simp only [SphereCubePacking.cubeSet, innerCube, sub_zero, unitCube]; rfl
-    have hC0_comp : IsCompact (Pkg.cubeSet k 0) := by
-      rw [hC0]
-      exact (isCompact_unitCube m).image
-        ((Pkg.Φ k).continuous.comp (continuous_const.add (continuous_const_smul Pkg.a)))
+            ∫ u in hyperplaneRadialProj (Pkg.u k) 1 (Pkg.cubeSet k 0), f_sph u ∂σd) := fun k => by
+    have hC0_comp := isCompact_cubeSet_zero Pkg k
     have hgn := volume_closedBall_mul_setIntegral_sphere_eq_gnomonic P_body h0P (Pkg.hu k)
       hC0_comp.isClosed.measurableSet
     simp only [finrank_euclideanSpace_fin] at hgn
     rw [show volume.real (closedBall (0 : EuclideanSpace ℝ (Fin d)) 1) *
-        ∫ u in hyperplaneRadialProj (Pkg.u k) 1 (Pkg.cubeSet k 0), f_sph u ∂σd = _ from hgn]
-    have hpos_pow : 0 < (1 + 2 * ε + r ^ 2) ^ (d + 1) := by positivity
-    rw [← integral_const_mul, ← integral_const_mul]
+        ∫ u in hyperplaneRadialProj (Pkg.u k) 1 (Pkg.cubeSet k 0), f_sph u ∂σd = _ from hgn,
+      ← integral_const_mul, ← integral_const_mul]
     have hpt : ∀ y ∈ Pkg.cubeSet k 0,
         |gauge P (Pkg.u k + (y : EuclideanSpace ℝ (Fin d))) - gnomonicNorm y| ≤
           (1 + 2 * ε + r ^ 2) ^ (d + 1) * ((1 / (d : ℝ)) *
             |(gauge P (Pkg.u k + (y : EuclideanSpace ℝ (Fin d))))⁻¹ ^ d -
-              (gnomonicNorm y)⁻¹ ^ d|) := by
-      intro y hy
-      have hy_r : ‖(y : EuclideanSpace ℝ (Fin d))‖ ≤ r :=
-        mem_closedBall_zero_iff.mp (Pkg.hball k (hC0 ▸ hy))
+              (gnomonicNorm y)⁻¹ ^ d|) := fun y hy => by
       have hIcc := gnomonicGauge_mem_Icc_of_sandwiched hε0.le (by linarith) hr0.le hP_in hP_out
-        (Pkg.hu k) hy_r
+        (Pkg.hu k) (mem_closedBall_zero_iff.mp (Pkg.hball k (cubeSet_zero_eq Pkg k ▸ hy)))
       have hlin := (inv_pow_sub_inv_pow_bounds (by omega : 1 ≤ d) (by positivity)
         (by nlinarith) hIcc.1 hIcc.2).1
-      have hmul := mul_le_mul_of_nonneg_left hlin hpos_pow.le
-      rw [← mul_assoc, ← mul_pow,
+      have hmul := mul_le_mul_of_nonneg_left hlin
+        (by positivity : (0 : ℝ) ≤ (1 + 2 * ε + r ^ 2) ^ (d + 1))
+      rwa [← mul_assoc, ← mul_pow,
         show (1 + 2 * ε + r ^ 2) * (1 + (2 * ε + r ^ 2))⁻¹ = 1 by
           rw [add_assoc, mul_inv_cancel₀ (by positivity)],
         one_pow, one_mul] at hmul
-      exact hmul
     have hint_lhs : IntegrableOn (fun y : (ℝ ∙ Pkg.u k)ᗮ =>
-        |gauge P (Pkg.u k + (y : EuclideanSpace ℝ (Fin d))) - gnomonicNorm y|)
-        (Pkg.cubeSet k 0) :=
+        |gauge P (Pkg.u k + (y : EuclideanSpace ℝ (Fin d))) - gnomonicNorm y|) (Pkg.cubeSet k 0) :=
       ((((continuous_gauge_of_zero_mem_interior P_body h0P).comp
         (continuous_const.add continuous_subtypeVal)).sub continuous_gnomonicNorm).abs
-          |>.continuousOn)
-        |>.integrableOn_compact hC0_comp
+        |>.continuousOn).integrableOn_compact hC0_comp
     have hint_rhs : IntegrableOn (fun y : (ℝ ∙ Pkg.u k)ᗮ =>
         (1 + 2 * ε + r ^ 2) ^ (d + 1) * ((1 / (d : ℝ)) *
           |(gauge P (Pkg.u k + (y : EuclideanSpace ℝ (Fin d))))⁻¹ ^ d -
             (gnomonicNorm y)⁻¹ ^ d|)) (Pkg.cubeSet k 0) := by
-      have hadd : Continuous fun y : (ℝ ∙ Pkg.u k)ᗮ =>
-          Pkg.u k + (y : EuclideanSpace ℝ (Fin d)) :=
-        continuous_const.add continuous_subtypeVal
       have hpos : ∀ y : (ℝ ∙ Pkg.u k)ᗮ,
           gauge P (Pkg.u k + (y : EuclideanSpace ℝ (Fin d))) ≠ 0 := fun y => by
         have h1 := gauge_pos_of_mem_sphere P_body h0P
           (hyperplaneRadialPoint (Pkg.hu k) one_pos y).property
-        simp only [hyperplaneRadialPoint, one_smul,
-          norm_add_orthogonal_eq_gnomonicNorm (Pkg.hu k),
+        simp only [hyperplaneRadialPoint, one_smul, norm_add_orthogonal_eq_gnomonicNorm (Pkg.hu k),
           gauge_smul_of_nonneg (inv_nonneg.mpr (gnomonicNorm_pos y).le), smul_eq_mul] at h1
         exact (pos_of_mul_pos_right h1 (inv_nonneg.mpr (gnomonicNorm_pos y).le)).ne'
       exact (continuous_const.mul (continuous_const.mul ((((continuous_gauge_of_zero_mem_interior
-        P_body h0P).comp hadd).inv₀ hpos).pow d |>.sub ((continuous_gnomonicNorm.inv₀ fun y =>
-          (gnomonicNorm_pos y).ne').pow d)).abs)).continuousOn.integrableOn_compact hC0_comp
+        P_body h0P).comp (continuous_const.add continuous_subtypeVal)).inv₀ hpos).pow d
+        |>.sub ((continuous_gnomonicNorm.inv₀ fun y => (gnomonicNorm_pos y).ne').pow d)).abs))
+        |>.continuousOn.integrableOn_compact hC0_comp
     exact setIntegral_mono_on hint_lhs hint_rhs hC0_comp.isClosed.measurableSet hpt
   have hsum_sph : ∑ k : Fin Pkg.K,
         ∫ u in hyperplaneRadialProj (Pkg.u k) 1 (Pkg.cubeSet k 0), f_sph u ∂σd ≤
       ∫ u : sphere (0 : EuclideanSpace ℝ (Fin d)) 1, f_sph u ∂σd := by
     have hSC_meas : ∀ k : Fin Pkg.K,
         MeasurableSet (hyperplaneRadialProj (Pkg.u k) 1 (Pkg.cubeSet k 0)) := fun k =>
-      (isCompact_hyperplaneRadialProj (Pkg.hu k) (by
-        have hC0 : Pkg.cubeSet k 0 = Pkg.chart k '' unitCube m := by
-          simp only [SphereCubePacking.cubeSet, innerCube, sub_zero, unitCube]; rfl
-        rw [hC0]
-        exact (isCompact_unitCube m).image
-          ((Pkg.Φ k).continuous.comp (continuous_const.add (continuous_const_smul Pkg.a)))))
-        |>.isClosed.measurableSet
+      (isCompact_hyperplaneRadialProj (Pkg.hu k)
+        (isCompact_cubeSet_zero Pkg k)).isClosed.measurableSet
     have haedisj : Pairwise (Function.onFun (AEDisjoint σd) fun k : Fin Pkg.K =>
         hyperplaneRadialProj (Pkg.u k) 1 (Pkg.cubeSet k 0)) := fun k₁ k₂ hne => by
-      have hC0 : ∀ k, Pkg.cubeSet k 0 =
-          (fun x => Pkg.Φ k (Pkg.c k + Pkg.a • x)) '' unitCube m := fun k => by
-        simp only [SphereCubePacking.cubeSet, SphereCubePacking.chart, innerCube, sub_zero,
-          unitCube]; rfl
-      rw [Function.onFun, hC0 k₁, hC0 k₂]
+      rw [Function.onFun, cubeSet_zero_eq Pkg k₁, cubeSet_zero_eq Pkg k₂]
       exact Pkg.hsph_aedisj hne
     have hunion := integral_iUnion_ae (fun k : Fin Pkg.K => (hSC_meas k).nullMeasurableSet) haedisj
       hf_int.integrableOn
-    rw [tsum_fintype] at hunion
-    rw [← hunion]
+    rw [tsum_fintype] at hunion; rw [← hunion]
     conv_rhs => rw [← setIntegral_univ]
     exact setIntegral_mono_set hf_int.integrableOn (ae_of_all _ fun _ => abs_nonneg _)
       (ae_of_all _ (subset_univ _))
   have hvol_eq := volume_real_symmDiff_closedBall_eq_integral P_body h0P one_pos
-  rw [symmDiff_comm] at hvol_eq
-  simp only [one_pow, finrank_euclideanSpace_fin] at hvol_eq
+  rw [symmDiff_comm] at hvol_eq; simp only [one_pow, finrank_euclideanSpace_fin] at hvol_eq
   refine ⟨S_k, (Finset.sum_le_sum fun k _ => hSk_card k).trans hVk_sum, hSk_dom, ?_⟩
   rw [Finset.mul_sum]
   calc ∑ k : Fin Pkg.K, a_Q ^ (m + 2) * ∫ x in unitCube m, |lowerEnvelope (S_k k) x - ‖x‖ ^ 2|
@@ -886,63 +859,17 @@ private lemma bestVertexErr_closedBall_lower_algebra {d K K_shell N M : ℕ}
   rw [div_le_iff₀ (by positivity), mul_comm]
   linarith [hLHS_ge.trans (hmul_aQ.trans hRHS_le)]
 
-/-- Fixed-parameter asymptotic lower bound on `N^{2/m} * bestVertexErr (closedBall 0 1) N`. -/
-private lemma bestVertexErr_closedBall_eventually_ge_of_params {d : ℕ} (hd : 2 ≤ d)
-    {r ε_v : ℝ} (hr0 : 0 < r) (hr1 : r ≤ 1 / 2)
-    (hcurv : 1 - gnomonicLambda r <
-      4 / ((((d - 1 : ℕ) : ℝ) + 2) * (((d - 1 : ℕ) : ℝ) + 3) * (((d - 1 : ℕ) : ℝ) + 4)))
-    (hεv0 : 0 < ε_v) (hεv1 : ε_v ≤ min (1 / 4) (ldelConst (d - 1) / 2))
-    {K_shell : ℕ} (hK_shell : 1 ≤ K_shell) {C_M δ₀ δ_pack ε_pack : ℝ}
-    (hCM : 1 ≤ C_M) (hδ₀_pos : 0 < δ₀) (hδ₀_le : δ₀ ≤ 1 / 12)
-    (hδp0 : 0 < δ_pack) (hδp1 : δ_pack ≤ 1 / 12)
-    (hεp0 : 0 < ε_pack) (hεp1 : ε_pack ≤ 1 / 4)
-    (hvert_ov : 56 * ((d - 1 : ℕ) : ℝ) * δ₀ * C_M ^ (d - 1) ≤ ε_v) :
-    let m := d - 1
-    let κ_d := volume.real (closedBall (0 : EuclideanSpace ℝ (Fin d)) 1)
-    let c_m : ℝ := 4 / (((m : ℝ) + 2) * ((m : ℝ) + 3) * ((m : ℝ) + 4))
-    let C_T1 : ℝ := 2 * c_m / (c_m - (1 - gnomonicLambda r))
-    let A_lo : ℝ := (1 - 2 * δ_pack) ^ m * (1 - ε_pack) * (d : ℝ) * κ_d
-    let A_hi : ℝ := (1 + r ^ 2) ^ ((d : ℝ) / 2) * (d : ℝ) * κ_d
-    let L_ball : ℝ := ldelConst m / 2 * ((d : ℝ) * κ_d) ^ (((d : ℝ) + 1) / (m : ℝ)) / κ_d
-    let L_param : ℝ :=
-      ((ldelConst m - ε_v) * (1 + ε_v) ^ (-(2 : ℝ) / (m : ℝ)) *
-          A_lo ^ (((d : ℝ) + 1) / (m : ℝ)) -
-        A_hi ^ (((d : ℝ) + 1) / (m : ℝ)) * ((m : ℝ) / (2 * C_M ^ 2))) /
-      (C_T1 * (1 + (3 / 2) * r ^ 2) ^ (d + 1) * (1 + (2 : ℝ) ^ m / (K_shell : ℝ)) * κ_d)
-    ∀ᶠ N : ℕ in atTop,
-      min L_param (L_ball + 1) ≤
-        (N : ℝ) ^ ((2 : ℝ) / (m : ℝ)) *
-          bestVertexErr (closedBall (0 : EuclideanSpace ℝ (Fin d)) 1) N := by
-  classical
+/-- Compact Euclidean separation `ρ_sep > 0` between each shrunk cube patch `S(Q_k)` and the
+complement of `S(interior C_k)`. -/
+private lemma exists_packing_sphere_sep {d : ℕ} (hd : 2 ≤ d) {r δ_pack : ℝ}
+    (hδp0 : 0 < δ_pack) (Pkg : SphereCubePacking d r δ_pack) :
+    ∃ ρ_sep > 0, ∀ (k : Fin Pkg.K) (a b : sphere (0 : EuclideanSpace ℝ (Fin d)) 1),
+      a ∈ hyperplaneRadialProj (Pkg.u k) 1 (Pkg.cubeSet k δ_pack) →
+      ‖a.val - b.val‖ < ρ_sep →
+      b ∈ hyperplaneRadialProj (Pkg.u k) 1 (interior (Pkg.cubeSet k 0)) := by
   have : Nonempty (Fin d) := ⟨⟨0, by omega⟩⟩
   have : Nontrivial (EuclideanSpace ℝ (Fin d)) := nontrivial_euclidean_of_two_le hd
-  set m := d - 1
-  have hm : 1 ≤ m := by omega
-  have hd_pos : (0 : ℝ) < d := Nat.cast_pos.mpr (by omega)
-  have hm_pos : (0 : ℝ) < m := Nat.cast_pos.mpr hm
-  have hexp_pos : (0 : ℝ) < 2 / (m : ℝ) := by positivity
-  set κ_d := volume.real (closedBall (0 : EuclideanSpace ℝ (Fin d)) 1)
-  have hκ_pos : 0 < κ_d := volume_real_closedBall_pos hd
-  set c_m : ℝ := 4 / (((m : ℝ) + 2) * ((m : ℝ) + 3) * ((m : ℝ) + 4))
-  set C_T1 : ℝ := 2 * c_m / (c_m - (1 - gnomonicLambda r))
-  have hCT1_pos : 0 < C_T1 := by
-    have : 0 < c_m := by positivity
-    have : 0 < c_m - (1 - gnomonicLambda r) := sub_pos.mpr hcurv
-    positivity
-  set A_lo : ℝ := (1 - 2 * δ_pack) ^ m * (1 - ε_pack) * (d : ℝ) * κ_d
-  set A_hi : ℝ := (1 + r ^ 2) ^ ((d : ℝ) / 2) * (d : ℝ) * κ_d
-  set L_ball : ℝ := ldelConst m / 2 * ((d : ℝ) * κ_d) ^ (((d : ℝ) + 1) / (m : ℝ)) / κ_d
-  set L_param : ℝ :=
-    ((ldelConst m - ε_v) * (1 + ε_v) ^ (-(2 : ℝ) / (m : ℝ)) * A_lo ^ (((d : ℝ) + 1) / (m : ℝ)) -
-      A_hi ^ (((d : ℝ) + 1) / (m : ℝ)) * ((m : ℝ) / (2 * C_M ^ 2))) /
-    (C_T1 * (1 + (3 / 2) * r ^ 2) ^ (d + 1) * (1 + (2 : ℝ) ^ m / (K_shell : ℝ)) * κ_d)
-  obtain ⟨Pkg, hKa_lo, hKa_hi, _⟩ :=
-    exists_sphereCubePacking hd hr0 hr1 hεp0 hεp1 hδp0 hδp1
-  have hK_pos : (0 : ℝ) < Pkg.K := Nat.cast_pos.mpr Pkg.hK
-  have ha_pos : 0 < Pkg.a := Pkg.ha
-  set a_Q : ℝ := (1 - 2 * δ_pack) * Pkg.a
-  have haQ_pos : 0 < a_Q := mul_pos (by linarith) Pkg.ha
-  -- Compact Euclidean separation `ρ_sep > 0` between `S(Q_k)` and `S(interior C_k)ᶜ`.
+  let m := d - 1
   have hex_ρ : ∀ k : Fin Pkg.K, ∃ ρ > 0,
       ∀ a b : sphere (0 : EuclideanSpace ℝ (Fin d)) 1,
         a ∈ hyperplaneRadialProj (Pkg.u k) 1 (Pkg.cubeSet k δ_pack) →
@@ -981,53 +908,40 @@ private lemma bestVertexErr_closedBall_eventually_ge_of_params {d : ℕ} (hd : 2
       Set.disjoint_compl_right_iff_subset.mpr fun _ ⟨t, ht, y, hy, heq⟩ =>
         ⟨t, ht, y, hsub_int hy, heq⟩
     obtain ⟨ρ, hρ0, hsep⟩ := exists_dist_sep_of_compact_disjoint hA_comp hB_comp hdisj
-    refine ⟨ρ, hρ0, fun a b ha hlt => ?_⟩
-    by_contra hnot
-    exact not_lt_of_ge (hsep a ha b hnot) hlt
+    exact ⟨ρ, hρ0, fun a b ha hlt => by by_contra hnot; exact not_lt_of_ge (hsep a ha b hnot) hlt⟩
   choose ρf hρf_pos hρf_sep using hex_ρ
   have hK_ne : (Finset.univ : Finset (Fin Pkg.K)).Nonempty := ⟨⟨0, Pkg.hK⟩, Finset.mem_univ _⟩
-  let ρ_sep : ℝ := Finset.univ.inf' hK_ne ρf
-  have hρ_pos : 0 < ρ_sep := by
-    obtain ⟨k₀, _, hmin⟩ := Finset.exists_mem_eq_inf' hK_ne ρf
-    dsimp only [ρ_sep]; rw [hmin]; exact hρf_pos k₀
-  have hρ_sep : ∀ (k : Fin Pkg.K) (a b : sphere (0 : EuclideanSpace ℝ (Fin d)) 1),
-      a ∈ hyperplaneRadialProj (Pkg.u k) 1 (Pkg.cubeSet k δ_pack) →
-      ‖a.val - b.val‖ < ρ_sep →
-      b ∈ hyperplaneRadialProj (Pkg.u k) 1 (interior (Pkg.cubeSet k 0)) := fun k a b ha hlt =>
-    hρf_sep k a b ha (hlt.trans_le (Finset.inf'_le ρf (Finset.mem_univ k)))
-  -- Sandwich radius `ε_sand` and gluing parameters.
-  set ε_sand : ℝ := min (r ^ 2 / 4) (min (1 / 16) ((ρ_sep / 17) ^ 2))
-  have hεs_pos : 0 < ε_sand := lt_min (by positivity) (lt_min (by norm_num) (by positivity))
-  have hεs_r2 : ε_sand ≤ r ^ 2 / 4 := min_le_left _ _
-  have hεs_16 : ε_sand ≤ 1 / 16 := (min_le_right _ _).trans (min_le_left _ _)
-  have hεs_sep : 16 * Real.sqrt ε_sand < ρ_sep := by
-    have h1 : ε_sand ≤ (ρ_sep / 17) ^ 2 := (min_le_right _ _).trans (min_le_right _ _)
-    have h2 : Real.sqrt ε_sand ≤ ρ_sep / 17 := by
-      rw [Real.sqrt_le_left (by positivity)]; exact h1
-    linarith
+  refine ⟨Finset.univ.inf' hK_ne ρf, ?_, fun k a b ha hlt =>
+    hρf_sep k a b ha (hlt.trans_le (Finset.inf'_le ρf (Finset.mem_univ k)))⟩
+  obtain ⟨k₀, _, hmin⟩ := Finset.exists_mem_eq_inf' hK_ne ρf
+  rw [hmin]; exact hρf_pos k₀
+
+/-- Eventual sandwiching, `L¹`-smallness, and boundary-gluing parameter inequalities as `N → ∞`. -/
+private lemma eventually_lower_bound_scales {d K_shell N_ld K : ℕ} (hd : 2 ≤ d) (hK : 0 < K)
+    {C_M δ₀ ε_v C_l1 T_sand T_l1 : ℝ} (hCM : 1 ≤ C_M) (hδ₀_pos : 0 < δ₀)
+    (hTs_pos : 0 < T_sand) (hTl1_pos : 0 < T_l1)
+    (hvert_ov : 56 * ((d - 1 : ℕ) : ℝ) * δ₀ * C_M ^ (d - 1) ≤ ε_v) :
+    let m := d - 1
+    let δ_min : ℝ := (3 : ℝ)⁻¹ ^ K_shell * δ₀
+    let η : ℝ := δ_min ^ 2 / 2000
+    let M_f : ℕ → ℕ := fun N => Nat.ceil (C_M * ((N : ℝ) / (K : ℝ)) ^ ((1 : ℝ) / (m : ℝ)))
+    let B_f : ℕ → ℕ := fun N =>
+      4 * m * (Nat.floor (6 * δ₀ * (M_f N : ℝ)) + 2) * (M_f N + 1) ^ (m - 1)
+    ∀ᶠ N : ℕ in atTop,
+      (C_l1 * (N : ℝ) ^ (-(2 : ℝ) / (m : ℝ)) < T_sand ∧
+        C_l1 * (N : ℝ) ^ (-(2 : ℝ) / (m : ℝ)) ≤ T_l1) ∧
+      1 ≤ N ∧ max 1 N_ld ≤ B_f N ∧ 1 ≤ M_f N ∧
+      (1 : ℝ) / (M_f N : ℝ) < δ_min / 16 ∧
+      (m : ℝ) / (4 * (M_f N : ℝ) ^ 2) + η < δ_min ^ 2 / 16 ∧
+      (K : ℝ) * (B_f N : ℝ) ≤ ε_v * (N : ℝ) := by
+  dsimp only
+  set m := d - 1
+  have hm : 1 ≤ m := by omega
+  have hm_pos : (0 : ℝ) < m := Nat.cast_pos.mpr hm
+  have hK_pos : (0 : ℝ) < K := Nat.cast_pos.mpr hK
   set δ_min : ℝ := (3 : ℝ)⁻¹ ^ K_shell * δ₀
   have hδ_min_pos : 0 < δ_min := by positivity
-  set η : ℝ := δ_min ^ 2 / 2000
-  have hη_pos : 0 < η := by positivity
-  have hη_small : 3 * Real.sqrt (2 * η) < δ_min / 8 := by
-    have h1 : Real.sqrt (2 * η) < δ_min / 24 := by
-      rw [Real.sqrt_lt' (by positivity), div_pow]; dsimp only [η]
-      linarith [sq_pos_of_pos hδ_min_pos]
-    linarith
-  obtain ⟨ε₁, hε₁_pos, hε₁⟩ := exists_l1_to_linfty_cube hm hδ_min_pos hη_pos
-  -- Local `ldelErr` asymptotic threshold `N_ld`.
-  obtain ⟨L_ld, hL_nn, hL_ld⟩ := tendsto_ldelErr hm
-  have hL_eq : ldelConst m = L_ld := by
-    unfold ldelConst; rw [hL_ld.limUnder_eq, ENNReal.toReal_ofReal hL_nn]
-  have hld_ev_gt : ∀ᶠ n : ℕ in atTop,
-      ENNReal.ofReal (ldelConst m - ε_v) < (n : ℝ≥0∞) ^ ((2 : ℝ) / (m : ℝ)) * ldelErr m n := by
-    rw [← hL_eq] at hL_ld
-    exact hL_ld.eventually (lt_mem_nhds
-      ((ENNReal.ofReal_lt_ofReal_iff (ldelConst_pos hm)).mpr (by linarith)))
-  rw [Filter.eventually_atTop] at hld_ev_gt
-  obtain ⟨N_ld, hN_ld⟩ := hld_ev_gt
-  -- Uniform gluing scale `M_f N` and boundary budget `B_f N`.
-  let R_f : ℕ → ℝ := fun N => C_M * ((N : ℝ) / (Pkg.K : ℝ)) ^ ((1 : ℝ) / (m : ℝ))
+  let R_f : ℕ → ℝ := fun N => C_M * ((N : ℝ) / (K : ℝ)) ^ ((1 : ℝ) / (m : ℝ))
   let M_f : ℕ → ℕ := fun N => Nat.ceil (R_f N)
   let B_f : ℕ → ℕ := fun N =>
     4 * m * (Nat.floor (6 * δ₀ * (M_f N : ℝ)) + 2) * (M_f N + 1) ^ (m - 1)
@@ -1043,80 +957,241 @@ private lemma bestVertexErr_closedBall_eventually_ge_of_params {d : ℕ} (hd : 2
     refine ⟨N₀, fun N hN => ?_⟩
     have hfl : b ≤ Nat.floor (6 * δ₀ * (M_f N : ℝ)) := by
       have h1 := (div_le_iff₀ (by positivity : (0 : ℝ) < 6 * δ₀)).mp (hN₀ N hN)
-      rw [mul_comm] at h1
-      exact Nat.le_floor h1
-    have h1 : 1 ≤ (M_f N + 1) ^ (m - 1) := Nat.one_le_pow _ _ (Nat.succ_pos _)
-    have h2 : Nat.floor (6 * δ₀ * (M_f N : ℝ)) ≤ B_f N := by
-      dsimp only [B_f]
-      calc Nat.floor (6 * δ₀ * (M_f N : ℝ))
-          ≤ 4 * m * (Nat.floor (6 * δ₀ * (M_f N : ℝ)) + 2) :=
-            (Nat.le_add_right _ 2).trans (Nat.le_mul_of_pos_left _ (by omega))
-        _ ≤ 4 * m * (Nat.floor (6 * δ₀ * (M_f N : ℝ)) + 2) * (M_f N + 1) ^ (m - 1) :=
-            Nat.le_mul_of_pos_right _ h1
-    exact hfl.trans h2
-  -- Eventual conditions on `N`, `M_f N`, `B_f N`, and sandwiching / `L¹` smallness.
+      rw [mul_comm] at h1; exact Nat.le_floor h1
+    exact hfl.trans (((Nat.le_add_right _ 2).trans (Nat.le_mul_of_pos_left _ (by omega))).trans
+      (Nat.le_mul_of_pos_right _ (Nat.one_le_pow _ _ (Nat.succ_pos _))))
   have hpow_zero : Tendsto (fun N : ℕ => (N : ℝ) ^ (-(2 : ℝ) / (m : ℝ))) atTop (𝓝 0) := by
     have h1 : Tendsto (fun N : ℕ => ((N : ℝ) ^ ((2 : ℝ) / (m : ℝ)))⁻¹) atTop (𝓝 0) :=
-      tendsto_inv_atTop_zero.comp ((tendsto_rpow_atTop hexp_pos).comp tendsto_natCast_atTop_atTop)
+      tendsto_inv_atTop_zero.comp
+        ((tendsto_rpow_atTop (by positivity)).comp tendsto_natCast_atTop_atTop)
     refine h1.congr' ?_
     filter_upwards [Filter.eventually_ge_atTop 1] with N _
     rw [show -(2 : ℝ) / (m : ℝ) = -((2 : ℝ) / (m : ℝ)) by ring, Real.rpow_neg (Nat.cast_nonneg _)]
-  have hLball_pos : 0 < L_ball + 1 := by
-    have : 0 < ldelConst m := ldelConst_pos hm
-    dsimp only [L_ball]; positivity
-  have hev_sand : ∀ᶠ N : ℕ in atTop,
-      (L_ball + 1) * (N : ℝ) ^ (-(2 : ℝ) / (m : ℝ)) < (ε_sand / 8) ^ d ∧
-      C_T1 * (1 + (3 / 2) * r ^ 2) ^ (d + 1) * κ_d *
-          ((L_ball + 1) * (N : ℝ) ^ (-(2 : ℝ) / (m : ℝ))) ≤ a_Q ^ (m + 2) * ε₁ := by
-    have h1 : Tendsto (fun N : ℕ => (L_ball + 1) * (N : ℝ) ^ (-(2 : ℝ) / (m : ℝ))) atTop (𝓝 0) := by
-      simpa using hpow_zero.const_mul (L_ball + 1)
-    have ha := h1.eventually (gt_mem_nhds (by positivity : (0 : ℝ) < (ε_sand / 8) ^ d))
-    have h2 : Tendsto (fun N : ℕ => C_T1 * (1 + (3 / 2) * r ^ 2) ^ (d + 1) * κ_d *
-        ((L_ball + 1) * (N : ℝ) ^ (-(2 : ℝ) / (m : ℝ)))) atTop (𝓝 0) := by
-      simpa using h1.const_mul (C_T1 * (1 + (3 / 2) * r ^ 2) ^ (d + 1) * κ_d)
-    have hb := h2.eventually (gt_mem_nhds (by positivity : (0 : ℝ) < a_Q ^ (m + 2) * ε₁))
-    filter_upwards [ha, hb] with N haN hbN using ⟨haN, hbN.le⟩
-  have hev_glue : ∀ᶠ N : ℕ in atTop,
-      1 ≤ N ∧ max 1 N_ld ≤ B_f N ∧
-      1 ≤ M_f N ∧ (1 : ℝ) / (M_f N : ℝ) < δ_min / 16 ∧
-      (m : ℝ) / (4 * (M_f N : ℝ) ^ 2) + η < δ_min ^ 2 / 16 ∧
-      (Pkg.K : ℝ) * (B_f N : ℝ) ≤ ε_v * (N : ℝ) := by
-    have hR_big := hR_tend.eventually_ge_atTop (max 1 ((6 * δ₀ + 2) / δ₀))
-    have hM_big := hM_tend.eventually_ge_atTop
-      (max 1 (max (32 / δ_min) (Real.sqrt (8 * (m : ℝ) / δ_min ^ 2) + 1)))
-    have hpow_le2 : ∀ᶠ N in atTop, (1 + 2 / R_f N) ^ (m - 1) ≤ (2 : ℝ) := by
-      have hdiv : Tendsto (fun N => 2 / R_f N) atTop (𝓝 0) :=
-        tendsto_const_nhds.div_atTop hR_tend
-      have hlim : Tendsto (fun N => (1 + 2 / R_f N) ^ (m - 1)) atTop (𝓝 1) := by
-        simpa using ((tendsto_const_nhds (x := (1 : ℝ))).add hdiv).pow (m - 1)
-      exact hlim.eventually (ge_mem_nhds (by norm_num : (1 : ℝ) < 2))
-    filter_upwards [Filter.eventually_ge_atTop 1, hB_tend.eventually_ge_atTop (max 1 N_ld),
-      hR_big, hM_big, hpow_le2] with N hN1 hBN hRb hMb hpow2
-    have hNpos : (0 : ℝ) < N := Nat.cast_pos.mpr hN1
-    have hM1r : (1 : ℝ) ≤ (M_f N : ℝ) := (le_max_left _ _).trans hMb
-    have hMpos : (0 : ℝ) < (M_f N : ℝ) := by linarith
-    have hM2 : 32 / δ_min ≤ (M_f N : ℝ) := ((le_max_left _ _).trans (le_max_right _ _)).trans hMb
-    have hM3 : Real.sqrt (8 * (m : ℝ) / δ_min ^ 2) + 1 ≤ (M_f N : ℝ) :=
-      ((le_max_right _ _).trans (le_max_right _ _)).trans hMb
-    have hR_ge : (6 * δ₀ + 2) / δ₀ ≤ R_f N := (le_max_right _ _).trans hRb
-    refine ⟨hN1, hBN, by exact_mod_cast hM1r, ?_, ?_, ?_⟩
-    · rw [div_lt_iff₀ hMpos]; have := (div_le_iff₀ hδ_min_pos).mp hM2; linarith
-    · have hsq : 8 * (m : ℝ) / δ_min ^ 2 < (M_f N : ℝ) ^ 2 := by
-        have hlt : Real.sqrt (8 * (m : ℝ) / δ_min ^ 2) < (M_f N : ℝ) := by linarith
-        calc 8 * (m : ℝ) / δ_min ^ 2 = (Real.sqrt (8 * (m : ℝ) / δ_min ^ 2)) ^ 2 :=
-              (Real.sq_sqrt (by positivity)).symm
-          _ < (M_f N : ℝ) ^ 2 := pow_lt_pow_left₀ hlt (Real.sqrt_nonneg _) (by norm_num)
-      have hdiv : (m : ℝ) / (4 * (M_f N : ℝ) ^ 2) < δ_min ^ 2 / 32 := by
-        rw [div_lt_div_iff₀ (by positivity) (by norm_num)]
-        have := (div_lt_iff₀ (sq_pos_of_pos hδ_min_pos)).mp hsq; linarith
-      dsimp only [η]; linarith [sq_pos_of_pos hδ_min_pos]
-    · have hBr : (B_f N : ℝ) = 4 * (m : ℝ) * ((Nat.floor (6 * δ₀ * (M_f N : ℝ)) : ℝ) + 2) *
-          ((M_f N : ℝ) + 1) ^ (m - 1) := by dsimp only [B_f]; push_cast; rfl
-      rw [hBr]
-      exact gluing_vertex_overhead_le hm Pkg.hK hN1 (by linarith) hδ₀_pos hvert_ov hR_ge hpow2
-  -- Prove the lower bound for all large `N`.
-  filter_upwards [hev_sand, hev_glue] with N ⟨hsand_N, hl1_N⟩
-    ⟨hN1, hBN, hM1, hM_step, hM_quad, hKB_le⟩
+  have hCpow : Tendsto (fun N : ℕ => C_l1 * (N : ℝ) ^ (-(2 : ℝ) / (m : ℝ))) atTop (𝓝 0) := by
+    simpa using hpow_zero.const_mul C_l1
+  have hR_big := hR_tend.eventually_ge_atTop (max 1 ((6 * δ₀ + 2) / δ₀))
+  have hM_big := hM_tend.eventually_ge_atTop
+    (max 1 (max (32 / δ_min) (Real.sqrt (8 * (m : ℝ) / δ_min ^ 2) + 1)))
+  have hpow_le2 : ∀ᶠ N in atTop, (1 + 2 / R_f N) ^ (m - 1) ≤ (2 : ℝ) := by
+    have hlim : Tendsto (fun N => (1 + 2 / R_f N) ^ (m - 1)) atTop (𝓝 1) := by
+      simpa using ((tendsto_const_nhds (x := (1 : ℝ))).add
+        (tendsto_const_nhds.div_atTop hR_tend)).pow (m - 1)
+    exact hlim.eventually (ge_mem_nhds (by norm_num : (1 : ℝ) < 2))
+  filter_upwards [hCpow.eventually (gt_mem_nhds hTs_pos), hCpow.eventually (gt_mem_nhds hTl1_pos),
+    Filter.eventually_ge_atTop 1, hB_tend.eventually_ge_atTop (max 1 N_ld),
+    hR_big, hM_big, hpow_le2] with N haN hbN hN1 hBN hRb hMb hpow2
+  have hM1r : (1 : ℝ) ≤ (M_f N : ℝ) := (le_max_left _ _).trans hMb
+  have hMpos : (0 : ℝ) < (M_f N : ℝ) := by linarith
+  have hM2 : 32 / δ_min ≤ (M_f N : ℝ) := ((le_max_left _ _).trans (le_max_right _ _)).trans hMb
+  have hM3 : Real.sqrt (8 * (m : ℝ) / δ_min ^ 2) + 1 ≤ (M_f N : ℝ) :=
+    ((le_max_right _ _).trans (le_max_right _ _)).trans hMb
+  refine ⟨⟨haN, hbN.le⟩, hN1, hBN, by exact_mod_cast hM1r, ?_, ?_, ?_⟩
+  · rw [div_lt_iff₀ hMpos]; have := (div_le_iff₀ hδ_min_pos).mp hM2; linarith
+  · have hsq : 8 * (m : ℝ) / δ_min ^ 2 < (M_f N : ℝ) ^ 2 := by
+      have hlt : Real.sqrt (8 * (m : ℝ) / δ_min ^ 2) < (M_f N : ℝ) := by linarith
+      calc 8 * (m : ℝ) / δ_min ^ 2 = (Real.sqrt (8 * (m : ℝ) / δ_min ^ 2)) ^ 2 :=
+            (Real.sq_sqrt (by positivity)).symm
+        _ < (M_f N : ℝ) ^ 2 := pow_lt_pow_left₀ hlt (Real.sqrt_nonneg _) (by norm_num)
+    have hdiv : (m : ℝ) / (4 * (M_f N : ℝ) ^ 2) < δ_min ^ 2 / 32 := by
+      rw [div_lt_div_iff₀ (by positivity) (by norm_num)]
+      have := (div_lt_iff₀ (sq_pos_of_pos hδ_min_pos)).mp hsq; linarith
+    linarith [sq_pos_of_pos hδ_min_pos]
+  · have hBr : (B_f N : ℝ) = 4 * (m : ℝ) * ((Nat.floor (6 * δ₀ * (M_f N : ℝ)) : ℝ) + 2) *
+        ((M_f N : ℝ) + 1) ^ (m - 1) := by dsimp only [B_f]; push_cast; rfl
+    rw [hBr]
+    exact gluing_vertex_overhead_le hm hK hN1 (by linarith) hδ₀_pos hvert_ov
+      ((le_max_right _ _).trans hRb) hpow2
+
+/-- Sandwich `convexHull ℝ V` between balls of radius `1 ± ε` from a relative symmetric-difference
+error bound `symmDiffRelErr (closedBall 0 1) (convexHull ℝ V) < (ε / 8)^d`. -/
+private lemma closedBall_sandwiched_of_symmDiffRelErr_lt {d : ℕ} (hd : 2 ≤ d)
+    {V : Finset (EuclideanSpace ℝ (Fin d))} {ε : ℝ} (hε0 : 0 < ε) (hε1 : ε ≤ 1 / 2)
+    (hrel : symmDiffRelErr (closedBall (0 : EuclideanSpace ℝ (Fin d)) 1)
+        (convexHull ℝ (V : Set _)) < (ε / 8) ^ d) :
+    closedBall (0 : EuclideanSpace ℝ (Fin d)) (1 - ε) ⊆ convexHull ℝ (V : Set _) ∧
+    convexHull ℝ (V : Set _) ⊆ closedBall (0 : EuclideanSpace ℝ (Fin d)) (1 + ε) := by
+  have : Nonempty (Fin d) := ⟨⟨0, by omega⟩⟩
+  have : Nontrivial (EuclideanSpace ℝ (Fin d)) := nontrivial_euclidean_of_two_le hd
+  have hκ_pos : 0 < volume.real (closedBall (0 : EuclideanSpace ℝ (Fin d)) 1) :=
+    volume_real_closedBall_pos hd
+  have hvol_r : volume.real (symmDiff (closedBall (0 : EuclideanSpace ℝ (Fin d)) 1)
+      (convexHull ℝ (V : Set _))) <
+      (ε / 8) ^ d * volume.real (closedBall (0 : EuclideanSpace ℝ (Fin d)) 1) :=
+    (div_lt_iff₀ hκ_pos).mp hrel
+  have hfin_sd : volume (symmDiff (convexHull ℝ (V : Set _))
+      (closedBall (0 : EuclideanSpace ℝ (Fin d)) 1)) ≠ ⊤ :=
+    (((V.finite_toSet.isCompact_convexHull ℝ).union
+      (isCompact_closedBall _ _)).measure_lt_top.trans_le'
+      (measure_mono symmDiff_subset_union)).ne
+  have hvol_lt : symmDiffVol volume (convexHull ℝ (V : Set _))
+        (closedBall (0 : EuclideanSpace ℝ (Fin d)) 1) <
+      ENNReal.ofReal ((ε / 8) ^ Module.finrank ℝ (EuclideanSpace ℝ (Fin d))) *
+        volume (closedBall (0 : EuclideanSpace ℝ (Fin d)) 1) := by
+    rw [symmDiffVol, finrank_euclideanSpace_fin, ← ENNReal.ofReal_toReal hfin_sd,
+      ← ENNReal.ofReal_toReal
+        (isCompact_closedBall (0 : EuclideanSpace ℝ (Fin d)) 1).measure_lt_top.ne,
+      ← ENNReal.ofReal_mul (by positivity)]
+    rw [symmDiff_comm] at hvol_r
+    exact (ENNReal.ofReal_lt_ofReal_iff (mul_pos (by positivity) hκ_pos)).mpr hvol_r
+  exact closedBall_sandwiched_of_symmDiffVol_lt volume (convex_convexHull ℝ _)
+    (V.finite_toSet.isCompact_convexHull ℝ).isClosed hε0 hε1 hvol_lt
+
+/-- Per-cube boundary gluing and `ldelErr` asymptotic lower bound on `unitCube m`. -/
+private lemma lower_bound_cube_gluing_step {m K_shell M B N_ld : ℕ} (hm : 1 ≤ m)
+    (hK_shell : 1 ≤ K_shell) (hM1 : 1 ≤ M) (hBN : max 1 N_ld ≤ B)
+    {δ₀ η ε₁ ε_v : ℝ}
+    (hB_eq : B = 4 * m * (Nat.floor (6 * δ₀ * (M : ℝ)) + 2) * (M + 1) ^ (m - 1))
+    (hδ₀_pos : 0 < δ₀) (hδ₀_le : δ₀ ≤ 1 / 12) (hη_pos : 0 < η)
+    (hη_small : 3 * Real.sqrt (2 * η) < ((3 : ℝ)⁻¹ ^ K_shell * δ₀) / 8)
+    (hM_step : (1 : ℝ) / (M : ℝ) < ((3 : ℝ)⁻¹ ^ K_shell * δ₀) / 16)
+    (hM_quad : (m : ℝ) / (4 * (M : ℝ) ^ 2) + η < ((3 : ℝ)⁻¹ ^ K_shell * δ₀) ^ 2 / 16)
+    (hε₁ : ∀ f : EuclideanSpace ℝ (Fin m) → ℝ, ConvexOn ℝ (unitCube m) f →
+      IntegrableOn (fun x => |f x - ‖x‖ ^ 2|) (unitCube m) →
+      ∫ x in unitCube m, |f x - ‖x‖ ^ 2| ≤ ε₁ →
+      ∀ x ∈ innerCube m ((3 : ℝ)⁻¹ ^ K_shell * δ₀), |f x - ‖x‖ ^ 2| ≤ η)
+    (hN_ld : ∀ n ≥ N_ld,
+      ENNReal.ofReal (ldelConst m - ε_v) < (n : ℝ≥0∞) ^ ((2 : ℝ) / (m : ℝ)) * ldelErr m n)
+    {S : Finset (EuclideanSpace ℝ (Fin m) × ℝ)}
+    (hS_dom : unitCube m ⊆ convexHull ℝ (Prod.fst '' (S : Set (EuclideanSpace ℝ (Fin m) × ℝ))))
+    (hl1 : ∫ x in unitCube m, |lowerEnvelope S x - ‖x‖ ^ 2| ≤ ε₁) :
+    (ldelConst m - ε_v) * ((S.card + B : ℕ) : ℝ) ^ (-(2 : ℝ) / (m : ℝ)) ≤
+      (1 + (2 : ℝ) ^ m / (K_shell : ℝ)) *
+        (∫ x in unitCube m, |lowerEnvelope S x - ‖x‖ ^ 2|) +
+      (m : ℝ) / (2 * (M : ℝ) ^ 2) := by
+  have hm_pos : (0 : ℝ) < m := Nat.cast_pos.mpr hm
+  have hexp_pos : (0 : ℝ) < 2 / (m : ℝ) := by positivity
+  have hk_int : IntegrableOn (fun x => |lowerEnvelope S x - ‖x‖ ^ 2|) (unitCube m) := by
+    have hP_int : (interior (convexHull ℝ (Prod.fst ''
+        (S : Set (EuclideanSpace ℝ (Fin m) × ℝ))))).Nonempty :=
+      (interior_unitCube_nonempty m).mono (interior_mono hS_dom)
+    obtain ⟨np, pp, bp, hrp, _, _⟩ := exists_piecewiseAffineMax_eq_lowerEnvelope hP_int
+    exact ((((continuous_piecewiseAffineMax pp bp).sub
+      (continuous_norm.pow 2)).abs).continuousOn.congr fun x hx => by
+        change |lowerEnvelope S x - ‖x‖ ^ 2| = |piecewiseAffineMax pp bp x - ‖x‖ ^ 2|
+        rw [hrp x (hS_dom hx)]).integrableOn_compact (isCompact_unitCube m)
+  have hk_linf := hε₁ (lowerEnvelope S)
+    ((convexOn_lowerEnvelope S).subset hS_dom (convex_unitCube m)) hk_int hl1
+  obtain ⟨_, n_star, p_star, b_star, _, _, _, _, hcard_star, hverts_star, _, _, _, herr_star⟩ :=
+    exists_boundaryModified_lowerEnvelope hm hS_dom hK_shell hδ₀_pos hδ₀_le hη_pos.le
+      hk_linf hη_small hM1 hM_step hM_quad
+  have hcard_nk : (laguerreVertices (cubeHalfspaces m) p_star b_star).card ≤ S.card + B := by
+    rw [hB_eq]; exact hverts_star.trans hcard_star
+  have hld_le : ldelErr m (S.card + B) ≤
+      ENNReal.ofReal (∫ x in unitCube m, |piecewiseAffineMax p_star b_star x - ‖x‖ ^ 2|) :=
+    iInf_le_of_le n_star (iInf_le_of_le p_star (iInf_le_of_le b_star
+      (iInf_le_of_le hcard_nk le_rfl)))
+  have hnk_ge : N_ld ≤ S.card + B := (le_max_right 1 N_ld).trans (hBN.trans (Nat.le_add_left _ _))
+  have hnk_pos : (0 : ℝ) < (S.card + B : ℕ) :=
+    Nat.cast_pos.mpr ((le_max_left 1 N_ld).trans (hBN.trans (Nat.le_add_left _ _)))
+  have h1 : ENNReal.ofReal (ldelConst m - ε_v) ≤
+      ENNReal.ofReal (((S.card + B : ℕ) : ℝ) ^ ((2 : ℝ) / (m : ℝ)) *
+        ∫ x in unitCube m, |piecewiseAffineMax p_star b_star x - ‖x‖ ^ 2|) := by
+    rw [ENNReal.ofReal_mul (by positivity),
+      ← ENNReal.ofReal_rpow_of_nonneg hnk_pos.le hexp_pos.le, ENNReal.ofReal_natCast]
+    exact (hN_ld _ hnk_ge).le.trans (mul_le_mul_right hld_le _)
+  have h2 : ldelConst m - ε_v ≤ ((S.card + B : ℕ) : ℝ) ^ ((2 : ℝ) / (m : ℝ)) *
+      ∫ x in unitCube m, |piecewiseAffineMax p_star b_star x - ‖x‖ ^ 2| :=
+    (ENNReal.ofReal_le_ofReal_iff (mul_nonneg (by positivity)
+      (setIntegral_nonneg (measurableSet_unitCube m) fun _ _ => abs_nonneg _))).mp h1
+  have h3 : (ldelConst m - ε_v) * ((S.card + B : ℕ) : ℝ) ^ (-(2 : ℝ) / (m : ℝ)) ≤
+      ∫ x in unitCube m, |piecewiseAffineMax p_star b_star x - ‖x‖ ^ 2| := by
+    have hmul := mul_le_mul_of_nonneg_right h2
+      (Real.rpow_nonneg hnk_pos.le (-(2 : ℝ) / (m : ℝ)))
+    rw [mul_right_comm, ← Real.rpow_add hnk_pos,
+      show (2 : ℝ) / (m : ℝ) + -(2 : ℝ) / (m : ℝ) = 0 by ring, Real.rpow_zero, one_mul] at hmul
+    exact hmul
+  exact h3.trans herr_star
+
+/-- Fixed-parameter asymptotic lower bound on `N^{2/m} * bestVertexErr (closedBall 0 1) N`. -/
+private lemma bestVertexErr_closedBall_eventually_ge_of_params {d : ℕ} (hd : 2 ≤ d)
+    {r ε_v : ℝ} (hr0 : 0 < r) (hr1 : r ≤ 1 / 2)
+    (hcurv : 1 - gnomonicLambda r <
+      4 / ((((d - 1 : ℕ) : ℝ) + 2) * (((d - 1 : ℕ) : ℝ) + 3) * (((d - 1 : ℕ) : ℝ) + 4)))
+    (hεv0 : 0 < ε_v) (hεv1 : ε_v ≤ min (1 / 4) (ldelConst (d - 1) / 2))
+    {K_shell : ℕ} (hK_shell : 1 ≤ K_shell) {C_M δ₀ δ_pack ε_pack : ℝ}
+    (hCM : 1 ≤ C_M) (hδ₀_pos : 0 < δ₀) (hδ₀_le : δ₀ ≤ 1 / 12)
+    (hδp0 : 0 < δ_pack) (hδp1 : δ_pack ≤ 1 / 12)
+    (hεp0 : 0 < ε_pack) (hεp1 : ε_pack ≤ 1 / 4)
+    (hvert_ov : 56 * ((d - 1 : ℕ) : ℝ) * δ₀ * C_M ^ (d - 1) ≤ ε_v) :
+    let m := d - 1
+    let κ_d := volume.real (closedBall (0 : EuclideanSpace ℝ (Fin d)) 1)
+    let c_m : ℝ := 4 / (((m : ℝ) + 2) * ((m : ℝ) + 3) * ((m : ℝ) + 4))
+    let C_T1 : ℝ := 2 * c_m / (c_m - (1 - gnomonicLambda r))
+    let A_lo : ℝ := (1 - 2 * δ_pack) ^ m * (1 - ε_pack) * (d : ℝ) * κ_d
+    let A_hi : ℝ := (1 + r ^ 2) ^ ((d : ℝ) / 2) * (d : ℝ) * κ_d
+    let L_ball : ℝ := ldelConst m / 2 * ((d : ℝ) * κ_d) ^ (((d : ℝ) + 1) / (m : ℝ)) / κ_d
+    let L_param : ℝ :=
+      ((ldelConst m - ε_v) * (1 + ε_v) ^ (-(2 : ℝ) / (m : ℝ)) *
+          A_lo ^ (((d : ℝ) + 1) / (m : ℝ)) -
+        A_hi ^ (((d : ℝ) + 1) / (m : ℝ)) * ((m : ℝ) / (2 * C_M ^ 2))) /
+      (C_T1 * (1 + (3 / 2) * r ^ 2) ^ (d + 1) * (1 + (2 : ℝ) ^ m / (K_shell : ℝ)) * κ_d)
+    ∀ᶠ N : ℕ in atTop,
+      min L_param (L_ball + 1) ≤
+        (N : ℝ) ^ ((2 : ℝ) / (m : ℝ)) *
+          bestVertexErr (closedBall (0 : EuclideanSpace ℝ (Fin d)) 1) N := by
+  classical
+  have : Nonempty (Fin d) := ⟨⟨0, by omega⟩⟩
+  have : Nontrivial (EuclideanSpace ℝ (Fin d)) := nontrivial_euclidean_of_two_le hd
+  set m := d - 1
+  have hm : 1 ≤ m := by omega
+  have hm_pos : (0 : ℝ) < m := Nat.cast_pos.mpr hm
+  set κ_d := volume.real (closedBall (0 : EuclideanSpace ℝ (Fin d)) 1)
+  have hκ_pos : 0 < κ_d := volume_real_closedBall_pos hd
+  set c_m : ℝ := 4 / (((m : ℝ) + 2) * ((m : ℝ) + 3) * ((m : ℝ) + 4))
+  set C_T1 : ℝ := 2 * c_m / (c_m - (1 - gnomonicLambda r))
+  have hCT1_pos : 0 < C_T1 := by
+    have : 0 < c_m := by positivity
+    have : 0 < c_m - (1 - gnomonicLambda r) := sub_pos.mpr hcurv
+    positivity
+  set A_lo : ℝ := (1 - 2 * δ_pack) ^ m * (1 - ε_pack) * (d : ℝ) * κ_d
+  set A_hi : ℝ := (1 + r ^ 2) ^ ((d : ℝ) / 2) * (d : ℝ) * κ_d
+  set L_ball : ℝ := ldelConst m / 2 * ((d : ℝ) * κ_d) ^ (((d : ℝ) + 1) / (m : ℝ)) / κ_d
+  set L_param : ℝ :=
+    ((ldelConst m - ε_v) * (1 + ε_v) ^ (-(2 : ℝ) / (m : ℝ)) * A_lo ^ (((d : ℝ) + 1) / (m : ℝ)) -
+      A_hi ^ (((d : ℝ) + 1) / (m : ℝ)) * ((m : ℝ) / (2 * C_M ^ 2))) /
+    (C_T1 * (1 + (3 / 2) * r ^ 2) ^ (d + 1) * (1 + (2 : ℝ) ^ m / (K_shell : ℝ)) * κ_d)
+  obtain ⟨Pkg, hKa_lo, hKa_hi, _⟩ :=
+    exists_sphereCubePacking hd hr0 hr1 hεp0 hεp1 hδp0 hδp1
+  have ha_pos : 0 < Pkg.a := Pkg.ha
+  set a_Q : ℝ := (1 - 2 * δ_pack) * Pkg.a
+  have haQ_pos : 0 < a_Q := mul_pos (by linarith) Pkg.ha
+  obtain ⟨ρ_sep, hρ_pos, hρ_sep⟩ := exists_packing_sphere_sep hd hδp0 Pkg
+  set ε_sand : ℝ := min (r ^ 2 / 4) (min (1 / 16) ((ρ_sep / 17) ^ 2))
+  have hεs_pos : 0 < ε_sand := lt_min (by positivity) (lt_min (by norm_num) (by positivity))
+  have hεs_r2 : ε_sand ≤ r ^ 2 / 4 := min_le_left _ _
+  have hεs_16 : ε_sand ≤ 1 / 16 := (min_le_right _ _).trans (min_le_left _ _)
+  have hεs_sep : 16 * Real.sqrt ε_sand < ρ_sep := by
+    have h1 : Real.sqrt ε_sand ≤ ρ_sep / 17 :=
+      (Real.sqrt_le_left (by positivity)).mpr ((min_le_right _ _).trans (min_le_right _ _))
+    linarith
+  set δ_min : ℝ := (3 : ℝ)⁻¹ ^ K_shell * δ₀
+  have hδ_min_pos : 0 < δ_min := by positivity
+  set η : ℝ := δ_min ^ 2 / 2000
+  have hη_pos : 0 < η := by positivity
+  have hη_small : 3 * Real.sqrt (2 * η) < δ_min / 8 := by
+    have h1 : Real.sqrt (2 * η) < δ_min / 24 := by
+      rw [Real.sqrt_lt' (by positivity), div_pow]; dsimp only [η]
+      linarith [sq_pos_of_pos hδ_min_pos]
+    linarith
+  obtain ⟨ε₁, hε₁_pos, hε₁⟩ := exists_l1_to_linfty_cube hm hδ_min_pos hη_pos
+  obtain ⟨L_ld, hL_nn, hL_ld⟩ := tendsto_ldelErr hm
+  have hL_eq : ldelConst m = L_ld := by
+    unfold ldelConst; rw [hL_ld.limUnder_eq, ENNReal.toReal_ofReal hL_nn]
+  have hld_ev_gt : ∀ᶠ n : ℕ in atTop,
+      ENNReal.ofReal (ldelConst m - ε_v) < (n : ℝ≥0∞) ^ ((2 : ℝ) / (m : ℝ)) * ldelErr m n := by
+    rw [← hL_eq] at hL_ld
+    exact hL_ld.eventually (lt_mem_nhds
+      ((ENNReal.ofReal_lt_ofReal_iff (ldelConst_pos hm)).mpr (by linarith)))
+  obtain ⟨N_ld, hN_ld⟩ := Filter.eventually_atTop.mp hld_ev_gt
+  let R_f : ℕ → ℝ := fun N => C_M * ((N : ℝ) / (Pkg.K : ℝ)) ^ ((1 : ℝ) / (m : ℝ))
+  let M_f : ℕ → ℕ := fun N => Nat.ceil (R_f N)
+  let B_f : ℕ → ℕ := fun N =>
+    4 * m * (Nat.floor (6 * δ₀ * (M_f N : ℝ)) + 2) * (M_f N + 1) ^ (m - 1)
+  have hev := eventually_lower_bound_scales (K_shell := K_shell) (N_ld := N_ld)
+    (C_l1 := L_ball + 1) hd Pkg.hK hCM hδ₀_pos (by positivity : (0 : ℝ) < (ε_sand / 8) ^ d)
+    (by positivity : (0 : ℝ) < a_Q ^ (m + 2) * ε₁ /
+      (C_T1 * (1 + (3 / 2) * r ^ 2) ^ (d + 1) * κ_d)) hvert_ov
+  filter_upwards [hev] with N ⟨⟨hsand_N, hl1_N⟩, hN1, hBN, hM1, hM_step, hM_quad, hKB_le⟩
   have hNpos : (0 : ℝ) < N := Nat.cast_pos.mpr hN1
   have hNpow_pos : 0 < (N : ℝ) ^ ((2 : ℝ) / (m : ℝ)) := by positivity
   have hNinv_mul : (N : ℝ) ^ ((2 : ℝ) / (m : ℝ)) * (N : ℝ) ^ (-(2 : ℝ) / (m : ℝ)) = 1 := by
@@ -1131,31 +1206,8 @@ private lemma bestVertexErr_closedBall_eventually_ge_of_params {d : ℕ} (hd : 2
       symmDiffRelErr (closedBall (0 : EuclideanSpace ℝ (Fin d)) 1) (convexHull ℝ (V : Set _))
   · exact (mul_le_mul_of_nonneg_right (min_le_right _ _) (by positivity)).trans hbig.le
   · push Not at hbig
-    -- Sandwich `P = convexHull ℝ V` in `[1 - ε_sand, 1 + ε_sand]`.
-    have hvol_lt : symmDiffVol volume (convexHull ℝ (V : Set _))
-          (closedBall (0 : EuclideanSpace ℝ (Fin d)) 1) <
-        ENNReal.ofReal ((ε_sand / 8) ^ Module.finrank ℝ (EuclideanSpace ℝ (Fin d))) *
-          volume (closedBall (0 : EuclideanSpace ℝ (Fin d)) 1) := by
-      have hrel_lt : symmDiffRelErr (closedBall (0 : EuclideanSpace ℝ (Fin d)) 1)
-          (convexHull ℝ (V : Set _)) < (ε_sand / 8) ^ d := hbig.trans_lt hsand_N
-      have hvol_r : volume.real (symmDiff (closedBall (0 : EuclideanSpace ℝ (Fin d)) 1)
-            (convexHull ℝ (V : Set _))) < (ε_sand / 8) ^ d * κ_d :=
-        (div_lt_iff₀ hκ_pos).mp hrel_lt
-      have hfin_sd : volume (symmDiff (convexHull ℝ (V : Set _))
-          (closedBall (0 : EuclideanSpace ℝ (Fin d)) 1)) ≠ ⊤ :=
-        (((V.finite_toSet.isCompact_convexHull ℝ).union
-          (isCompact_closedBall _ _)).measure_lt_top.trans_le'
-          (measure_mono symmDiff_subset_union)).ne
-      rw [symmDiffVol, finrank_euclideanSpace_fin,
-        ← ENNReal.ofReal_toReal hfin_sd,
-        ← ENNReal.ofReal_toReal
-          (isCompact_closedBall (0 : EuclideanSpace ℝ (Fin d)) 1).measure_lt_top.ne,
-        ← ENNReal.ofReal_mul (by positivity)]
-      rw [symmDiff_comm] at hvol_r
-      exact (ENNReal.ofReal_lt_ofReal_iff (mul_pos (by positivity) hκ_pos)).mpr hvol_r
-    obtain ⟨hP_in, hP_out⟩ := closedBall_sandwiched_of_symmDiffVol_lt volume (convex_convexHull ℝ _)
-      (V.finite_toSet.isCompact_convexHull ℝ).isClosed hεs_pos (by linarith) hvol_lt
-    -- Cube pullback via `lower_bound_cube_pullback`.
+    obtain ⟨hP_in, hP_out⟩ := closedBall_sandwiched_of_symmDiffRelErr_lt hd hεs_pos
+      (by linarith) (hbig.trans_lt hsand_N)
     obtain ⟨S_k, hSk_sum, hSk_dom, hSk_int⟩ := lower_bound_cube_pullback hd hr0 hr1 hcurv hδp0 hδp1
       Pkg hρ_sep hεs_pos hεs_16 hεs_sep hV_ne hP_in hP_out
     have hvol_le : volume.real (symmDiff (closedBall (0 : EuclideanSpace ℝ (Fin d)) 1)
@@ -1171,82 +1223,35 @@ private lemma bestVertexErr_closedBall_eventually_ge_of_params {d : ℕ} (hd : 2
             (convexHull ℝ (V : Set _))) :=
       hSk_int.trans (mul_le_mul_of_nonneg_right
         (mul_le_mul_of_nonneg_left h123 hCT1_pos.le) ENNReal.toReal_nonneg)
-    -- Apply boundary gluing on every cube `k : Fin Pkg.K` and lower-bound by `ldelErr`.
+    have hl1_prod : C_T1 * (1 + (3 / 2) * r ^ 2) ^ (d + 1) * κ_d *
+        ((L_ball + 1) * (N : ℝ) ^ (-(2 : ℝ) / (m : ℝ))) ≤ a_Q ^ (m + 2) * ε₁ := by
+      have h := (le_div_iff₀ (by positivity : (0 : ℝ) <
+        C_T1 * (1 + (3 / 2) * r ^ 2) ^ (d + 1) * κ_d)).mp hl1_N
+      linarith
     let n_k : Fin Pkg.K → ℕ := fun k => (S_k k).card + B_f N
     have hcube_lb : ∀ k : Fin Pkg.K,
         (ldelConst m - ε_v) * (n_k k : ℝ) ^ (-(2 : ℝ) / (m : ℝ)) ≤
           (1 + (2 : ℝ) ^ m / (K_shell : ℝ)) *
             (∫ x in unitCube m, |lowerEnvelope (S_k k) x - ‖x‖ ^ 2|) +
-          (m : ℝ) / (2 * (M_f N : ℝ) ^ 2) := by
-      intro k
+          (m : ℝ) / (2 * (M_f N : ℝ) ^ 2) := fun k => by
       have hk_l1 : ∫ x in unitCube m, |lowerEnvelope (S_k k) x - ‖x‖ ^ 2| ≤ ε₁ := by
-        have hsingle : a_Q ^ (m + 2) * ∫ x in unitCube m, |lowerEnvelope (S_k k) x - ‖x‖ ^ 2| ≤
-            a_Q ^ (m + 2) * ε₁ := by
-          have h1 : ∫ x in unitCube m, |lowerEnvelope (S_k k) x - ‖x‖ ^ 2| ≤
-              ∑ j : Fin Pkg.K, ∫ x in unitCube m, |lowerEnvelope (S_k j) x - ‖x‖ ^ 2| :=
-            Finset.single_le_sum
-              (f := fun j => ∫ x in unitCube m, |lowerEnvelope (S_k j) x - ‖x‖ ^ 2|)
-              (fun j _ => setIntegral_nonneg (measurableSet_unitCube m) fun _ _ => abs_nonneg _)
-              (Finset.mem_univ k)
-          calc a_Q ^ (m + 2) * ∫ x in unitCube m, |lowerEnvelope (S_k k) x - ‖x‖ ^ 2|
-              ≤ a_Q ^ (m + 2) * ∑ j : Fin Pkg.K,
-                  ∫ x in unitCube m, |lowerEnvelope (S_k j) x - ‖x‖ ^ 2| :=
-                mul_le_mul_of_nonneg_left h1 (by positivity)
-            _ ≤ C_T1 * (1 + (3 / 2) * r ^ 2) ^ (d + 1) *
-                  volume.real (symmDiff (closedBall (0 : EuclideanSpace ℝ (Fin d)) 1)
-                    (convexHull ℝ (V : Set _))) := hsum_le_vol
-            _ ≤ C_T1 * (1 + (3 / 2) * r ^ 2) ^ (d + 1) *
-                  (κ_d * ((L_ball + 1) * (N : ℝ) ^ (-(2 : ℝ) / (m : ℝ)))) :=
-                mul_le_mul_of_nonneg_left hvol_le (by positivity)
-            _ = C_T1 * (1 + (3 / 2) * r ^ 2) ^ (d + 1) * κ_d *
-                  ((L_ball + 1) * (N : ℝ) ^ (-(2 : ℝ) / (m : ℝ))) := by ring
-            _ ≤ a_Q ^ (m + 2) * ε₁ := hl1_N
-        exact le_of_mul_le_mul_left hsingle (by positivity)
-      have hk_int : IntegrableOn (fun x => |lowerEnvelope (S_k k) x - ‖x‖ ^ 2|) (unitCube m) := by
-        have hP_int : (interior (convexHull ℝ (Prod.fst ''
-            (S_k k : Set (EuclideanSpace ℝ (Fin (d - 1)) × ℝ))))).Nonempty :=
-          (interior_unitCube_nonempty m).mono (interior_mono (hSk_dom k))
-        obtain ⟨np, pp, bp, hrp, _, _⟩ := exists_piecewiseAffineMax_eq_lowerEnvelope hP_int
-        exact ((((continuous_piecewiseAffineMax pp bp).sub
-          (continuous_norm.pow 2)).abs).continuousOn.congr fun x hx => by
-            change |lowerEnvelope (S_k k) x - ‖x‖ ^ 2| = |piecewiseAffineMax pp bp x - ‖x‖ ^ 2|
-            rw [hrp x (hSk_dom k hx)]).integrableOn_compact (isCompact_unitCube m)
-      have hk_linf : ∀ x ∈ innerCube m δ_min, |lowerEnvelope (S_k k) x - ‖x‖ ^ 2| ≤ η :=
-        hε₁ (lowerEnvelope (S_k k))
-          ((convexOn_lowerEnvelope (S_k k)).subset (hSk_dom k) (convex_unitCube m)) hk_int hk_l1
-      obtain ⟨S_star, n_star, p_star, b_star, _, _, _, _, hcard_star, hverts_star, _, _, _,
-          herr_star⟩ :=
-        exists_boundaryModified_lowerEnvelope hm (hSk_dom k) hK_shell hδ₀_pos hδ₀_le hη_pos.le
-          hk_linf hη_small hM1 hM_step hM_quad
-      have hcard_nk : (laguerreVertices (cubeHalfspaces m) p_star b_star).card ≤ n_k k :=
-        hverts_star.trans hcard_star
-      have hld_le : ldelErr m (n_k k) ≤
-          ENNReal.ofReal (∫ x in unitCube m, |piecewiseAffineMax p_star b_star x - ‖x‖ ^ 2|) :=
-        iInf_le_of_le n_star (iInf_le_of_le p_star (iInf_le_of_le b_star
-          (iInf_le_of_le hcard_nk le_rfl)))
-      have hnk_ge : N_ld ≤ n_k k := (le_max_right 1 N_ld).trans (hBN.trans (Nat.le_add_left _ _))
-      have hnk_pos : (0 : ℝ) < n_k k := Nat.cast_pos.mpr
-        ((le_max_left 1 N_ld).trans (hBN.trans (Nat.le_add_left _ _)))
-      have hgt := (hN_ld (n_k k) hnk_ge).le
-      have h1 : ENNReal.ofReal (ldelConst m - ε_v) ≤
-          ENNReal.ofReal ((n_k k : ℝ) ^ ((2 : ℝ) / (m : ℝ)) *
-            ∫ x in unitCube m, |piecewiseAffineMax p_star b_star x - ‖x‖ ^ 2|) := by
-        rw [ENNReal.ofReal_mul (by positivity),
-          ← ENNReal.ofReal_rpow_of_nonneg hnk_pos.le hexp_pos.le, ENNReal.ofReal_natCast]
-        exact hgt.trans (mul_le_mul_right hld_le _)
-      have h2 : ldelConst m - ε_v ≤ (n_k k : ℝ) ^ ((2 : ℝ) / (m : ℝ)) *
-          ∫ x in unitCube m, |piecewiseAffineMax p_star b_star x - ‖x‖ ^ 2| :=
-        (ENNReal.ofReal_le_ofReal_iff (mul_nonneg (by positivity)
-          (setIntegral_nonneg (measurableSet_unitCube m) fun _ _ => abs_nonneg _))).mp h1
-      have h3 : (ldelConst m - ε_v) * (n_k k : ℝ) ^ (-(2 : ℝ) / (m : ℝ)) ≤
-          ∫ x in unitCube m, |piecewiseAffineMax p_star b_star x - ‖x‖ ^ 2| := by
-        have hmul := mul_le_mul_of_nonneg_right h2
-          (Real.rpow_nonneg hnk_pos.le (-(2 : ℝ) / (m : ℝ)))
-        rw [mul_right_comm, ← Real.rpow_add hnk_pos,
-          show (2 : ℝ) / (m : ℝ) + -(2 : ℝ) / (m : ℝ) = 0 by ring, Real.rpow_zero, one_mul] at hmul
-        exact hmul
-      exact h3.trans herr_star
-    -- Sum over `k` and apply Jensen (`jensen_rpow_neg_two_div`).
+        have h1 : ∫ x in unitCube m, |lowerEnvelope (S_k k) x - ‖x‖ ^ 2| ≤
+            ∑ j : Fin Pkg.K, ∫ x in unitCube m, |lowerEnvelope (S_k j) x - ‖x‖ ^ 2| :=
+          Finset.single_le_sum
+            (f := fun j => ∫ x in unitCube m, |lowerEnvelope (S_k j) x - ‖x‖ ^ 2|)
+            (fun j _ => setIntegral_nonneg (measurableSet_unitCube m) fun _ _ => abs_nonneg _)
+            (Finset.mem_univ k)
+        refine le_of_mul_le_mul_left (a := a_Q ^ (m + 2)) ?_ (by positivity)
+        calc a_Q ^ (m + 2) * ∫ x in unitCube m, |lowerEnvelope (S_k k) x - ‖x‖ ^ 2|
+            ≤ a_Q ^ (m + 2) * ∑ j : Fin Pkg.K,
+                ∫ x in unitCube m, |lowerEnvelope (S_k j) x - ‖x‖ ^ 2| :=
+              mul_le_mul_of_nonneg_left h1 (by positivity)
+          _ ≤ C_T1 * (1 + (3 / 2) * r ^ 2) ^ (d + 1) *
+                (κ_d * ((L_ball + 1) * (N : ℝ) ^ (-(2 : ℝ) / (m : ℝ)))) :=
+              hsum_le_vol.trans (mul_le_mul_of_nonneg_left hvol_le (by positivity))
+          _ ≤ a_Q ^ (m + 2) * ε₁ := by linarith
+      exact lower_bound_cube_gluing_step hm hK_shell hM1 hBN rfl hδ₀_pos hδ₀_le hη_pos
+        hη_small hM_step hM_quad hε₁ hN_ld (hSk_dom k) hk_l1
     have hsum_nk : (∑ k : Fin Pkg.K, (n_k k : ℝ)) ≤ (1 + ε_v) * (N : ℝ) := by
       have h1 : (∑ k : Fin Pkg.K, (n_k k : ℝ)) =
           (∑ k : Fin Pkg.K, ((S_k k).card : ℝ)) + (Pkg.K : ℝ) * (B_f N : ℝ) := by

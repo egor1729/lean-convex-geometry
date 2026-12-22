@@ -222,775 +222,641 @@ lemma mem_faceVertices {V : Finset E} {G : Set E} {v : E} :
     v ∈ faceVertices V G ↔ v ∈ polytopeVertices V ∧ v ∈ G := by
   classical simp [faceVertices]
 
+/-- Specification of the pulling triangulation at dimension `k`. -/
+private abbrev PullTriangSpec (k : ℕ) (V : Finset E) (rank : E → ℕ) : Prop :=
+  (∀ σ ∈ pullTriang rank V,
+    σ ⊆ polytopeVertices V ∧
+    AffineIndependent ℝ ((↑) : σ → E) ∧
+    (V.Nonempty → σ.card = k + 1)) ∧
+  ((⋃ σ ∈ pullTriang rank V, convexHull ℝ (σ : Set E)) = convexHull ℝ (V : Set E)) ∧
+  (∀ σ₁ ∈ pullTriang rank V, ∀ σ₂ ∈ pullTriang rank V,
+    convexHull ℝ (σ₁ : Set E) ∩ convexHull ℝ (σ₂ : Set E) =
+      convexHull ℝ ((σ₁ : Set E) ∩ (σ₂ : Set E))) ∧
+  (∀ (G : Set E), G.Nonempty → Convex ℝ G →
+    IsExtreme ℝ (convexHull ℝ (V : Set E)) G →
+    ∀ α : Finset E,
+      ((∃ σ ∈ pullTriang rank V, α ⊆ σ) ∧ (α : Set E) ⊆ G) ↔
+        ∃ τ ∈ pullTriang rank (faceVertices V G), α ⊆ τ)
+
+omit [FiniteDimensional ℝ E] in
+/-- A vertex of `conv V` lying in a sub-polytope `conv W ⊆ conv V` is also a vertex of `conv W`. -/
+private lemma mem_polytopeVertices_of_subset {V W : Finset E} {x : E}
+    (hsub : convexHull ℝ (W : Set E) ⊆ convexHull ℝ (V : Set E))
+    (hxV : x ∈ polytopeVertices V) (hxW : x ∈ convexHull ℝ (W : Set E)) :
+    x ∈ polytopeVertices W := by
+  have hxV' : x ∈ (convexHull ℝ (V : Set E)).extremePoints ℝ := by
+    rw [← polytopeVertices_coe]; exact hxV
+  have hxW' : x ∈ (convexHull ℝ (W : Set E)).extremePoints ℝ :=
+    ⟨hxW, fun _ ha _ hb hseg => hxV'.2 (hsub ha) (hsub hb) hseg⟩
+  rw [← polytopeVertices_coe] at hxW'
+  exact hxW'
+
+/-- A convex extreme subset `G` of `conv V` equals the convex hull of `faceVertices V G`. -/
+private lemma convexHull_faceVertices_eq {V : Finset E} {G : Set E}
+    (hG_conv : Convex ℝ G) (hG_ext : IsExtreme ℝ (convexHull ℝ (V : Set E)) G) :
+    convexHull ℝ (faceVertices V G : Set E) = G := by
+  have h1 := convexHull_inter_eq_of_isExtreme (convexHull_polytopeVertices V ▸ hG_ext) hG_conv
+  have hcoe : (faceVertices V G : Set E) = (polytopeVertices V : Set E) ∩ G := by
+    ext x; simp [mem_faceVertices]
+  rw [hcoe]; exact h1
+
+/-- The vertices of `conv (faceVertices V G)` are precisely `faceVertices V G`. -/
+private lemma polytopeVertices_faceVertices {V : Finset E} {G : Set E}
+    (hG_conv : Convex ℝ G) (hG_ext : IsExtreme ℝ (convexHull ℝ (V : Set E)) G) :
+    polytopeVertices (faceVertices V G) = faceVertices V G := by
+  apply Finset.coe_injective
+  rw [polytopeVertices_coe, convexHull_faceVertices_eq hG_conv hG_ext]
+  apply Set.Subset.antisymm
+  · intro x hx
+    have hxV : x ∈ (convexHull ℝ (V : Set E)).extremePoints ℝ :=
+      ⟨hG_ext.subset hx.1, fun _ ha _ hb hseg =>
+        hx.2 (hG_ext.left_mem_of_mem_openSegment ha hb hx.1 hseg)
+          (hG_ext.right_mem_of_mem_openSegment ha hb hx.1 hseg) hseg⟩
+    rw [← polytopeVertices_coe] at hxV
+    exact Finset.mem_coe.mpr (mem_faceVertices.mpr ⟨hxV, hx.1⟩)
+  · intro x hx
+    obtain ⟨hxV, hxG⟩ := mem_faceVertices.mp (Finset.mem_coe.mp hx)
+    have hxV' : x ∈ (convexHull ℝ (V : Set E)).extremePoints ℝ := by
+      rw [← polytopeVertices_coe]; exact hxV
+    exact ⟨hxG, fun _ ha _ hb hseg => hxV'.2 (hG_ext.subset ha) (hG_ext.subset hb) hseg⟩
+
+omit [FiniteDimensional ℝ E] in
+/-- If `conv W ⊆ conv V` and `polytopeVertices W ⊆ polytopeVertices V`, then `W` and `V` have the
+same face vertices inside any subset `H ⊆ conv W`. -/
+private lemma faceVertices_eq_of_subset {V W : Finset E} {H : Set E}
+    (hconv : convexHull ℝ (W : Set E) ⊆ convexHull ℝ (V : Set E))
+    (hverts : polytopeVertices W ⊆ polytopeVertices V)
+    (hHW : H ⊆ convexHull ℝ (W : Set E)) :
+    faceVertices W H = faceVertices V H := by
+  ext x; simp only [mem_faceVertices]
+  exact ⟨fun ⟨hxW, hxH⟩ => ⟨hverts hxW, hxH⟩,
+    fun ⟨hxV, hxH⟩ => ⟨mem_polytopeVertices_of_subset hconv hxV (hHW hxH), hxH⟩⟩
+
+omit [FiniteDimensional ℝ E] in
+/-- A point of `conv τ ∩ H` for a convex extreme subset `H` of `P ⊇ conv τ` lies in
+`conv (τ ∩ H)`. -/
+private lemma mem_convexHull_filter_of_isExtreme {τ : Finset E} {P H : Set E}
+    [DecidablePred (· ∈ H)]
+    (hτP : convexHull ℝ (τ : Set E) ⊆ P) (hH_conv : Convex ℝ H) (hH_ext : IsExtreme ℝ P H)
+    {y : E} (hyτ : y ∈ convexHull ℝ (τ : Set E)) (hyH : y ∈ H) :
+    y ∈ convexHull ℝ ((τ.filter (· ∈ H) : Finset E) : Set E) := by
+  have hExt : IsExtreme ℝ (convexHull ℝ (τ : Set E)) (convexHull ℝ (τ : Set E) ∩ H) :=
+    ⟨inter_subset_left, fun _ ha _ hb _ hz hseg =>
+      ⟨ha, hH_ext.left_mem_of_mem_openSegment (hτP ha) (hτP hb) hz.2 hseg⟩⟩
+  have h2 := convexHull_inter_eq_of_isExtreme hExt ((convex_convexHull ℝ _).inter hH_conv)
+  have hmem : y ∈ convexHull ℝ (τ : Set E) ∩ H := ⟨hyτ, hyH⟩
+  have hset : (τ : Set E) ∩ (convexHull ℝ (τ : Set E) ∩ H) =
+      ((τ.filter (· ∈ H) : Finset E) : Set E) := by
+    ext z; simp only [mem_inter_iff, Finset.mem_coe, Finset.mem_filter]
+    exact ⟨fun ⟨hzτ, _, hzH⟩ => ⟨hzτ, hzH⟩,
+      fun ⟨hzτ, hzH⟩ => ⟨hzτ, subset_convexHull ℝ _ hzτ, hzH⟩⟩
+  rw [← h2, hset] at hmem; exact hmem
+
+/-- Base case `k = 0` for nonempty `V` in `pullTriang_spec_aux`. -/
+private lemma pullTriang_spec_zero {V : Finset E} {rank : E → ℕ}
+    (hV : V.Nonempty) (hk : Module.finrank ℝ (vectorSpan ℝ (V : Set E)) = 0) :
+    PullTriangSpec 0 V rank := by
+  classical
+  have hpt : pullTriang rank V = {polytopeVertices V} := by rw [pullTriang]; simp [hV, hk]
+  obtain ⟨v₀, hv₀⟩ := polytopeVertices_nonempty_iff.mpr hV
+  have hVext_eq : polytopeVertices V = {v₀} := by
+    have hbot : vectorSpan ℝ (polytopeVertices V : Set E) = ⊥ := by
+      rw [vectorSpan_polytopeVertices]; exact Submodule.finrank_eq_zero.mp hk
+    ext v; simp only [Finset.mem_singleton]
+    refine ⟨fun hv => ?_, fun h => h ▸ hv₀⟩
+    have hvsub : v -ᵥ v₀ ∈ vectorSpan ℝ (polytopeVertices V : Set E) :=
+      vsub_mem_vectorSpan ℝ hv hv₀
+    rw [hbot, Submodule.mem_bot, vsub_eq_zero_iff_eq] at hvsub
+    exact hvsub
+  rw [PullTriangSpec, hpt]
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · intro σ hσ
+    rw [Finset.mem_singleton.mp hσ, hVext_eq]
+    exact ⟨Finset.Subset.rfl, affineIndependent_of_subsingleton ℝ _, fun _ => by simp⟩
+  · simp [convexHull_polytopeVertices]
+  · intro σ₁ hσ₁ σ₂ hσ₂
+    rw [Finset.mem_singleton.mp hσ₁, Finset.mem_singleton.mp hσ₂, Set.inter_self, Set.inter_self]
+  · intro G hG_ne _ hG_ext α
+    have hG_eq : G = {v₀} := by
+      apply Set.Subset.antisymm
+      · intro x hx
+        have hxP : x ∈ convexHull ℝ ({v₀} : Set E) := by
+          rw [← Finset.coe_singleton, ← hVext_eq, convexHull_polytopeVertices]
+          exact hG_ext.subset hx
+        simpa using hxP
+      · obtain ⟨g, hg⟩ := hG_ne
+        have hgP : g ∈ convexHull ℝ ({v₀} : Set E) := by
+          rw [← Finset.coe_singleton, ← hVext_eq, convexHull_polytopeVertices]
+          exact hG_ext.subset hg
+        simp only [convexHull_singleton, mem_singleton_iff] at hgP
+        subst hgP; exact singleton_subset_iff.mpr hg
+    have hVG_eq : faceVertices V G = {v₀} := by
+      ext x; simp [mem_faceVertices, hVext_eq, hG_eq]
+    have hptG : pullTriang rank (faceVertices V G) = {{v₀}} := by
+      rw [hVG_eq, pullTriang]
+      have hdim0 : Module.finrank ℝ (vectorSpan ℝ (({v₀} : Finset E) : Set E)) = 0 := by simp
+      have hverts0 : polytopeVertices ({v₀} : Finset E) = {v₀} := by
+        apply Finset.coe_injective; rw [polytopeVertices_coe]; simp
+      simp [hdim0, hverts0]
+    rw [hptG, hVext_eq, hG_eq]
+    simp only [Finset.mem_singleton, exists_eq_left]
+    exact ⟨fun h => h.1, fun h => ⟨h, by simpa using Finset.coe_subset.mpr h⟩⟩
+
+/-- Complex face-to-face intersection for sub-simplices given `PullTriangSpec`. -/
+private lemma pullTriang_complex_inter [DecidableEq E] {m : ℕ} {W : Finset E} {rank : E → ℕ}
+    (hspec : PullTriangSpec m W rank) {α₁ α₂ : Finset E}
+    (h₁ : ∃ ρ₁ ∈ pullTriang rank W, α₁ ⊆ ρ₁) (h₂ : ∃ ρ₂ ∈ pullTriang rank W, α₂ ⊆ ρ₂) :
+    convexHull ℝ (α₁ : Set E) ∩ convexHull ℝ (α₂ : Set E) =
+      convexHull ℝ ((α₁ ∩ α₂ : Finset E) : Set E) := by
+  obtain ⟨ρ₁, hρ₁, hα₁⟩ := h₁
+  obtain ⟨ρ₂, hρ₂, hα₂⟩ := h₂
+  obtain ⟨h1, _, h3, _⟩ := hspec
+  have hind₁ := (h1 ρ₁ hρ₁).2.1
+  have hind₂ := (h1 ρ₂ hρ₂).2.1
+  apply Set.Subset.antisymm _ (Set.subset_inter
+    (convexHull_mono (Finset.coe_subset.mpr Finset.inter_subset_left))
+    (convexHull_mono (Finset.coe_subset.mpr Finset.inter_subset_right)))
+  rintro x ⟨hx₁, hx₂⟩
+  have hx12 : x ∈ convexHull ℝ ((ρ₁ ∩ ρ₂ : Finset E) : Set E) := by
+    rw [Finset.coe_inter, ← h3 ρ₁ hρ₁ ρ₂ hρ₂]
+    exact ⟨convexHull_mono (Finset.coe_subset.mpr hα₁) hx₁,
+      convexHull_mono (Finset.coe_subset.mpr hα₂) hx₂⟩
+  have hstep1 : x ∈ convexHull ℝ ((α₁ ∩ (ρ₁ ∩ ρ₂) : Finset E) : Set E) := by
+    rw [← convexHull_inter_eq_of_affineIndependent hind₁ hα₁ Finset.inter_subset_left]
+    exact ⟨hx₁, hx12⟩
+  have hstep2 : x ∈ convexHull ℝ (((α₁ ∩ (ρ₁ ∩ ρ₂)) ∩ α₂ : Finset E) : Set E) := by
+    rw [← convexHull_inter_eq_of_affineIndependent hind₂
+      (Finset.inter_subset_right.trans Finset.inter_subset_right) hα₂]
+    exact ⟨hstep1, hx₂⟩
+  refine convexHull_mono (Finset.coe_subset.mpr ?_) hstep2
+  intro v hv; simp only [Finset.mem_inter] at hv ⊢; exact ⟨hv.1.1, hv.2⟩
+
+open Classical in
+/-- Unfolding formula for `pullTriang` in the positive-dimensional inductive step. -/
+private lemma pullTriang_eq_biUnion_facets {V : Finset E} {rank : E → ℕ}
+    (hV : V.Nonempty) (hdim : 0 < Module.finrank ℝ (vectorSpan ℝ (V : Set E))) :
+    let v₀ := minVertex rank (polytopeVertices V) (polytopeVertices_nonempty_iff.mpr hV)
+    pullTriang rank V =
+      ((polytopeFacets V).filter (fun F => v₀ ∉ F)).biUnion fun F =>
+        (pullTriang rank F).image (insert v₀) := by
+  dsimp only
+  conv_lhs => rw [pullTriang]
+  simp only [hV, hdim, ↓reduceDIte]
+  ext σ; simp
+
+/-- Inductive step, Property 1: vertex containment, affine independence, and cardinality `k + 1`. -/
+private lemma pullTriang_spec_prop1 {k : ℕ} {V : Finset E} {rank : E → ℕ}
+    (hV : V.Nonempty) (hk : Module.finrank ℝ (vectorSpan ℝ (V : Set E)) = k) (hk_pos : 0 < k)
+    (hIH_facet : ∀ F ∈ polytopeFacets V, PullTriangSpec (k - 1) F rank) :
+    ∀ σ ∈ pullTriang rank V,
+      σ ⊆ polytopeVertices V ∧ AffineIndependent ℝ ((↑) : σ → E) ∧
+        (V.Nonempty → σ.card = k + 1) := by
+  classical
+  have hdim : 0 < Module.finrank ℝ (vectorSpan ℝ (V : Set E)) := hk ▸ hk_pos
+  set v₀ := minVertex rank (polytopeVertices V) (polytopeVertices_nonempty_iff.mpr hV)
+  have hv₀_mem : v₀ ∈ polytopeVertices V := minVertex_mem rank _ _
+  intro σ hσ
+  rw [pullTriang_eq_biUnion_facets hV hdim, Finset.mem_biUnion] at hσ
+  rcases hσ with ⟨F, hFs, hσ_img⟩
+  obtain ⟨hF, hv₀_notF⟩ := Finset.mem_filter.mp hFs
+  rcases Finset.mem_image.mp hσ_img with ⟨τ, hτ, rfl⟩
+  obtain ⟨hF_sub, hF_ne, _, hF_verts, _⟩ := polytopeFacets_spec hV hF
+  obtain ⟨hτ_sub, hτ_ind, hτ_card⟩ := (hIH_facet F hF).1 τ hτ
+  rw [hF_verts] at hτ_sub
+  have hv₀_notτ : v₀ ∉ τ := fun h => hv₀_notF (hτ_sub h)
+  obtain ⟨u, c, hsupp⟩ := polytopeFacets_exists_supporting_hyperplane hV hF
+  have hτ_tight : ∀ v ∈ τ, ⟪v - c, u⟫ = 1 := fun v hv =>
+    (hsupp v (hF_sub (hτ_sub hv))).2.mp (hτ_sub hv)
+  have hv₀_ne1 : ⟪v₀ - c, u⟫ ≠ 1 := fun h => hv₀_notF ((hsupp v₀ hv₀_mem).2.mpr h)
+  refine ⟨Finset.insert_subset hv₀_mem (hτ_sub.trans hF_sub),
+    affineIndependent_insert_of_hyperplane hτ_ind hτ_tight hv₀_ne1,
+    fun _ => by rw [Finset.card_insert_of_notMem hv₀_notτ, hτ_card hF_ne]; omega⟩
+
+/-- Inductive step, Property 2: `pullTriang rank V` covers `convexHull ℝ V`. -/
+private lemma pullTriang_spec_prop2 {k : ℕ} {V : Finset E} {rank : E → ℕ}
+    (hV : V.Nonempty) (hk : Module.finrank ℝ (vectorSpan ℝ (V : Set E)) = k) (hk_pos : 0 < k)
+    (hIH_facet : ∀ F ∈ polytopeFacets V, PullTriangSpec (k - 1) F rank) :
+    (⋃ σ ∈ pullTriang rank V, convexHull ℝ (σ : Set E)) = convexHull ℝ (V : Set E) := by
+  classical
+  have hdim : 0 < Module.finrank ℝ (vectorSpan ℝ (V : Set E)) := hk ▸ hk_pos
+  set v₀ := minVertex rank (polytopeVertices V) (polytopeVertices_nonempty_iff.mpr hV)
+  have hv₀_mem : v₀ ∈ polytopeVertices V := minVertex_mem rank _ _
+  have hpt_eq := pullTriang_eq_biUnion_facets (rank := rank) hV hdim
+  rw [← pulling_cover hV hdim hv₀_mem]
+  apply Set.Subset.antisymm
+  · refine iUnion₂_subset fun σ hσ x hx => ?_
+    rw [hpt_eq, Finset.mem_biUnion] at hσ
+    rcases hσ with ⟨F, hFs, hσ_img⟩
+    obtain ⟨hF, hv₀F⟩ := Finset.mem_filter.mp hFs
+    rcases Finset.mem_image.mp hσ_img with ⟨τ, hτ, rfl⟩
+    have hτ_sub : τ ⊆ F := (polytopeFacets_spec hV hF).2.2.2.1 ▸ ((hIH_facet F hF).1 τ hτ).1
+    refine mem_biUnion hF (mem_iUnion.mpr ⟨hv₀F, convexHull_mono ?_ hx⟩)
+    rw [Finset.coe_insert]
+    exact Set.insert_subset_insert (Finset.coe_subset.mpr hτ_sub)
+  · refine iUnion₂_subset fun F hF => iUnion_subset fun hv₀F x hx => ?_
+    have hFs : F ∈ (polytopeFacets V).filter (fun F => v₀ ∉ F) := Finset.mem_filter.mpr ⟨hF, hv₀F⟩
+    have hF_ne := (polytopeFacets_spec hV hF).2.1
+    by_cases hxv : x = v₀
+    · subst hxv
+      obtain ⟨y, hy⟩ := hF_ne
+      have hy' : y ∈ ⋃ τ ∈ pullTriang rank F, convexHull ℝ (τ : Set E) := by
+        rw [(hIH_facet F hF).2.1]; exact subset_convexHull ℝ _ hy
+      rcases mem_iUnion₂.mp hy' with ⟨τ, hτ, _⟩
+      have hmem : insert v₀ τ ∈ pullTriang rank V := by
+        rw [hpt_eq]; exact Finset.mem_biUnion.mpr ⟨F, hFs, Finset.mem_image.mpr ⟨τ, hτ, rfl⟩⟩
+      exact mem_biUnion hmem
+        (subset_convexHull ℝ _ (Finset.mem_coe.mpr (Finset.mem_insert_self _ _)))
+    · obtain ⟨t, ht, y, hy, rfl⟩ := mem_convexHull_insert_iff hx hxv
+      rw [← (hIH_facet F hF).2.1] at hy
+      rcases mem_iUnion₂.mp hy with ⟨τ, hτ, hyτ⟩
+      have hmem : insert v₀ τ ∈ pullTriang rank V := by
+        rw [hpt_eq]; exact Finset.mem_biUnion.mpr ⟨F, hFs, Finset.mem_image.mpr ⟨τ, hτ, rfl⟩⟩
+      refine mem_biUnion hmem ?_
+      exact (convex_convexHull ℝ _).add_smul_sub_mem
+        (subset_convexHull ℝ _ (Finset.mem_coe.mpr (Finset.mem_insert_self _ _)))
+        (convexHull_mono (Finset.coe_subset.mpr (Finset.subset_insert v₀ τ)) hyτ)
+        ⟨ht.1.le, ht.2⟩ |> fun h => by
+          convert h using 1; rw [sub_smul, one_smul, smul_sub]; abel
+
+/-- Inductive step, Property 4 (Case A: `v₀ ∉ G`). -/
+private lemma pullTriang_spec_prop4_notMem {k : ℕ} {V : Finset E} {rank : E → ℕ}
+    (hV : V.Nonempty) (hk : Module.finrank ℝ (vectorSpan ℝ (V : Set E)) = k) (hk_pos : 0 < k)
+    (hinj : Set.InjOn rank (polytopeVertices V : Set E))
+    (ih : ∀ m < k, ∀ (W : Finset E), Module.finrank ℝ (vectorSpan ℝ (W : Set E)) = m →
+      Set.InjOn rank (polytopeVertices W : Set E) → PullTriangSpec m W rank)
+    (hIH_facet : ∀ F ∈ polytopeFacets V, PullTriangSpec (k - 1) F rank)
+    {G : Set E} (hG_ne : G.Nonempty) (hG_conv : Convex ℝ G)
+    (hG_ext : IsExtreme ℝ (convexHull ℝ (V : Set E)) G)
+    (hv₀G : minVertex rank (polytopeVertices V) (polytopeVertices_nonempty_iff.mpr hV) ∉ G)
+    (α : Finset E) :
+    ((∃ σ ∈ pullTriang rank V, α ⊆ σ) ∧ (α : Set E) ⊆ G) ↔
+      ∃ τ ∈ pullTriang rank (faceVertices V G), α ⊆ τ := by
+  classical
+  have hdim : 0 < Module.finrank ℝ (vectorSpan ℝ (V : Set E)) := hk ▸ hk_pos
+  set v₀ := minVertex rank (polytopeVertices V) (polytopeVertices_nonempty_iff.mpr hV)
+  have hv₀_mem : v₀ ∈ polytopeVertices V := minVertex_mem rank _ _
+  have hpt_eq := pullTriang_eq_biUnion_facets (rank := rank) hV hdim
+  set VG := faceVertices V G
+  have hG_eq : convexHull ℝ (VG : Set E) = G := convexHull_faceVertices_eq hG_conv hG_ext
+  have hVG_verts : polytopeVertices VG = VG := polytopeVertices_faceVertices hG_conv hG_ext
+  have hVG_subV : polytopeVertices VG ⊆ polytopeVertices V := by
+    rw [hVG_verts]; intro x hx; exact (mem_faceVertices.mp hx).1
+  obtain ⟨F, hF, hGF, hv₀F⟩ := exists_facet_superset_notMem hV hG_ne hG_conv hG_ext
+    (subset_convexHull ℝ _ (polytopeVertices_subset V hv₀_mem)) hv₀G
+  obtain ⟨hF_sub, _, hF_ext, hF_verts, hF_cod⟩ := polytopeFacets_spec hV hF
+  have hFs : F ∈ (polytopeFacets V).filter (fun F => v₀ ∉ F) :=
+    Finset.mem_filter.mpr ⟨hF, fun h => hv₀F (subset_convexHull ℝ _ h)⟩
+  have hG_extF : IsExtreme ℝ (convexHull ℝ (F : Set E)) G :=
+    ⟨hGF, fun _ ha _ hb _ hz hseg =>
+      hG_ext.left_mem_of_mem_openSegment (hF_ext.subset ha) (hF_ext.subset hb) hz hseg⟩
+  have hFG_eq : faceVertices F G = VG :=
+    faceVertices_eq_of_subset hF_ext.subset (hF_verts.symm ▸ hF_sub) hGF
+  have hG_dim_lt : Module.finrank ℝ (vectorSpan ℝ (VG : Set E)) < k := by
+    have h1 : vectorSpan ℝ (VG : Set E) ≤ vectorSpan ℝ (F : Set E) := by
+      rw [← hFG_eq]
+      exact vectorSpan_mono ℝ
+        (Finset.coe_subset.mpr fun x hx => hF_verts ▸ (mem_faceVertices.mp hx).1)
+    have h2 := Submodule.finrank_mono h1
+    omega
+  have hIH_G : PullTriangSpec _ VG rank :=
+    ih _ hG_dim_lt VG rfl (hinj.mono (Finset.coe_subset.mpr hVG_subV))
+  constructor
+  · rintro ⟨⟨σ, hσ, hασ⟩, hαG⟩
+    rw [hpt_eq, Finset.mem_biUnion] at hσ
+    rcases hσ with ⟨Fw, hFws, hσ_img⟩
+    obtain ⟨hFw, _⟩ := Finset.mem_filter.mp hFws
+    rcases Finset.mem_image.mp hσ_img with ⟨τ, hτ, rfl⟩
+    have hv₀_notα : v₀ ∉ α := fun h => hv₀G (hαG h)
+    have hατ : α ⊆ τ := fun x hx =>
+      (Finset.mem_insert.mp (hασ hx)).resolve_left (fun h => hv₀_notα (by subst h; exact hx))
+    rcases α.eq_empty_or_nonempty with rfl | hα_ne
+    · obtain ⟨g, hg⟩ := hG_ne
+      rw [← hG_eq, ← hIH_G.2.1] at hg
+      rcases mem_iUnion₂.mp hg with ⟨ρ, hρ, _⟩
+      exact ⟨ρ, hρ, Finset.empty_subset _⟩
+    · obtain ⟨hFw_sub, _, hFw_ext, hFw_verts, _⟩ := polytopeFacets_spec hV hFw
+      have hτ_sub : τ ⊆ Fw := hFw_verts ▸ ((hIH_facet Fw hFw).1 τ hτ).1
+      set H : Set E := convexHull ℝ (Fw : Set E) ∩ G
+      have hH_ne : H.Nonempty := by
+        obtain ⟨a, ha⟩ := hα_ne
+        exact ⟨a, subset_convexHull ℝ _ (hτ_sub (hατ ha)), hαG ha⟩
+      have hH_conv : Convex ℝ H := (convex_convexHull ℝ _).inter hG_conv
+      have hH_extFw : IsExtreme ℝ (convexHull ℝ (Fw : Set E)) H :=
+        isExtreme_inter_left hFw_ext hG_ext
+      have hH_extG : IsExtreme ℝ G H := by
+        dsimp only [H]; rw [Set.inter_comm]; exact isExtreme_inter_left hG_ext hFw_ext
+      have hαH : (α : Set E) ⊆ H := fun a ha =>
+        ⟨subset_convexHull ℝ _ (hτ_sub (hατ ha)), hαG ha⟩
+      have hα_in_H := ((hIH_facet Fw hFw).2.2.2 H hH_ne hH_conv hH_extFw α).mp ⟨⟨τ, hτ, hατ⟩, hαH⟩
+      have hverts_eq : faceVertices Fw H = faceVertices VG H :=
+        (faceVertices_eq_of_subset hFw_ext.subset
+          (hFw_verts.symm ▸ hFw_sub) inter_subset_left).trans
+          (faceVertices_eq_of_subset (hG_eq.symm ▸ hG_ext.subset) hVG_subV
+            (hG_eq.symm ▸ inter_subset_right)).symm
+      rw [hverts_eq] at hα_in_H
+      exact ((hIH_G.2.2.2 H hH_ne hH_conv (hG_eq.symm ▸ hH_extG) α).mpr hα_in_H).1
+  · rintro ⟨ρ, hρ, hαρ⟩
+    have hαG : (α : Set E) ⊆ G := by
+      rw [← hG_eq]
+      exact fun a ha => subset_convexHull ℝ _
+        (polytopeVertices_subset VG ((hIH_G.1 ρ hρ).1 (hαρ ha)))
+    rw [← hFG_eq] at hρ
+    obtain ⟨τ, hτ, hατ⟩ := (((hIH_facet F hF).2.2.2 G hG_ne hG_conv hG_extF α).mpr ⟨ρ, hρ, hαρ⟩).1
+    have hmem : insert v₀ τ ∈ pullTriang rank V := by
+      rw [hpt_eq]; exact Finset.mem_biUnion.mpr ⟨F, hFs, Finset.mem_image.mpr ⟨τ, hτ, rfl⟩⟩
+    exact ⟨⟨insert v₀ τ, hmem, hατ.trans (Finset.subset_insert v₀ τ)⟩, hαG⟩
+
+/-- Inductive step, Property 4 (Case B: `v₀ ∈ G`). -/
+private lemma pullTriang_spec_prop4_mem {k : ℕ} {V : Finset E} {rank : E → ℕ}
+    (hV : V.Nonempty) (hk : Module.finrank ℝ (vectorSpan ℝ (V : Set E)) = k) (hk_pos : 0 < k)
+    (hinj : Set.InjOn rank (polytopeVertices V : Set E))
+    (ih : ∀ m < k, ∀ (W : Finset E), Module.finrank ℝ (vectorSpan ℝ (W : Set E)) = m →
+      Set.InjOn rank (polytopeVertices W : Set E) → PullTriangSpec m W rank)
+    (hIH_facet : ∀ F ∈ polytopeFacets V, PullTriangSpec (k - 1) F rank)
+    (hProp2 : (⋃ σ ∈ pullTriang rank V, convexHull ℝ (σ : Set E)) = convexHull ℝ (V : Set E))
+    {G : Set E} (hG_conv : Convex ℝ G)
+    (hG_ext : IsExtreme ℝ (convexHull ℝ (V : Set E)) G)
+    (hv₀G : minVertex rank (polytopeVertices V) (polytopeVertices_nonempty_iff.mpr hV) ∈ G)
+    (α : Finset E) :
+    ((∃ σ ∈ pullTriang rank V, α ⊆ σ) ∧ (α : Set E) ⊆ G) ↔
+      ∃ τ ∈ pullTriang rank (faceVertices V G), α ⊆ τ := by
+  classical
+  have hdim : 0 < Module.finrank ℝ (vectorSpan ℝ (V : Set E)) := hk ▸ hk_pos
+  set Vext := polytopeVertices V
+  have hVext : Vext.Nonempty := polytopeVertices_nonempty_iff.mpr hV
+  set v₀ := minVertex rank Vext hVext
+  have hv₀_mem : v₀ ∈ Vext := minVertex_mem rank Vext hVext
+  have hpt_eq := pullTriang_eq_biUnion_facets (rank := rank) hV hdim
+  have hv₀_in_all : ∀ σ ∈ pullTriang rank V, v₀ ∈ σ := fun σ hσ => by
+    rw [hpt_eq, Finset.mem_biUnion] at hσ
+    rcases hσ with ⟨_, _, hσ_img⟩
+    rcases Finset.mem_image.mp hσ_img with ⟨_, _, rfl⟩
+    exact Finset.mem_insert_self _ _
+  set VG := faceVertices V G
+  have hG_eq : convexHull ℝ (VG : Set E) = G := convexHull_faceVertices_eq hG_conv hG_ext
+  have hVG_verts : polytopeVertices VG = VG := polytopeVertices_faceVertices hG_conv hG_ext
+  have hVG_sub : polytopeVertices VG ⊆ Vext := by
+    rw [hVG_verts]; intro x hx; exact (mem_faceVertices.mp hx).1
+  have hv₀VG : v₀ ∈ VG := mem_faceVertices.mpr ⟨hv₀_mem, hv₀G⟩
+  have hVG_ne : VG.Nonempty := ⟨v₀, hv₀VG⟩
+  by_cases hG_dim0 : Module.finrank ℝ (vectorSpan ℝ (VG : Set E)) = 0
+  · have hVG_eq : VG = {v₀} := by
+      have hbot : vectorSpan ℝ (VG : Set E) = ⊥ := Submodule.finrank_eq_zero.mp hG_dim0
+      ext v; simp only [Finset.mem_singleton]
+      refine ⟨fun hv => ?_, fun h => h ▸ hv₀VG⟩
+      have h1 : v -ᵥ v₀ ∈ vectorSpan ℝ (VG : Set E) := vsub_mem_vectorSpan ℝ hv hv₀VG
+      rw [hbot, Submodule.mem_bot, vsub_eq_zero_iff_eq] at h1; exact h1
+    have hptG : pullTriang rank VG = {{v₀}} := by
+      rw [hVG_eq, pullTriang]
+      have hdim0 : Module.finrank ℝ (vectorSpan ℝ (({v₀} : Finset E) : Set E)) = 0 := by simp
+      have hv0 : polytopeVertices ({v₀} : Finset E) = {v₀} := by
+        apply Finset.coe_injective; rw [polytopeVertices_coe]; simp
+      simp [hdim0, hv0]
+    have hG_sing : G = (({v₀} : Finset E) : Set E) := by rw [← hG_eq, hVG_eq]; simp
+    rw [hptG, hG_sing]; simp only [Finset.mem_singleton, exists_eq_left]
+    refine ⟨fun h => Finset.coe_subset.mp h.2, fun hα_sub => ?_⟩
+    have hv₀P : v₀ ∈ ⋃ σ ∈ pullTriang rank V, convexHull ℝ (σ : Set E) := by
+      rw [hProp2]; exact subset_convexHull ℝ _ (polytopeVertices_subset V hv₀_mem)
+    rcases mem_iUnion₂.mp hv₀P with ⟨σ, hσ, _⟩
+    exact ⟨⟨σ, hσ, hα_sub.trans (Finset.singleton_subset_iff.mpr (hv₀_in_all σ hσ))⟩,
+      Finset.coe_subset.mpr hα_sub⟩
+  · have hG_dim : 0 < Module.finrank ℝ (vectorSpan ℝ (VG : Set E)) := Nat.pos_of_ne_zero hG_dim0
+    have hv₀_VGp : v₀ ∈ polytopeVertices VG := hVG_verts.symm ▸ hv₀VG
+    have hv₀_minG : minVertex rank (polytopeVertices VG)
+        (polytopeVertices_nonempty_iff.mpr hVG_ne) = v₀ :=
+      minVertex_eq_of_injOn _ (hinj.mono (Finset.coe_subset.mpr hVG_sub))
+        hv₀_VGp fun _ hw => minVertex_le rank Vext hVext (hVG_sub hw)
+    have hptG_eq : pullTriang rank VG =
+        ((polytopeFacets VG).filter (fun H => v₀ ∉ H)).biUnion fun H =>
+          (pullTriang rank H).image (insert v₀) := by
+      have h := pullTriang_eq_biUnion_facets (rank := rank) hVG_ne hG_dim
+      rwa [hv₀_minG] at h
+    have hVG_dim_le : Module.finrank ℝ (vectorSpan ℝ (VG : Set E)) ≤ k := by
+      rw [← hk, ← vectorSpan_polytopeVertices V]
+      exact Submodule.finrank_mono (vectorSpan_mono ℝ (Finset.coe_subset.mpr (hVG_verts ▸ hVG_sub)))
+    constructor
+    · rintro ⟨⟨σ, hσ, hασ⟩, hαG⟩
+      set α' := α.erase v₀
+      rcases α'.eq_empty_or_nonempty with hα'_emp | hα'_ne
+      · have hv₀_cov : v₀ ∈ ⋃ (H ∈ polytopeFacets VG) (_ : v₀ ∉ H),
+            convexHull ℝ (insert v₀ (H : Set E)) := by
+          rw [pulling_cover hVG_ne hG_dim hv₀_VGp]; exact subset_convexHull ℝ _ hv₀VG
+        rcases mem_iUnion₂.mp hv₀_cov with ⟨H, hH_mem, hH'⟩
+        rcases mem_iUnion.mp hH' with ⟨hv₀H, _⟩
+        obtain ⟨hH_sub, hH_ne, _, hH_verts, hH_cod⟩ := polytopeFacets_spec hVG_ne hH_mem
+        have hinjH : Set.InjOn rank (polytopeVertices H : Set E) := by
+          rw [hH_verts]; exact hinj.mono (Finset.coe_subset.mpr (hH_sub.trans hVG_sub))
+        obtain ⟨y, hy⟩ := hH_ne
+        have hy' : y ∈ ⋃ ρ ∈ pullTriang rank H, convexHull ℝ (ρ : Set E) := by
+          rw [(ih _ (by omega) H rfl hinjH).2.1]; exact subset_convexHull ℝ _ hy
+        rcases mem_iUnion₂.mp hy' with ⟨ρ, hρ, _⟩
+        refine ⟨insert v₀ ρ, ?_, fun x hx => ?_⟩
+        · rw [hptG_eq]
+          exact Finset.mem_biUnion.mpr
+            ⟨H, Finset.mem_filter.mpr ⟨hH_mem, hv₀H⟩, Finset.mem_image.mpr ⟨ρ, hρ, rfl⟩⟩
+        · by_cases hxv : x = v₀
+          · exact hxv ▸ Finset.mem_insert_self _ _
+          · exact absurd (Finset.mem_erase.mpr ⟨hxv, hx⟩)
+              (by rw [show α.erase v₀ = ∅ from hα'_emp]; exact Finset.notMem_empty _)
+      · rw [hpt_eq, Finset.mem_biUnion] at hσ
+        rcases hσ with ⟨Fw, hFws, hσ_img⟩
+        obtain ⟨hFw, hv₀_notFw⟩ := Finset.mem_filter.mp hFws
+        rcases Finset.mem_image.mp hσ_img with ⟨τ, hτ, rfl⟩
+        obtain ⟨hFw_sub, _, hFw_ext, hFw_verts, _⟩ := polytopeFacets_spec hV hFw
+        have hτ_sub : τ ⊆ Fw := hFw_verts ▸ ((hIH_facet Fw hFw).1 τ hτ).1
+        have hα'τ : α' ⊆ τ := fun x hx => by
+          obtain ⟨hxv, hxα⟩ := Finset.mem_erase.mp hx
+          exact (Finset.mem_insert.mp (hασ hxα)).resolve_left hxv
+        set H : Set E := convexHull ℝ (Fw : Set E) ∩ G
+        have hH_ne : H.Nonempty := by
+          obtain ⟨a, ha⟩ := hα'_ne
+          exact ⟨a, subset_convexHull ℝ _ (hτ_sub (hα'τ ha)), hαG (Finset.mem_of_mem_erase ha)⟩
+        have hH_conv : Convex ℝ H := (convex_convexHull ℝ _).inter hG_conv
+        have hH_extFw : IsExtreme ℝ (convexHull ℝ (Fw : Set E)) H :=
+          isExtreme_inter_left hFw_ext hG_ext
+        have hH_extG : IsExtreme ℝ (convexHull ℝ (VG : Set E)) H := by
+          dsimp only [H]; rw [hG_eq, Set.inter_comm]; exact isExtreme_inter_left hG_ext hFw_ext
+        have hv₀_notH : v₀ ∉ H := fun h =>
+          hv₀_notFw (hFw_verts ▸ mem_polytopeVertices_of_subset hFw_ext.subset hv₀_mem h.1)
+        have hα'H : (α' : Set E) ⊆ H := fun a ha =>
+          ⟨subset_convexHull ℝ _ (hτ_sub (hα'τ ha)), hαG (Finset.mem_of_mem_erase ha)⟩
+        have hα'_H :=
+          ((hIH_facet Fw hFw).2.2.2 H hH_ne hH_conv hH_extFw α').mp ⟨⟨τ, hτ, hα'τ⟩, hα'H⟩
+        obtain ⟨H_fac, hH_fac, hH_sub_fac, hv₀_not_fac⟩ :=
+          exists_facet_superset_notMem hVG_ne hH_ne hH_conv hH_extG
+            (subset_convexHull ℝ _ hv₀VG) hv₀_notH
+        obtain ⟨hHfac_sub, _, hHfac_ext, hHfac_verts, hHfac_cod⟩ :=
+          polytopeFacets_spec hVG_ne hH_fac
+        have hinj_fac : Set.InjOn rank (polytopeVertices H_fac : Set E) := by
+          rw [hHfac_verts]; exact hinj.mono (Finset.coe_subset.mpr (hHfac_sub.trans hVG_sub))
+        have hH_ext_fac : IsExtreme ℝ (convexHull ℝ (H_fac : Set E)) H :=
+          ⟨hH_sub_fac, fun _ ha _ hb _ hz hseg =>
+            hH_extG.left_mem_of_mem_openSegment (hHfac_ext.subset ha) (hHfac_ext.subset hb) hz hseg⟩
+        have hverts_eq : faceVertices Fw H = faceVertices H_fac H :=
+          (faceVertices_eq_of_subset hFw_ext.subset
+            (hFw_verts.symm ▸ hFw_sub) inter_subset_left).trans
+            (faceVertices_eq_of_subset (hHfac_ext.subset.trans (hG_eq.symm ▸ hG_ext.subset))
+              (hHfac_verts.symm ▸ hHfac_sub.trans hVG_sub) hH_sub_fac).symm
+        rw [hverts_eq] at hα'_H
+        obtain ⟨ρ, hρ, hα'ρ⟩ :=
+          (((ih _ (by omega) H_fac rfl hinj_fac).2.2.2 H hH_ne hH_conv hH_ext_fac α').mpr hα'_H).1
+        have hv₀_not_Hfac : v₀ ∉ H_fac := fun h => hv₀_not_fac (subset_convexHull ℝ _ h)
+        refine ⟨insert v₀ ρ, ?_, fun x hx => ?_⟩
+        · rw [hptG_eq]
+          exact Finset.mem_biUnion.mpr ⟨H_fac, Finset.mem_filter.mpr ⟨hH_fac, hv₀_not_Hfac⟩,
+            Finset.mem_image.mpr ⟨ρ, hρ, rfl⟩⟩
+        · by_cases hxv : x = v₀
+          · exact hxv ▸ Finset.mem_insert_self _ _
+          · exact Finset.mem_insert_of_mem (hα'ρ (Finset.mem_erase.mpr ⟨hxv, hx⟩))
+    · rintro ⟨σ', hσ', hασ'⟩
+      rw [hptG_eq, Finset.mem_biUnion] at hσ'
+      rcases hσ' with ⟨H_fac, hH_facs, hσ'_img⟩
+      obtain ⟨hH_fac, hv₀_not_Hfac⟩ := Finset.mem_filter.mp hH_facs
+      rcases Finset.mem_image.mp hσ'_img with ⟨ρ, hρ, rfl⟩
+      obtain ⟨hH_sub, hH_ne, hH_extG, hH_verts, _⟩ := polytopeFacets_spec hVG_ne hH_fac
+      have hH_extV : IsExtreme ℝ (convexHull ℝ (V : Set E)) (convexHull ℝ (H_fac : Set E)) :=
+        hG_ext.trans (hG_eq ▸ hH_extG)
+      have hv₀_not_convH : v₀ ∉ convexHull ℝ (H_fac : Set E) := fun hv₀_in =>
+        hv₀_not_Hfac (hH_verts ▸ mem_polytopeVertices_of_subset hH_extV.subset hv₀_mem hv₀_in)
+      have hH_filter : faceVertices V (convexHull ℝ (H_fac : Set E)) = H_fac := by
+        rw [← faceVertices_eq_of_subset hH_extV.subset (hH_verts.symm ▸ hH_sub.trans hVG_sub)
+          Subset.rfl]
+        ext x; simp only [mem_faceVertices, hH_verts, and_iff_left_iff_imp]
+        exact fun hx => subset_convexHull ℝ _ hx
+      obtain ⟨⟨σ, hσ, hρσ⟩, hρH⟩ :=
+        (pullTriang_spec_prop4_notMem hV hk hk_pos hinj ih hIH_facet
+          hH_ne.to_set.convexHull (convex_convexHull ℝ _) hH_extV hv₀_not_convH ρ).mpr
+          ⟨ρ, hH_filter.symm ▸ hρ, Finset.Subset.rfl⟩
+      have hαG : (α : Set E) ⊆ G := fun a ha => by
+        rcases Finset.mem_insert.mp (hασ' ha) with rfl | haρ
+        · exact hv₀G
+        · exact hG_eq ▸ hH_extG.subset (hρH haρ)
+      exact ⟨⟨σ, hσ, hασ'.trans (Finset.insert_subset (hv₀_in_all σ hσ) hρσ)⟩, hαG⟩
+
+/-- Inductive step, Property 3: face-to-face conformity `conv σ₁ ∩ conv σ₂ = conv (σ₁ ∩ σ₂)`. -/
+private lemma pullTriang_spec_prop3 {k : ℕ} {V : Finset E} {rank : E → ℕ}
+    (hV : V.Nonempty) (hk : Module.finrank ℝ (vectorSpan ℝ (V : Set E)) = k) (hk_pos : 0 < k)
+    (hinj : Set.InjOn rank (polytopeVertices V : Set E))
+    (ih : ∀ m < k, ∀ (W : Finset E), Module.finrank ℝ (vectorSpan ℝ (W : Set E)) = m →
+      Set.InjOn rank (polytopeVertices W : Set E) → PullTriangSpec m W rank)
+    (hIH_facet : ∀ F ∈ polytopeFacets V, PullTriangSpec (k - 1) F rank) :
+    ∀ σ₁ ∈ pullTriang rank V, ∀ σ₂ ∈ pullTriang rank V,
+      convexHull ℝ (σ₁ : Set E) ∩ convexHull ℝ (σ₂ : Set E) =
+        convexHull ℝ ((σ₁ : Set E) ∩ (σ₂ : Set E)) := by
+  classical
+  have hdim : 0 < Module.finrank ℝ (vectorSpan ℝ (V : Set E)) := hk ▸ hk_pos
+  set v₀ := minVertex rank (polytopeVertices V) (polytopeVertices_nonempty_iff.mpr hV)
+  have hv₀_mem : v₀ ∈ polytopeVertices V := minVertex_mem rank _ _
+  have hpt_eq := pullTriang_eq_biUnion_facets (rank := rank) hV hdim
+  intro σ₁ hσ₁ σ₂ hσ₂
+  rw [← Finset.coe_inter]
+  apply Set.Subset.antisymm _ (Set.subset_inter
+    (convexHull_mono (Finset.coe_subset.mpr Finset.inter_subset_left))
+    (convexHull_mono (Finset.coe_subset.mpr Finset.inter_subset_right)))
+  rw [hpt_eq, Finset.mem_biUnion] at hσ₁ hσ₂
+  rcases hσ₁ with ⟨F₁, hF₁s, hσ₁_img⟩
+  rcases hσ₂ with ⟨F₂, hF₂s, hσ₂_img⟩
+  obtain ⟨hF₁, hv₀₁⟩ := Finset.mem_filter.mp hF₁s
+  obtain ⟨hF₂, hv₀₂⟩ := Finset.mem_filter.mp hF₂s
+  rcases Finset.mem_image.mp hσ₁_img with ⟨τ₁, hτ₁, rfl⟩
+  rcases Finset.mem_image.mp hσ₂_img with ⟨τ₂, hτ₂, rfl⟩
+  obtain ⟨hF₁_sub, _, hF₁_ext, hF₁_verts, hF₁_cod⟩ := polytopeFacets_spec hV hF₁
+  obtain ⟨hF₂_sub, _, hF₂_ext, hF₂_verts, _⟩ := polytopeFacets_spec hV hF₂
+  have hτ₁_sub : τ₁ ⊆ F₁ := hF₁_verts ▸ ((hIH_facet F₁ hF₁).1 τ₁ hτ₁).1
+  have hτ₂_sub : τ₂ ⊆ F₂ := hF₂_verts ▸ ((hIH_facet F₂ hF₂).1 τ₂ hτ₂).1
+  rintro x ⟨hx₁, hx₂⟩
+  by_cases hxv : x = v₀
+  · subst hxv
+    exact subset_convexHull ℝ _ (Finset.mem_coe.mpr (Finset.mem_inter.mpr
+      ⟨Finset.mem_insert_self _ _, Finset.mem_insert_self _ _⟩))
+  · obtain ⟨t, ht, y, ⟨hy₁, hy₂⟩, rfl⟩ := pulling_cone_inter hV hdim hv₀_mem
+      hF₁ hv₀₁ hF₂ hv₀₂ hτ₁_sub hτ₂_sub (by simpa using hx₁) (by simpa using hx₂) hxv
+    set H : Set E := convexHull ℝ (F₁ : Set E) ∩ convexHull ℝ (F₂ : Set E)
+    have hyH : y ∈ H :=
+      ⟨convexHull_mono (Finset.coe_subset.mpr hτ₁_sub) hy₁,
+        convexHull_mono (Finset.coe_subset.mpr hτ₂_sub) hy₂⟩
+    have hH_ne : H.Nonempty := ⟨y, hyH⟩
+    have hH_conv : Convex ℝ H := (convex_convexHull ℝ _).inter (convex_convexHull ℝ _)
+    have hH_ext₁ : IsExtreme ℝ (convexHull ℝ (F₁ : Set E)) H := isExtreme_inter_left hF₁_ext hF₂_ext
+    have hH_ext₂ : IsExtreme ℝ (convexHull ℝ (F₂ : Set E)) H := by
+      dsimp only [H]; rw [Set.inter_comm]; exact isExtreme_inter_left hF₂_ext hF₁_ext
+    have hy₁' : y ∈ convexHull ℝ ((τ₁.filter (· ∈ H) : Finset E) : Set E) :=
+      mem_convexHull_filter_of_isExtreme (convexHull_mono (Finset.coe_subset.mpr hτ₁_sub))
+        hH_conv hH_ext₁ hy₁ hyH
+    have hy₂' : y ∈ convexHull ℝ ((τ₂.filter (· ∈ H) : Finset E) : Set E) :=
+      mem_convexHull_filter_of_isExtreme (convexHull_mono (Finset.coe_subset.mpr hτ₂_sub))
+        hH_conv hH_ext₂ hy₂ hyH
+    set VH := faceVertices F₁ H
+    have hVH_eq₂ : faceVertices F₂ H = VH :=
+      (faceVertices_eq_of_subset hF₂_ext.subset (hF₂_verts.symm ▸ hF₂_sub) inter_subset_right).trans
+        (faceVertices_eq_of_subset hF₁_ext.subset (hF₁_verts.symm ▸ hF₁_sub) inter_subset_left).symm
+    have hα₁_VH := ((hIH_facet F₁ hF₁).2.2.2 H hH_ne hH_conv hH_ext₁ (τ₁.filter (· ∈ H))).mp
+      ⟨⟨τ₁, hτ₁, Finset.filter_subset _ _⟩, fun z hz => (Finset.mem_filter.mp hz).2⟩
+    have hα₂_VH := ((hIH_facet F₂ hF₂).2.2.2 H hH_ne hH_conv hH_ext₂ (τ₂.filter (· ∈ H))).mp
+      ⟨⟨τ₂, hτ₂, Finset.filter_subset _ _⟩, fun z hz => (Finset.mem_filter.mp hz).2⟩
+    rw [hVH_eq₂] at hα₂_VH
+    have hVH_subF₁ : VH ⊆ F₁ := fun z hz => hF₁_verts ▸ (mem_faceVertices.mp hz).1
+    have hVH_lt : Module.finrank ℝ (vectorSpan ℝ (VH : Set E)) < k := by
+      have h1 := Submodule.finrank_mono (vectorSpan_mono ℝ (Finset.coe_subset.mpr hVH_subF₁))
+      omega
+    have hVH_inj : Set.InjOn rank (polytopeVertices VH : Set E) :=
+      hinj.mono (Finset.coe_subset.mpr
+        ((polytopeVertices_subset VH).trans (hVH_subF₁.trans hF₁_sub)))
+    have hy_inter :
+        y ∈ convexHull ℝ ((τ₁.filter (· ∈ H) ∩ τ₂.filter (· ∈ H) : Finset E) : Set E) := by
+      rw [← pullTriang_complex_inter (ih _ hVH_lt VH rfl hVH_inj) hα₁_VH hα₂_VH]
+      exact ⟨hy₁', hy₂'⟩
+    have hsub_inter :
+        (τ₁.filter (· ∈ H) ∩ τ₂.filter (· ∈ H) : Finset E) ⊆ insert v₀ τ₁ ∩ insert v₀ τ₂ :=
+      fun z hz => by
+        obtain ⟨h1, h2⟩ := Finset.mem_inter.mp hz
+        exact Finset.mem_inter.mpr ⟨Finset.mem_insert_of_mem (Finset.mem_filter.mp h1).1,
+          Finset.mem_insert_of_mem (Finset.mem_filter.mp h2).1⟩
+    have hy_final : y ∈ convexHull ℝ ((insert v₀ τ₁ ∩ insert v₀ τ₂ : Finset E) : Set E) :=
+      convexHull_mono (Finset.coe_subset.mpr hsub_inter) hy_inter
+    exact (convex_convexHull ℝ _).add_smul_sub_mem
+      (subset_convexHull ℝ _ (Finset.mem_coe.mpr (Finset.mem_inter.mpr
+        ⟨Finset.mem_insert_self _ _, Finset.mem_insert_self _ _⟩)))
+      hy_final ⟨ht.1.le, ht.2⟩ |> fun h => by
+        convert h using 1; rw [sub_smul, one_smul, smul_sub]; abel
+
 /-- **Unified Pulling Triangulation Specification (proved by strong induction on `dim P`):**
-for any `V : Finset E` and `rank : E → ℕ` injective on `polytopeVertices V`:
-1. Every `σ ∈ pullTriang rank V` satisfies `σ ⊆ polytopeVertices V`, is affinely independent,
-   and (when `V.Nonempty`) has cardinality `finrank (vectorSpan V) + 1`.
-2. `⋃ σ ∈ pullTriang rank V, convexHull ℝ σ = convexHull ℝ V`.
-3. For all `σ₁, σ₂ ∈ pullTriang rank V`, `conv σ₁ ∩ conv σ₂ = conv (σ₁ ∩ σ₂)`.
-4. **Hereditary face restriction:** for every nonempty convex extreme subset `G` of `conv V`,
-   letting `VG := (polytopeVertices V).filter (· ∈ G)`, a finset `α` is a face of some simplex in
-   `pullTriang rank V` with `(α : Set E) ⊆ G` iff `α` is a face of some simplex in
-   `pullTriang rank VG`. -/
+for any `V : Finset E` and `rank : E → ℕ` injective on `polytopeVertices V`,
+`PullTriangSpec` holds. -/
 private theorem pullTriang_spec_aux :
     ∀ k : ℕ, ∀ (V : Finset E) (rank : E → ℕ),
       Module.finrank ℝ (vectorSpan ℝ (V : Set E)) = k →
       Set.InjOn rank (polytopeVertices V : Set E) →
-      (∀ σ ∈ pullTriang rank V,
-        σ ⊆ polytopeVertices V ∧
-        AffineIndependent ℝ ((↑) : σ → E) ∧
-        (V.Nonempty → σ.card = k + 1)) ∧
-      ((⋃ σ ∈ pullTriang rank V, convexHull ℝ (σ : Set E)) = convexHull ℝ (V : Set E)) ∧
-      (∀ σ₁ ∈ pullTriang rank V, ∀ σ₂ ∈ pullTriang rank V,
-        convexHull ℝ (σ₁ : Set E) ∩ convexHull ℝ (σ₂ : Set E) =
-          convexHull ℝ ((σ₁ : Set E) ∩ (σ₂ : Set E))) ∧
-      (∀ (G : Set E), G.Nonempty → Convex ℝ G →
-        IsExtreme ℝ (convexHull ℝ (V : Set E)) G →
-        ∀ α : Finset E,
-          ((∃ σ ∈ pullTriang rank V, α ⊆ σ) ∧ (α : Set E) ⊆ G) ↔
-            ∃ τ ∈ pullTriang rank (faceVertices V G), α ⊆ τ) := by
+      PullTriangSpec k V rank := by
   classical
-  have hface_def : ∀ (W : Finset E) (S : Set E),
-      faceVertices W S = (polytopeVertices W).filter (· ∈ S) := fun W S => by
-    ext x; simp [mem_faceVertices]
   intro k
   induction k using Nat.strong_induction_on with
   | ind k ih =>
     intro V rank hk hinj
-    -- First handle empty `V`.
     rcases V.eq_empty_or_nonempty with rfl | hV
     · have hpt : pullTriang rank (∅ : Finset E) = ∅ := by rw [pullTriang]; simp
-      rw [hpt]
+      rw [PullTriangSpec, hpt]
       refine ⟨by simp, by simp, by simp, ?_⟩
       intro G ⟨g, hg⟩ _ hGext
       exact absurd (hGext.subset hg) (by simp)
-    -- Next handle 0-dimensional nonempty `V` (`k = 0`).
     rcases Nat.eq_zero_or_pos k with rfl | hk_pos
-    · have hpt : pullTriang rank V = {polytopeVertices V} := by
-        rw [pullTriang]; simp [hV, hk]
-      have hVext_ne := polytopeVertices_nonempty_iff.mpr hV
-      obtain ⟨v₀, hv₀⟩ := hVext_ne
-      have hVext_eq : polytopeVertices V = {v₀} := by
-        have hbot : vectorSpan ℝ (polytopeVertices V : Set E) = ⊥ := by
-          rw [vectorSpan_polytopeVertices]; exact Submodule.finrank_eq_zero.mp hk
-        ext v; simp only [Finset.mem_singleton]
-        refine ⟨fun hv => ?_, fun h => h ▸ hv₀⟩
-        have hvsub : v -ᵥ v₀ ∈ vectorSpan ℝ (polytopeVertices V : Set E) :=
-          vsub_mem_vectorSpan ℝ hv hv₀
-        rw [hbot, Submodule.mem_bot, vsub_eq_zero_iff_eq] at hvsub
-        exact hvsub
-      rw [hpt]
-      refine ⟨?_, ?_, ?_, ?_⟩
-      · intro σ hσ
-        rw [Finset.mem_singleton.mp hσ, hVext_eq]
-        refine ⟨Finset.Subset.rfl, ?_, fun _ => by simp⟩
-        exact affineIndependent_of_subsingleton ℝ _
-      · simp [convexHull_polytopeVertices]
-      · intro σ₁ hσ₁ σ₂ hσ₂
-        rw [Finset.mem_singleton.mp hσ₁, Finset.mem_singleton.mp hσ₂, Set.inter_self,
-          Set.inter_self]
-      · intro G hG_ne hG_conv hG_ext α
-        have hG_eq : G = {v₀} := by
-          apply Set.Subset.antisymm
-          · intro x hx
-            have hxP : x ∈ convexHull ℝ ({v₀} : Set E) := by
-              rw [← Finset.coe_singleton, ← hVext_eq, convexHull_polytopeVertices]
-              exact hG_ext.subset hx
-            simpa using hxP
-          · obtain ⟨g, hg⟩ := hG_ne
-            have hgP : g ∈ convexHull ℝ ({v₀} : Set E) := by
-              rw [← Finset.coe_singleton, ← hVext_eq, convexHull_polytopeVertices]
-              exact hG_ext.subset hg
-            simp only [convexHull_singleton, mem_singleton_iff] at hgP
-            subst hgP; exact singleton_subset_iff.mpr hg
-        have hVG_eq : (polytopeVertices V).filter (· ∈ G) = {v₀} := by
-          rw [hVext_eq, hG_eq]; ext x; simp
-        have hptG : pullTriang rank ((polytopeVertices V).filter (· ∈ G)) = {{v₀}} := by
-          rw [hVG_eq, pullTriang]
-          have hdim0 : Module.finrank ℝ (vectorSpan ℝ (({v₀} : Finset E) : Set E)) = 0 := by simp
-          have hverts0 : polytopeVertices ({v₀} : Finset E) = {v₀} := by
-            apply Finset.coe_injective; rw [polytopeVertices_coe]; simp
-          simp [hdim0, hverts0]
-        rw [hface_def, hptG, hVext_eq, hG_eq]
-        simp only [Finset.mem_singleton, exists_eq_left]
-        exact ⟨fun h => h.1, fun h => ⟨h, by simpa using Finset.coe_subset.mpr h⟩⟩
-    -- Main inductive case: `k > 0`, `V.Nonempty`.
-    have hdim : 0 < Module.finrank ℝ (vectorSpan ℝ (V : Set E)) := hk ▸ hk_pos
-    set Vext := polytopeVertices V
-    have hVext : Vext.Nonempty := polytopeVertices_nonempty_iff.mpr hV
-    set v₀ := minVertex rank Vext hVext
-    have hv₀_mem : v₀ ∈ Vext := minVertex_mem rank Vext hVext
-    set Fs := (polytopeFacets V).filter (fun F => v₀ ∉ F)
-    have hpt_eq :
-        pullTriang rank V = Fs.biUnion fun F => (pullTriang rank F).image (insert v₀) := by
-      conv_lhs => rw [pullTriang]
-      simp only [hV, hdim, ↓reduceDIte]
-      ext σ; simp [Fs, Vext, v₀]
-    -- Helper: IH applies to every facet `F ∈ polytopeFacets V` and every proper extreme face `G`.
-    have hIH_face : ∀ {G : Set E}, G.Nonempty → Convex ℝ G →
-        IsExtreme ℝ (convexHull ℝ (V : Set E)) G →
-        Module.finrank ℝ (vectorSpan ℝ ((Vext.filter (· ∈ G) : Finset E) : Set E)) < k →
-        let VG := Vext.filter (· ∈ G)
-        (∀ τ ∈ pullTriang rank VG,
-          τ ⊆ polytopeVertices VG ∧ AffineIndependent ℝ ((↑) : τ → E) ∧
-          (VG.Nonempty → τ.card = Module.finrank ℝ (vectorSpan ℝ (VG : Set E)) + 1)) ∧
-        ((⋃ τ ∈ pullTriang rank VG, convexHull ℝ (τ : Set E)) = convexHull ℝ (VG : Set E)) ∧
-        (∀ τ₁ ∈ pullTriang rank VG, ∀ τ₂ ∈ pullTriang rank VG,
-          convexHull ℝ (τ₁ : Set E) ∩ convexHull ℝ (τ₂ : Set E) =
-            convexHull ℝ ((τ₁ ∩ τ₂ : Finset E) : Set E)) ∧
-        (∀ (H : Set E), H.Nonempty → Convex ℝ H →
-          IsExtreme ℝ (convexHull ℝ (VG : Set E)) H →
-          ∀ α : Finset E,
-            ((∃ τ ∈ pullTriang rank VG, α ⊆ τ) ∧ (α : Set E) ⊆ H) ↔
-              ∃ ρ ∈ pullTriang rank (faceVertices VG H), α ⊆ ρ) := by
-      intro G hG_ne hG_conv hG_ext hlt VG
-      have hinjG : Set.InjOn rank (polytopeVertices VG : Set E) :=
-        hinj.mono (Finset.coe_subset.mpr
-          ((polytopeVertices_subset VG).trans (Finset.filter_subset _ _)))
-      obtain ⟨h1, h2, h3, h4⟩ := ih _ hlt VG rank rfl hinjG
-      exact ⟨h1, h2, fun τ₁ hτ₁ τ₂ hτ₂ => by rw [Finset.coe_inter]; exact h3 τ₁ hτ₁ τ₂ hτ₂, h4⟩
-    -- Every `F ∈ polytopeFacets V` has `finrank (vectorSpan F) = k - 1 < k`.
-    have hIH_facet : ∀ F ∈ polytopeFacets V,
-        (∀ τ ∈ pullTriang rank F,
-          τ ⊆ F ∧ AffineIndependent ℝ ((↑) : τ → E) ∧ τ.card = k) ∧
-        ((⋃ τ ∈ pullTriang rank F, convexHull ℝ (τ : Set E)) = convexHull ℝ (F : Set E)) ∧
-        (∀ τ₁ ∈ pullTriang rank F, ∀ τ₂ ∈ pullTriang rank F,
-          convexHull ℝ (τ₁ : Set E) ∩ convexHull ℝ (τ₂ : Set E) =
-            convexHull ℝ ((τ₁ ∩ τ₂ : Finset E) : Set E)) ∧
-        (∀ (H : Set E), H.Nonempty → Convex ℝ H →
-          IsExtreme ℝ (convexHull ℝ (F : Set E)) H →
-          ∀ α : Finset E,
-            ((∃ τ ∈ pullTriang rank F, α ⊆ τ) ∧ (α : Set E) ⊆ H) ↔
-              ∃ ρ ∈ pullTriang rank (faceVertices F H), α ⊆ ρ) := by
-      intro F hF
-      obtain ⟨hF_sub, hF_ne, hF_ext, hF_verts, hF_cod⟩ := polytopeFacets_spec hV hF
-      have hF_dim : Module.finrank ℝ (vectorSpan ℝ (F : Set E)) = k - 1 := by omega
-      have hlt : Module.finrank ℝ (vectorSpan ℝ (F : Set E)) < k := by omega
+    · exact pullTriang_spec_zero hV hk
+    have ih' : ∀ m < k, ∀ (W : Finset E), Module.finrank ℝ (vectorSpan ℝ (W : Set E)) = m →
+        Set.InjOn rank (polytopeVertices W : Set E) → PullTriangSpec m W rank :=
+      fun m hm W hW hWinj => ih m hm W rank hW hWinj
+    have hIH_facet : ∀ F ∈ polytopeFacets V, PullTriangSpec (k - 1) F rank := fun F hF => by
+      obtain ⟨hF_sub, _, _, hF_verts, hF_cod⟩ := polytopeFacets_spec hV hF
       have hinjF : Set.InjOn rank (polytopeVertices F : Set E) := by
         rw [hF_verts]; exact hinj.mono (Finset.coe_subset.mpr hF_sub)
-      obtain ⟨h1, h2, h3, h4⟩ := ih _ hlt F rank rfl hinjF
-      refine ⟨fun τ hτ => ?_, h2,
-        fun τ₁ hτ₁ τ₂ hτ₂ => by rw [Finset.coe_inter]; exact h3 τ₁ hτ₁ τ₂ hτ₂, h4⟩
-      obtain ⟨hτ_sub, hτ_ind, hτ_card⟩ := h1 τ hτ
-      rw [hF_verts] at hτ_sub
-      exact ⟨hτ_sub, hτ_ind, by have := hτ_card hF_ne; omega⟩
-    -- For any proper extreme face `H` of `conv V` (`dim H < k`), complex intersections work.
-    have hcomplex_inter : ∀ {W : Finset E}, Module.finrank ℝ (vectorSpan ℝ (W : Set E)) < k →
-        Set.InjOn rank (polytopeVertices W : Set E) →
-        ∀ {α₁ α₂ : Finset E},
-          (∃ ρ₁ ∈ pullTriang rank W, α₁ ⊆ ρ₁) →
-          (∃ ρ₂ ∈ pullTriang rank W, α₂ ⊆ ρ₂) →
-          convexHull ℝ (α₁ : Set E) ∩ convexHull ℝ (α₂ : Set E) =
-            convexHull ℝ ((α₁ ∩ α₂ : Finset E) : Set E) := by
-      intro W hWlt hWinj α₁ α₂ ⟨ρ₁, hρ₁, hα₁⟩ ⟨ρ₂, hρ₂, hα₂⟩
-      obtain ⟨h1, _, h3, _⟩ := ih _ hWlt W rank rfl hWinj
-      have hind₁ := (h1 ρ₁ hρ₁).2.1
-      have hsub : convexHull ℝ (α₁ : Set E) ∩ convexHull ℝ (α₂ : Set E) ⊆
-          convexHull ℝ ((α₁ ∩ α₂ : Finset E) : Set E) := by
-        intro x ⟨hx₁, hx₂⟩
-        have hx12 : x ∈ convexHull ℝ ((ρ₁ ∩ ρ₂ : Finset E) : Set E) := by
-          rw [Finset.coe_inter, ← h3 ρ₁ hρ₁ ρ₂ hρ₂]
-          exact ⟨convexHull_mono (Finset.coe_subset.mpr hα₁) hx₁,
-            convexHull_mono (Finset.coe_subset.mpr hα₂) hx₂⟩
-        have hstep1 : x ∈ convexHull ℝ ((α₁ ∩ (ρ₁ ∩ ρ₂) : Finset E) : Set E) := by
-          rw [← convexHull_inter_eq_of_affineIndependent hind₁ hα₁ Finset.inter_subset_left]
-          exact ⟨hx₁, hx12⟩
-        have hind₂ := (h1 ρ₂ hρ₂).2.1
-        have hsub2 : α₁ ∩ (ρ₁ ∩ ρ₂) ⊆ ρ₂ :=
-          Finset.inter_subset_right.trans Finset.inter_subset_right
-        have hstep2 : x ∈ convexHull ℝ (((α₁ ∩ (ρ₁ ∩ ρ₂)) ∩ α₂ : Finset E) : Set E) := by
-          rw [← convexHull_inter_eq_of_affineIndependent hind₂ hsub2 hα₂]
-          exact ⟨hstep1, hx₂⟩
-        refine convexHull_mono (Finset.coe_subset.mpr ?_) hstep2
-        intro v hv
-        simp only [Finset.mem_inter] at hv ⊢
-        exact ⟨hv.1.1, hv.2⟩
-      exact Set.Subset.antisymm hsub (subset_inter
-        (convexHull_mono (Finset.coe_subset.mpr Finset.inter_subset_left))
-        (convexHull_mono (Finset.coe_subset.mpr Finset.inter_subset_right)))
-    -- Property 1: simpliciality, vertex preservation, and cardinality `k + 1`.
-    have hProp1 : ∀ σ ∈ pullTriang rank V,
-        σ ⊆ Vext ∧ AffineIndependent ℝ ((↑) : σ → E) ∧ (V.Nonempty → σ.card = k + 1) := by
-      intro σ hσ
-      rw [hpt_eq, Finset.mem_biUnion] at hσ
-      rcases hσ with ⟨F, hFs, hσ_img⟩
-      obtain ⟨hF, hv₀_notF⟩ := Finset.mem_filter.mp hFs
-      rcases Finset.mem_image.mp hσ_img with ⟨τ, hτ, rfl⟩
-      obtain ⟨hτ_sub, hτ_ind, hτ_card⟩ := (hIH_facet F hF).1 τ hτ
-      have hF_sub := (polytopeFacets_spec hV hF).1
-      have hv₀_notτ : v₀ ∉ τ := fun h => hv₀_notF (hτ_sub h)
-      -- Recover supporting hyperplane `(u, c)` to certify `insert v₀ τ` is affinely independent.
-      obtain ⟨u, c, hsupp⟩ := polytopeFacets_exists_supporting_hyperplane hV hF
-      have hτ_tight : ∀ v ∈ τ, ⟪v - c, u⟫ = 1 := fun v hv =>
-        (hsupp v (hF_sub (hτ_sub hv))).2.mp (hτ_sub hv)
-      have hv₀_ne1 : ⟪v₀ - c, u⟫ ≠ 1 := fun h =>
-        hv₀_notF ((hsupp v₀ hv₀_mem).2.mpr h)
-      refine ⟨Finset.insert_subset hv₀_mem (hτ_sub.trans hF_sub),
-        affineIndependent_insert_of_hyperplane hτ_ind hτ_tight hv₀_ne1,
-        fun _ => by rw [Finset.card_insert_of_notMem hv₀_notτ, hτ_card]⟩
-    -- Property 2: covering `⋃ σ ∈ pullTriang rank V, conv σ = conv V`.
-    have hProp2 :
-        (⋃ σ ∈ pullTriang rank V, convexHull ℝ (σ : Set E)) = convexHull ℝ (V : Set E) := by
-      rw [← pulling_cover hV hdim hv₀_mem]
-      apply Set.Subset.antisymm
-      · refine iUnion₂_subset fun σ hσ x hx => ?_
-        rw [hpt_eq, Finset.mem_biUnion] at hσ
-        rcases hσ with ⟨F, hFs, hσ_img⟩
-        obtain ⟨hF, hv₀F⟩ := Finset.mem_filter.mp hFs
-        rcases Finset.mem_image.mp hσ_img with ⟨τ, hτ, rfl⟩
-        have hτ_sub := ((hIH_facet F hF).1 τ hτ).1
-        refine mem_biUnion hF (mem_iUnion.mpr ⟨hv₀F, ?_⟩)
-        refine convexHull_mono ?_ hx
-        rw [Finset.coe_insert]
-        exact Set.insert_subset_insert (Finset.coe_subset.mpr hτ_sub)
-      · refine iUnion₂_subset fun F hF => iUnion_subset fun hv₀F x hx => ?_
-        have hFs : F ∈ Fs := Finset.mem_filter.mpr ⟨hF, hv₀F⟩
-        have hF_ne := (polytopeFacets_spec hV hF).2.1
-        by_cases hxv : x = v₀
-        · subst hxv
-          have hτ_ex : (pullTriang rank F).Nonempty := by
-            obtain ⟨y, hy⟩ := hF_ne
-            have hy' : y ∈ ⋃ τ ∈ pullTriang rank F, convexHull ℝ (τ : Set E) := by
-              rw [(hIH_facet F hF).2.1]; exact subset_convexHull ℝ _ hy
-            rcases mem_iUnion₂.mp hy' with ⟨τ, hτ, _⟩
-            exact ⟨τ, hτ⟩
-          obtain ⟨τ, hτ⟩ := hτ_ex
-          have hmem : insert v₀ τ ∈ pullTriang rank V := by
-            rw [hpt_eq]; exact Finset.mem_biUnion.mpr ⟨F, hFs, Finset.mem_image.mpr ⟨τ, hτ, rfl⟩⟩
-          exact mem_biUnion hmem
-            (subset_convexHull ℝ _ (Finset.mem_coe.mpr (Finset.mem_insert_self _ _)))
-        · obtain ⟨t, ht, y, hy, rfl⟩ := mem_convexHull_insert_iff hx hxv
-          rw [← (hIH_facet F hF).2.1] at hy
-          rcases mem_iUnion₂.mp hy with ⟨τ, hτ, hyτ⟩
-          have hmem : insert v₀ τ ∈ pullTriang rank V := by
-            rw [hpt_eq]; exact Finset.mem_biUnion.mpr ⟨F, hFs, Finset.mem_image.mpr ⟨τ, hτ, rfl⟩⟩
-          refine mem_biUnion hmem ?_
-          exact (convex_convexHull ℝ _).add_smul_sub_mem
-            (subset_convexHull ℝ _ (Finset.mem_coe.mpr (Finset.mem_insert_self _ _)))
-            (convexHull_mono (Finset.coe_subset.mpr (Finset.subset_insert v₀ τ)) hyτ)
-            ⟨ht.1.le, ht.2⟩ |> fun h => by
-              convert h using 1; rw [sub_smul, one_smul, smul_sub]; abel
-    -- Property 4 (hereditary face restriction) proved BEFORE Property 3 so Property 3 can use it!
-    -- First handle Case A (`v₀ ∉ G`), then general `G`.
-    have hProp4_notMem : ∀ (G : Set E), G.Nonempty → Convex ℝ G →
-        IsExtreme ℝ (convexHull ℝ (V : Set E)) G → v₀ ∉ G →
-        ∀ α : Finset E,
-          ((∃ σ ∈ pullTriang rank V, α ⊆ σ) ∧ (α : Set E) ⊆ G) ↔
-            ∃ τ ∈ pullTriang rank (Vext.filter (· ∈ G)), α ⊆ τ := by
-      intro G hG_ne hG_conv hG_ext hv₀G α
-      set VG := Vext.filter (· ∈ G)
-      have hG_eq : convexHull ℝ (VG : Set E) = G := by
-        have h1 := convexHull_inter_eq_of_isExtreme
-          (convexHull_polytopeVertices V ▸ hG_ext) hG_conv
-        have hcoe : (VG : Set E) = (Vext : Set E) ∩ G := by ext x; simp [VG]
-        rw [hcoe]; exact h1
-      -- Since `v₀ ∉ G`, there is a facet `F ∈ Fs` containing `G`.
-      obtain ⟨F, hF, hGF, hv₀F⟩ := exists_facet_superset_notMem hV hG_ne hG_conv hG_ext
-        (subset_convexHull ℝ _ (polytopeVertices_subset V hv₀_mem)) hv₀G
-      have hFs : F ∈ Fs := Finset.mem_filter.mpr ⟨hF, fun h => hv₀F (subset_convexHull ℝ _ h)⟩
-      have hG_extF : IsExtreme ℝ (convexHull ℝ (F : Set E)) G :=
-        ⟨hGF, fun x hx y hy z hz hseg =>
-          hG_ext.left_mem_of_mem_openSegment ((polytopeFacets_spec hV hF).2.2.1.subset hx)
-            ((polytopeFacets_spec hV hF).2.2.1.subset hy) hz hseg⟩
-      have hFG_eq : faceVertices F G = VG := by
-        have hF_sub := (polytopeFacets_spec hV hF).1
-        rw [hface_def, (polytopeFacets_spec hV hF).2.2.2.1]
-        ext x; simp only [VG, Finset.mem_filter]
-        refine ⟨fun ⟨hxF, hxG⟩ => ⟨hF_sub hxF, hxG⟩, fun ⟨hxV, hxG⟩ => ⟨?_, hxG⟩⟩
-        have hxF : x ∈ convexHull ℝ (F : Set E) := hGF hxG
-        have hx_extF : x ∈ (convexHull ℝ (F : Set E)).extremePoints ℝ := by
-          have hx_extV : x ∈ (convexHull ℝ (V : Set E)).extremePoints ℝ := by
-            rw [← polytopeVertices_coe]; exact hxV
-          exact ⟨hxF, fun a ha b hb hseg =>
-            hx_extV.2 ((polytopeFacets_spec hV hF).2.2.1.subset ha)
-              ((polytopeFacets_spec hV hF).2.2.1.subset hb) hseg⟩
-        rw [← polytopeVertices_coe, (polytopeFacets_spec hV hF).2.2.2.1] at hx_extF
-        exact hx_extF
-      have hG_dim_lt : Module.finrank ℝ (vectorSpan ℝ (VG : Set E)) < k := by
-        have h1 : vectorSpan ℝ (VG : Set E) ≤ vectorSpan ℝ (F : Set E) := by
-          rw [← hFG_eq, hface_def, (polytopeFacets_spec hV hF).2.2.2.1]
-          exact vectorSpan_mono ℝ (Finset.coe_subset.mpr (Finset.filter_subset _ _))
-        have h2 := Submodule.finrank_mono h1
-        have h3 := (polytopeFacets_spec hV hF).2.2.2.2
-        omega
-      constructor
-      · rintro ⟨⟨σ, hσ, hασ⟩, hαG⟩
-        rw [hpt_eq, Finset.mem_biUnion] at hσ
-        rcases hσ with ⟨Fw, hFws, hσ_img⟩
-        obtain ⟨hFw, _⟩ := Finset.mem_filter.mp hFws
-        rcases Finset.mem_image.mp hσ_img with ⟨τ, hτ, rfl⟩
-        have hv₀_notα : v₀ ∉ α := fun h => hv₀G (hαG h)
-        have hατ : α ⊆ τ := fun x hx =>
-          (Finset.mem_insert.mp (hασ hx)).resolve_left (fun h => hv₀_notα (h ▸ hx))
-        rcases α.eq_empty_or_nonempty with rfl | hα_ne
-        · -- `α = ∅`: just pick any simplex in `pullTriang rank VG` (nonempty since `G.Nonempty`).
-          have ⟨g, hg⟩ := hG_ne
-          rw [← hG_eq, ← (hIH_face hG_ne hG_conv hG_ext hG_dim_lt).2.1] at hg
-          rcases mem_iUnion₂.mp hg with ⟨ρ, hρ, _⟩
-          exact ⟨ρ, hρ, Finset.empty_subset _⟩
-        · set H : Set E := convexHull ℝ (Fw : Set E) ∩ G
-          have hH_ne : H.Nonempty := by
-            obtain ⟨a, ha⟩ := hα_ne
-            exact ⟨a, subset_convexHull ℝ _ (((hIH_facet Fw hFw).1 τ hτ).1 (hατ ha)), hαG ha⟩
-          have hH_conv : Convex ℝ H := (convex_convexHull ℝ _).inter hG_conv
-          have hH_extFw : IsExtreme ℝ (convexHull ℝ (Fw : Set E)) H :=
-            isExtreme_inter_left (polytopeFacets_spec hV hFw).2.2.1 hG_ext
-          have hH_extG : IsExtreme ℝ G H := by
-            dsimp only [H]; rw [Set.inter_comm]
-            exact isExtreme_inter_left hG_ext (polytopeFacets_spec hV hFw).2.2.1
-          have hαH : (α : Set E) ⊆ H := fun a ha =>
-            ⟨subset_convexHull ℝ _ (((hIH_facet Fw hFw).1 τ hτ).1 (hατ ha)), hαG ha⟩
-          -- By IH on `Fw`: `α` is a face of some simplex in `pullTriang rank (Fw.filter (· ∈ H))`.
-          have hα_in_H :=
-            ((hIH_facet Fw hFw).2.2.2 H hH_ne hH_conv hH_extFw α).mp ⟨⟨τ, hτ, hατ⟩, hαH⟩
-          -- Show `faceVertices Fw H = faceVertices VG H`.
-          have hverts_eq : faceVertices Fw H = faceVertices VG H := by
-            rw [hface_def, hface_def, (polytopeFacets_spec hV hFw).2.2.2.1]
-            have hFw_sub := (polytopeFacets_spec hV hFw).1
-            have hVG_verts : polytopeVertices VG = VG := by
-              apply Finset.coe_injective; rw [polytopeVertices_coe, hG_eq]
-              apply Set.Subset.antisymm
-              · intro x hx; have hxV : x ∈ (convexHull ℝ (V : Set E)).extremePoints ℝ :=
-                  ⟨hG_ext.subset hx.1, fun a ha b hb hseg =>
-                    hx.2 (hG_ext.left_mem_of_mem_openSegment ha hb hx.1 hseg)
-                      (hG_ext.right_mem_of_mem_openSegment ha hb hx.1 hseg) hseg⟩
-                exact Finset.mem_coe.mpr (Finset.mem_filter.mpr
-                  ⟨by rw [← Finset.mem_coe, polytopeVertices_coe]; exact hxV, hx.1⟩)
-              · intro x hx
-                obtain ⟨hxV, hxG⟩ := Finset.mem_filter.mp (Finset.mem_coe.mp hx)
-                have hxV' : x ∈ (convexHull ℝ (V : Set E)).extremePoints ℝ := by
-                  rw [← polytopeVertices_coe]; exact hxV
-                exact ⟨hxG, fun a ha b hb hseg =>
-                  hxV'.2 (hG_ext.subset ha) (hG_ext.subset hb) hseg⟩
-            rw [hVG_verts]
-            ext x; simp only [Finset.mem_filter, VG, H, mem_inter_iff]
-            constructor
-            · rintro ⟨hxFw, hxFw_ch, hxG⟩; exact ⟨⟨hFw_sub hxFw, hxG⟩, hxFw_ch, hxG⟩
-            · rintro ⟨⟨hxV, _⟩, hxFw_ch, hxG⟩
-              have hxV' : x ∈ (convexHull ℝ (V : Set E)).extremePoints ℝ := by
-                rw [← polytopeVertices_coe]; exact hxV
-              have hx_extFw : x ∈ (convexHull ℝ (Fw : Set E)).extremePoints ℝ :=
-                ⟨hxFw_ch, fun a ha b hb hseg =>
-                  hxV'.2 ((polytopeFacets_spec hV hFw).2.2.1.subset ha)
-                    ((polytopeFacets_spec hV hFw).2.2.1.subset hb) hseg⟩
-              rw [← polytopeVertices_coe, (polytopeFacets_spec hV hFw).2.2.2.1] at hx_extFw
-              exact ⟨hx_extFw, hxFw_ch, hxG⟩
-          rw [hverts_eq] at hα_in_H
-          exact (((hIH_face hG_ne hG_conv hG_ext hG_dim_lt).2.2.2 H hH_ne hH_conv
-            (hG_eq.symm ▸ hH_extG) α).mpr hα_in_H).1
-      · rintro ⟨ρ, hρ, hαρ⟩
-        have hαG : (α : Set E) ⊆ G := by
-          rw [← hG_eq]
-          exact fun a ha => subset_convexHull ℝ _
-            (polytopeVertices_subset VG
-              (((hIH_face hG_ne hG_conv hG_ext hG_dim_lt).1 ρ hρ).1 (hαρ ha)))
-        rw [← hFG_eq] at hρ
-        have ⟨τ, hτ, hατ⟩ :=
-          (((hIH_facet F hF).2.2.2 G hG_ne hG_conv hG_extF α).mpr ⟨ρ, hρ, hαρ⟩).1
-        have hmem : insert v₀ τ ∈ pullTriang rank V := by
-          rw [hpt_eq]; exact Finset.mem_biUnion.mpr ⟨F, hFs, Finset.mem_image.mpr ⟨τ, hτ, rfl⟩⟩
-        exact ⟨⟨insert v₀ τ, hmem, hατ.trans (Finset.subset_insert v₀ τ)⟩, hαG⟩
-    -- Now prove Property 4 in full (handling both `v₀ ∉ G` and `v₀ ∈ G`).
-    have hProp4 : ∀ (G : Set E), G.Nonempty → Convex ℝ G →
-        IsExtreme ℝ (convexHull ℝ (V : Set E)) G →
-        ∀ α : Finset E,
-          ((∃ σ ∈ pullTriang rank V, α ⊆ σ) ∧ (α : Set E) ⊆ G) ↔
-            ∃ τ ∈ pullTriang rank (Vext.filter (· ∈ G)), α ⊆ τ := by
-      intro G hG_ne hG_conv hG_ext α
-      by_cases hv₀G : v₀ ∈ G
-      · set VG := Vext.filter (· ∈ G)
-        have hG_eq : convexHull ℝ (VG : Set E) = G := by
-          have h1 := convexHull_inter_eq_of_isExtreme
-            (convexHull_polytopeVertices V ▸ hG_ext) hG_conv
-          have hcoe : (VG : Set E) = (Vext : Set E) ∩ G := by ext x; simp [VG]
-          rw [hcoe]; exact h1
-        have hVG_verts : polytopeVertices VG = VG := by
-          apply Finset.coe_injective; rw [polytopeVertices_coe, hG_eq]
-          apply Set.Subset.antisymm
-          · intro x hx
-            have hxV : x ∈ (convexHull ℝ (V : Set E)).extremePoints ℝ :=
-              ⟨hG_ext.subset hx.1, fun a ha b hb hseg =>
-                hx.2 (hG_ext.left_mem_of_mem_openSegment ha hb hx.1 hseg)
-                  (hG_ext.right_mem_of_mem_openSegment ha hb hx.1 hseg) hseg⟩
-            exact Finset.mem_coe.mpr (Finset.mem_filter.mpr
-              ⟨by rw [← Finset.mem_coe, polytopeVertices_coe]; exact hxV, hx.1⟩)
-          · intro x hx
-            obtain ⟨hxV, hxG⟩ := Finset.mem_filter.mp (Finset.mem_coe.mp hx)
-            have hxV' : x ∈ (convexHull ℝ (V : Set E)).extremePoints ℝ := by
-              rw [← polytopeVertices_coe]; exact hxV
-            exact ⟨hxG, fun a ha b hb hseg => hxV'.2 (hG_ext.subset ha) (hG_ext.subset hb) hseg⟩
-        have hv₀VG : v₀ ∈ VG := Finset.mem_filter.mpr ⟨hv₀_mem, hv₀G⟩
-        have hVG_ne : VG.Nonempty := ⟨v₀, hv₀VG⟩
-        by_cases hG_dim0 : Module.finrank ℝ (vectorSpan ℝ (VG : Set E)) = 0
-        · -- `G = {v₀}`!
-          have hVG_eq : VG = {v₀} := by
-            have hbot : vectorSpan ℝ (VG : Set E) = ⊥ := Submodule.finrank_eq_zero.mp hG_dim0
-            ext v; simp only [Finset.mem_singleton]
-            refine ⟨fun hv => ?_, fun h => h ▸ hv₀VG⟩
-            have h1 : v -ᵥ v₀ ∈ vectorSpan ℝ (VG : Set E) := vsub_mem_vectorSpan ℝ hv hv₀VG
-            rw [hbot, Submodule.mem_bot, vsub_eq_zero_iff_eq] at h1; exact h1
-          have hptG : pullTriang rank VG = {{v₀}} := by
-            rw [hVG_eq, pullTriang]
-            have hdim0 : Module.finrank ℝ (vectorSpan ℝ (({v₀} : Finset E) : Set E)) = 0 := by simp
-            have hv0 : polytopeVertices ({v₀} : Finset E) = {v₀} := by
-              apply Finset.coe_injective; rw [polytopeVertices_coe]; simp
-            simp [hdim0, hv0]
-          have hG_sing : G = (({v₀} : Finset E) : Set E) := by rw [← hG_eq, hVG_eq]; simp
-          rw [hptG, hG_sing]
-          simp only [Finset.mem_singleton, exists_eq_left]
-          constructor
-          · intro h; exact Finset.coe_subset.mp h.2
-          · intro hα_sub
-            -- `pullTriang rank V` is nonempty and every simplex contains `v₀`.
-            have hpt_ne : (pullTriang rank V).Nonempty := by
-              have hv₀P : v₀ ∈ ⋃ σ ∈ pullTriang rank V, convexHull ℝ (σ : Set E) := by
-                rw [hProp2]; exact subset_convexHull ℝ _ (polytopeVertices_subset V hv₀_mem)
-              rcases mem_iUnion₂.mp hv₀P with ⟨σ, hσ, _⟩; exact ⟨σ, hσ⟩
-            obtain ⟨σ, hσ⟩ := hpt_ne
-            have hv₀σ : v₀ ∈ σ := by
-              rw [hpt_eq, Finset.mem_biUnion] at hσ
-              rcases hσ with ⟨_, _, hσ_img⟩
-              rcases Finset.mem_image.mp hσ_img with ⟨_, _, rfl⟩
-              exact Finset.mem_insert_self _ _
-            exact ⟨⟨σ, hσ, hα_sub.trans (Finset.singleton_subset_iff.mpr hv₀σ)⟩,
-              Finset.coe_subset.mpr hα_sub⟩
-        · -- `dim G > 0` and `v₀ ∈ G`: `v₀` is ALSO the `rank`-minimum vertex of `VG`!
-          have hG_dim : 0 < Module.finrank ℝ (vectorSpan ℝ (VG : Set E)) :=
-            Nat.pos_of_ne_zero hG_dim0
-          have hVG_sub : polytopeVertices VG ⊆ Vext :=
-            (polytopeVertices_subset VG).trans (Finset.filter_subset _ _)
-          have hv₀_VGp : v₀ ∈ polytopeVertices VG := hVG_verts.symm ▸ hv₀VG
-          have hv₀_minG : minVertex rank (polytopeVertices VG)
-              (polytopeVertices_nonempty_iff.mpr hVG_ne) = v₀ := by
-            refine minVertex_eq_of_injOn _ (hinj.mono (Finset.coe_subset.mpr hVG_sub))
-              hv₀_VGp fun w hw => minVertex_le rank Vext hVext (hVG_sub hw)
-          have hptG_eq : pullTriang rank VG =
-              ((polytopeFacets VG).filter (fun H => v₀ ∉ H)).biUnion fun H =>
-                (pullTriang rank H).image (insert v₀) := by
-            conv_lhs => rw [pullTriang]
-            simp only [hVG_ne, hG_dim, ↓reduceDIte]
-            rw [hv₀_minG]
-            ext σ; simp
-          have hFsG_ne : ((polytopeFacets VG).filter (fun H => v₀ ∉ H)).Nonempty := by
-            have hv₀_cov : v₀ ∈ ⋃ (H ∈ polytopeFacets VG) (_ : v₀ ∉ H),
-                convexHull ℝ (insert v₀ (H : Set E)) := by
-              rw [pulling_cover hVG_ne hG_dim hv₀_VGp]
-              exact subset_convexHull ℝ _ hv₀VG
-            rcases mem_iUnion₂.mp hv₀_cov with ⟨H, hH, hH'⟩
-            rcases mem_iUnion.mp hH' with ⟨hv₀H, _⟩
-            exact ⟨H, Finset.mem_filter.mpr ⟨hH, hv₀H⟩⟩
-          constructor
-          · rintro ⟨⟨σ, hσ, hασ⟩, hαG⟩
-            set α' := α.erase v₀
-            rcases α'.eq_empty_or_nonempty with hα'_emp | hα'_ne
-            · -- `α ⊆ {v₀}`: every simplex in `pullTriang rank VG` contains `v₀`.
-              obtain ⟨H, hH⟩ := hFsG_ne
-              have hH_mem := (Finset.mem_filter.mp hH).1
-              have hH_ne := (polytopeFacets_spec hVG_ne hH_mem).2.1
-              have hH_dim_lt : Module.finrank ℝ (vectorSpan ℝ (H : Set E)) < k := by
-                have h1 := (polytopeFacets_spec hVG_ne hH_mem).2.2.2.2
-                have h2 : Module.finrank ℝ (vectorSpan ℝ (VG : Set E)) ≤ k := by
-                  rw [← hk, ← vectorSpan_polytopeVertices V]
-                  exact Submodule.finrank_mono
-                    (vectorSpan_mono ℝ (Finset.coe_subset.mpr (Finset.filter_subset _ _)))
-                omega
-              have hinjH : Set.InjOn rank (polytopeVertices H : Set E) := by
-                rw [(polytopeFacets_spec hVG_ne hH_mem).2.2.2.1]
-                exact hinj.mono (Finset.coe_subset.mpr
-                  ((polytopeFacets_spec hVG_ne hH_mem).1.trans hVG_sub))
-              obtain ⟨y, hy⟩ := hH_ne
-              have hy' : y ∈ ⋃ ρ ∈ pullTriang rank H, convexHull ℝ (ρ : Set E) := by
-                rw [(ih _ hH_dim_lt H rank rfl hinjH).2.1]; exact subset_convexHull ℝ _ hy
-              rcases mem_iUnion₂.mp hy' with ⟨ρ, hρ, _⟩
-              refine ⟨insert v₀ ρ, ?_, fun x hx => ?_⟩
-              · rw [hptG_eq]
-                exact Finset.mem_biUnion.mpr ⟨H, hH, Finset.mem_image.mpr ⟨ρ, hρ, rfl⟩⟩
-              · by_cases hxv : x = v₀
-                · exact hxv ▸ Finset.mem_insert_self _ _
-                · exact absurd (Finset.mem_erase.mpr ⟨hxv, hx⟩)
-                    (by rw [show α.erase v₀ = ∅ from hα'_emp]; exact Finset.notMem_empty _)
-            · -- `α' = α.erase v₀` is nonempty and lies in `Fw ∩ G` where `v₀ ∉ Fw`.
-              rw [hpt_eq, Finset.mem_biUnion] at hσ
-              rcases hσ with ⟨Fw, hFws, hσ_img⟩
-              obtain ⟨hFw, hv₀_notFw⟩ := Finset.mem_filter.mp hFws
-              rcases Finset.mem_image.mp hσ_img with ⟨τ, hτ, rfl⟩
-              have hα'τ : α' ⊆ τ := fun x hx => by
-                obtain ⟨hxv, hxα⟩ := Finset.mem_erase.mp hx
-                exact (Finset.mem_insert.mp (hασ hxα)).resolve_left hxv
-              set H : Set E := convexHull ℝ (Fw : Set E) ∩ G
-              have hH_ne : H.Nonempty := by
-                obtain ⟨a, ha⟩ := hα'_ne
-                exact ⟨a, subset_convexHull ℝ _ (((hIH_facet Fw hFw).1 τ hτ).1 (hα'τ ha)),
-                  hαG (Finset.mem_of_mem_erase ha)⟩
-              have hH_conv : Convex ℝ H := (convex_convexHull ℝ _).inter hG_conv
-              have hH_extFw : IsExtreme ℝ (convexHull ℝ (Fw : Set E)) H :=
-                isExtreme_inter_left (polytopeFacets_spec hV hFw).2.2.1 hG_ext
-              have hH_extG : IsExtreme ℝ (convexHull ℝ (VG : Set E)) H := by
-                dsimp only [H]; rw [hG_eq, Set.inter_comm]
-                exact isExtreme_inter_left hG_ext (polytopeFacets_spec hV hFw).2.2.1
-              have hv₀_notH : v₀ ∉ H := fun h => by
-                have hv₀_Fw : v₀ ∈ (convexHull ℝ (Fw : Set E)).extremePoints ℝ := by
-                  have hv₀_extV : v₀ ∈ (convexHull ℝ (V : Set E)).extremePoints ℝ := by
-                    rw [← polytopeVertices_coe]; exact hv₀_mem
-                  exact ⟨h.1, fun a ha b hb hseg =>
-                    hv₀_extV.2 ((polytopeFacets_spec hV hFw).2.2.1.subset ha)
-                      ((polytopeFacets_spec hV hFw).2.2.1.subset hb) hseg⟩
-                rw [← polytopeVertices_coe, (polytopeFacets_spec hV hFw).2.2.2.1] at hv₀_Fw
-                exact hv₀_notFw hv₀_Fw
-              have hα'H : (α' : Set E) ⊆ H := fun a ha =>
-                ⟨subset_convexHull ℝ _ (((hIH_facet Fw hFw).1 τ hτ).1 (hα'τ ha)),
-                  hαG (Finset.mem_of_mem_erase ha)⟩
-              -- By IH on `Fw`: `α'` is a face in `pullTriang rank (Fw.filter (· ∈ H))`.
-              have hα'_H := ((hIH_facet Fw hFw).2.2.2 H hH_ne hH_conv hH_extFw α').mp
-                ⟨⟨τ, hτ, hα'τ⟩, hα'H⟩
-              -- Separate `v₀` from `H` inside `VG` by a facet `H_fac` avoiding `v₀`.
-              obtain ⟨H_fac, hH_fac, hH_sub_fac, hv₀_not_fac⟩ :=
-                exists_facet_superset_notMem hVG_ne hH_ne hH_conv hH_extG
-                  (subset_convexHull ℝ _ hv₀VG) hv₀_notH
-              have hH_fac_lt : Module.finrank ℝ (vectorSpan ℝ (H_fac : Set E)) < k := by
-                have h1 := (polytopeFacets_spec hVG_ne hH_fac).2.2.2.2
-                have h2 : Module.finrank ℝ (vectorSpan ℝ (VG : Set E)) ≤ k := by
-                  rw [← hk, ← vectorSpan_polytopeVertices V]
-                  exact Submodule.finrank_mono
-                    (vectorSpan_mono ℝ (Finset.coe_subset.mpr (Finset.filter_subset _ _)))
-                omega
-              have hinj_fac : Set.InjOn rank (polytopeVertices H_fac : Set E) := by
-                rw [(polytopeFacets_spec hVG_ne hH_fac).2.2.2.1]
-                exact hinj.mono (Finset.coe_subset.mpr
-                  ((polytopeFacets_spec hVG_ne hH_fac).1.trans hVG_sub))
-              have hH_ext_fac : IsExtreme ℝ (convexHull ℝ (H_fac : Set E)) H :=
-                ⟨hH_sub_fac, fun a ha b hb z hz hseg =>
-                  hH_extG.left_mem_of_mem_openSegment
-                    ((polytopeFacets_spec hVG_ne hH_fac).2.2.1.subset ha)
-                    ((polytopeFacets_spec hVG_ne hH_fac).2.2.1.subset hb) hz hseg⟩
-              -- Identify `faceVertices Fw H = faceVertices H_fac H`.
-              have hverts_eq : faceVertices Fw H = faceVertices H_fac H := by
-                rw [hface_def, hface_def, (polytopeFacets_spec hV hFw).2.2.2.1,
-                  (polytopeFacets_spec hVG_ne hH_fac).2.2.2.1]
-                have hFw_sub := (polytopeFacets_spec hV hFw).1
-                have hHfac_sub := (polytopeFacets_spec hVG_ne hH_fac).1
-                ext x; simp only [Finset.mem_filter]
-                constructor
-                · rintro ⟨hxFw, hxH⟩
-                  have hxV : x ∈ (convexHull ℝ (V : Set E)).extremePoints ℝ := by
-                    rw [← polytopeVertices_coe]; exact hFw_sub hxFw
-                  have hx_ext : x ∈ (convexHull ℝ (H_fac : Set E)).extremePoints ℝ :=
-                    ⟨hH_sub_fac hxH, fun a ha b hb hseg => by
-                      have hsubH := (polytopeFacets_spec hVG_ne hH_fac).2.2.1.subset
-                      exact hxV.2 (hG_ext.subset (hG_eq ▸ hsubH ha))
-                        (hG_ext.subset (hG_eq ▸ hsubH hb)) hseg⟩
-                  rw [← polytopeVertices_coe, (polytopeFacets_spec hVG_ne hH_fac).2.2.2.1] at hx_ext
-                  exact ⟨hx_ext, hxH⟩
-                · rintro ⟨hxHfac, hxH⟩
-                  have hxV : x ∈ (convexHull ℝ (V : Set E)).extremePoints ℝ := by
-                    rw [← polytopeVertices_coe]
-                    exact (Finset.filter_subset _ _) (hVG_verts ▸ hHfac_sub hxHfac)
-                  have hx_ext : x ∈ (convexHull ℝ (Fw : Set E)).extremePoints ℝ :=
-                    ⟨hxH.1, fun a ha b hb hseg =>
-                      hxV.2 ((polytopeFacets_spec hV hFw).2.2.1.subset ha)
-                        ((polytopeFacets_spec hV hFw).2.2.1.subset hb) hseg⟩
-                  rw [← polytopeVertices_coe, (polytopeFacets_spec hV hFw).2.2.2.1] at hx_ext
-                  exact ⟨hx_ext, hxH⟩
-              rw [hverts_eq] at hα'_H
-              have ⟨ρ, hρ, hα'ρ⟩ := (((ih _ hH_fac_lt H_fac rank rfl hinj_fac).2.2.2
-                H hH_ne hH_conv hH_ext_fac α').mpr hα'_H).1
-              have hv₀_not_Hfac : v₀ ∉ H_fac := fun h => hv₀_not_fac (subset_convexHull ℝ _ h)
-              refine ⟨insert v₀ ρ, ?_, ?_⟩
-              · rw [hptG_eq]
-                exact Finset.mem_biUnion.mpr ⟨H_fac, Finset.mem_filter.mpr ⟨hH_fac, hv₀_not_Hfac⟩,
-                  Finset.mem_image.mpr ⟨ρ, hρ, rfl⟩⟩
-              · intro x hx
-                by_cases hxv : x = v₀
-                · exact hxv ▸ Finset.mem_insert_self _ _
-                · exact Finset.mem_insert_of_mem (hα'ρ (Finset.mem_erase.mpr ⟨hxv, hx⟩))
-          · -- Converse: `α ⊆ σ'` for `σ' ∈ pullTriang rank VG` → `α ⊆ σ` in `pullTriang rank V`.
-            rintro ⟨σ', hσ', hασ'⟩
-            rw [hptG_eq, Finset.mem_biUnion] at hσ'
-            rcases hσ' with ⟨H_fac, hH_facs, hσ'_img⟩
-            obtain ⟨hH_fac, hv₀_not_Hfac⟩ := Finset.mem_filter.mp hH_facs
-            rcases Finset.mem_image.mp hσ'_img with ⟨ρ, hρ, rfl⟩
-            have hH_sub := (polytopeFacets_spec hVG_ne hH_fac).1
-            have hH_ne := (polytopeFacets_spec hVG_ne hH_fac).2.1
-            have hH_extG := (polytopeFacets_spec hVG_ne hH_fac).2.2.1
-            have hH_verts := (polytopeFacets_spec hVG_ne hH_fac).2.2.2.1
-            have hH_extV : IsExtreme ℝ (convexHull ℝ (V : Set E)) (convexHull ℝ (H_fac : Set E)) :=
-              hG_ext.trans (hG_eq ▸ hH_extG)
-            have hv₀_not_convH : v₀ ∉ convexHull ℝ (H_fac : Set E) := fun hv₀_in => by
-              have hv₀_extH : v₀ ∈ (convexHull ℝ (H_fac : Set E)).extremePoints ℝ := by
-                have hv₀_extV : v₀ ∈ (convexHull ℝ (V : Set E)).extremePoints ℝ := by
-                  rw [← polytopeVertices_coe]; exact hv₀_mem
-                exact ⟨hv₀_in, fun a ha b hb hseg =>
-                  hv₀_extV.2 (hH_extV.subset ha) (hH_extV.subset hb) hseg⟩
-              rw [← polytopeVertices_coe, hH_verts] at hv₀_extH
-              exact hv₀_not_Hfac hv₀_extH
-            have hH_filter : Vext.filter (· ∈ convexHull ℝ (H_fac : Set E)) = H_fac := by
-              ext x; simp only [Finset.mem_filter]
-              constructor
-              · rintro ⟨hxV, hxH⟩
-                have hxV' : x ∈ (convexHull ℝ (V : Set E)).extremePoints ℝ := by
-                  rw [← polytopeVertices_coe]; exact hxV
-                have hx_ext : x ∈ (convexHull ℝ (H_fac : Set E)).extremePoints ℝ :=
-                  ⟨hxH, fun a ha b hb hseg =>
-                    hxV'.2 (hH_extV.subset ha) (hH_extV.subset hb) hseg⟩
-                rw [← polytopeVertices_coe, hH_verts] at hx_ext; exact hx_ext
-              · intro hxH
-                exact ⟨Finset.filter_subset _ _ (hVG_verts ▸ hH_sub hxH), subset_convexHull ℝ _ hxH⟩
-            -- Apply `hProp4_notMem` to `convexHull ℝ H_fac` and `ρ`!
-            have hρ_in_V : (∃ σ ∈ pullTriang rank V, ρ ⊆ σ) ∧
-                (ρ : Set E) ⊆ convexHull ℝ (H_fac : Set E) :=
-              (hProp4_notMem (convexHull ℝ (H_fac : Set E))
-                hH_ne.to_set.convexHull (convex_convexHull ℝ _) hH_extV hv₀_not_convH ρ).mpr
-                ⟨ρ, hH_filter.symm ▸ hρ, Finset.Subset.rfl⟩
-            obtain ⟨⟨σ, hσ, hρσ⟩, hρH⟩ := hρ_in_V
-            have hv₀σ : v₀ ∈ σ := by
-              rw [hpt_eq, Finset.mem_biUnion] at hσ
-              rcases hσ with ⟨_, _, hσ_img⟩
-              rcases Finset.mem_image.mp hσ_img with ⟨_, _, rfl⟩
-              exact Finset.mem_insert_self _ _
-            have hαG : (α : Set E) ⊆ G := fun a ha => by
-              rcases Finset.mem_insert.mp (hασ' ha) with rfl | haρ
-              · exact hv₀G
-              · exact hG_eq ▸ hH_extG.subset (hρH haρ)
-            exact ⟨⟨σ, hσ, hασ'.trans (Finset.insert_subset hv₀σ hρσ)⟩, hαG⟩
-      · exact hProp4_notMem G hG_ne hG_conv hG_ext hv₀G α
-    -- Property 3: face-to-face conformity `conv σ₁ ∩ conv σ₂ = conv (σ₁ ∩ σ₂)`.
-    have hProp3 : ∀ σ₁ ∈ pullTriang rank V, ∀ σ₂ ∈ pullTriang rank V,
-        convexHull ℝ (σ₁ : Set E) ∩ convexHull ℝ (σ₂ : Set E) =
-          convexHull ℝ ((σ₁ ∩ σ₂ : Finset E) : Set E) := by
-      intro σ₁ hσ₁ σ₂ hσ₂
-      apply Set.Subset.antisymm _ (Set.subset_inter
-        (convexHull_mono (Finset.coe_subset.mpr Finset.inter_subset_left))
-        (convexHull_mono (Finset.coe_subset.mpr Finset.inter_subset_right)))
-      have hσ₁' := hσ₁; have hσ₂' := hσ₂
-      rw [hpt_eq, Finset.mem_biUnion] at hσ₁' hσ₂'
-      rcases hσ₁' with ⟨F₁, hF₁s, hσ₁_img⟩
-      rcases hσ₂' with ⟨F₂, hF₂s, hσ₂_img⟩
-      obtain ⟨hF₁, hv₀₁⟩ := Finset.mem_filter.mp hF₁s
-      obtain ⟨hF₂, hv₀₂⟩ := Finset.mem_filter.mp hF₂s
-      rcases Finset.mem_image.mp hσ₁_img with ⟨τ₁, hτ₁, rfl⟩
-      rcases Finset.mem_image.mp hσ₂_img with ⟨τ₂, hτ₂, rfl⟩
-      have hτ₁_sub := ((hIH_facet F₁ hF₁).1 τ₁ hτ₁).1
-      have hτ₂_sub := ((hIH_facet F₂ hF₂).1 τ₂ hτ₂).1
-      have hτ₁_ne : τ₁.Nonempty :=
-        Finset.card_pos.mp (by rw [((hIH_facet F₁ hF₁).1 τ₁ hτ₁).2.2]; exact hk_pos)
-      have hτ₂_ne : τ₂.Nonempty :=
-        Finset.card_pos.mp (by rw [((hIH_facet F₂ hF₂).1 τ₂ hτ₂).2.2]; exact hk_pos)
-      rintro x ⟨hx₁, hx₂⟩
-      by_cases hxv : x = v₀
-      · subst hxv
-        exact subset_convexHull ℝ _ (Finset.mem_coe.mpr (Finset.mem_inter.mpr
-          ⟨Finset.mem_insert_self _ _, Finset.mem_insert_self _ _⟩))
-      · obtain ⟨t, ht, y, ⟨hy₁, hy₂⟩, rfl⟩ := pulling_cone_inter hV hdim hv₀_mem
-          hF₁ hv₀₁ hF₂ hv₀₂ hτ₁_sub hτ₂_sub (by simpa using hx₁) (by simpa using hx₂) hxv
-        set H : Set E := convexHull ℝ (F₁ : Set E) ∩ convexHull ℝ (F₂ : Set E)
-        have hH_ne : H.Nonempty :=
-          ⟨y, convexHull_mono (Finset.coe_subset.mpr hτ₁_sub) hy₁,
-            convexHull_mono (Finset.coe_subset.mpr hτ₂_sub) hy₂⟩
-        have hH_conv : Convex ℝ H := (convex_convexHull ℝ _).inter (convex_convexHull ℝ _)
-        have hH_ext₁ : IsExtreme ℝ (convexHull ℝ (F₁ : Set E)) H :=
-          isExtreme_inter_left (polytopeFacets_spec hV hF₁).2.2.1
-            (polytopeFacets_spec hV hF₂).2.2.1
-        have hH_ext₂ : IsExtreme ℝ (convexHull ℝ (F₂ : Set E)) H := by
-          dsimp only [H]; rw [Set.inter_comm]
-          exact isExtreme_inter_left (polytopeFacets_spec hV hF₂).2.2.1
-            (polytopeFacets_spec hV hF₁).2.2.1
-        have hH_extV : IsExtreme ℝ (convexHull ℝ (V : Set E)) H :=
-          (polytopeFacets_spec hV hF₁).2.2.1.trans hH_ext₁
-        -- `y ∈ conv (τ₁ ∩ H)` and `y ∈ conv (τ₂ ∩ H)`.
-        have hy₁' : y ∈ convexHull ℝ ((τ₁.filter (· ∈ H) : Finset E) : Set E) := by
-          have hyH : y ∈ convexHull ℝ (τ₁ : Set E) ∩ H := ⟨hy₁, hH_ne.choose_spec |> fun _ =>
-            ⟨convexHull_mono (Finset.coe_subset.mpr hτ₁_sub) hy₁,
-              convexHull_mono (Finset.coe_subset.mpr hτ₂_sub) hy₂⟩⟩
-          -- Direct extreme intersection on `conv τ₁`:
-          have hExtτ₁ : IsExtreme ℝ (convexHull ℝ (τ₁ : Set E)) (convexHull ℝ (τ₁ : Set E) ∩ H) :=
-            ⟨inter_subset_left, fun a ha b hb z hz hseg =>
-              ⟨ha, hH_ext₁.left_mem_of_mem_openSegment
-                (convexHull_mono (Finset.coe_subset.mpr hτ₁_sub) ha)
-                (convexHull_mono (Finset.coe_subset.mpr hτ₁_sub) hb) hz.2 hseg⟩⟩
-          have h2 := convexHull_inter_eq_of_isExtreme hExtτ₁ ((convex_convexHull ℝ _).inter hH_conv)
-          have hset : (τ₁ : Set E) ∩ (convexHull ℝ (τ₁ : Set E) ∩ H) =
-              ((τ₁.filter (· ∈ H) : Finset E) : Set E) := by
-            ext z; simp only [mem_inter_iff, Finset.mem_coe, Finset.mem_filter]
-            exact ⟨fun ⟨hzτ, _, hzH⟩ => ⟨hzτ, hzH⟩,
-              fun ⟨hzτ, hzH⟩ => ⟨hzτ, subset_convexHull ℝ _ hzτ, hzH⟩⟩
-          rw [← h2, hset] at hyH; exact hyH
-        have hy₂' : y ∈ convexHull ℝ ((τ₂.filter (· ∈ H) : Finset E) : Set E) := by
-          have hExtτ₂ : IsExtreme ℝ (convexHull ℝ (τ₂ : Set E)) (convexHull ℝ (τ₂ : Set E) ∩ H) :=
-            ⟨inter_subset_left, fun a ha b hb z hz hseg =>
-              ⟨ha, hH_ext₂.left_mem_of_mem_openSegment
-                (convexHull_mono (Finset.coe_subset.mpr hτ₂_sub) ha)
-                (convexHull_mono (Finset.coe_subset.mpr hτ₂_sub) hb) hz.2 hseg⟩⟩
-          have h2 := convexHull_inter_eq_of_isExtreme hExtτ₂ ((convex_convexHull ℝ _).inter hH_conv)
-          have hyH : y ∈ convexHull ℝ (τ₂ : Set E) ∩ H :=
-            ⟨hy₂, convexHull_mono (Finset.coe_subset.mpr hτ₁_sub) hy₁,
-              convexHull_mono (Finset.coe_subset.mpr hτ₂_sub) hy₂⟩
-          have hset : (τ₂ : Set E) ∩ (convexHull ℝ (τ₂ : Set E) ∩ H) =
-              ((τ₂.filter (· ∈ H) : Finset E) : Set E) := by
-            ext z; simp only [mem_inter_iff, Finset.mem_coe, Finset.mem_filter]
-            exact ⟨fun ⟨hzτ, _, hzH⟩ => ⟨hzτ, hzH⟩,
-              fun ⟨hzτ, hzH⟩ => ⟨hzτ, subset_convexHull ℝ _ hzτ, hzH⟩⟩
-          rw [← h2, hset] at hyH; exact hyH
-        -- Both filtered faces lie in `pullTriang rank (F₁.filter (· ∈ H))`.
-        set VH := faceVertices F₁ H
-        have hVH_eq₂ : faceVertices F₂ H = VH := by
-          have hF₁_sub := (polytopeFacets_spec hV hF₁).1
-          have hF₂_sub := (polytopeFacets_spec hV hF₂).1
-          ext z
-          simp only [VH, mem_faceVertices, (polytopeFacets_spec hV hF₁).2.2.2.1,
-            (polytopeFacets_spec hV hF₂).2.2.2.1]
-          constructor
-          · rintro ⟨hz₂, hzH⟩
-            have hzV : z ∈ (convexHull ℝ (V : Set E)).extremePoints ℝ := by
-              rw [← polytopeVertices_coe]; exact hF₂_sub hz₂
-            have hz_ext₁ : z ∈ (convexHull ℝ (F₁ : Set E)).extremePoints ℝ :=
-              ⟨hzH.1, fun a ha b hb hseg =>
-                hzV.2 ((polytopeFacets_spec hV hF₁).2.2.1.subset ha)
-                  ((polytopeFacets_spec hV hF₁).2.2.1.subset hb) hseg⟩
-            rw [← polytopeVertices_coe, (polytopeFacets_spec hV hF₁).2.2.2.1] at hz_ext₁
-            exact ⟨hz_ext₁, hzH⟩
-          · rintro ⟨hz₁, hzH⟩
-            have hzV : z ∈ (convexHull ℝ (V : Set E)).extremePoints ℝ := by
-              rw [← polytopeVertices_coe]; exact hF₁_sub hz₁
-            have hz_ext₂ : z ∈ (convexHull ℝ (F₂ : Set E)).extremePoints ℝ :=
-              ⟨hzH.2, fun a ha b hb hseg =>
-                hzV.2 ((polytopeFacets_spec hV hF₂).2.2.1.subset ha)
-                  ((polytopeFacets_spec hV hF₂).2.2.1.subset hb) hseg⟩
-            rw [← polytopeVertices_coe, (polytopeFacets_spec hV hF₂).2.2.2.1] at hz_ext₂
-            exact ⟨hz_ext₂, hzH⟩
-        have hα₁_VH := ((hIH_facet F₁ hF₁).2.2.2 H hH_ne hH_conv hH_ext₁ (τ₁.filter (· ∈ H))).mp
-          ⟨⟨τ₁, hτ₁, Finset.filter_subset _ _⟩, fun z hz => (Finset.mem_filter.mp hz).2⟩
-        have hα₂_VH := ((hIH_facet F₂ hF₂).2.2.2 H hH_ne hH_conv hH_ext₂ (τ₂.filter (· ∈ H))).mp
-          ⟨⟨τ₂, hτ₂, Finset.filter_subset _ _⟩, fun z hz => (Finset.mem_filter.mp hz).2⟩
-        rw [hVH_eq₂] at hα₂_VH
-        have hVH_subF₁ : VH ⊆ F₁ := fun z hz =>
-          (polytopeFacets_spec hV hF₁).2.2.2.1 ▸ (mem_faceVertices.mp hz).1
-        have hVH_lt : Module.finrank ℝ (vectorSpan ℝ (VH : Set E)) < k := by
-          have h1 := Submodule.finrank_mono (vectorSpan_mono ℝ (Finset.coe_subset.mpr hVH_subF₁))
-          have h2 := (polytopeFacets_spec hV hF₁).2.2.2.2
-          omega
-        have hVH_inj : Set.InjOn rank (polytopeVertices VH : Set E) :=
-          hinj.mono (Finset.coe_subset.mpr ((polytopeVertices_subset VH).trans
-            (hVH_subF₁.trans (polytopeFacets_spec hV hF₁).1)))
-        have hy_inter :
-            y ∈ convexHull ℝ ((τ₁.filter (· ∈ H) ∩ τ₂.filter (· ∈ H) : Finset E) : Set E) := by
-          rw [← hcomplex_inter hVH_lt hVH_inj hα₁_VH hα₂_VH]
-          exact ⟨hy₁', hy₂'⟩
-        have hsub_inter :
-            (τ₁.filter (· ∈ H) ∩ τ₂.filter (· ∈ H) : Finset E) ⊆ insert v₀ τ₁ ∩ insert v₀ τ₂ :=
-          fun z hz => by
-            obtain ⟨h1, h2⟩ := Finset.mem_inter.mp hz
-            exact Finset.mem_inter.mpr ⟨Finset.mem_insert_of_mem (Finset.mem_filter.mp h1).1,
-              Finset.mem_insert_of_mem (Finset.mem_filter.mp h2).1⟩
-        have hy_final : y ∈ convexHull ℝ ((insert v₀ τ₁ ∩ insert v₀ τ₂ : Finset E) : Set E) :=
-          convexHull_mono (Finset.coe_subset.mpr hsub_inter) hy_inter
-        exact (convex_convexHull ℝ _).add_smul_sub_mem
-          (subset_convexHull ℝ _ (Finset.mem_coe.mpr (Finset.mem_inter.mpr
-            ⟨Finset.mem_insert_self _ _, Finset.mem_insert_self _ _⟩)))
-          hy_final ⟨ht.1.le, ht.2⟩ |> fun h => by
-            convert h using 1; rw [sub_smul, one_smul, smul_sub]; abel
-    exact ⟨hProp1, hProp2,
-      fun σ₁ hσ₁ σ₂ hσ₂ => by rw [← Finset.coe_inter]; exact hProp3 σ₁ hσ₁ σ₂ hσ₂,
-      fun G h1 h2 h3 α => by rw [hface_def]; exact hProp4 G h1 h2 h3 α⟩
+      exact ih' (k - 1) (by omega) F (by omega) hinjF
+    have hProp2 := pullTriang_spec_prop2 hV hk hk_pos hIH_facet
+    refine ⟨pullTriang_spec_prop1 hV hk hk_pos hIH_facet, hProp2,
+      pullTriang_spec_prop3 hV hk hk_pos hinj ih' hIH_facet, ?_⟩
+    intro G hG_ne hG_conv hG_ext α
+    by_cases hv₀G : minVertex rank (polytopeVertices V) (polytopeVertices_nonempty_iff.mpr hV) ∈ G
+    · exact pullTriang_spec_prop4_mem hV hk hk_pos hinj ih' hIH_facet hProp2 hG_conv hG_ext hv₀G α
+    · exact pullTriang_spec_prop4_notMem hV hk hk_pos hinj ih' hIH_facet
+        hG_ne hG_conv hG_ext hv₀G α
 
 /-! #### Public API for `pullTriang` -/
 

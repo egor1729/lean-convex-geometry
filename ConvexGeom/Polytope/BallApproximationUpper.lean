@@ -294,6 +294,193 @@ private lemma bestVertexErr_closedBall_algebra {d : ℕ} (hd : 2 ≤ d)
           ((1 - ε_P)⁻¹ ^ (d + 1) * (((m : ℝ) / 8) * hN ^ 2) * V_gap)) / κ_d := by ring
     _ ≤ _ := div_le_div_of_nonneg_right (add_le_add hterm1 hterm2) hκ_pos.le
 
+/-- Extract a near-optimal Laguerre–Delone configuration and apply boundary gluing for fixed `N`. -/
+private lemma exists_glued_envelope_for_N {m K_shell n₀ M : ℕ} (hm : 1 ≤ m)
+    (hK_shell : 1 ≤ K_shell) (hn1 : 1 ≤ n₀) (hM1 : 1 ≤ M)
+    {ε_v δ₀ η ε₁ ε₂ C_T2 : ℝ} (hεv0 : 0 < ε_v) (hδ₀_pos : 0 < δ₀) (hδ₀_le : δ₀ ≤ 1 / 12)
+    (hη_pos : 0 < η) (hη_small : 3 * Real.sqrt (2 * η) < ((3 : ℝ)⁻¹ ^ K_shell * δ₀) / 8)
+    (hε₁_pos : 0 < ε₁) (hε₂_pos : 0 < ε₂) (hCT2_pos : 0 < C_T2)
+    (hε₁ : ∀ f : EuclideanSpace ℝ (Fin m) → ℝ, ConvexOn ℝ (unitCube m) f →
+      IntegrableOn (fun x => |f x - ‖x‖ ^ 2|) (unitCube m) →
+      ∫ x in unitCube m, |f x - ‖x‖ ^ 2| ≤ ε₁ →
+      ∀ x ∈ innerCube m ((3 : ℝ)⁻¹ ^ K_shell * δ₀), |f x - ‖x‖ ^ 2| ≤ η)
+    (hlt_ld : (n₀ : ℝ≥0∞) ^ ((2 : ℝ) / (m : ℝ)) * ldelErr m n₀ <
+      ENNReal.ofReal (ldelConst m + ε_v))
+    (hsm_ld : ldelErr m n₀ <
+      ENNReal.ofReal (min (ε₁ / 2) (ε₂ / (8 * C_T2 * (1 + (2 : ℝ) ^ m / (K_shell : ℝ))))))
+    (hM_step : (1 : ℝ) / (M : ℝ) < ((3 : ℝ)⁻¹ ^ K_shell * δ₀) / 16)
+    (hM_quad : (m : ℝ) / (4 * (M : ℝ) ^ 2) + η < ((3 : ℝ)⁻¹ ^ K_shell * δ₀) ^ 2 / 16)
+    (hM_eps2 : (m : ℝ) / (2 * (M : ℝ) ^ 2) ≤ ε₂ / (4 * C_T2)) :
+    ∃ (S_star : Finset (EuclideanSpace ℝ (Fin m) × ℝ)) (n_star : ℕ)
+      (p_star : Fin (n_star + 1) → EuclideanSpace ℝ (Fin m)) (b_star : Fin (n_star + 1) → ℝ)
+      (I_pb : ℝ),
+      convexHull ℝ (Prod.fst '' (S_star : Set (EuclideanSpace ℝ (Fin m) × ℝ))) = unitCube m ∧
+      (∀ x ∈ unitCube m, piecewiseAffineMax p_star b_star x = lowerEnvelope S_star x) ∧
+      S_star.card ≤ n₀ + 4 * m * (Nat.floor (6 * δ₀ * (M : ℝ)) + 2) * (M + 1) ^ (m - 1) ∧
+      (laguerreVertices (cubeHalfspaces m) p_star b_star).card ≤ S_star.card ∧
+      (∀ x ∈ unitCube m \ innerCube m (3 * ((3 : ℝ)⁻¹ ^ K_shell * δ₀)),
+        ‖x‖ ^ 2 ≤ piecewiseAffineMax p_star b_star x) ∧
+      (∀ q ∈ S_star, ‖q.1‖ ^ 2 - η ≤ q.2) ∧
+      I_pb ≤ (ldelConst m + ε_v) * (n₀ : ℝ) ^ (-(2 : ℝ) / (m : ℝ)) ∧
+      ∫ x in unitCube m, |piecewiseAffineMax p_star b_star x - ‖x‖ ^ 2| ≤
+        (1 + (2 : ℝ) ^ m / (K_shell : ℝ)) * I_pb + (m : ℝ) / (2 * (M : ℝ) ^ 2) ∧
+      2 * C_T2 * ∫ x in unitCube m, |piecewiseAffineMax p_star b_star x - ‖x‖ ^ 2| ≤ ε₂ := by
+  classical
+  have hm_pos : (0 : ℝ) < m := Nat.cast_pos.mpr hm
+  have hexp_pos : (0 : ℝ) < 2 / (m : ℝ) := by positivity
+  have hn0_pos : (0 : ℝ) < n₀ := Nat.cast_pos.mpr hn1
+  let δ_min : ℝ := (3 : ℝ)⁻¹ ^ K_shell * δ₀
+  have hδ_min_pos : 0 < δ_min := by positivity
+  set target : ℝ := min (ε₁ / 2) (ε₂ / (8 * C_T2 * (1 + (2 : ℝ) ^ m / (K_shell : ℝ))))
+  have ht_pos : 0 < target := lt_min (half_pos hε₁_pos) (by positivity)
+  set t_N : ℝ := min ((ldelConst m + ε_v) * (n₀ : ℝ) ^ (-(2 : ℝ) / (m : ℝ))) target
+  have htN_pos : 0 < t_N := lt_min (mul_pos (by linarith [ldelConst_pos hm]) (by positivity)) ht_pos
+  have hld_lt_tN : ldelErr m n₀ < ENNReal.ofReal t_N := by
+    rw [ENNReal.ofReal_min]
+    refine lt_min ?_ hsm_ld
+    have hnp : 0 < (n₀ : ℝ) ^ ((2 : ℝ) / (m : ℝ)) := by positivity
+    have h1 : (n₀ : ℝ≥0∞) ^ ((2 : ℝ) / (m : ℝ)) =
+        ENNReal.ofReal ((n₀ : ℝ) ^ ((2 : ℝ) / (m : ℝ))) := by
+      rw [← ENNReal.ofReal_natCast n₀,
+        ← ENNReal.ofReal_rpow_of_nonneg (Nat.cast_nonneg _) hexp_pos.le]
+    have hmul : ENNReal.ofReal ((n₀ : ℝ) ^ ((2 : ℝ) / (m : ℝ))) * ldelErr m n₀ <
+        ENNReal.ofReal ((n₀ : ℝ) ^ ((2 : ℝ) / (m : ℝ))) *
+          ENNReal.ofReal ((ldelConst m + ε_v) * (n₀ : ℝ) ^ (-(2 : ℝ) / (m : ℝ))) := by
+      refine (h1 ▸ hlt_ld).trans_eq ?_
+      rw [← ENNReal.ofReal_mul hnp.le, mul_left_comm, ← Real.rpow_add hn0_pos,
+        show (2 : ℝ) / (m : ℝ) + -(2 : ℝ) / (m : ℝ) = 0 by ring, Real.rpow_zero, mul_one]
+    exact lt_of_not_ge fun hge => not_le_of_gt hmul (mul_le_mul_right hge _)
+  unfold ldelErr at hld_lt_tN
+  simp only [iInf_lt_iff] at hld_lt_tN
+  obtain ⟨s, p, b, hcard_pb, hval_lt⟩ := hld_lt_tN
+  have hval_r : ∫ x in unitCube m, |piecewiseAffineMax p b x - ‖x‖ ^ 2| < t_N :=
+    (ENNReal.ofReal_lt_ofReal_iff htN_pos).mp hval_lt
+  have hle_eq := lowerEnvelope_laguerreVertices_eq (H := cubeHalfspaces m)
+    (by rw [hPolyhedron_cubeHalfspaces]; exact (isCompact_unitCube m).isBounded) p b
+  rw [hPolyhedron_cubeHalfspaces] at hle_eq
+  obtain ⟨S_pb, hS_card, hS_dom, hle_val⟩ : ∃ S_pb : Finset (EuclideanSpace ℝ (Fin m) × ℝ),
+      S_pb.card ≤ n₀ ∧
+      unitCube m ⊆ convexHull ℝ (Prod.fst '' (S_pb : Set (EuclideanSpace ℝ (Fin m) × ℝ))) ∧
+      ∀ x ∈ unitCube m, lowerEnvelope S_pb x = piecewiseAffineMax p b x := by
+    refine ⟨_, ?_, hle_eq.1.symm.subset, hle_eq.2⟩
+    convert (Finset.card_image_le (f := fun v => (v, piecewiseAffineMax p b v))
+      (s := laguerreVertices (cubeHalfspaces m) p b)).trans hcard_pb
+  have hS_linfty : ∀ x ∈ innerCube m δ_min, |lowerEnvelope S_pb x - ‖x‖ ^ 2| ≤ η := by
+    have hpb_int : IntegrableOn (fun x => |piecewiseAffineMax p b x - ‖x‖ ^ 2|) (unitCube m) :=
+      (((continuous_piecewiseAffineMax p b).sub (continuous_norm.pow 2)).abs).continuousOn
+        |>.integrableOn_compact (isCompact_unitCube m)
+    have hpb_le_e1 : ∫ x in unitCube m, |piecewiseAffineMax p b x - ‖x‖ ^ 2| ≤ ε₁ :=
+      hval_r.le.trans ((min_le_right _ _).trans ((min_le_left _ _).trans (by linarith)))
+    have hlinf := hε₁ (piecewiseAffineMax p b)
+      ((convexOn_piecewiseAffineMax p b).subset (subset_univ _) (convex_unitCube m))
+      hpb_int hpb_le_e1
+    intro x hx
+    rw [hle_val x (innerCube_subset_unitCube hδ_min_pos.le hx)]
+    exact hlinf x hx
+  obtain ⟨S_star, n_star, p_star, b_star, hdom_star, hrepr_star, _, _, hcard_star, hverts_star,
+      _, houter_dom, hS_star_props, herr_star⟩ :=
+    exists_boundaryModified_lowerEnvelope hm hS_dom hK_shell hδ₀_pos hδ₀_le hη_pos.le hS_linfty
+      hη_small hM1 hM_step hM_quad
+  have hint_eq : ∫ x in unitCube m, |lowerEnvelope S_pb x - ‖x‖ ^ 2| =
+      ∫ x in unitCube m, |piecewiseAffineMax p b x - ‖x‖ ^ 2| :=
+    setIntegral_congr_fun (measurableSet_unitCube m) fun x hx => by rw [hle_val x hx]
+  rw [hint_eq] at herr_star
+  have hstar_small : 2 * C_T2 *
+      ∫ x in unitCube m, |piecewiseAffineMax p_star b_star x - ‖x‖ ^ 2| ≤ ε₂ := by
+    have hpb_t : ∫ x in unitCube m, |piecewiseAffineMax p b x - ‖x‖ ^ 2| ≤
+        ε₂ / (8 * C_T2 * (1 + (2 : ℝ) ^ m / (K_shell : ℝ))) :=
+      hval_r.le.trans ((min_le_right _ _).trans (min_le_right _ _))
+    have h1 : (1 + (2 : ℝ) ^ m / (K_shell : ℝ)) *
+        ∫ x in unitCube m, |piecewiseAffineMax p b x - ‖x‖ ^ 2| ≤ ε₂ / (8 * C_T2) := by
+      calc (1 + (2 : ℝ) ^ m / (K_shell : ℝ)) *
+            ∫ x in unitCube m, |piecewiseAffineMax p b x - ‖x‖ ^ 2|
+          ≤ (1 + (2 : ℝ) ^ m / (K_shell : ℝ)) *
+              (ε₂ / (8 * C_T2 * (1 + (2 : ℝ) ^ m / (K_shell : ℝ)))) :=
+            mul_le_mul_of_nonneg_left hpb_t (by positivity)
+        _ = ε₂ / (8 * C_T2) := by
+            have hposK : (0 : ℝ) < 1 + (2 : ℝ) ^ m / (K_shell : ℝ) := by positivity
+            field_simp [hCT2_pos.ne', hposK.ne']
+    have h2 : ∫ x in unitCube m, |piecewiseAffineMax p_star b_star x - ‖x‖ ^ 2| ≤
+        ε₂ / (8 * C_T2) + ε₂ / (4 * C_T2) := by linarith
+    have h3 : 2 * C_T2 * (ε₂ / (8 * C_T2) + ε₂ / (4 * C_T2)) = (3 / 4) * ε₂ := by
+      field_simp [hCT2_pos.ne']; ring
+    have h4 := mul_le_mul_of_nonneg_left h2 (by positivity : (0 : ℝ) ≤ 2 * C_T2)
+    linarith
+  exact ⟨S_star, n_star, p_star, b_star,
+    ∫ x in unitCube m, |piecewiseAffineMax p b x - ‖x‖ ^ 2|,
+    hdom_star, hrepr_star, hcard_star.trans (Nat.add_le_add_right hS_card _),
+    hverts_star, houter_dom, fun q hq => (hS_star_props q hq).2.2,
+    hval_r.le.trans (min_le_left _ _), herr_star, hstar_small⟩
+
+/-- Total gap-box grid vertex budget is at most `ε_v * N` once `hN` fits inside every gap box. -/
+private lemma gapBox_vertex_card_le {d N : ℕ} (hd : 2 ≤ d) (hN1 : 1 ≤ N)
+    {r δ_pack ε_v : ℝ} (hεv0 : 0 < ε_v) (Pkg : SphereCubePacking d r δ_pack)
+    (hhN_boxes : let V_gap := ∑ g : Fin Pkg.G, (Pkg.gapBox g).boxVol
+      let hN := if 0 < V_gap then
+        ((4 : ℝ) ^ (d - 1) * V_gap / (ε_v * (N : ℝ))) ^ ((1 : ℝ) / ((d - 1 : ℕ) : ℝ))
+        else r / (2 * ((d - 1 : ℕ) : ℝ))
+      0 < V_gap → ∀ (g : Fin Pkg.G) (i : Fin (d - 1)),
+        hN ≤ (Pkg.gapBox g).r i - (Pkg.gapBox g).l i) :
+    let m := d - 1
+    let V_gap := ∑ g : Fin Pkg.G, (Pkg.gapBox g).boxVol
+    let hN := if 0 < V_gap then
+      ((4 : ℝ) ^ m * V_gap / (ε_v * (N : ℝ))) ^ ((1 : ℝ) / (m : ℝ))
+      else r / (2 * (m : ℝ))
+    ((∑ g : Fin Pkg.G, ∏ i : Fin m,
+      (Nat.ceil (((Pkg.gapBox g).r i - (Pkg.gapBox g).l i) / hN) + 1) : ℕ) : ℝ) ≤
+        ε_v * (N : ℝ) := by
+  let m := d - 1
+  have hm : 1 ≤ m := by omega
+  have hm_pos : (0 : ℝ) < m := Nat.cast_pos.mpr hm
+  have hNpos : (0 : ℝ) < N := Nat.cast_pos.mpr hN1
+  set V_gap : ℝ := ∑ g : Fin Pkg.G, (Pkg.gapBox g).boxVol
+  have hVgap_nn : 0 ≤ V_gap := Finset.sum_nonneg fun g _ =>
+    Finset.prod_nonneg fun i _ => sub_nonneg.mpr ((Pkg.gapBox g).hlr i).le
+  set hN : ℝ := if 0 < V_gap then
+    ((4 : ℝ) ^ m * V_gap / (ε_v * (N : ℝ))) ^ ((1 : ℝ) / (m : ℝ)) else r / (2 * (m : ℝ))
+  by_cases hVg : 0 < V_gap
+  · have hhN_pos : 0 < hN := by simp only [hN, hVg, ↓reduceIte]; positivity
+    have hper : ∀ g : Fin Pkg.G, (∏ i : Fin m,
+          ((Nat.ceil (((Pkg.gapBox g).r i - (Pkg.gapBox g).l i) / hN) : ℝ) + 1)) ≤
+        (4 : ℝ) ^ m * (Pkg.gapBox g).boxVol / hN ^ m := fun g => by
+      have hfac : ∀ i : Fin m,
+          (Nat.ceil (((Pkg.gapBox g).r i - (Pkg.gapBox g).l i) / hN) : ℝ) + 1 ≤
+            4 * (((Pkg.gapBox g).r i - (Pkg.gapBox g).l i) / hN) := fun i => by
+        have hge1 : 1 ≤ ((Pkg.gapBox g).r i - (Pkg.gapBox g).l i) / hN :=
+          (one_le_div hhN_pos).mpr (hhN_boxes hVg g i)
+        have hlt := Nat.ceil_lt_add_one (by linarith : (0 : ℝ) ≤
+          ((Pkg.gapBox g).r i - (Pkg.gapBox g).l i) / hN)
+        linarith
+      calc ∏ i : Fin m, ((Nat.ceil (((Pkg.gapBox g).r i - (Pkg.gapBox g).l i) / hN) : ℝ) + 1)
+          ≤ ∏ i : Fin m, (4 * (((Pkg.gapBox g).r i - (Pkg.gapBox g).l i) / hN)) :=
+            Finset.prod_le_prod₀ (fun _ _ => by positivity) fun i _ => hfac i
+        _ = (4 : ℝ) ^ m * (Pkg.gapBox g).boxVol / hN ^ m := by
+            simp only [Finset.prod_mul_distrib, Finset.prod_div_distrib, Finset.prod_const,
+              Finset.card_univ, Fintype.card_fin, SphereGapBox.boxVol]; ring
+    have hhm : hN ^ m = (4 : ℝ) ^ m * V_gap / (ε_v * (N : ℝ)) := by
+      simp only [hN, hVg, ↓reduceIte]
+      rw [← Real.rpow_natCast _ m, ← Real.rpow_mul (by positivity),
+        one_div_mul_cancel hm_pos.ne', Real.rpow_one]
+    calc ((∑ g : Fin Pkg.G, ∏ i : Fin m,
+            (Nat.ceil (((Pkg.gapBox g).r i - (Pkg.gapBox g).l i) / hN) + 1) : ℕ) : ℝ)
+        = ∑ g : Fin Pkg.G, ∏ i : Fin m,
+            ((Nat.ceil (((Pkg.gapBox g).r i - (Pkg.gapBox g).l i) / hN) : ℝ) + 1) := by
+          push_cast; rfl
+      _ ≤ ∑ g : Fin Pkg.G, ((4 : ℝ) ^ m * (Pkg.gapBox g).boxVol / hN ^ m) :=
+          Finset.sum_le_sum fun g _ => hper g
+      _ = (4 : ℝ) ^ m * V_gap / hN ^ m := by rw [← Finset.sum_div, ← Finset.mul_sum]
+      _ = ε_v * (N : ℝ) := by rw [hhm]; field_simp [hVg.ne', hεv0.ne', hNpos.ne']
+  · have hV0 : V_gap = 0 := le_antisymm (not_lt.mp hVg) hVgap_nn
+    have hemp : IsEmpty (Fin Pkg.G) := ⟨fun g => by
+      have hpos_g : 0 < (Pkg.gapBox g).boxVol :=
+        Finset.prod_pos fun i _ => sub_pos.mpr ((Pkg.gapBox g).hlr i)
+      have hle_g : (Pkg.gapBox g).boxVol ≤ V_gap :=
+        Finset.single_le_sum (fun g' _ =>
+          Finset.prod_nonneg fun i _ => sub_nonneg.mpr ((Pkg.gapBox g').hlr i).le)
+          (Finset.mem_univ g)
+      linarith⟩
+    simp only [Finset.univ_eq_empty, Finset.sum_empty, Nat.cast_zero]; positivity
+
 /-- Fixed-`N` assembly for `bestVertexErr_closedBall_eventually_le_of_params`: given a near-optimal
 Laguerre–Delone configuration on `[0, 1]^{d-1}` and a valid packing `Pkg`, glue, lift, and bound
 `N^{2/(d-1)} * bestVertexErr (closedBall 0 1) N`. -/
@@ -400,17 +587,9 @@ private lemma bestVertexErr_closedBall_le_at_N {d : ℕ} (hd : 2 ≤ d)
   classical
   let m := d - 1
   have hm : 1 ≤ m := by omega
-  have hd_pos : (0 : ℝ) < d := Nat.cast_pos.mpr (by omega)
   have hm_pos : (0 : ℝ) < m := Nat.cast_pos.mpr hm
-  have hexp_pos : (0 : ℝ) < 2 / (m : ℝ) := by positivity
   set κ_d := volume.real (closedBall (0 : EuclideanSpace ℝ (Fin d)) 1)
-  have hκ_pos : 0 < κ_d := volume_real_closedBall_pos hd
   have hK_pos : (0 : ℝ) < Pkg.K := Nat.cast_pos.mpr Pkg.hK
-  have ha_pos : 0 < Pkg.a := Pkg.ha
-  let δ_min : ℝ := (3 : ℝ)⁻¹ ^ K_shell * δ₀
-  let δ_pack : ℝ := (3 / 4) * δ_min
-  have hδ_min_pos : 0 < δ_min := by positivity
-  have hδ_pack_pos : 0 < δ_pack := by positivity
   have hr24_le : r ^ 2 / 4 ≤ 1 / 8 := by nlinarith
   have hη_tiny : 2 * Pkg.a ^ 2 * η ≤ min (1 / 8) (min (θ_A / 2) (θ_B / 4)) :=
     hη_r2.trans (min_le_min_right _ hr24_le)
@@ -422,171 +601,40 @@ private lemma bestVertexErr_closedBall_le_at_N {d : ℕ} (hd : 2 ≤ d)
   set V_gap : ℝ := ∑ g : Fin Pkg.G, (Pkg.gapBox g).boxVol
   have hVgap_nn : 0 ≤ V_gap := Finset.sum_nonneg fun g _ =>
     Finset.prod_nonneg fun i _ => sub_nonneg.mpr ((Pkg.gapBox g).hlr i).le
-  set V_ub : ℝ := (ε_pack + 2 * (m : ℝ) * δ₀ * (1 + r ^ 2) ^ ((d : ℝ) / 2)) * (d : ℝ) * κ_d
-  set target : ℝ := min (ε₁ / 2) (ε₂ / (8 * C_T2 * (1 + (2 : ℝ) ^ m / (K_shell : ℝ))))
-  have ht_pos : 0 < target := lt_min (half_pos hε₁_pos) (by positivity)
-  let n₀_f : ℕ → ℕ := fun n => Nat.floor ((1 - 2 * ε_v) * (n : ℝ) / (Pkg.K : ℝ))
-  let M_f : ℕ → ℕ := fun n => Nat.ceil (C_M * ((n : ℝ) / (Pkg.K : ℝ)) ^ ((1 : ℝ) / (m : ℝ)))
-  let h_f : ℕ → ℝ := fun n =>
-    if 0 < V_gap then ((4 : ℝ) ^ m * V_gap / (ε_v * (n : ℝ))) ^ ((1 : ℝ) / (m : ℝ))
+  let n₀ := Nat.floor ((1 - 2 * ε_v) * (N : ℝ) / (Pkg.K : ℝ))
+  let M := Nat.ceil (C_M * ((N : ℝ) / (Pkg.K : ℝ)) ^ ((1 : ℝ) / (m : ℝ)))
+  let hN := if 0 < V_gap then ((4 : ℝ) ^ m * V_gap / (ε_v * (N : ℝ))) ^ ((1 : ℝ) / (m : ℝ))
     else r / (2 * (m : ℝ))
-  have hNpos : (0 : ℝ) < N := Nat.cast_pos.mpr hN1
-  have hn0_pos : (0 : ℝ) < n₀_f N := Nat.cast_pos.mpr hn1
-  have hhN_pos : 0 < h_f N := by
-    dsimp only [h_f]; split_ifs <;> positivity
-  -- Extract a near-optimal Laguerre–Delone configuration `(p, b)` for `n₀_f N`.
-  set t_N : ℝ := min ((ldelConst m + ε_v) * (n₀_f N : ℝ) ^ (-(2 : ℝ) / (m : ℝ))) target
-  have htN_pos : 0 < t_N := lt_min (mul_pos (by linarith [ldelConst_pos hm]) (by positivity)) ht_pos
-  have hld_lt_tN : ldelErr m (n₀_f N) < ENNReal.ofReal t_N := by
-    rw [ENNReal.ofReal_min]
-    refine lt_min ?_ hsm_ld
-    have hnp : 0 < (n₀_f N : ℝ) ^ ((2 : ℝ) / (m : ℝ)) := by positivity
-    have h1 : (n₀_f N : ℝ≥0∞) ^ ((2 : ℝ) / (m : ℝ)) =
-        ENNReal.ofReal ((n₀_f N : ℝ) ^ ((2 : ℝ) / (m : ℝ))) := by
-      rw [← ENNReal.ofReal_natCast (n₀_f N),
-        ← ENNReal.ofReal_rpow_of_nonneg (Nat.cast_nonneg _) hexp_pos.le]
-    have hmul : ENNReal.ofReal ((n₀_f N : ℝ) ^ ((2 : ℝ) / (m : ℝ))) * ldelErr m (n₀_f N) <
-        ENNReal.ofReal ((n₀_f N : ℝ) ^ ((2 : ℝ) / (m : ℝ))) *
-          ENNReal.ofReal ((ldelConst m + ε_v) * (n₀_f N : ℝ) ^ (-(2 : ℝ) / (m : ℝ))) := by
-      refine (h1 ▸ hlt_ld).trans_eq ?_
-      rw [← ENNReal.ofReal_mul hnp.le, mul_left_comm, ← Real.rpow_add hn0_pos,
-        show (2 : ℝ) / (m : ℝ) + -(2 : ℝ) / (m : ℝ) = 0 by ring, Real.rpow_zero, mul_one]
-    exact lt_of_not_ge fun hge => not_le_of_gt hmul (mul_le_mul_right hge _)
-  unfold ldelErr at hld_lt_tN
-  simp only [iInf_lt_iff] at hld_lt_tN
-  obtain ⟨s, p, b, hcard_pb, hval_lt⟩ := hld_lt_tN
-  have hval_r : ∫ x in unitCube m, |piecewiseAffineMax p b x - ‖x‖ ^ 2| < t_N :=
-    (ENNReal.ofReal_lt_ofReal_iff htN_pos).mp hval_lt
-  -- Lift `(p, b)` to `S_pb` and apply boundary gluing `exists_boundaryModified_lowerEnvelope`.
-  have hle_eq := lowerEnvelope_laguerreVertices_eq (H := cubeHalfspaces m)
-    (by rw [hPolyhedron_cubeHalfspaces]; exact (isCompact_unitCube m).isBounded) p b
-  rw [hPolyhedron_cubeHalfspaces] at hle_eq
-  obtain ⟨S_pb, hS_card, hS_dom, hle_val⟩ : ∃ S_pb : Finset (EuclideanSpace ℝ (Fin m) × ℝ),
-      S_pb.card ≤ n₀_f N ∧
-      unitCube m ⊆ convexHull ℝ (Prod.fst '' (S_pb : Set (EuclideanSpace ℝ (Fin m) × ℝ))) ∧
-      ∀ x ∈ unitCube m, lowerEnvelope S_pb x = piecewiseAffineMax p b x := by
-    refine ⟨_, ?_, hle_eq.1.symm.subset, hle_eq.2⟩
-    convert (Finset.card_image_le (f := fun v => (v, piecewiseAffineMax p b v))
-      (s := laguerreVertices (cubeHalfspaces m) p b)).trans hcard_pb
-  have hS_linfty : ∀ x ∈ innerCube m δ_min, |lowerEnvelope S_pb x - ‖x‖ ^ 2| ≤ η := by
-    have hpb_int : IntegrableOn (fun x => |piecewiseAffineMax p b x - ‖x‖ ^ 2|) (unitCube m) :=
-      (((continuous_piecewiseAffineMax p b).sub (continuous_norm.pow 2)).abs).continuousOn
-        |>.integrableOn_compact (isCompact_unitCube m)
-    have hpb_le_e1 : ∫ x in unitCube m, |piecewiseAffineMax p b x - ‖x‖ ^ 2| ≤ ε₁ :=
-      hval_r.le.trans ((min_le_right _ _).trans ((min_le_left _ _).trans (by linarith)))
-    have hlinf := hε₁ (piecewiseAffineMax p b)
-      ((convexOn_piecewiseAffineMax p b).subset (subset_univ _) (convex_unitCube m))
-      hpb_int hpb_le_e1
-    intro x hx
-    rw [hle_val x (innerCube_subset_unitCube hδ_min_pos.le hx)]
-    exact hlinf x hx
-  obtain ⟨S_star, n_star, p_star, b_star, hdom_star, hrepr_star, _, _, hcard_star, hverts_star,
-      _, houter_dom, hS_star_props, herr_star⟩ :=
-    exists_boundaryModified_lowerEnvelope hm hS_dom hK_shell hδ₀_pos hδ₀_le hη_pos.le hS_linfty
-      hη_small hM1 hM_step hM_quad
-  have hint_eq : ∫ x in unitCube m, |lowerEnvelope S_pb x - ‖x‖ ^ 2| =
-      ∫ x in unitCube m, |piecewiseAffineMax p b x - ‖x‖ ^ 2| :=
-    setIntegral_congr_fun (measurableSet_unitCube m) fun x hx => by rw [hle_val x hx]
-  rw [hint_eq] at herr_star
-  -- Verify the `L^∞` condition on `S_ball` using `ε₂`.
-  have hstar_small : 2 * C_T2 *
-      ∫ x in unitCube m, |piecewiseAffineMax p_star b_star x - ‖x‖ ^ 2| ≤ ε₂ := by
-    have hpb_t : ∫ x in unitCube m, |piecewiseAffineMax p b x - ‖x‖ ^ 2| ≤
-        ε₂ / (8 * C_T2 * (1 + (2 : ℝ) ^ m / (K_shell : ℝ))) :=
-      hval_r.le.trans ((min_le_right _ _).trans (min_le_right _ _))
-    have h1 : (1 + (2 : ℝ) ^ m / (K_shell : ℝ)) *
-        ∫ x in unitCube m, |piecewiseAffineMax p b x - ‖x‖ ^ 2| ≤ ε₂ / (8 * C_T2) := by
-      calc (1 + (2 : ℝ) ^ m / (K_shell : ℝ)) *
-            ∫ x in unitCube m, |piecewiseAffineMax p b x - ‖x‖ ^ 2|
-          ≤ (1 + (2 : ℝ) ^ m / (K_shell : ℝ)) *
-              (ε₂ / (8 * C_T2 * (1 + (2 : ℝ) ^ m / (K_shell : ℝ)))) :=
-            mul_le_mul_of_nonneg_left hpb_t (by positivity)
-        _ = ε₂ / (8 * C_T2) := by
-            have hposK : (0 : ℝ) < 1 + (2 : ℝ) ^ m / (K_shell : ℝ) := by positivity
-            field_simp [hCT2_pos.ne', hposK.ne']
-    have h2 : ∫ x in unitCube m, |piecewiseAffineMax p_star b_star x - ‖x‖ ^ 2| ≤
-        ε₂ / (8 * C_T2) + ε₂ / (4 * C_T2) := by linarith
-    have h3 : 2 * C_T2 * (ε₂ / (8 * C_T2) + ε₂ / (4 * C_T2)) = (3 / 4) * ε₂ := by
-      field_simp [hCT2_pos.ne']; ring
-    have h4 := mul_le_mul_of_nonneg_left h2 (by positivity : (0 : ℝ) ≤ 2 * C_T2)
-    linarith
-  -- Push `S_star` to all cubes and build `V_all`.
+  have hhN_pos : 0 < hN := by dsimp only [hN]; split_ifs <;> positivity
+  obtain ⟨S_star, n_star, p_star, b_star, I_pb, hdom_star, hrepr_star, hcard_star, hverts_star,
+      houter_dom, hS_star_err, hIpb_le, herr_star, hstar_small⟩ :=
+    exists_glued_envelope_for_N hm hK_shell hn1 hM1 hεv0 hδ₀_pos hδ₀_le hη_pos hη_small
+      hε₁_pos hε₂_pos hCT2_pos hε₁ hlt_ld hsm_ld hM_step hM_quad hM_eps2
   obtain ⟨S_ball, hcube_props⟩ := upper_bound_cube_props hd hr0 hr1 hδ₀_pos Pkg hdom_star hrepr_star
-    hverts_star houter_dom hη_pos.le (fun q hq => (hS_star_props q hq).2.2)
-    (hη_tiny.trans (min_le_left _ _))
+    hverts_star houter_dom hη_pos.le hS_star_err (hη_tiny.trans (min_le_left _ _))
     (fun f hf_conv hf_int hf_l1 => hε₂ f hf_conv hf_int (hf_l1.trans hstar_small))
   obtain ⟨V_all, hV_ne, hV_card, hvol_le⟩ := upper_bound_from_cube_sets hd hr0 hr1 hδ₀_pos Pkg
     hθA_sep hθB_sep hη_pos.le hη_ball_pos hhN_pos hη_tiny hη_ball_tiny hη_ball_sqrt hη_ball_subg
     (hhN_r2.trans hr24_le) hcube_props
-  -- Verify `V_all.card ≤ N`.
-  have hgap_card_le : ((∑ g : Fin Pkg.G, ∏ i : Fin m,
-      (Nat.ceil (((Pkg.gapBox g).r i - (Pkg.gapBox g).l i) / h_f N) + 1) : ℕ) : ℝ) ≤
-        ε_v * (N : ℝ) := by
-    by_cases hVg : 0 < V_gap
-    · have hper : ∀ g : Fin Pkg.G, (∏ i : Fin m,
-            ((Nat.ceil (((Pkg.gapBox g).r i - (Pkg.gapBox g).l i) / h_f N) : ℝ) + 1)) ≤
-          (4 : ℝ) ^ m * (Pkg.gapBox g).boxVol / (h_f N) ^ m := fun g => by
-        have hfac : ∀ i : Fin m,
-            (Nat.ceil (((Pkg.gapBox g).r i - (Pkg.gapBox g).l i) / h_f N) : ℝ) + 1 ≤
-              4 * (((Pkg.gapBox g).r i - (Pkg.gapBox g).l i) / h_f N) := fun i => by
-          have hge1 : 1 ≤ ((Pkg.gapBox g).r i - (Pkg.gapBox g).l i) / h_f N :=
-            (one_le_div hhN_pos).mpr (hhN_boxes hVg g i)
-          have hlt := Nat.ceil_lt_add_one (by linarith : (0 : ℝ) ≤
-            ((Pkg.gapBox g).r i - (Pkg.gapBox g).l i) / h_f N)
-          linarith
-        calc ∏ i : Fin m, ((Nat.ceil (((Pkg.gapBox g).r i - (Pkg.gapBox g).l i) / h_f N) : ℝ) + 1)
-            ≤ ∏ i : Fin m, (4 * (((Pkg.gapBox g).r i - (Pkg.gapBox g).l i) / h_f N)) :=
-              Finset.prod_le_prod₀ (fun _ _ => by positivity) fun i _ => hfac i
-          _ = (4 : ℝ) ^ m * (Pkg.gapBox g).boxVol / (h_f N) ^ m := by
-              simp only [Finset.prod_mul_distrib, Finset.prod_div_distrib, Finset.prod_const,
-                Finset.card_univ, Fintype.card_fin, SphereGapBox.boxVol]; ring
-      have hhm : (h_f N) ^ m = (4 : ℝ) ^ m * V_gap / (ε_v * (N : ℝ)) := by
-        simp only [h_f, hVg, ↓reduceIte]
-        rw [← Real.rpow_natCast _ m, ← Real.rpow_mul (by positivity),
-          one_div_mul_cancel hm_pos.ne', Real.rpow_one]
-      calc ((∑ g : Fin Pkg.G, ∏ i : Fin m,
-              (Nat.ceil (((Pkg.gapBox g).r i - (Pkg.gapBox g).l i) / h_f N) + 1) : ℕ) : ℝ)
-          = ∑ g : Fin Pkg.G, ∏ i : Fin m,
-              ((Nat.ceil (((Pkg.gapBox g).r i - (Pkg.gapBox g).l i) / h_f N) : ℝ) + 1) := by
-            push_cast; rfl
-        _ ≤ ∑ g : Fin Pkg.G, ((4 : ℝ) ^ m * (Pkg.gapBox g).boxVol / (h_f N) ^ m) :=
-            Finset.sum_le_sum fun g _ => hper g
-        _ = (4 : ℝ) ^ m * V_gap / (h_f N) ^ m := by
-            rw [← Finset.sum_div, ← Finset.mul_sum]
-        _ = ε_v * (N : ℝ) := by rw [hhm]; field_simp [hVg.ne', hεv0.ne', hNpos.ne']
-    · have hV0 : V_gap = 0 := le_antisymm (not_lt.mp hVg) hVgap_nn
-      have hemp : IsEmpty (Fin Pkg.G) := ⟨fun g => by
-        have hpos_g : 0 < (Pkg.gapBox g).boxVol :=
-          Finset.prod_pos fun i _ => sub_pos.mpr ((Pkg.gapBox g).hlr i)
-        have hle_g : (Pkg.gapBox g).boxVol ≤ V_gap :=
-          Finset.single_le_sum (fun g' _ =>
-            Finset.prod_nonneg fun i _ => sub_nonneg.mpr ((Pkg.gapBox g').hlr i).le)
-            (Finset.mem_univ g)
-        linarith⟩
-      simp only [Finset.univ_eq_empty, Finset.sum_empty, Nat.cast_zero]; positivity
+  have hgap_card_le := gapBox_vertex_card_le hd hN1 hεv0 Pkg hhN_boxes
   have hV_le_N : V_all.card ≤ N := by
     have hV_r : (V_all.card : ℝ) ≤ (N : ℝ) := by
       have hcard_r : (V_all.card : ℝ) ≤ (Pkg.K : ℝ) * (S_star.card : ℝ) +
           ((∑ g : Fin Pkg.G, ∏ i : Fin m,
-            (Nat.ceil (((Pkg.gapBox g).r i - (Pkg.gapBox g).l i) / h_f N) + 1) : ℕ) : ℝ) := by
+            (Nat.ceil (((Pkg.gapBox g).r i - (Pkg.gapBox g).l i) / hN) + 1) : ℕ) : ℝ) := by
         exact_mod_cast hV_card
-      have hSstar_r : (S_star.card : ℝ) ≤ (n₀_f N : ℝ) +
-          4 * (m : ℝ) * ((Nat.floor (6 * δ₀ * (M_f N : ℝ)) : ℝ) + 2) *
-            ((M_f N : ℝ) + 1) ^ (m - 1) := by
-        have h1 : S_star.card ≤ n₀_f N +
-            4 * m * (Nat.floor (6 * δ₀ * (M_f N : ℝ)) + 2) * (M_f N + 1) ^ (m - 1) :=
-          hcard_star.trans (Nat.add_le_add_right hS_card _)
-        exact_mod_cast h1
-      have hKn0 : (Pkg.K : ℝ) * (n₀_f N : ℝ) ≤ (1 - 2 * ε_v) * (N : ℝ) := by
+      have hSstar_r : (S_star.card : ℝ) ≤ (n₀ : ℝ) +
+          4 * (m : ℝ) * ((Nat.floor (6 * δ₀ * (M : ℝ)) : ℝ) + 2) *
+            ((M : ℝ) + 1) ^ (m - 1) := by exact_mod_cast hcard_star
+      have hKn0 : (Pkg.K : ℝ) * (n₀ : ℝ) ≤ (1 - 2 * ε_v) * (N : ℝ) := by
         have h12e : 0 < 1 - 2 * ε_v := by linarith
-        have hfl : (n₀_f N : ℝ) ≤ (1 - 2 * ε_v) * (N : ℝ) / (Pkg.K : ℝ) :=
-          Nat.floor_le (by positivity)
+        have hfl : (n₀ : ℝ) ≤ (1 - 2 * ε_v) * (N : ℝ) / (Pkg.K : ℝ) := Nat.floor_le (by positivity)
         have := mul_le_mul_of_nonneg_left hfl hK_pos.le
         rwa [mul_div_cancel₀ _ hK_pos.ne'] at this
       calc (V_all.card : ℝ)
-          ≤ (Pkg.K : ℝ) * ((n₀_f N : ℝ) +
-              4 * (m : ℝ) * ((Nat.floor (6 * δ₀ * (M_f N : ℝ)) : ℝ) + 2) *
-                ((M_f N : ℝ) + 1) ^ (m - 1)) + ε_v * (N : ℝ) := by
+          ≤ (Pkg.K : ℝ) * ((n₀ : ℝ) +
+              4 * (m : ℝ) * ((Nat.floor (6 * δ₀ * (M : ℝ)) : ℝ) + 2) *
+                ((M : ℝ) + 1) ^ (m - 1)) + ε_v * (N : ℝ) := by
             linarith [mul_le_mul_of_nonneg_left hSstar_r hK_pos.le, hgap_card_le]
         _ ≤ (1 - 2 * ε_v) * (N : ℝ) + ε_v * (N : ℝ) + ε_v * (N : ℝ) := by linarith
         _ = (N : ℝ) := by ring
@@ -599,86 +647,48 @@ private lemma bestVertexErr_closedBall_le_at_N {d : ℕ} (hd : 2 ≤ d)
     setIntegral_nonneg (measurableSet_unitCube m) fun _ _ => abs_nonneg _
   exact (mul_le_mul_of_nonneg_left hbest_le (by positivity)).trans
     (bestVertexErr_closedBall_algebra hd hr0 hr1 hεv0 hεv1 hK_shell hCM Pkg.hK hN1 hn1 hM1
-      ha_pos hVgap_nn hIstar_nn hKa_hi hVgap_le_ub (hη_r2.trans (min_le_left _ _)) hη_ball_r2
-      hhN_r2 (hval_r.le.trans (min_le_left _ _)) herr_star hn0_lo (Nat.le_ceil _) hvol_le)
+      Pkg.ha hVgap_nn hIstar_nn hKa_hi hVgap_le_ub (hη_r2.trans (min_le_left _ _)) hη_ball_r2
+      hhN_r2 hIpb_le herr_star hn0_lo (Nat.le_ceil _) hvol_le)
 
-/-- Fixed-parameter asymptotic upper bound on `N^{2/m} * bestVertexErr (closedBall 0 1) N`. -/
-private lemma bestVertexErr_closedBall_eventually_le_of_params {d : ℕ} (hd : 2 ≤ d)
-    {r ε_v : ℝ} (hr0 : 0 < r) (hr1 : r ≤ 1 / 2) (hεv0 : 0 < ε_v) (hεv1 : ε_v ≤ 1 / 6)
-    {K_shell : ℕ} (hK_shell : 1 ≤ K_shell) {C_M δ₀ ε_pack : ℝ}
-    (hCM : 1 ≤ C_M) (hδ₀_pos : 0 < δ₀) (hδ₀_le : δ₀ ≤ 1 / 12)
-    (hεp0 : 0 < ε_pack) (hεp1 : ε_pack ≤ 1 / 4)
-    (hvert_ov : 56 * ((d - 1 : ℕ) : ℝ) * δ₀ * C_M ^ (d - 1) ≤ ε_v) :
-    let m := d - 1
-    let κ_d := volume.real (closedBall (0 : EuclideanSpace ℝ (Fin d)) 1)
-    let c_m : ℝ := 4 / (((m : ℝ) + 2) * ((m : ℝ) + 3) * ((m : ℝ) + 4))
-    let C_T2 : ℝ := gnomonicLambda r / 2 + (1 - gnomonicLambda r) / (2 * c_m)
-    let A_vol : ℝ := (1 + r ^ 2) ^ ((d : ℝ) / 2) * (d : ℝ) * κ_d
-    let V_ub : ℝ := (ε_pack + 2 * (m : ℝ) * δ₀ * (1 + r ^ 2) ^ ((d : ℝ) / 2)) * (d : ℝ) * κ_d
-    ∀ᶠ N : ℕ in atTop,
-      (N : ℝ) ^ ((2 : ℝ) / (m : ℝ)) *
-          bestVertexErr (closedBall (0 : EuclideanSpace ℝ (Fin d)) 1) N ≤
-        ((1 - (3 / 2) * r ^ 2)⁻¹ ^ (d + 1) * C_T2 * A_vol ^ (((d : ℝ) + 1) / (m : ℝ)) *
-          ((1 + (2 : ℝ) ^ m / (K_shell : ℝ)) * (1 - 3 * ε_v) ^ (-(2 : ℝ) / (m : ℝ)) *
-              (ldelConst m + ε_v) + (m : ℝ) / (2 * C_M ^ 2)) +
-          (2 : ℝ) ^ (d + 1) * (2 * (m : ℝ)) *
-            V_ub ^ (1 + (2 : ℝ) / (m : ℝ)) * ε_v ^ (-(2 : ℝ) / (m : ℝ))) / κ_d := by
-  classical
-  set m := d - 1
-  have hm : 1 ≤ m := by omega
-  have hd_pos : (0 : ℝ) < d := Nat.cast_pos.mpr (by omega)
-  have hm_pos : (0 : ℝ) < m := Nat.cast_pos.mpr hm
-  have hexp_pos : (0 : ℝ) < 2 / (m : ℝ) := by positivity
-  set κ_d := volume.real (closedBall (0 : EuclideanSpace ℝ (Fin d)) 1)
-  have hκ_pos : 0 < κ_d := volume_real_closedBall_pos hd
-  set δ_min : ℝ := (3 : ℝ)⁻¹ ^ K_shell * δ₀
-  set δ_pack : ℝ := (3 / 4) * δ_min
-  have hδ_min_pos : 0 < δ_min := by positivity
+/-- Choose small tolerances `η, η_ball > 0` compatible with a packing's angular separations. -/
+private lemma exists_packing_small_etas {r a δ_min θ_A θ_B : ℝ}
+    (hr0 : 0 < r) (ha_pos : 0 < a) (hδ_min_pos : 0 < δ_min)
+    (hθA_pos : 0 < θ_A) (hθB_pos : 0 < θ_B) :
+    ∃ η η_ball : ℝ, 0 < η ∧ 0 < η_ball ∧
+      2 * a ^ 2 * η ≤ min (r ^ 2 / 4) (min (θ_A / 2) (θ_B / 4)) ∧
+      3 * Real.sqrt (2 * η) < δ_min / 8 ∧
+      η ≤ δ_min ^ 2 / 64 ∧
+      η_ball ≤ r ^ 2 / 4 ∧
+      Real.sqrt (2 * η_ball) ≤ a * ((3 / 4) * δ_min) ∧
+      η_ball + 4 * Real.sqrt (2 * η_ball) ≤ θ_B / 4 := by
+  let δ_pack : ℝ := (3 / 4) * δ_min
   have hδ_pack_pos : 0 < δ_pack := by positivity
-  have hδ_pack_le_δ₀ : δ_pack ≤ δ₀ := by
-    have hpow : (3 : ℝ)⁻¹ ^ K_shell ≤ 1 := pow_le_one₀ (by positivity) (by norm_num)
-    have h1 : δ_min ≤ δ₀ := by
-      dsimp only [δ_min]; exact mul_le_of_le_one_left hδ₀_pos.le hpow
-    dsimp only [δ_pack]; linarith
-  have hδ_pack_le : δ_pack ≤ 1 / 12 := hδ_pack_le_δ₀.trans hδ₀_le
-  obtain ⟨Pkg, _, hKa_hi, hVgap_hi⟩ :=
-    exists_sphereCubePacking hd hr0 hr1 hεp0 hεp1 hδ_pack_pos hδ_pack_le
-  have hK_pos : (0 : ℝ) < Pkg.K := Nat.cast_pos.mpr Pkg.hK
-  have ha_pos : 0 < Pkg.a := Pkg.ha
-  obtain ⟨θ_A, θ_B, hθA_pos, hθB_pos, hθA_sep, hθB_sep⟩ :=
-    exists_packing_angular_seps hd hδ₀_pos Pkg
-  -- Choose fixed small `η > 0` and `η_ball > 0` with `≤ r² / 4 ≤ 1 / 8`.
-  let η_lim1 : ℝ := min (r ^ 2 / 4) (min (θ_A / 2) (θ_B / 4)) / (4 * Pkg.a ^ 2)
+  let η_lim1 : ℝ := min (r ^ 2 / 4) (min (θ_A / 2) (θ_B / 4)) / (4 * a ^ 2)
   let η_lim2 : ℝ := (δ_min / 24) ^ 2 / 4
   let η_lim3 : ℝ := δ_min ^ 2 / 64
   let η : ℝ := min η_lim1 (min η_lim2 η_lim3)
-  have hη_pos : 0 < η := lt_min (by positivity) (lt_min (by positivity) (by positivity))
-  have hη_r2 : 2 * Pkg.a ^ 2 * η ≤ min (r ^ 2 / 4) (min (θ_A / 2) (θ_B / 4)) := by
-    have h1 : η ≤ η_lim1 := min_le_left _ _
-    have h2 : 2 * Pkg.a ^ 2 * η_lim1 = min (r ^ 2 / 4) (min (θ_A / 2) (θ_B / 4)) / 2 := by
+  let η_ball : ℝ := min (r ^ 2 / 4) (min ((a * δ_pack) ^ 2 / 4) ((min (θ_B / 32) 1) ^ 2 / 8))
+  refine ⟨η, η_ball, lt_min (by positivity) (lt_min (by positivity) (by positivity)),
+    lt_min (by positivity) (lt_min (by positivity) (by positivity)), ?_, ?_,
+    (min_le_right _ _).trans (min_le_right _ _), min_le_left _ _, ?_, ?_⟩
+  · have h1 : η ≤ η_lim1 := min_le_left _ _
+    have h2 : 2 * a ^ 2 * η_lim1 = min (r ^ 2 / 4) (min (θ_A / 2) (θ_B / 4)) / 2 := by
       dsimp only [η_lim1]; field_simp [ha_pos.ne']; ring
     have h3 : 0 < min (r ^ 2 / 4) (min (θ_A / 2) (θ_B / 4)) :=
       lt_min (by positivity) (lt_min (by positivity) (by positivity))
-    have h4 : 2 * Pkg.a ^ 2 * η ≤ 2 * Pkg.a ^ 2 * η_lim1 :=
-      mul_le_mul_of_nonneg_left h1 (by positivity)
+    have h4 : 2 * a ^ 2 * η ≤ 2 * a ^ 2 * η_lim1 := mul_le_mul_of_nonneg_left h1 (by positivity)
     linarith
-  have hη_small : 3 * Real.sqrt (2 * η) < δ_min / 8 := by
-    have h1 : η ≤ η_lim2 := (min_le_right _ _).trans (min_le_left _ _)
+  · have h1 : η ≤ η_lim2 := (min_le_right _ _).trans (min_le_left _ _)
     have h2 : Real.sqrt (2 * η) < δ_min / 24 := by
       rw [Real.sqrt_lt' (by positivity)]
       have hsq_pos : 0 < (δ_min / 24) ^ 2 := by positivity
       dsimp only [η_lim2] at h1; linarith
     linarith
-  let η_ball : ℝ := min (r ^ 2 / 4) (min ((Pkg.a * δ_pack) ^ 2 / 4) ((min (θ_B / 32) 1) ^ 2 / 8))
-  have hη_ball_pos : 0 < η_ball :=
-    lt_min (by positivity) (lt_min (by positivity) (by positivity))
-  have hη_ball_r2 : η_ball ≤ r ^ 2 / 4 := min_le_left _ _
-  have hη_ball_sqrt : Real.sqrt (2 * η_ball) ≤ Pkg.a * δ_pack := by
-    rw [Real.sqrt_le_left (by positivity)]
-    have h1 : η_ball ≤ (Pkg.a * δ_pack) ^ 2 / 4 := (min_le_right _ _).trans (min_le_left _ _)
-    linarith [sq_nonneg (Pkg.a * δ_pack)]
-  have hη_ball_subg : η_ball + 4 * Real.sqrt (2 * η_ball) ≤ θ_B / 4 := by
-    have h1 : η_ball ≤ (min (θ_B / 32) 1) ^ 2 / 8 := (min_le_right _ _).trans (min_le_right _ _)
+  · rw [Real.sqrt_le_left (by positivity)]
+    have h1 : η_ball ≤ (a * δ_pack) ^ 2 / 4 := (min_le_right _ _).trans (min_le_left _ _)
+    dsimp only [δ_pack] at h1
+    linarith [sq_nonneg (a * (3 / 4 * δ_min))]
+  · have h1 : η_ball ≤ (min (θ_B / 32) 1) ^ 2 / 8 := (min_le_right _ _).trans (min_le_right _ _)
     have hm1 : min (θ_B / 32) 1 ≤ θ_B / 32 := min_le_left _ _
     have hm2 : min (θ_B / 32) 1 ≤ 1 := min_le_right _ _
     have hm0 : 0 < min (θ_B / 32) 1 := lt_min (by positivity) one_pos
@@ -689,25 +699,38 @@ private lemma bestVertexErr_closedBall_eventually_le_of_params {d : ℕ} (hd : 2
         rw [sq]; exact mul_le_of_le_one_right hm0.le hm2
       linarith
     linarith
-  obtain ⟨ε₁, hε₁_pos, hε₁⟩ := exists_l1_to_linfty_cube hm hδ_min_pos hη_pos
-  obtain ⟨ε₂, hε₂_pos, hε₂⟩ := exists_l1_to_linfty_cube hm hδ_pack_pos
-    (show (0 : ℝ) < 2 * η_ball / Pkg.a ^ 2 by positivity)
-  set c_m : ℝ := 4 / (((m : ℝ) + 2) * ((m : ℝ) + 3) * ((m : ℝ) + 4))
-  set C_T2 : ℝ := gnomonicLambda r / 2 + (1 - gnomonicLambda r) / (2 * c_m)
-  have hCT2_pos : 0 < C_T2 := by
-    have := gnomonicLambda_pos r; have := gnomonicLambda_le_one r; positivity
+
+/-- Eventual bounds on `h_f N`, `M_f N`, and vertex budgets as `N → ∞`. -/
+private lemma eventually_packing_param_bounds {d : ℕ} (hd : 2 ≤ d)
+    {r ε_v C_M δ₀ δ_min η ε₂ C_T2 : ℝ} (hr0 : 0 < r) (hεv0 : 0 < ε_v) (hεv1 : ε_v ≤ 1 / 6)
+    (hCM : 1 ≤ C_M) (hδ₀_pos : 0 < δ₀) (hδ_min_pos : 0 < δ_min) (hη3 : η ≤ δ_min ^ 2 / 64)
+    (hε₂_pos : 0 < ε₂) (hCT2_pos : 0 < C_T2)
+    (hvert_ov : 56 * ((d - 1 : ℕ) : ℝ) * δ₀ * C_M ^ (d - 1) ≤ ε_v)
+    (Pkg : SphereCubePacking d r ((3 / 4) * δ_min)) :
+    let m := d - 1
+    let V_gap : ℝ := ∑ g : Fin Pkg.G, (Pkg.gapBox g).boxVol
+    let n₀_f : ℕ → ℕ := fun N => Nat.floor ((1 - 2 * ε_v) * (N : ℝ) / (Pkg.K : ℝ))
+    let M_f : ℕ → ℕ := fun N =>
+      Nat.ceil (C_M * ((N : ℝ) / (Pkg.K : ℝ)) ^ ((1 : ℝ) / (m : ℝ)))
+    let h_f : ℕ → ℝ := fun N =>
+      if 0 < V_gap then ((4 : ℝ) ^ m * V_gap / (ε_v * (N : ℝ))) ^ ((1 : ℝ) / (m : ℝ))
+      else r / (2 * (m : ℝ))
+    ∀ᶠ N : ℕ in atTop,
+      ((m : ℝ) / 8) * (h_f N) ^ 2 ≤ r ^ 2 / 4 ∧
+      (0 < V_gap → ∀ (g : Fin Pkg.G) (i : Fin m),
+        h_f N ≤ (Pkg.gapBox g).r i - (Pkg.gapBox g).l i) ∧
+      1 ≤ M_f N ∧ (1 : ℝ) / (M_f N : ℝ) < δ_min / 16 ∧
+      (m : ℝ) / (4 * (M_f N : ℝ) ^ 2) + η < δ_min ^ 2 / 16 ∧
+      (m : ℝ) / (2 * (M_f N : ℝ) ^ 2) ≤ ε₂ / (4 * C_T2) ∧
+      1 ≤ N ∧ 1 ≤ n₀_f N ∧
+      (Pkg.K : ℝ) * (4 * (m : ℝ) * ((Nat.floor (6 * δ₀ * (M_f N : ℝ)) : ℝ) + 2) *
+          ((M_f N : ℝ) + 1) ^ (m - 1)) ≤ ε_v * (N : ℝ) ∧
+      (1 - 3 * ε_v) * ((N : ℝ) / (Pkg.K : ℝ)) ≤ (n₀_f N : ℝ) := by
+  set m := d - 1
+  have hm : 1 ≤ m := by omega
+  have hm_pos : (0 : ℝ) < m := Nat.cast_pos.mpr hm
+  have hK_pos : (0 : ℝ) < Pkg.K := Nat.cast_pos.mpr Pkg.hK
   set V_gap : ℝ := ∑ g : Fin Pkg.G, (Pkg.gapBox g).boxVol
-  have hVgap_nn : 0 ≤ V_gap := Finset.sum_nonneg fun g _ =>
-    Finset.prod_nonneg fun i _ => sub_nonneg.mpr ((Pkg.gapBox g).hlr i).le
-  set V_ub : ℝ := (ε_pack + 2 * (m : ℝ) * δ₀ * (1 + r ^ 2) ^ ((d : ℝ) / 2)) * (d : ℝ) * κ_d
-  have hVgap_le_ub : V_gap ≤ V_ub := by
-    refine hVgap_hi.trans ?_
-    have h1 : 2 * (m : ℝ) * δ_pack * (1 + r ^ 2) ^ ((d : ℝ) / 2) ≤
-        2 * (m : ℝ) * δ₀ * (1 + r ^ 2) ^ ((d : ℝ) / 2) :=
-      mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left hδ_pack_le_δ₀ (by positivity))
-        (by positivity)
-    exact mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_right (add_le_add le_rfl h1) hd_pos.le)
-      hκ_pos.le
   let n₀_f : ℕ → ℕ := fun N => Nat.floor ((1 - 2 * ε_v) * (N : ℝ) / (Pkg.K : ℝ))
   let R_f : ℕ → ℝ := fun N => C_M * ((N : ℝ) / (Pkg.K : ℝ)) ^ ((1 : ℝ) / (m : ℝ))
   let M_f : ℕ → ℕ := fun N => Nat.ceil (R_f N)
@@ -729,38 +752,6 @@ private lemma bestVertexErr_closedBall_eventually_le_of_params {d : ℕ} (hd : 2
         (tendsto_natCast_atTop_atTop.atTop_div_const hK_pos))
   have hM_tend : Tendsto (fun N => (M_f N : ℝ)) atTop atTop :=
     tendsto_atTop_mono (fun N => Nat.le_ceil _) hR_tend
-  -- `ldelErr m (n₀_f N)` limit and convergence to `0`.
-  obtain ⟨L_ld, hL_nn, hL_ld⟩ := tendsto_ldelErr hm
-  have hL_eq : ldelConst m = L_ld := by
-    unfold ldelConst; rw [hL_ld.limUnder_eq, ENNReal.toReal_ofReal hL_nn]
-  have hld_tend : Tendsto (fun N => (n₀_f N : ℝ≥0∞) ^ ((2 : ℝ) / (m : ℝ)) * ldelErr m (n₀_f N))
-      atTop (𝓝 (ENNReal.ofReal (ldelConst m))) := by
-    rw [hL_eq]; exact hL_ld.comp hn₀_tend
-  have hld_ev_lt : ∀ᶠ N in atTop,
-      (n₀_f N : ℝ≥0∞) ^ ((2 : ℝ) / (m : ℝ)) * ldelErr m (n₀_f N) <
-        ENNReal.ofReal (ldelConst m + ε_v) :=
-    hld_tend.eventually (gt_mem_nhds
-      ((ENNReal.ofReal_lt_ofReal_iff (by linarith [ldelConst_pos hm])).mpr (by linarith)))
-  set target : ℝ := min (ε₁ / 2) (ε₂ / (8 * C_T2 * (1 + (2 : ℝ) ^ m / (K_shell : ℝ))))
-  have ht_pos : 0 < target := lt_min (half_pos hε₁_pos) (by positivity)
-  have hld_ev_small : ∀ᶠ N in atTop, ldelErr m (n₀_f N) < ENNReal.ofReal target := by
-    have hpow_top : Tendsto (fun N : ℕ => ((n₀_f N : ℝ) ^ ((2 : ℝ) / (m : ℝ)))) atTop atTop :=
-      ((tendsto_rpow_atTop hexp_pos).comp tendsto_natCast_atTop_atTop).comp hn₀_tend
-    have hbig := hpow_top.eventually_gt_atTop ((ldelConst m + ε_v) / target)
-    filter_upwards [hld_ev_lt, hbig, hn₀_tend.eventually_ge_atTop 1] with N hlt hb hn1
-    have hnp : 0 < (n₀_f N : ℝ) ^ ((2 : ℝ) / (m : ℝ)) := by positivity
-    have h1 : (n₀_f N : ℝ≥0∞) ^ ((2 : ℝ) / (m : ℝ)) =
-        ENNReal.ofReal ((n₀_f N : ℝ) ^ ((2 : ℝ) / (m : ℝ))) := by
-      rw [← ENNReal.ofReal_natCast (n₀_f N),
-        ← ENNReal.ofReal_rpow_of_nonneg (Nat.cast_nonneg _) hexp_pos.le]
-    have hmul_lt : ENNReal.ofReal ((n₀_f N : ℝ) ^ ((2 : ℝ) / (m : ℝ))) * ldelErr m (n₀_f N) <
-        ENNReal.ofReal ((n₀_f N : ℝ) ^ ((2 : ℝ) / (m : ℝ))) * ENNReal.ofReal target := by
-      refine (h1 ▸ hlt).trans ?_
-      rw [← ENNReal.ofReal_mul hnp.le]
-      exact (ENNReal.ofReal_lt_ofReal_iff (mul_pos hnp ht_pos)).mpr
-        (by have := (div_lt_iff₀ ht_pos).mp hb; linarith)
-    exact lt_of_not_ge fun hge => not_le_of_gt hmul_lt (mul_le_mul_right hge _)
-  -- Eventual bounds on `h_f N`, `M_f N`, and vertex budgets.
   have hhf_tend : 0 < V_gap → Tendsto h_f atTop (𝓝 0) := fun hVg => by
     have h1 : Tendsto (fun N : ℕ => (4 : ℝ) ^ m * V_gap / (ε_v * (N : ℝ))) atTop (𝓝 0) :=
       tendsto_const_nhds.div_atTop
@@ -807,58 +798,149 @@ private lemma bestVertexErr_closedBall_eventually_le_of_params {d : ℕ} (hd : 2
     refine ⟨by exact_mod_cast hM1, ?_, ?_, ?_⟩
     · rw [div_lt_iff₀ hMpos]; have := (div_le_iff₀ hδ_min_pos).mp hM2; linarith
     · have hsq : 8 * (m : ℝ) / δ_min ^ 2 < (M_f N : ℝ) ^ 2 := by
-        have hlt : Real.sqrt (8 * (m : ℝ) / δ_min ^ 2) < (M_f N : ℝ) := by linarith
         calc 8 * (m : ℝ) / δ_min ^ 2 = (Real.sqrt (8 * (m : ℝ) / δ_min ^ 2)) ^ 2 :=
               (Real.sq_sqrt (by positivity)).symm
-          _ < (M_f N : ℝ) ^ 2 := pow_lt_pow_left₀ hlt (Real.sqrt_nonneg _) (by norm_num)
+          _ < (M_f N : ℝ) ^ 2 :=
+              pow_lt_pow_left₀ (by linarith) (Real.sqrt_nonneg _) (by norm_num)
       have hdiv : (m : ℝ) / (4 * (M_f N : ℝ) ^ 2) < δ_min ^ 2 / 32 := by
         rw [div_lt_div_iff₀ (by positivity) (by norm_num)]
         have := (div_lt_iff₀ (sq_pos_of_pos hδ_min_pos)).mp hsq; linarith
-      have hη3 : η ≤ δ_min ^ 2 / 64 := (min_le_right _ _).trans (min_le_right _ _)
-      linarith
+      linarith [sq_pos_of_pos hδ_min_pos]
     · have hsq : 2 * (m : ℝ) * C_T2 / ε₂ ≤ (M_f N : ℝ) ^ 2 := by
-        have hle : Real.sqrt (2 * (m : ℝ) * C_T2 / ε₂) ≤ (M_f N : ℝ) := by linarith
         calc 2 * (m : ℝ) * C_T2 / ε₂ = (Real.sqrt (2 * (m : ℝ) * C_T2 / ε₂)) ^ 2 :=
               (Real.sq_sqrt (by positivity)).symm
-          _ ≤ (M_f N : ℝ) ^ 2 := pow_le_pow_left₀ (Real.sqrt_nonneg _) hle 2
+          _ ≤ (M_f N : ℝ) ^ 2 := pow_le_pow_left₀ (Real.sqrt_nonneg _) (by linarith) 2
       rw [div_le_div_iff₀ (by positivity) (by positivity)]
       have := (div_le_iff₀ hε₂_pos).mp hsq; linarith
-  have hev_vert : ∀ᶠ N in atTop,
-      1 ≤ N ∧ 1 ≤ n₀_f N ∧
-      (Pkg.K : ℝ) * (4 * (m : ℝ) * ((Nat.floor (6 * δ₀ * (M_f N : ℝ)) : ℝ) + 2) *
-          ((M_f N : ℝ) + 1) ^ (m - 1)) ≤ ε_v * (N : ℝ) ∧
-      (1 - 3 * ε_v) * ((N : ℝ) / (Pkg.K : ℝ)) ≤ (n₀_f N : ℝ) := by
-    have hR_big := hR_tend.eventually_ge_atTop (max 1 ((6 * δ₀ + 2) / δ₀))
-    have hpow_le2 : ∀ᶠ N in atTop, (1 + 2 / R_f N) ^ (m - 1) ≤ (2 : ℝ) := by
-      have hdiv : Tendsto (fun N => 2 / R_f N) atTop (𝓝 0) :=
-        tendsto_const_nhds.div_atTop hR_tend
-      have hlim : Tendsto (fun N => (1 + 2 / R_f N) ^ (m - 1)) atTop (𝓝 1) := by
-        simpa using ((tendsto_const_nhds (x := (1 : ℝ))).add hdiv).pow (m - 1)
-      exact hlim.eventually (ge_mem_nhds (by norm_num : (1 : ℝ) < 2))
-    have hN_big := Filter.eventually_ge_atTop (Nat.ceil ((Pkg.K : ℝ) / ε_v) + 1)
-    filter_upwards [hR_big, hpow_le2, hN_big, hn₀_tend.eventually_ge_atTop 1]
-      with N hRb hpow2 hNb hn1
-    have hN1 : 1 ≤ N := by omega
-    have hNpos : (0 : ℝ) < N := Nat.cast_pos.mpr hN1
-    have hbound_N : (Pkg.K : ℝ) * (4 * (m : ℝ) * ((Nat.floor (6 * δ₀ * (M_f N : ℝ)) : ℝ) + 2) *
-          ((M_f N : ℝ) + 1) ^ (m - 1)) ≤ ε_v * (N : ℝ) :=
-      gluing_vertex_overhead_le hm Pkg.hK hN1 (by linarith) hδ₀_pos hvert_ov
-        ((le_max_right _ _).trans hRb) hpow2
-    refine ⟨hN1, hn1, hbound_N, ?_⟩
-    have hN_ge : (Pkg.K : ℝ) / ε_v ≤ (N : ℝ) :=
-      (Nat.le_ceil _).trans (Nat.cast_le.mpr (by omega))
-    have h1 : (1 : ℝ) ≤ ε_v * (N : ℝ) / (Pkg.K : ℝ) := by
-      rw [le_div_iff₀ hK_pos]
-      have := (div_le_iff₀ hεv0).mp hN_ge; linarith
-    have hlt := Nat.lt_floor_add_one ((1 - 2 * ε_v) * (N : ℝ) / (Pkg.K : ℝ))
-    dsimp only [n₀_f]
-    have heq : (1 - 3 * ε_v) * ((N : ℝ) / (Pkg.K : ℝ)) =
-        (1 - 2 * ε_v) * (N : ℝ) / (Pkg.K : ℝ) - ε_v * (N : ℝ) / (Pkg.K : ℝ) := by ring
-    linarith
-  -- Assemble the eventual upper bound for every large `N`.
-  filter_upwards [hld_ev_lt, hld_ev_small, hev_hN, hev_M_small, hev_vert]
-    with N hlt_ld hsm_ld ⟨hhN_r2, hhN_boxes⟩ ⟨hM1, hM_step, hM_quad, hM_eps2⟩
-      ⟨hN1, hn1, hbound_N, hn0_lo⟩
+  have hR_big := hR_tend.eventually_ge_atTop (max 1 ((6 * δ₀ + 2) / δ₀))
+  have hpow_le2 : ∀ᶠ N in atTop, (1 + 2 / R_f N) ^ (m - 1) ≤ (2 : ℝ) := by
+    have hdiv : Tendsto (fun N => 2 / R_f N) atTop (𝓝 0) := tendsto_const_nhds.div_atTop hR_tend
+    have hlim : Tendsto (fun N => (1 + 2 / R_f N) ^ (m - 1)) atTop (𝓝 1) := by
+      simpa using ((tendsto_const_nhds (x := (1 : ℝ))).add hdiv).pow (m - 1)
+    exact hlim.eventually (ge_mem_nhds (by norm_num : (1 : ℝ) < 2))
+  have hN_big := Filter.eventually_ge_atTop (Nat.ceil ((Pkg.K : ℝ) / ε_v) + 1)
+  filter_upwards [hev_hN, hev_M_small, hR_big, hpow_le2, hN_big, hn₀_tend.eventually_ge_atTop 1]
+    with N ⟨hh1, hh2⟩ ⟨hM1, hM2, hM3, hM4⟩ hRb hpow2 hNb hn1
+  have hN1 : 1 ≤ N := by omega
+  have hbound_N := gluing_vertex_overhead_le hm Pkg.hK hN1 (by linarith) hδ₀_pos hvert_ov
+    ((le_max_right _ _).trans hRb) hpow2
+  refine ⟨hh1, hh2, hM1, hM2, hM3, hM4, hN1, hn1, hbound_N, ?_⟩
+  have hN_ge : (Pkg.K : ℝ) / ε_v ≤ (N : ℝ) := (Nat.le_ceil _).trans (Nat.cast_le.mpr (by omega))
+  have h1 : (1 : ℝ) ≤ ε_v * (N : ℝ) / (Pkg.K : ℝ) := by
+    rw [le_div_iff₀ hK_pos]; have := (div_le_iff₀ hεv0).mp hN_ge; linarith
+  have hlt := Nat.lt_floor_add_one ((1 - 2 * ε_v) * (N : ℝ) / (Pkg.K : ℝ))
+  have heq : (1 - 3 * ε_v) * ((N : ℝ) / (Pkg.K : ℝ)) =
+      (1 - 2 * ε_v) * (N : ℝ) / (Pkg.K : ℝ) - ε_v * (N : ℝ) / (Pkg.K : ℝ) := by ring
+  linarith
+
+/-- Fixed-parameter asymptotic upper bound on `N^{2/m} * bestVertexErr (closedBall 0 1) N`. -/
+private lemma bestVertexErr_closedBall_eventually_le_of_params {d : ℕ} (hd : 2 ≤ d)
+    {r ε_v : ℝ} (hr0 : 0 < r) (hr1 : r ≤ 1 / 2) (hεv0 : 0 < ε_v) (hεv1 : ε_v ≤ 1 / 6)
+    {K_shell : ℕ} (hK_shell : 1 ≤ K_shell) {C_M δ₀ ε_pack : ℝ}
+    (hCM : 1 ≤ C_M) (hδ₀_pos : 0 < δ₀) (hδ₀_le : δ₀ ≤ 1 / 12)
+    (hεp0 : 0 < ε_pack) (hεp1 : ε_pack ≤ 1 / 4)
+    (hvert_ov : 56 * ((d - 1 : ℕ) : ℝ) * δ₀ * C_M ^ (d - 1) ≤ ε_v) :
+    let m := d - 1
+    let κ_d := volume.real (closedBall (0 : EuclideanSpace ℝ (Fin d)) 1)
+    let c_m : ℝ := 4 / (((m : ℝ) + 2) * ((m : ℝ) + 3) * ((m : ℝ) + 4))
+    let C_T2 : ℝ := gnomonicLambda r / 2 + (1 - gnomonicLambda r) / (2 * c_m)
+    let A_vol : ℝ := (1 + r ^ 2) ^ ((d : ℝ) / 2) * (d : ℝ) * κ_d
+    let V_ub : ℝ := (ε_pack + 2 * (m : ℝ) * δ₀ * (1 + r ^ 2) ^ ((d : ℝ) / 2)) * (d : ℝ) * κ_d
+    ∀ᶠ N : ℕ in atTop,
+      (N : ℝ) ^ ((2 : ℝ) / (m : ℝ)) *
+          bestVertexErr (closedBall (0 : EuclideanSpace ℝ (Fin d)) 1) N ≤
+        ((1 - (3 / 2) * r ^ 2)⁻¹ ^ (d + 1) * C_T2 * A_vol ^ (((d : ℝ) + 1) / (m : ℝ)) *
+          ((1 + (2 : ℝ) ^ m / (K_shell : ℝ)) * (1 - 3 * ε_v) ^ (-(2 : ℝ) / (m : ℝ)) *
+              (ldelConst m + ε_v) + (m : ℝ) / (2 * C_M ^ 2)) +
+          (2 : ℝ) ^ (d + 1) * (2 * (m : ℝ)) *
+            V_ub ^ (1 + (2 : ℝ) / (m : ℝ)) * ε_v ^ (-(2 : ℝ) / (m : ℝ))) / κ_d := by
+  classical
+  set m := d - 1
+  have hm : 1 ≤ m := by omega
+  have hd_pos : (0 : ℝ) < d := Nat.cast_pos.mpr (by omega)
+  have hm_pos : (0 : ℝ) < m := Nat.cast_pos.mpr hm
+  have hexp_pos : (0 : ℝ) < 2 / (m : ℝ) := by positivity
+  set κ_d := volume.real (closedBall (0 : EuclideanSpace ℝ (Fin d)) 1)
+  have hκ_pos : 0 < κ_d := volume_real_closedBall_pos hd
+  set δ_min : ℝ := (3 : ℝ)⁻¹ ^ K_shell * δ₀
+  set δ_pack : ℝ := (3 / 4) * δ_min
+  have hδ_min_pos : 0 < δ_min := by positivity
+  have hδ_pack_pos : 0 < δ_pack := by positivity
+  have hδ_pack_le_δ₀ : δ_pack ≤ δ₀ := by
+    have hpow : (3 : ℝ)⁻¹ ^ K_shell ≤ 1 := pow_le_one₀ (by positivity) (by norm_num)
+    have h1 : δ_min ≤ δ₀ := by
+      dsimp only [δ_min]; exact mul_le_of_le_one_left hδ₀_pos.le hpow
+    dsimp only [δ_pack]; linarith
+  obtain ⟨Pkg, _, hKa_hi, hVgap_hi⟩ :=
+    exists_sphereCubePacking hd hr0 hr1 hεp0 hεp1 hδ_pack_pos (hδ_pack_le_δ₀.trans hδ₀_le)
+  have hK_pos : (0 : ℝ) < Pkg.K := Nat.cast_pos.mpr Pkg.hK
+  have ha_pos : 0 < Pkg.a := Pkg.ha
+  obtain ⟨θ_A, θ_B, hθA_pos, hθB_pos, hθA_sep, hθB_sep⟩ :=
+    exists_packing_angular_seps hd hδ₀_pos Pkg
+  obtain ⟨η, η_ball, hη_pos, hη_ball_pos, hη_r2, hη_small, hη3, hη_ball_r2, hη_ball_sqrt,
+      hη_ball_subg⟩ :=
+    exists_packing_small_etas hr0 ha_pos hδ_min_pos hθA_pos hθB_pos
+  obtain ⟨ε₁, hε₁_pos, hε₁⟩ := exists_l1_to_linfty_cube hm hδ_min_pos hη_pos
+  obtain ⟨ε₂, hε₂_pos, hε₂⟩ := exists_l1_to_linfty_cube hm hδ_pack_pos
+    (show (0 : ℝ) < 2 * η_ball / Pkg.a ^ 2 by positivity)
+  set c_m : ℝ := 4 / (((m : ℝ) + 2) * ((m : ℝ) + 3) * ((m : ℝ) + 4))
+  set C_T2 : ℝ := gnomonicLambda r / 2 + (1 - gnomonicLambda r) / (2 * c_m)
+  have hCT2_pos : 0 < C_T2 := by
+    have := gnomonicLambda_pos r; have := gnomonicLambda_le_one r; positivity
+  set V_ub : ℝ := (ε_pack + 2 * (m : ℝ) * δ₀ * (1 + r ^ 2) ^ ((d : ℝ) / 2)) * (d : ℝ) * κ_d
+  have hVgap_le_ub : ∑ g : Fin Pkg.G, (Pkg.gapBox g).boxVol ≤ V_ub := by
+    refine hVgap_hi.trans ?_
+    have h1 : 2 * (m : ℝ) * δ_pack * (1 + r ^ 2) ^ ((d : ℝ) / 2) ≤
+        2 * (m : ℝ) * δ₀ * (1 + r ^ 2) ^ ((d : ℝ) / 2) :=
+      mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left hδ_pack_le_δ₀ (by positivity))
+        (by positivity)
+    exact mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_right (add_le_add le_rfl h1) hd_pos.le)
+      hκ_pos.le
+  let n₀_f : ℕ → ℕ := fun N => Nat.floor ((1 - 2 * ε_v) * (N : ℝ) / (Pkg.K : ℝ))
+  have hn₀_tend : Tendsto n₀_f atTop atTop := by
+    refine Filter.tendsto_atTop_atTop.mpr fun b => ?_
+    obtain ⟨N₀, hN₀⟩ := exists_nat_gt ((b : ℝ) * (Pkg.K : ℝ) / (1 - 2 * ε_v))
+    refine ⟨N₀, fun N hN => Nat.le_floor ?_⟩
+    have h1 : (b : ℝ) * (Pkg.K : ℝ) / (1 - 2 * ε_v) < (N : ℝ) :=
+      hN₀.trans_le (Nat.cast_le.mpr hN)
+    rw [le_div_iff₀ hK_pos]
+    have h2 := (div_lt_iff₀ (by linarith : (0 : ℝ) < 1 - 2 * ε_v)).mp h1
+    rw [mul_comm (N : ℝ)] at h2; exact h2.le
+  obtain ⟨L_ld, hL_nn, hL_ld⟩ := tendsto_ldelErr hm
+  have hL_eq : ldelConst m = L_ld := by
+    unfold ldelConst; rw [hL_ld.limUnder_eq, ENNReal.toReal_ofReal hL_nn]
+  have hld_tend : Tendsto (fun N => (n₀_f N : ℝ≥0∞) ^ ((2 : ℝ) / (m : ℝ)) * ldelErr m (n₀_f N))
+      atTop (𝓝 (ENNReal.ofReal (ldelConst m))) := by
+    rw [hL_eq]; exact hL_ld.comp hn₀_tend
+  have hld_ev_lt : ∀ᶠ N in atTop,
+      (n₀_f N : ℝ≥0∞) ^ ((2 : ℝ) / (m : ℝ)) * ldelErr m (n₀_f N) <
+        ENNReal.ofReal (ldelConst m + ε_v) :=
+    hld_tend.eventually (gt_mem_nhds
+      ((ENNReal.ofReal_lt_ofReal_iff (by linarith [ldelConst_pos hm])).mpr (by linarith)))
+  set target : ℝ := min (ε₁ / 2) (ε₂ / (8 * C_T2 * (1 + (2 : ℝ) ^ m / (K_shell : ℝ))))
+  have ht_pos : 0 < target := lt_min (half_pos hε₁_pos) (by positivity)
+  have hld_ev_small : ∀ᶠ N in atTop, ldelErr m (n₀_f N) < ENNReal.ofReal target := by
+    have hpow_top : Tendsto (fun N : ℕ => ((n₀_f N : ℝ) ^ ((2 : ℝ) / (m : ℝ)))) atTop atTop :=
+      ((tendsto_rpow_atTop hexp_pos).comp tendsto_natCast_atTop_atTop).comp hn₀_tend
+    have hbig := hpow_top.eventually_gt_atTop ((ldelConst m + ε_v) / target)
+    filter_upwards [hld_ev_lt, hbig, hn₀_tend.eventually_ge_atTop 1] with N hlt hb hn1
+    have hnp : 0 < (n₀_f N : ℝ) ^ ((2 : ℝ) / (m : ℝ)) := by positivity
+    have h1 : (n₀_f N : ℝ≥0∞) ^ ((2 : ℝ) / (m : ℝ)) =
+        ENNReal.ofReal ((n₀_f N : ℝ) ^ ((2 : ℝ) / (m : ℝ))) := by
+      rw [← ENNReal.ofReal_natCast (n₀_f N),
+        ← ENNReal.ofReal_rpow_of_nonneg (Nat.cast_nonneg _) hexp_pos.le]
+    have hmul_lt : ENNReal.ofReal ((n₀_f N : ℝ) ^ ((2 : ℝ) / (m : ℝ))) * ldelErr m (n₀_f N) <
+        ENNReal.ofReal ((n₀_f N : ℝ) ^ ((2 : ℝ) / (m : ℝ))) * ENNReal.ofReal target := by
+      refine (h1 ▸ hlt).trans ?_
+      rw [← ENNReal.ofReal_mul hnp.le]
+      exact (ENNReal.ofReal_lt_ofReal_iff (mul_pos hnp ht_pos)).mpr
+        (by have := (div_lt_iff₀ ht_pos).mp hb; linarith)
+    exact lt_of_not_ge fun hge => not_le_of_gt hmul_lt (mul_le_mul_right hge _)
+  have hev_params := eventually_packing_param_bounds hd hr0 hεv0 hεv1 hCM hδ₀_pos hδ_min_pos
+    hη3 hε₂_pos hCT2_pos hvert_ov Pkg
+  filter_upwards [hld_ev_lt, hld_ev_small, hev_params]
+    with N hlt_ld hsm_ld ⟨hhN_r2, hhN_boxes, hM1, hM_step, hM_quad, hM_eps2,
+      hN1, hn1, hbound_N, hn0_lo⟩
   exact bestVertexErr_closedBall_le_at_N hd hr0 hr1 hεv0 hεv1 hK_shell hCM hδ₀_pos hδ₀_le
     Pkg hKa_hi hVgap_le_ub hθA_sep hθB_sep hη_pos hη_ball_pos hη_r2 hη_small hη_ball_r2
     hη_ball_sqrt hη_ball_subg hε₁_pos hε₂_pos hε₁ hε₂ hlt_ld hsm_ld hhN_r2 hhN_boxes hM1 hM_step
