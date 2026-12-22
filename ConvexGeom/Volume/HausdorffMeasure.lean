@@ -107,7 +107,7 @@ theorem hausdorffMeasure_closedBall_le_two_pow
       have hδ : 0 < δ := by positivity
       set t : Set (E × ℝ) :=
         {p | 0 < p.2 ∧ p.2 ≤ δ ∧ closedBall p.1 p.2 ⊆ ball (0 : E) 1}
-      refine Vitali.exists_disjoint_covering_ae μ (ball (0 : E) 1) t ((3 : ℝ≥0) ^ d)
+      refine Vitali.exists_disjoint_covering_ae μ (ball (0 : E) 1) t (fun _ => (3 : ℝ≥0) ^ d)
         (fun p => p.2) (fun p => p.1) (fun p => closedBall p.1 p.2)
         (fun _ _ => Subset.rfl) ?_ ?_ (fun _ _ => isClosed_closedBall) ?_
       · intro p hp
@@ -236,7 +236,7 @@ private lemma volume_closedBall_pos : 0 < (volume : Measure E) (closedBall (0 : 
       (measure_mono ball_subset_closedBall)
   · rw [not_nontrivial_iff_subsingleton] at hnt
     have : Subsingleton E := hnt
-    have hcb : closedBall (0 : E) 1 = parallelepiped (stdOrthonormalBasis ℝ E) := by
+    have hcb : closedBall (0 : E) 1 = parallelepiped ℝ (stdOrthonormalBasis ℝ E) := by
       ext x
       have hx0 : x = 0 := Subsingleton.elim x 0
       subst hx0
@@ -350,7 +350,7 @@ theorem volume_closedBall_euclideanSpace_eq (k : ℕ) :
       ENNReal.ofReal (Real.sqrt Real.pi ^ k / Real.Gamma ((k : ℝ) / 2 + 1)) := by
   rcases Nat.eq_zero_or_pos k with rfl | hk
   · have hcb : closedBall (0 : EuclideanSpace ℝ (Fin 0)) 1 =
-        parallelepiped (EuclideanSpace.basisFun (Fin 0) ℝ) := by
+        parallelepiped ℝ (EuclideanSpace.basisFun (Fin 0) ℝ) := by
       ext x
       have hx0 : x = 0 := Subsingleton.elim x 0
       subst hx0

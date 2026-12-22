@@ -309,8 +309,8 @@ theorem exists_eq_affine_ellipsoid_of_oblique_reflections [Nontrivial E]
       dsimp only [b]; rw [map_sub]; abel
     have hsub : (fun z => (R : E →ₗ[ℝ] E) z + b) '' closedBall (0 : E) 1 ⊆ (KJ : Set E) := by
       rintro _ ⟨z, hz, rfl⟩
-      dsimp only [LinearEquiv.coe_coe]
-      rw [← hmap z, ← hinv]
+      dsimp only
+      rw [LinearEquiv.coe_toLinearMap, ← hmap z, ← hinv]
       exact ⟨z, hJ.1 hz, rfl⟩
     obtain ⟨hb0, hRB⟩ := eq_closedBall_of_isJohnPosition_of_det_eq_one KJ hJ (R : E →ₗ[ℝ] E) b
       hsub (obliqueReflection_det u w hw)
