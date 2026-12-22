@@ -271,10 +271,10 @@ private lemma volume_subspace_codim2_add_ball_le
       right_inv := fun p => by
         have h1 : W.orthogonalProjectionOnto ((p.ofLp.1 : E) + (p.ofLp.2 : E)) = p.ofLp.1 := by
           rw [map_add, Submodule.orthogonalProjectionOnto_mem_subspace_eq_self p.ofLp.1,
-            Submodule.orthogonalProjectionOnto_eq_zero_iff.mpr p.ofLp.2.2, add_zero]
+            Submodule.orthogonalProjectionOnto_eq_zero_iff.mpr p.ofLp.2.property, add_zero]
         have h2 : Wᗮ.orthogonalProjectionOnto ((p.ofLp.1 : E) + (p.ofLp.2 : E)) = p.ofLp.2 := by
           have hp1 : (p.ofLp.1 : E) ∈ Wᗮᗮ := by
-            rw [Submodule.orthogonal_orthogonal]; exact p.ofLp.1.2
+            rw [Submodule.orthogonal_orthogonal]; exact p.ofLp.1.property
           rw [map_add, Submodule.orthogonalProjectionOnto_eq_zero_iff.mpr hp1, zero_add,
             Submodule.orthogonalProjectionOnto_mem_subspace_eq_self p.ofLp.2]
         exact WithLp.ofLp_injective 2 (Prod.ext h1 h2)
@@ -286,7 +286,7 @@ private lemma volume_subspace_codim2_add_ball_le
           rw [WithLp.prod_norm_sq_eq_of_L2]
           have horth :
               ⟪(W.orthogonalProjectionOnto x : E), (Wᗮ.orthogonalProjectionOnto x : E)⟫ = 0 :=
-            (Wᗮ.orthogonalProjectionOnto x).2 _ (W.orthogonalProjectionOnto x).2
+            (Wᗮ.orthogonalProjectionOnto x).property _ (W.orthogonalProjectionOnto x).property
           have hsum :
               (W.orthogonalProjectionOnto x : E) + (Wᗮ.orthogonalProjectionOnto x : E) = x :=
             W.starProjection_add_starProjection_orthogonal x
@@ -515,7 +515,7 @@ lemma hpolytope_surfaceArea_eq {ι : Type*} [Finite ι] (hd2 : 2 ≤ Module.finr
           let A_W : Set W := Subtype.val ⁻¹' ((-x₀) +ᵥ (F i ∩ F j))
           have hA_comp : IsCompact A_W := by
             have h1 : IsCompact ((-x₀) +ᵥ (F i ∩ F j)) := hcomp_inter.vadd (-x₀)
-            have hcl : IsClosed A_W := h1.isClosed.preimage continuous_subtype_val
+            have hcl : IsClosed A_W := h1.isClosed.preimage continuous_subtypeVal
             obtain ⟨R, hR⟩ := h1.isBounded.subset_closedBall (0 : E)
             have hsubB : A_W ⊆ closedBall (0 : W) R := fun w hw => by
               simpa [mem_closedBall, dist_zero_right] using hR hw
@@ -526,7 +526,7 @@ lemma hpolytope_surfaceArea_eq {ι : Type*} [Finite ι] (hd2 : 2 ≤ Module.finr
               exists_eq_right]
             exact ⟨fun ⟨_, hx⟩ => hx, fun hx => ⟨hsub_tr hx, hx⟩⟩
           rw [← euclideanHausdorffMeasure_vadd (d - 2) (-x₀), ← himg,
-            isometry_subtype_coe.euclideanHausdorffMeasure_image, ← hW_dim,
+            isometry_subtypeVal.euclideanHausdorffMeasure_image, ← hW_dim,
             InnerProductSpace.euclideanHausdorffMeasure_eq_volume]
           exact hA_comp.measure_lt_top
         rcases Measure.euclideanHausdorffMeasure_zero_or_top (show d - 2 < d - 1 by omega)
@@ -609,7 +609,7 @@ lemma hpolytope_surfaceArea_eq {ι : Type*} [Finite ι] (hd2 : 2 ≤ Module.finr
     have hψ_mp : MeasurePreserving ψ volume volume := measurePreserving_orthoSplitProd (hu_norm i)
     let F' : Set (orthoHyperplane (u i)) := {w | h i • u i + (w : E) ∈ F i}
     have hF'_closed : IsClosed F' :=
-      (hF_closed i).preimage (continuous_const.add continuous_subtype_val)
+      (hF_closed i).preimage (continuous_const.add continuous_subtypeVal)
     have hQ_pre : Q i t = ψ ⁻¹' (Ioc (h i) (h i + t) ×ˢ F') := by
       ext z
       simp only [mem_preimage, mem_prod, mem_Ioc, F', mem_ofPred_eq]
@@ -807,10 +807,10 @@ lemma hpolytope_surfaceArea_eq {ι : Type*} [Finite ι] (hd2 : 2 ≤ Module.finr
   -- Step G: Combine Steps E and F to get `minkowskiSurfaceArea P = μHE[d - 1] (frontier P)`.
   refine ⟨hlower, le_antisymm ?_ ?_⟩
   · choose C hC_fin hC_le using fun i j (hij : i ≠ j) => (hridge_props i j hij).2
-    let Csum : ℝ≥0∞ := ∑ i : ι, ∑ j : {j : ι // j ≠ i}, C i j.1 j.2.symm
+    let Csum : ℝ≥0∞ := ∑ i : ι, ∑ j : {j : ι // j ≠ i}, C i j.val j.property.symm
     have hCsum_fin : Csum ≠ ⊤ := by
       refine (ENNReal.sum_lt_top.mpr fun i _ => ENNReal.sum_lt_top.mpr fun j _ => ?_).ne
-      exact lt_top_iff_ne_top.mpr (hC_fin i j.1 j.2.symm)
+      exact lt_top_iff_ne_top.mpr (hC_fin i j.val j.property.symm)
     have hupper_t : ∀ {t : ℝ}, 0 < t → t ≤ 1 →
         (volume (P + t • closedBall (0 : E) 1) - volume P) / ENNReal.ofReal t ≤
           (μHE[d - 1] : Measure E) (frontier P) + Csum * ENNReal.ofReal t := by
@@ -836,18 +836,19 @@ lemma hpolytope_surfaceArea_eq {ι : Type*} [Finite ι] (hd2 : 2 ≤ Module.finr
           _ ≤ ∑ i : ι, ∑ j ∈ Finset.univ.erase i,
                 volume ((F i ∩ F j) + t • closedBall (0 : E) 1) :=
                 Finset.sum_le_sum fun i _ => measure_biUnion_finset_le _ _
-          _ ≤ ∑ i : ι, ∑ j : {j : ι // j ≠ i}, C i j.1 j.2.symm * ENNReal.ofReal (t ^ 2) := by
+          _ ≤ ∑ i : ι, ∑ j : {j : ι // j ≠ i},
+            C i j.val j.property.symm * ENNReal.ofReal (t ^ 2) := by
                 refine Finset.sum_le_sum fun i _ => ?_
                 have heq : ∑ j ∈ Finset.univ.erase i,
                     volume ((F i ∩ F j) + t • closedBall (0 : E) 1) =
                     ∑ j : {j : ι // j ≠ i},
-                      volume ((F i ∩ F j.1) + t • closedBall (0 : E) 1) := by
+                      volume ((F i ∩ F j.val) + t • closedBall (0 : E) 1) := by
                   refine Finset.sum_bij (fun j hj => ⟨j, Finset.ne_of_mem_erase hj⟩)
                     (fun _ _ => Finset.mem_univ _) (fun _ _ _ _ h => congrArg Subtype.val h)
-                    (fun b _ => ⟨b.1, Finset.mem_erase.mpr ⟨b.2, Finset.mem_univ _⟩, rfl⟩)
+                    (fun b _ => ⟨b.val, Finset.mem_erase.mpr ⟨b.property, Finset.mem_univ _⟩, rfl⟩)
                     (fun _ _ => rfl)
                 rw [heq]
-                exact Finset.sum_le_sum fun j _ => hC_le i j.1 j.2.symm ht ht1
+                exact Finset.sum_le_sum fun j _ => hC_le i j.val j.property.symm ht ht1
           _ = Csum * ENNReal.ofReal (t ^ 2) := by
                 dsimp only [Csum]
                 simp_rw [Finset.sum_mul]

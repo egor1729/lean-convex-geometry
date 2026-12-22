@@ -234,11 +234,11 @@ theorem isNegInvariant_map_sphereProb :
     ((sphereProb μ).map ((↑) : sphere (0 : E) 1 → E)).IsNegInvariant where
   neg_eq_self := by
     have hmp := measurePreserving_sphereNeg_sphereProb μ
-    rw [Measure.neg, Measure.map_map measurable_neg measurable_subtype_coe]
+    rw [Measure.neg, Measure.map_map measurable_neg measurable_subtypeVal]
     have : (Neg.neg ∘ ((↑) : sphere (0 : E) 1 → E)) =
         ((↑) : sphere (0 : E) 1 → E) ∘ sphereMap (LinearIsometryEquiv.neg ℝ (E := E)) := by
       funext u; simp [sphereMap_coe]
-    rw [this, ← Measure.map_map measurable_subtype_coe hmp.measurable, hmp.map_eq]
+    rw [this, ← Measure.map_map measurable_subtypeVal hmp.measurable, hmp.map_eq]
 
 /-- The uniform law on the sphere, seen on the ambient space, gives no mass to hyperplanes
 through the origin. -/
@@ -247,8 +247,8 @@ theorem isHyperplaneDiffuse_map_sphereProb :
   measure_ker_eq_zero f hf := by
     have hclosed : IsClosed (LinearMap.ker f : Set E) :=
       (LinearMap.ker f).isClosed_of_finiteDimensional
-    rw [Measure.map_apply measurable_subtype_coe hclosed.measurableSet, sphereProb,
-      smul_apply, Measure.toSphere_apply' μ (measurable_subtype_coe hclosed.measurableSet)]
+    rw [Measure.map_apply measurable_subtypeVal hclosed.measurableSet, sphereProb,
+      smul_apply, Measure.toSphere_apply' μ (measurable_subtypeVal hclosed.measurableSet)]
     have hsub : Ioo (0 : ℝ) 1 • ((↑) '' (((↑) : sphere (0 : E) 1 → E) ⁻¹' LinearMap.ker f)) ⊆
         (LinearMap.ker f : Set E) := by
       rintro _ ⟨r, -, _, ⟨u, hu, rfl⟩, rfl⟩
@@ -927,7 +927,7 @@ theorem card_strictSignVectors_eq_schlafliNumber
         LinearIndependent ℝ (fun j : s ↦ u j) := fun s hs ↦ by
       let emb : Fin m ↪ Fin (m + 1) := ⟨Fin.castSucc, Fin.castSucc_injective m⟩
       have hli' := hgp (s.map emb) (by simpa using hs)
-      exact hli'.comp (fun j : s ↦ ⟨emb j.1, Finset.mem_map.mpr ⟨j.1, j.2, rfl⟩⟩)
+      exact hli'.comp (fun j : s ↦ ⟨emb j.val, Finset.mem_map.mpr ⟨j.val, j.property, rfl⟩⟩)
         fun j₁ j₂ h ↦ Subtype.ext (emb.injective (Subtype.ext_iff.mp h))
     rw [card_strictSignVectors_split hm hw, ih hd hgp_u]
     let W : Submodule ℝ E := ℝ ∙ w
@@ -995,15 +995,15 @@ theorem card_strictSignVectors_eq_schlafliNumber
           have hsum_s : ∑ x ∈ s, (if hx : x ∈ s then c ⟨x, hx⟩ else 0) • v x.castSucc =
               ∑ k : s, c k • u k := by
             rw [← Finset.sum_coe_sort s]
-            exact Finset.sum_congr rfl fun k _ ↦ by simp [k.2, u]
+            exact Finset.sum_congr rfl fun k _ ↦ by simp [k.property, u]
           rw [hsum_s, ← hr, neg_smul, neg_add_cancel]
-        have hj_mem : (j.1.castSucc : Fin (m + 1)) ∈ s' :=
-          Finset.mem_insert_of_mem (Finset.mem_map.mpr ⟨j.1, j.2, rfl⟩)
-        have hg_attach : ∑ i ∈ s'.attach, g i.1 • v i.1 = 0 := by
+        have hj_mem : (j.val.castSucc : Fin (m + 1)) ∈ s' :=
+          Finset.mem_insert_of_mem (Finset.mem_map.mpr ⟨j.val, j.property, rfl⟩)
+        have hg_attach : ∑ i ∈ s'.attach, g i.val • v i.val = 0 := by
           rwa [Finset.sum_attach s' fun k ↦ g k • v k]
-        have hgj := hli_iff Finset.univ (fun k : s' ↦ g k.1) hg_attach
-          ⟨j.1.castSucc, hj_mem⟩ (Finset.mem_univ _)
-        simpa [g, j.2] using hgj
+        have hgj := hli_iff Finset.univ (fun k : s' ↦ g k.val) hg_attach
+          ⟨j.val.castSucc, hj_mem⟩ (Finset.mem_univ _)
+        simpa [g, j.property] using hgj
       rw [ih (v := fun j ↦ W.mkQ (u j)) hdQ hgp_uQ, hfinrank_Q, ← schlafliNumber_succ_left hm hd]
 
 end SchlafliSignVectors
@@ -1037,7 +1037,7 @@ private lemma sum_indicator_twist_eq_schlafliNumber
   have hv_fin : ∀ s : Finset (Fin (Fintype.card ι)), s.card ≤ Module.finrank ℝ E →
       LinearIndependent ℝ (fun j : s ↦ v (eqv j)) := fun s hs ↦ by
     have hli := hv (s.map eqv.toEmbedding) (by simpa using hs)
-    exact hli.comp (fun j : s ↦ ⟨eqv j.1, Finset.mem_map.mpr ⟨j.1, j.2, rfl⟩⟩)
+    exact hli.comp (fun j : s ↦ ⟨eqv j.val, Finset.mem_map.mpr ⟨j.val, j.property, rfl⟩⟩)
       fun j₁ j₂ h ↦ Subtype.ext (eqv.injective (Subtype.ext_iff.mp h))
   have hsch := card_strictSignVectors_eq_schlafliNumber (v := fun j ↦ v (eqv j)) hd hN hv_fin
   let F_ι : Finset (ι → Bool) :=
@@ -1148,7 +1148,7 @@ theorem measureReal_hull_ne_top_eq_wendelProb
           simp
         rw [heq_gp]
         exact isOpen_iInter_of_finite fun s ↦ isOpen_iInter_of_finite fun _ ↦
-          isOpen_setOfPred_linearIndependent.preimage (continuous_pi fun i ↦ continuous_apply i.1)
+          isOpen_setOfPred_linearIndependent.preimage (continuous_pi fun i ↦ continuous_apply i.val)
       exact (hX_law.ae_iff (measurableSet_setOfPred.mp hopen_gp.measurableSet)).mp hae_gp
     have hsum_rhs : (∑ ε : ι → Bool, (Measure.pi fun _ : ι ↦ φ).real (twist ε ⁻¹' O)) =
         (schlafliNumber (Fintype.card ι) (Module.finrank ℝ E) : ℝ) := by
@@ -1234,7 +1234,7 @@ private lemma exists_nonneg_of_mem_hull [Fintype ι] {v : E}
     (hv : v ∈ PointedCone.hull ℝ (range w)) :
     ∃ b : ι → ℝ, (∀ i, 0 ≤ b i) ∧ ∑ i, b i • w i = v := by
   obtain ⟨c, hc⟩ := (Submodule.mem_span_range_iff_exists_fun _).mp hv
-  exact ⟨fun i => c i, fun i => (c i).2, by simpa [NNReal.smul_def] using hc⟩
+  exact ⟨fun i => c i, fun i => (c i).val_nonneg, by simpa [NNReal.smul_def] using hc⟩
 
 omit [FiniteDimensional ℝ E] in
 /-- If `0 = ∑ c_i w_i` with `c ≥ 0`, `∑ c_i > 0`, then every nonnegative combination of the `w_i`
@@ -1365,15 +1365,15 @@ theorem measureReal_zero_notMem_interior_convexHull_sphereProb
   have hindep : iIndepFun (fun (i : Fin N) (x : Fin N → sphere (0 : E) 1) => (x i : E))
       (Measure.pi fun _ : Fin N => sphereProb μ) :=
     iIndepFun_pi (X := fun _ => ((↑) : sphere (0 : E) 1 → E))
-      fun _ => measurable_subtype_coe.aemeasurable
+      fun _ => measurable_subtypeVal.aemeasurable
   have hlaw : ∀ i : Fin N, HasLaw (fun x : Fin N → sphere (0 : E) 1 => (x i : E))
       ((sphereProb μ).map ((↑) : sphere (0 : E) 1 → E))
       (Measure.pi fun _ : Fin N => sphereProb μ) := fun i =>
-    { aemeasurable := (measurable_subtype_coe.comp (measurable_pi_apply i)).aemeasurable
+    { aemeasurable := (measurable_subtypeVal.comp (measurable_pi_apply i)).aemeasurable
       map_eq := by
         rw [show (fun x : Fin N → sphere (0 : E) 1 => (x i : E)) =
             ((↑) : sphere (0 : E) 1 → E) ∘ fun x => x i from rfl,
-          ← Measure.map_map measurable_subtype_coe (measurable_pi_apply i),
+          ← Measure.map_map measurable_subtypeVal (measurable_pi_apply i),
           (measurePreserving_eval (fun _ : Fin N => sphereProb μ) i).map_eq] }
   simpa using measureReal_hull_ne_top_eq_wendelProb hd hindep hlaw
 

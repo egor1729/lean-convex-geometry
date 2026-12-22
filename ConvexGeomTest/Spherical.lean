@@ -20,7 +20,7 @@ example : sphereProb ((2 : ℝ≥0∞) • (volume : Measure ℝ)) = sphereProb 
 
 /-- Mean breadth equals `2 * meanWidth` on `bodyClosedBall 0 3`. -/
 example :
-    ∫ u : sphere (0 : ℝ) 1, width (bodyClosedBall (0 : ℝ) (by norm_num : (0 : ℝ) ≤ 3)) u.1
+    ∫ u : sphere (0 : ℝ) 1, width (bodyClosedBall (0 : ℝ) (by norm_num : (0 : ℝ) ≤ 3)) u.val
       ∂(sphereProb (volume : Measure ℝ)) = 6 := by
   rw [integral_width_eq_two_mul_meanWidth, meanWidth_bodyClosedBall]
   norm_num
@@ -103,7 +103,7 @@ example {m : ℕ} {g : (Fin (m + 2) → sphere (0 : EuclideanSpace ℝ (Fin (m +
           ∫ p in Set.Ioo (-1 : ℝ) 1,
             (1 - p ^ 2) ^ (((m + 1 : ℝ) ^ 2 - 2) / 2) *
               (∫ v : Fin (m + 2) → sphere (0 : F) 1,
-                |(simplexEdgeMatrix (fun i => (v i).1.ofLp)).det| * g (sphericalBPPoint u p v)
+                |(simplexEdgeMatrix (fun i => (v i).val.ofLp)).det| * g (sphericalBPPoint u p v)
               ∂Measure.pi (fun _ => sphereProb (volume : Measure F)))
           ∂volume ∂sphereProb (volume : Measure E) :=
   integral_sphericalBlaschkePetkantschin_sphereProb
@@ -121,7 +121,7 @@ example {m : ℕ} {S : Set (Fin (m + 2) → sphere (0 : EuclideanSpace ℝ (Fin 
           ∫⁻ p in Set.Ioo (-1 : ℝ) 1,
             ENNReal.ofReal ((1 - p ^ 2) ^ (((m + 1 : ℝ) ^ 2 - 2) / 2)) *
               ∫⁻ v : Fin (m + 2) → sphere (0 : F) 1,
-                ENNReal.ofReal |(simplexEdgeMatrix (fun i => (v i).1.ofLp)).det| *
+                ENNReal.ofReal |(simplexEdgeMatrix (fun i => (v i).val.ofLp)).det| *
                   S.indicator 1 (sphericalBPPoint u p v)
               ∂Measure.pi (fun _ => sphereProb (volume : Measure F))
             ∂volume ∂sphereProb (volume : Measure E) := by
@@ -136,18 +136,18 @@ example {E F : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] [FiniteDi
     (μ : Measure E) [μ.IsAddHaarMeasure] {f : E → F} (hf : Integrable f μ) :
     (∫ x : E, f x ∂μ =
         ∫ u : sphere (0 : E) 1,
-          (∫ r in Set.Ioi (0 : ℝ), r ^ (Module.finrank ℝ E - 1) • f (r • u.1)) ∂μ.toSphere) ∧
+          (∫ r in Set.Ioi (0 : ℝ), r ^ (Module.finrank ℝ E - 1) • f (r • u.val)) ∂μ.toSphere) ∧
       (∫ x : E, f x ∂μ =
         ((Module.finrank ℝ E : ℝ) * μ.real (ball (0 : E) 1)) •
           ∫ u : sphere (0 : E) 1,
-            (∫ r in Set.Ioi (0 : ℝ), r ^ (Module.finrank ℝ E - 1) • f (r • u.1))
+            (∫ r in Set.Ioi (0 : ℝ), r ^ (Module.finrank ℝ E - 1) • f (r • u.val))
               ∂(sphereProb μ)) :=
   ⟨integral_polar_toSphere μ hf, integral_polar_sphereProb μ hf⟩
 
 /-- General even spherical inner-product moments (`Moments`). -/
 example {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] [FiniteDimensional ℝ E]
     [MeasurableSpace E] [BorelSpace E] [Nontrivial E] (m : ℕ) (v : E) :
-    ∫ u : sphere (0 : E) 1, inner ℝ u.1 v ^ (2 * m) ∂(sphereProb (volume : Measure E)) =
+    ∫ u : sphere (0 : E) 1, inner ℝ u.val v ^ (2 * m) ∂(sphereProb (volume : Measure E)) =
       (∏ j ∈ Finset.range m, (2 * (j : ℝ) + 1)) * ‖v‖ ^ (2 * m) /
         ∏ j ∈ Finset.range m, ((Module.finrank ℝ E : ℝ) + 2 * (j : ℝ)) :=
   integral_inner_pow_two_mul_sphereProb m v

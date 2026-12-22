@@ -260,7 +260,7 @@ theorem loomis_whitney_pi {n : ℕ} {K : Set (Fin (n + 2) → ℝ)} (hKm : Measu
       _ = ∏ i, volume (P i) ^ (1 / ((n + 1 : ℕ) : ℝ)) := by
           refine Finset.prod_congr rfl fun i _ => ?_
           rw [lintegral_indicator_one (hPm i)]
-  have hpow := pow_le_pow_left' hvol_le (n + 1)
+  have hpow := pow_le_pow_left hvol_le (n + 1)
   have hrhs : (∏ i : Fin (n + 2), volume (P i) ^ (1 / ((n + 1 : ℕ) : ℝ))) ^ (n + 1) =
       ∏ i : Fin (n + 2), volume (P i) := by
     rw [← Finset.prod_pow]

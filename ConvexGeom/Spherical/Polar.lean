@@ -59,7 +59,7 @@ section VolumeIoiPow
 lemma volumeIoiPow_singleton_zero (k : ℕ) (r : Ioi (0 : ℝ)) :
     Measure.volumeIoiPow k ({r} : Set (Ioi (0 : ℝ))) = 0 := by
   have hzero : (Measure.comap (Subtype.val : Ioi (0 : ℝ) → ℝ) volume) {r} = 0 := by
-    rw [comap_subtype_coe_apply measurableSet_Ioi volume, Set.image_singleton,
+    rw [comap_subtypeVal_apply measurableSet_Ioi volume, Set.image_singleton,
       Real.volume_singleton]
   rw [Measure.volumeIoiPow, withDensity_apply _ (measurableSet_singleton r),
     Measure.restrict_eq_zero.mpr hzero, lintegral_zero_measure]
@@ -75,7 +75,7 @@ lemma lintegral_volumeIoiPow (k : ℕ) {f : ℝ → ℝ≥0∞} (hf : Measurable
     ∫⁻ r : Ioi (0 : ℝ), f (r : ℝ) ∂Measure.volumeIoiPow k =
       ∫⁻ r in Ioi (0 : ℝ), ENNReal.ofReal (r ^ k) * f r := by
   have hfm : Measurable (fun r : Ioi (0 : ℝ) => f (r : ℝ)) :=
-    hf.comp continuous_subtype_val.measurable
+    hf.comp continuous_subtypeVal.measurable
   rw [Measure.volumeIoiPow, lintegral_withDensity_eq_lintegral_mul _ (by fun_prop) hfm]
   exact lintegral_subtype_comap measurableSet_Ioi (fun r : ℝ => ENNReal.ofReal (r ^ k) * f r)
 
@@ -93,27 +93,27 @@ theorem lintegral_polar_toSphere_volumeIoiPow [Nontrivial E]
     (μ : Measure E) [μ.IsAddHaarMeasure] {f : E → ℝ≥0∞} (hf : Measurable f) :
     ∫⁻ x : E, f x ∂μ =
       ∫⁻ u : sphere (0 : E) 1,
-        (∫⁻ r : Ioi (0 : ℝ), f ((r : ℝ) • u.1)
+        (∫⁻ r : Ioi (0 : ℝ), f ((r : ℝ) • u.val)
           ∂Measure.volumeIoiPow (Module.finrank ℝ E - 1)) ∂μ.toSphere := by
   have hcompl : ∫⁻ x : E, f x ∂μ =
-      ∫⁻ x : ({(0 : E)}ᶜ : Set E), f x.1 ∂(μ.comap Subtype.val) := by
+      ∫⁻ x : ({(0 : E)}ᶜ : Set E), f x.val ∂(μ.comap Subtype.val) := by
     symm
     rw [lintegral_subtype_comap (measurableSet_singleton (0 : E)).compl, restrict_compl_singleton]
   rw [hcompl]
   have hmp := μ.measurePreserving_homeomorphUnitSphereProd
   have hcomp := hmp.lintegral_comp_emb (homeomorphUnitSphereProd E).measurableEmbedding
-    (fun p : sphere (0 : E) 1 × Ioi (0 : ℝ) => f ((p.2 : ℝ) • p.1.1))
+    (fun p : sphere (0 : E) 1 × Ioi (0 : ℝ) => f ((p.2 : ℝ) • p.1.val))
   have hpt : ∀ x : ({(0 : E)}ᶜ : Set E),
       f (((homeomorphUnitSphereProd E x).2 : ℝ) • ((homeomorphUnitSphereProd E x).1 : E)) =
-        f x.1 := fun ⟨x, hx⟩ => by
+        f x.val := fun ⟨x, hx⟩ => by
     simp only [homeomorphUnitSphereProd_apply_fst_coe, homeomorphUnitSphereProd_apply_snd_coe]
     have hx0 : x ≠ 0 := hx
     rw [smul_smul, mul_inv_cancel₀ (norm_ne_zero_iff.mpr hx0), one_smul]
   simp_rw [hpt] at hcomp
   rw [hcomp]
-  have hm_prod : Measurable (fun p : sphere (0 : E) 1 × Ioi (0 : ℝ) => f ((p.2 : ℝ) • p.1.1)) :=
-    hf.comp ((continuous_subtype_val.comp continuous_snd).smul
-      (continuous_subtype_val.comp continuous_fst)).measurable
+  have hm_prod : Measurable (fun p : sphere (0 : E) 1 × Ioi (0 : ℝ) => f ((p.2 : ℝ) • p.1.val)) :=
+    hf.comp ((continuous_subtypeVal.comp continuous_snd).smul
+      (continuous_subtypeVal.comp continuous_fst)).measurable
   exact lintegral_prod _ hm_prod.aemeasurable
 
 /-- **General Polar-Coordinate Lintegral (`Ioi 0` form):**
@@ -125,11 +125,11 @@ theorem lintegral_polar_toSphere [Nontrivial E]
     (μ : Measure E) [μ.IsAddHaarMeasure] {f : E → ℝ≥0∞} (hf : Measurable f) :
     ∫⁻ x : E, f x ∂μ =
       ∫⁻ u : sphere (0 : E) 1,
-        (∫⁻ r in Ioi (0 : ℝ), ENNReal.ofReal (r ^ (Module.finrank ℝ E - 1)) * f (r • u.1))
+        (∫⁻ r in Ioi (0 : ℝ), ENNReal.ofReal (r ^ (Module.finrank ℝ E - 1)) * f (r • u.val))
           ∂μ.toSphere := by
   rw [lintegral_polar_toSphere_volumeIoiPow μ hf]
   refine lintegral_congr fun u => ?_
-  have hfm : Measurable (fun r : ℝ => f (r • u.1)) :=
+  have hfm : Measurable (fun r : ℝ => f (r • u.val)) :=
     hf.comp (continuous_id.smul continuous_const).measurable
   exact lintegral_volumeIoiPow (Module.finrank ℝ E - 1) hfm
 
@@ -144,10 +144,11 @@ theorem lintegral_fun_norm_addHaar [Nontrivial E]
   have hfm : Measurable (fun x : E => f ‖x‖) := hf.comp continuous_norm.measurable
   rw [lintegral_polar_toSphere μ hfm]
   have hinner : ∀ u : sphere (0 : E) 1,
-      ∫⁻ r in Ioi (0 : ℝ), ENNReal.ofReal (r ^ (Module.finrank ℝ E - 1)) * f ‖r • u.1‖ =
+      ∫⁻ r in Ioi (0 : ℝ), ENNReal.ofReal (r ^ (Module.finrank ℝ E - 1)) * f ‖r • u.val‖ =
         ∫⁻ r in Ioi (0 : ℝ), ENNReal.ofReal (r ^ (Module.finrank ℝ E - 1)) * f r := fun u =>
     setLIntegral_congr_fun measurableSet_Ioi fun r hr => by
-      rw [norm_smul, Real.norm_of_nonneg (le_of_lt hr), mem_sphere_zero_iff_norm.mp u.2, mul_one]
+      rw [norm_smul, Real.norm_of_nonneg (le_of_lt hr), mem_sphere_zero_iff_norm.mp u.property,
+        mul_one]
   simp_rw [hinner, lintegral_const, mul_comm]
 
 /-- **Polar Measure of a Measurable Set under a Radial Density:**
@@ -160,22 +161,22 @@ theorem withDensity_radial_apply_polar_toSphere [Nontrivial E]
     {S : Set E} (hS : MeasurableSet S) :
     (μ.withDensity (fun x : E => ψ ‖x‖)) S =
       ∫⁻ u : sphere (0 : E) 1,
-        (∫⁻ r in {t : ℝ | 0 < t ∧ t • u.1 ∈ S},
+        (∫⁻ r in {t : ℝ | 0 < t ∧ t • u.val ∈ S},
           ENNReal.ofReal (r ^ (Module.finrank ℝ E - 1)) * ψ r) ∂μ.toSphere := by
   have hgm : Measurable (S.indicator (fun x : E => ψ ‖x‖)) :=
     (hψ.comp continuous_norm.measurable).indicator hS
   rw [withDensity_apply _ hS, ← lintegral_indicator hS, lintegral_polar_toSphere μ hgm]
   refine lintegral_congr fun u => ?_
-  have hSm_u : MeasurableSet {t : ℝ | 0 < t ∧ t • u.1 ∈ S} :=
+  have hSm_u : MeasurableSet {t : ℝ | 0 < t ∧ t • u.val ∈ S} :=
     measurableSet_Ioi.inter (hS.preimage (continuous_id.smul continuous_const).measurable)
-  have hsub_u : {t : ℝ | 0 < t ∧ t • u.1 ∈ S} ⊆ Ioi (0 : ℝ) := fun _ ht => ht.1
+  have hsub_u : {t : ℝ | 0 < t ∧ t • u.val ∈ S} ⊆ Ioi (0 : ℝ) := fun _ ht => ht.1
   rw [← inter_eq_left.mpr hsub_u, ← Measure.restrict_restrict hSm_u, ← lintegral_indicator hSm_u]
   refine setLIntegral_congr_fun measurableSet_Ioi fun r hr => ?_
-  by_cases hrS : r • u.1 ∈ S
-  · have hmem : r ∈ {t : ℝ | 0 < t ∧ t • u.1 ∈ S} := ⟨hr, hrS⟩
+  by_cases hrS : r • u.val ∈ S
+  · have hmem : r ∈ {t : ℝ | 0 < t ∧ t • u.val ∈ S} := ⟨hr, hrS⟩
     rw [indicator_of_mem hrS, indicator_of_mem hmem, norm_smul, Real.norm_of_nonneg (le_of_lt hr),
-      mem_sphere_zero_iff_norm.mp u.2, mul_one]
-  · have hnot : r ∉ {t : ℝ | 0 < t ∧ t • u.1 ∈ S} := fun h => hrS h.2
+      mem_sphere_zero_iff_norm.mp u.property, mul_one]
+  · have hnot : r ∉ {t : ℝ | 0 < t ∧ t • u.val ∈ S} := fun h => hrS h.2
     rw [indicator_of_notMem hrS, indicator_of_notMem hnot, mul_zero]
 
 /-- **Polar Measure of a Measurable Set under an Additive Haar Measure:**
@@ -184,7 +185,7 @@ theorem addHaar_set_eq_lintegral_polar_toSphere [Nontrivial E]
     (μ : Measure E) [μ.IsAddHaarMeasure] {S : Set E} (hS : MeasurableSet S) :
     μ S =
       ∫⁻ u : sphere (0 : E) 1,
-        (∫⁻ r in {t : ℝ | 0 < t ∧ t • u.1 ∈ S},
+        (∫⁻ r in {t : ℝ | 0 < t ∧ t • u.val ∈ S},
           ENNReal.ofReal (r ^ (Module.finrank ℝ E - 1))) ∂μ.toSphere := by
   have h := withDensity_radial_apply_polar_toSphere μ (ψ := fun _ => (1 : ℝ≥0∞)) measurable_const hS
   simpa using h
@@ -197,7 +198,7 @@ theorem addHaar_starSet_cone_toSphere [Nontrivial E]
     (μ : Measure E) [μ.IsAddHaarMeasure]
     {s : Set (sphere (0 : E) 1)} (hs : MeasurableSet s)
     {R : sphere (0 : E) 1 → ℝ} (hRm : Measurable R) (hR_pos : ∀ u ∈ s, 0 < R u) :
-    μ {x : E | ∃ (r : ℝ) (u : sphere (0 : E) 1), 0 < r ∧ u ∈ s ∧ r ≤ R u ∧ x = r • u.1} =
+    μ {x : E | ∃ (r : ℝ) (u : sphere (0 : E) 1), 0 < r ∧ u ∈ s ∧ r ≤ R u ∧ x = r • u.val} =
       (Module.finrank ℝ E : ℝ≥0∞)⁻¹ *
         ∫⁻ u in s, ENNReal.ofReal (R u ^ Module.finrank ℝ E) ∂μ.toSphere := by
   set d := Module.finrank ℝ E
@@ -205,33 +206,35 @@ theorem addHaar_starSet_cone_toSphere [Nontrivial E]
   let A : Set (sphere (0 : E) 1 × Ioi (0 : ℝ)) := {p | p.1 ∈ s ∧ (p.2 : ℝ) ≤ R p.1}
   have hAm : MeasurableSet A :=
     (hs.preimage measurable_fst).inter
-      (measurableSet_le (continuous_subtype_val.comp continuous_snd).measurable
+      (measurableSet_le (continuous_subtypeVal.comp continuous_snd).measurable
         (hRm.comp measurable_fst))
   let S : Set E :=
-    {x : E | ∃ (r : ℝ) (u : sphere (0 : E) 1), 0 < r ∧ u ∈ s ∧ r ≤ R u ∧ x = r • u.1}
+    {x : E | ∃ (r : ℝ) (u : sphere (0 : E) 1), 0 < r ∧ u ∈ s ∧ r ≤ R u ∧ x = r • u.val}
   have hS_eq : S = Subtype.val '' ((homeomorphUnitSphereProd E) ⁻¹' A) := by
     ext y
     simp only [S, A, mem_ofPred_eq, mem_image, mem_preimage]
     constructor
     · rintro ⟨r, u, hr, hus, hrR, rfl⟩
-      have hy0 : r • u.1 ∈ ({(0 : E)}ᶜ : Set E) :=
-        Set.mem_compl_singleton_iff.mpr (smul_ne_zero hr.ne' (ne_of_mem_sphere u.2 one_ne_zero))
-      refine ⟨⟨r • u.1, hy0⟩, ?_, rfl⟩
-      have hpol : homeomorphUnitSphereProd E ⟨r • u.1, hy0⟩ = (u, ⟨r, hr⟩) := by
-        have h : (homeomorphUnitSphereProd E).symm (u, ⟨r, hr⟩) = ⟨r • u.1, hy0⟩ := Subtype.ext rfl
+      have hy0 : r • u.val ∈ ({(0 : E)}ᶜ : Set E) :=
+        Set.mem_compl_singleton_iff.mpr (smul_ne_zero hr.ne'
+          (ne_of_mem_sphere u.property one_ne_zero))
+      refine ⟨⟨r • u.val, hy0⟩, ?_, rfl⟩
+      have hpol : homeomorphUnitSphereProd E ⟨r • u.val, hy0⟩ = (u, ⟨r, hr⟩) := by
+        have h : (homeomorphUnitSphereProd E).symm (u, ⟨r, hr⟩) = ⟨r • u.val,
+          hy0⟩ := Subtype.ext rfl
         rw [← h, (homeomorphUnitSphereProd E).apply_symm_apply]
       rw [hpol]
       exact ⟨hus, hrR⟩
     · rintro ⟨⟨x, hx0⟩, ⟨hus, hrR⟩, rfl⟩
       set u : sphere (0 : E) 1 := (homeomorphUnitSphereProd E ⟨x, hx0⟩).1
       set r : ℝ := ((homeomorphUnitSphereProd E ⟨x, hx0⟩).2 : ℝ)
-      have hr_pos : 0 < r := (homeomorphUnitSphereProd E ⟨x, hx0⟩).2.2
-      have hx_eq : x = r • u.1 :=
+      have hr_pos : 0 < r := (homeomorphUnitSphereProd E ⟨x, hx0⟩).2.property
+      have hx_eq : x = r • u.val :=
         (congrArg Subtype.val ((homeomorphUnitSphereProd E).symm_apply_apply ⟨x, hx0⟩)).symm
       exact ⟨r, u, hr_pos, hus, hrR, hx_eq⟩
   have hmp := μ.measurePreserving_homeomorphUnitSphereProd
   change μ S = _
-  rw [hS_eq, ← comap_subtype_coe_apply (measurableSet_singleton (0 : E)).compl μ,
+  rw [hS_eq, ← comap_subtypeVal_apply (measurableSet_singleton (0 : E)).compl μ,
     hmp.measure_preimage hAm.nullMeasurableSet, Measure.prod_apply hAm]
   have hfib : ∀ u : sphere (0 : E) 1,
       Measure.volumeIoiPow (Module.finrank ℝ E - 1) (Prod.mk u ⁻¹' A) =
@@ -281,12 +284,12 @@ theorem measurePreserving_homeomorphUnitSphereProd_withDensity_radial_toSphere [
   have hpre_m : MeasurableSet ((homeomorphUnitSphereProd E) ⁻¹' s) :=
     hs.preimage (homeomorphUnitSphereProd E).continuous.measurable
   have hemb : MeasurableEmbedding (Subtype.val : ({(0 : E)}ᶜ : Set E) → E) :=
-    MeasurableEmbedding.subtype_coe (measurableSet_singleton (0 : E)).compl
+    MeasurableEmbedding.subtypeVal (measurableSet_singleton (0 : E)).compl
   have himg_m : MeasurableSet (Subtype.val '' ((homeomorphUnitSphereProd E) ⁻¹' s)) :=
     hemb.measurableSet_image.mpr hpre_m
   have hgm : Measurable ((Subtype.val '' ((homeomorphUnitSphereProd E) ⁻¹' s)).indicator
       (fun x : E => ψ ‖x‖)) := (hψ.comp continuous_norm.measurable).indicator himg_m
-  rw [comap_subtype_coe_apply (measurableSet_singleton (0 : E)).compl,
+  rw [comap_subtypeVal_apply (measurableSet_singleton (0 : E)).compl,
     withDensity_apply _ himg_m, ← lintegral_indicator himg_m,
     lintegral_polar_toSphere_volumeIoiPow μ hgm, Measure.prod_apply hs]
   refine lintegral_congr fun u => ?_
@@ -294,24 +297,25 @@ theorem measurePreserving_homeomorphUnitSphereProd_withDensity_radial_toSphere [
     hs.preimage (measurable_const.prodMk measurable_id)
   rw [withDensity_apply _ hm_pre, ← lintegral_indicator hm_pre]
   refine lintegral_congr fun r => ?_
-  have hru0 : (r : ℝ) • u.1 ∈ ({(0 : E)}ᶜ : Set E) :=
-    Set.mem_compl_singleton_iff.mpr (smul_ne_zero r.2.out.ne' (ne_of_mem_sphere u.2 one_ne_zero))
-  have hpol : homeomorphUnitSphereProd E ⟨(r : ℝ) • u.1, hru0⟩ = (u, r) := by
-    have h : (homeomorphUnitSphereProd E).symm (u, r) = ⟨(r : ℝ) • u.1, hru0⟩ := Subtype.ext rfl
+  have hru0 : (r : ℝ) • u.val ∈ ({(0 : E)}ᶜ : Set E) :=
+    Set.mem_compl_singleton_iff.mpr (smul_ne_zero r.property.out.ne'
+      (ne_of_mem_sphere u.property one_ne_zero))
+  have hpol : homeomorphUnitSphereProd E ⟨(r : ℝ) • u.val, hru0⟩ = (u, r) := by
+    have h : (homeomorphUnitSphereProd E).symm (u, r) = ⟨(r : ℝ) • u.val, hru0⟩ := Subtype.ext rfl
     rw [← h, (homeomorphUnitSphereProd E).apply_symm_apply]
-  have hiff : (r : ℝ) • u.1 ∈ Subtype.val '' ((homeomorphUnitSphereProd E) ⁻¹' s) ↔
+  have hiff : (r : ℝ) • u.val ∈ Subtype.val '' ((homeomorphUnitSphereProd E) ⁻¹' s) ↔
       r ∈ Prod.mk u ⁻¹' s := by
     constructor
     · rintro ⟨⟨x, hx0⟩, hxs, hxeq⟩
-      have hsub : (⟨x, hx0⟩ : ({(0 : E)}ᶜ : Set E)) = ⟨(r : ℝ) • u.1, hru0⟩ := Subtype.ext hxeq
+      have hsub : (⟨x, hx0⟩ : ({(0 : E)}ᶜ : Set E)) = ⟨(r : ℝ) • u.val, hru0⟩ := Subtype.ext hxeq
       rw [hsub] at hxs
       simpa [mem_preimage, hpol] using hxs
     · intro hr
-      refine ⟨⟨(r : ℝ) • u.1, hru0⟩, ?_, rfl⟩
+      refine ⟨⟨(r : ℝ) • u.val, hru0⟩, ?_, rfl⟩
       simpa [mem_preimage, hpol] using hr
   by_cases hr : r ∈ Prod.mk u ⁻¹' s
   · rw [indicator_of_mem hr, indicator_of_mem (hiff.mpr hr), norm_smul,
-      Real.norm_of_nonneg r.2.out.le, mem_sphere_zero_iff_norm.mp u.2, mul_one]
+      Real.norm_of_nonneg r.property.out.le, mem_sphere_zero_iff_norm.mp u.property, mul_one]
   · rw [indicator_of_notMem hr, indicator_of_notMem (mt hiff.mp hr)]
 
 end PolarRadialFactorization
@@ -331,40 +335,40 @@ theorem integral_polar_toSphere [Nontrivial E]
     {f : E → F} (hf : Integrable f μ) :
     ∫ x : E, f x ∂μ =
       ∫ u : sphere (0 : E) 1,
-        (∫ r in Ioi (0 : ℝ), r ^ (Module.finrank ℝ E - 1) • f (r • u.1)) ∂μ.toSphere := by
+        (∫ r in Ioi (0 : ℝ), r ^ (Module.finrank ℝ E - 1) • f (r • u.val)) ∂μ.toSphere := by
   set d := Module.finrank ℝ E
   have hcompl : ∫ x : E, f x ∂μ =
-      ∫ x : ({(0 : E)}ᶜ : Set E), f x.1 ∂(μ.comap Subtype.val) := by
+      ∫ x : ({(0 : E)}ᶜ : Set E), f x.val ∂(μ.comap Subtype.val) := by
     symm
     rw [integral_subtype_comap (measurableSet_singleton (0 : E)).compl, restrict_compl_singleton]
-  have hf_sub : Integrable (fun x : ({(0 : E)}ᶜ : Set E) => f x.1) (μ.comap Subtype.val) := by
-    have hmp_sub := measurePreserving_subtype_coe (μa := μ) (measurableSet_singleton (0 : E)).compl
+  have hf_sub : Integrable (fun x : ({(0 : E)}ᶜ : Set E) => f x.val) (μ.comap Subtype.val) := by
+    have hmp_sub := measurePreserving_subtypeVal (μa := μ) (measurableSet_singleton (0 : E)).compl
     have hf_res : Integrable f (μ.restrict ({(0 : E)}ᶜ : Set E)) := by
       rwa [restrict_compl_singleton]
     exact (hmp_sub.integrable_comp_emb
-      (MeasurableEmbedding.subtype_coe (measurableSet_singleton (0 : E)).compl)).mpr hf_res
+      (MeasurableEmbedding.subtypeVal (measurableSet_singleton (0 : E)).compl)).mpr hf_res
   have hmp := μ.measurePreserving_homeomorphUnitSphereProd
   have hpt : ∀ x : ({(0 : E)}ᶜ : Set E),
       f (((homeomorphUnitSphereProd E x).2 : ℝ) • ((homeomorphUnitSphereProd E x).1 : E)) =
-        f x.1 := fun ⟨x, hx⟩ => by
+        f x.val := fun ⟨x, hx⟩ => by
     simp only [homeomorphUnitSphereProd_apply_fst_coe, homeomorphUnitSphereProd_apply_snd_coe]
     have hx0 : x ≠ 0 := hx
     rw [smul_smul, mul_inv_cancel₀ (norm_ne_zero_iff.mpr hx0), one_smul]
-  have hf_prod : Integrable (fun p : sphere (0 : E) 1 × Ioi (0 : ℝ) => f ((p.2 : ℝ) • p.1.1))
+  have hf_prod : Integrable (fun p : sphere (0 : E) 1 × Ioi (0 : ℝ) => f ((p.2 : ℝ) • p.1.val))
       (μ.toSphere.prod (Measure.volumeIoiPow (d - 1))) := by
     rw [← hmp.integrable_comp_emb (homeomorphUnitSphereProd E).measurableEmbedding]
     simpa only [Function.comp_def, hpt] using hf_sub
   rw [hcompl]
   have hcomp := hmp.integral_comp (homeomorphUnitSphereProd E).measurableEmbedding
-    (fun p : sphere (0 : E) 1 × Ioi (0 : ℝ) => f ((p.2 : ℝ) • p.1.1))
+    (fun p : sphere (0 : E) 1 × Ioi (0 : ℝ) => f ((p.2 : ℝ) • p.1.val))
   simp_rw [hpt] at hcomp
   rw [hcomp, integral_prod _ hf_prod]
   refine integral_congr_ae (Filter.Eventually.of_forall fun u => ?_)
   simp only [Measure.volumeIoiPow, ENNReal.ofReal]
   rw [integral_withDensity_eq_integral_smul
-      (measurable_subtype_coe.pow_const _).real_toNNReal,
+      (measurable_subtypeVal.pow_const _).real_toNNReal,
     integral_subtype_comap measurableSet_Ioi
-      (fun r : ℝ => Real.toNNReal (r ^ (d - 1)) • f (r • u.1))]
+      (fun r : ℝ => Real.toNNReal (r ^ (d - 1)) • f (r • u.val))]
   refine setIntegral_congr_fun measurableSet_Ioi fun r hr => ?_
   rw [NNReal.smul_def, Real.coe_toNNReal _ (pow_nonneg hr.out.le _)]
 

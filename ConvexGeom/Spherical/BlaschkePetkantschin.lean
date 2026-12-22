@@ -943,7 +943,7 @@ private lemma lintegral_affineBlaschkePetkantschin_upper {n : ℕ}
     {f : (Fin (n + 1) → EuclideanSpace ℝ (Fin (n + 1))) → ℝ≥0∞} (hf : Measurable f) :
     let E := EuclideanSpace ℝ (Fin (n + 1))
     ∫⁻ x : Fin (n + 1) → E, f x =
-      ∫⁻ u in {u : sphere (0 : E) 1 | 0 < (u.1 : E).ofLp 0},
+      ∫⁻ u in {u : sphere (0 : E) 1 | 0 < (u.val : E).ofLp 0},
         (∫⁻ p : ℝ,
           ∫⁻ y : Fin (n + 1) → Fin n → ℝ,
             ENNReal.ofReal |(simplexEdgeMatrix y).det| * f (bpHyperplaneMap u p y))
@@ -999,17 +999,17 @@ theorem lintegral_affineBlaschkePetkantschin {n : ℕ}
       ENNReal.ofReal |(simplexEdgeMatrix y).det| * f (bpHyperplaneMap u p y)
   rw [lintegral_affineBlaschkePetkantschin_upper hf]
   -- Double the upper hemisphere to the full sphere by antipodal symmetry `H(-u) = H(u)`.
-  let Hpos : Set (sphere (0 : E) 1) := {u | 0 < (u.1 : E).ofLp 0}
-  let Hneg : Set (sphere (0 : E) 1) := {u | (u.1 : E).ofLp 0 < 0}
-  let Heq : Set (sphere (0 : E) 1) := {u | (u.1 : E).ofLp 0 = 0}
+  let Hpos : Set (sphere (0 : E) 1) := {u | 0 < (u.val : E).ofLp 0}
+  let Hneg : Set (sphere (0 : E) 1) := {u | (u.val : E).ofLp 0 < 0}
+  let Heq : Set (sphere (0 : E) 1) := {u | (u.val : E).ofLp 0 = 0}
   have hHpos_m : MeasurableSet Hpos :=
     measurableSet_lt measurable_const
-      ((EuclideanSpace.proj 0).continuous.measurable.comp measurable_subtype_coe)
+      ((EuclideanSpace.proj 0).continuous.measurable.comp measurable_subtypeVal)
   have hHneg_m : MeasurableSet Hneg :=
-    measurableSet_lt ((EuclideanSpace.proj 0).continuous.measurable.comp measurable_subtype_coe)
+    measurableSet_lt ((EuclideanSpace.proj 0).continuous.measurable.comp measurable_subtypeVal)
       measurable_const
   have hHeq_m : MeasurableSet Heq :=
-    measurableSet_eq_fun ((EuclideanSpace.proj 0).continuous.measurable.comp measurable_subtype_coe)
+    measurableSet_eq_fun ((EuclideanSpace.proj 0).continuous.measurable.comp measurable_subtypeVal)
       measurable_const
   have hHeq_null : (volume : Measure E).toSphere Heq = 0 := by
     rw [Measure.toSphere_apply' volume hHeq_m]
@@ -1017,7 +1017,7 @@ theorem lintegral_affineBlaschkePetkantschin {n : ℕ}
       LinearMap.ker (EuclideanSpace.proj (0 : Fin (n + 1)) : E →L[ℝ] ℝ).toLinearMap
     have hsub : Ioo (0 : ℝ) 1 • ((Subtype.val : sphere (0 : E) 1 → E) '' Heq) ⊆ (W : Set E) := by
       rintro _ ⟨r, _, _, ⟨u, hu, rfl⟩, rfl⟩
-      change (r • u.1).ofLp 0 = 0
+      change (r • u.val).ofLp 0 = 0
       rw [WithLp.ofLp_smul, Pi.smul_apply, smul_eq_mul, hu, mul_zero]
     have hWne : W ≠ ⊤ := by
       intro htop
@@ -1053,7 +1053,7 @@ theorem lintegral_affineBlaschkePetkantschin {n : ℕ}
     refine lintegral_congr fun p => lintegral_congr fun y => ?_
     congr 2
     ext i a
-    have hneg_u : (sphereMap (LinearIsometryEquiv.neg ℝ (E := E)) u).1.ofLp = -u.1.ofLp := by
+    have hneg_u : (sphereMap (LinearIsometryEquiv.neg ℝ (E := E)) u).val.ofLp = -u.val.ofLp := by
       ext b; rw [sphereMap_coe]; rfl
     simp only [bpHyperplaneMap, hneg_u, WithLp.ofLp_toLp, Pi.add_apply, Pi.smul_apply,
       Pi.neg_apply, smul_eq_mul, hyperplaneEmbed_neg_of_pos hu, MeasurableEquiv.neg_apply]
@@ -1062,10 +1062,10 @@ theorem lintegral_affineBlaschkePetkantschin {n : ℕ}
       ∫⁻ u in Hpos, H u ∂(volume : Measure E).toSphere := by
     have hpre : sphereMap (LinearIsometryEquiv.neg ℝ (E := E)) ⁻¹' Hneg = Hpos := by
       ext u
-      change ((sphereMap (LinearIsometryEquiv.neg ℝ (E := E)) u).1 : E).ofLp 0 < 0 ↔
-        0 < (u.1 : E).ofLp 0
+      change ((sphereMap (LinearIsometryEquiv.neg ℝ (E := E)) u).val : E).ofLp 0 < 0 ↔
+        0 < (u.val : E).ofLp 0
       rw [sphereMap_coe]
-      change -(u.1 : E).ofLp 0 < 0 ↔ 0 < (u.1 : E).ofLp 0
+      change -(u.val : E).ofLp 0 < 0 ↔ 0 < (u.val : E).ofLp 0
       exact neg_lt_zero
     rw [← lintegral_indicator hHneg_m, ← hneg_mp.lintegral_comp_emb
       (sphereMap (LinearIsometryEquiv.neg ℝ (E := E))).measurableEmbedding]
@@ -1086,17 +1086,17 @@ theorem lintegral_affineBlaschkePetkantschin {n : ℕ}
     have huniv : (Set.univ : Set (sphere (0 : E) 1)) = (Hpos ∪ Hneg) ∪ Heq := by
       ext u
       simp only [Set.mem_univ, Set.mem_union, Hpos, Hneg, Heq, Set.mem_ofPred_eq, true_iff]
-      rcases lt_trichotomy ((u.1 : E).ofLp 0) 0 with h | h | h
+      rcases lt_trichotomy ((u.val : E).ofLp 0) 0 with h | h | h
       · exact Or.inl (Or.inr h)
       · exact Or.inr h
       · exact Or.inl (Or.inl h)
     have hdisj1 : Disjoint Hpos Hneg :=
       Set.disjoint_left.mpr fun u h1 h2 =>
-        lt_asymm (show 0 < (u.1 : E).ofLp 0 from h1) (show (u.1 : E).ofLp 0 < 0 from h2)
+        lt_asymm (show 0 < (u.val : E).ofLp 0 from h1) (show (u.val : E).ofLp 0 < 0 from h2)
     have hdisj2 : Disjoint (Hpos ∪ Hneg) Heq := Set.disjoint_left.mpr fun u h1 h2 => by
       rcases h1 with h1 | h1
-      · exact (show 0 < (u.1 : E).ofLp 0 from h1).ne' (show (u.1 : E).ofLp 0 = 0 from h2)
-      · exact (show (u.1 : E).ofLp 0 < 0 from h1).ne (show (u.1 : E).ofLp 0 = 0 from h2)
+      · exact (show 0 < (u.val : E).ofLp 0 from h1).ne' (show (u.val : E).ofLp 0 = 0 from h2)
+      · exact (show (u.val : E).ofLp 0 < 0 from h1).ne (show (u.val : E).ofLp 0 = 0 from h2)
     rw [← setLIntegral_univ, huniv, lintegral_union hHeq_m hdisj2,
       lintegral_union hHneg_m hdisj1, setLIntegral_measure_zero Heq H hHeq_null, add_zero,
       hHneg_eq, two_mul]

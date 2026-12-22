@@ -1162,7 +1162,7 @@ theorem grunbaum_inequality_exp [Nontrivial E] (μ : Measure E) [μ.IsAddHaarMea
       calc
         (1 + (d : ℝ)⁻¹) ^ d ≤ (Real.exp (d : ℝ)⁻¹) ^ d :=
           pow_le_pow_left₀ (by positivity) (by linarith [Real.add_one_le_exp (d : ℝ)⁻¹]) d
-        _ = Real.exp ((d : ℝ) * (d : ℝ)⁻¹) := by rw [← Real.exp_nat_mul]
+        _ = Real.exp ((d : ℝ) * (d : ℝ)⁻¹) := by rw [← Real.exp_natCast_mul]
         _ = Real.exp 1 := by rw [mul_inv_cancel₀ hd_pos.ne']
     have hinv : ((d : ℝ) / ((d + 1 : ℕ) : ℝ)) ^ d = ((1 + (d : ℝ)⁻¹) ^ d)⁻¹ := by
       rw [← inv_pow]

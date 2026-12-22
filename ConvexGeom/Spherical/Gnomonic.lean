@@ -275,29 +275,29 @@ noncomputable def bpHyperplaneMap {n : ℕ}
     (u : sphere (0 : EuclideanSpace ℝ (Fin (n + 1))) 1) (p : ℝ)
     (y : Fin (n + 1) → Fin n → ℝ) :
     Fin (n + 1) → EuclideanSpace ℝ (Fin (n + 1)) :=
-  fun i => WithLp.toLp 2 (p • u.1.ofLp + hyperplaneEmbed u.1.ofLp (y i))
+  fun i => WithLp.toLp 2 (p • u.val.ofLp + hyperplaneEmbed u.val.ofLp (y i))
 
 /-- Pythagoras on the hyperplane `H(u, p)`: `‖bpHyperplaneMap u p y i‖² = p² + ‖y i‖²`. -/
 lemma norm_sq_bpHyperplaneMap {n : ℕ}
     (u : sphere (0 : EuclideanSpace ℝ (Fin (n + 1))) 1) (p : ℝ)
     (y : Fin (n + 1) → Fin n → ℝ) (i : Fin (n + 1)) :
     ‖bpHyperplaneMap u p y i‖ ^ 2 = p ^ 2 + ∑ j : Fin n, (y i j) ^ 2 := by
-  have hu : u.1.ofLp ⬝ᵥ u.1.ofLp = 1 := by
-    have h2 : ‖u.1‖ ^ 2 = 1 := by rw [mem_sphere_zero_iff_norm.mp u.2, one_pow]
+  have hu : u.val.ofLp ⬝ᵥ u.val.ofLp = 1 := by
+    have h2 : ‖u.val‖ ^ 2 = 1 := by rw [mem_sphere_zero_iff_norm.mp u.property, one_pow]
     rw [EuclideanSpace.norm_sq_eq] at h2
     simpa [dotProduct, sq, Real.norm_eq_abs, sq_abs] using h2
-  have hperp : hyperplaneEmbed u.1.ofLp (y i) ⬝ᵥ u.1.ofLp = 0 :=
+  have hperp : hyperplaneEmbed u.val.ofLp (y i) ⬝ᵥ u.val.ofLp = 0 :=
     dot_hyperplaneEmbed_eq_zero hu (y i)
-  have hnorm_y : hyperplaneEmbed u.1.ofLp (y i) ⬝ᵥ hyperplaneEmbed u.1.ofLp (y i) =
+  have hnorm_y : hyperplaneEmbed u.val.ofLp (y i) ⬝ᵥ hyperplaneEmbed u.val.ofLp (y i) =
       y i ⬝ᵥ y i := hyperplaneEmbed_dot_eq hu (y i) (y i)
   rw [EuclideanSpace.norm_sq_eq]
   have hsum : ∑ k : Fin (n + 1), ‖(bpHyperplaneMap u p y i).ofLp k‖ ^ 2 =
-      (p • u.1.ofLp + hyperplaneEmbed u.1.ofLp (y i)) ⬝ᵥ
-        (p • u.1.ofLp + hyperplaneEmbed u.1.ofLp (y i)) := by
+      (p • u.val.ofLp + hyperplaneEmbed u.val.ofLp (y i)) ⬝ᵥ
+        (p • u.val.ofLp + hyperplaneEmbed u.val.ofLp (y i)) := by
     simp [bpHyperplaneMap, dotProduct, Real.norm_eq_abs, sq]
   rw [hsum, add_dotProduct, dotProduct_add, dotProduct_add, smul_dotProduct, dotProduct_smul,
     dotProduct_smul, smul_dotProduct, smul_eq_mul, smul_eq_mul, smul_eq_mul, smul_eq_mul,
-    dotProduct_comm u.1.ofLp (hyperplaneEmbed u.1.ofLp (y i)), hu, hperp, hnorm_y]
+    dotProduct_comm u.val.ofLp (hyperplaneEmbed u.val.ofLp (y i)), hu, hperp, hnorm_y]
   simp only [dotProduct, sq]
   ring
 
@@ -305,16 +305,16 @@ lemma norm_sq_bpHyperplaneMap {n : ℕ}
 lemma inner_bpHyperplaneMap_normal {n : ℕ}
     (u : sphere (0 : EuclideanSpace ℝ (Fin (n + 1))) 1) (p : ℝ)
     (y : Fin (n + 1) → Fin n → ℝ) (i : Fin (n + 1)) :
-    ⟪bpHyperplaneMap u p y i, u.1⟫ = p := by
-  have hu : u.1.ofLp ⬝ᵥ u.1.ofLp = 1 := by
-    have h2 : ‖u.1‖ ^ 2 = 1 := by rw [mem_sphere_zero_iff_norm.mp u.2, one_pow]
+    ⟪bpHyperplaneMap u p y i, u.val⟫ = p := by
+  have hu : u.val.ofLp ⬝ᵥ u.val.ofLp = 1 := by
+    have h2 : ‖u.val‖ ^ 2 = 1 := by rw [mem_sphere_zero_iff_norm.mp u.property, one_pow]
     rw [EuclideanSpace.norm_sq_eq] at h2
     simpa [dotProduct, sq, Real.norm_eq_abs, sq_abs] using h2
-  have hperp : hyperplaneEmbed u.1.ofLp (y i) ⬝ᵥ u.1.ofLp = 0 :=
+  have hperp : hyperplaneEmbed u.val.ofLp (y i) ⬝ᵥ u.val.ofLp = 0 :=
     dot_hyperplaneEmbed_eq_zero hu (y i)
   rw [PiLp.inner_apply]
-  have hsum : ∑ k : Fin (n + 1), ⟪(bpHyperplaneMap u p y i).ofLp k, u.1.ofLp k⟫ =
-      (p • u.1.ofLp + hyperplaneEmbed u.1.ofLp (y i)) ⬝ᵥ u.1.ofLp := by
+  have hsum : ∑ k : Fin (n + 1), ⟪(bpHyperplaneMap u p y i).ofLp k, u.val.ofLp k⟫ =
+      (p • u.val.ofLp + hyperplaneEmbed u.val.ofLp (y i)) ⬝ᵥ u.val.ofLp := by
     simp [bpHyperplaneMap, dotProduct, mul_comm]
   rw [hsum, add_dotProduct, smul_dotProduct, smul_eq_mul, hu, hperp, mul_one, add_zero]
 
@@ -342,9 +342,9 @@ lemma measurable_bpHyperplaneMap {n : ℕ} :
   refine Measurable.of_eval fun i => ?_
   refine (EuclideanSpace.equiv (Fin (n + 1)) ℝ).symm.continuous.measurable.comp ?_
   have hu : Measurable (fun q : sphere (0 : EuclideanSpace ℝ (Fin (n + 1))) 1 × ℝ ×
-      (Fin (n + 1) → Fin n → ℝ) => q.1.1.ofLp) :=
+      (Fin (n + 1) → Fin n → ℝ) => q.1.val.ofLp) :=
     (EuclideanSpace.equiv (Fin (n + 1)) ℝ).continuous.measurable.comp
-      (measurable_subtype_coe.comp measurable_fst)
+      (measurable_subtypeVal.comp measurable_fst)
   have hp : Measurable (fun q : sphere (0 : EuclideanSpace ℝ (Fin (n + 1))) 1 × ℝ ×
       (Fin (n + 1) → Fin n → ℝ) => q.2.1) := measurable_fst.comp measurable_snd
   have hy : Measurable (fun q : sphere (0 : EuclideanSpace ℝ (Fin (n + 1))) 1 × ℝ ×
@@ -363,7 +363,7 @@ $$\int^-_{u \in S^n,\, u_0 > 0} h(u)\,d\sigma(u)
 theorem lintegral_toSphere_upperHemisphere_eq_gnomonic {n : ℕ}
     {h : sphere (0 : EuclideanSpace ℝ (Fin (n + 1))) 1 → ℝ≥0∞} (hh : Measurable h) :
     let E := EuclideanSpace ℝ (Fin (n + 1))
-    ∫⁻ u in {u : sphere (0 : E) 1 | 0 < (u.1 : E).ofLp 0}, h u ∂(volume : Measure E).toSphere =
+    ∫⁻ u in {u : sphere (0 : E) 1 | 0 < (u.val : E).ofLp 0}, h u ∂(volume : Measure E).toSphere =
       ∫⁻ t : Fin n → ℝ,
         ENNReal.ofReal ((gnomonicDenom t) ^ (-((n + 1 : ℝ) / 2))) * h (gnomonicSphere t) := by
   intro E
@@ -384,15 +384,15 @@ theorem lintegral_toSphere_upperHemisphere_eq_gnomonic {n : ℕ}
       (measurableSet_lt measurable_const (EuclideanSpace.proj 0).continuous.measurable).inter
         (measurableSet_le continuous_norm.measurable measurable_const)
     let f0 : ({(0 : E)}ᶜ : Set E) → ℝ≥0∞ := fun z =>
-      h ⟨‖z.1‖⁻¹ • z.1, by
-        have hne : z.1 ≠ 0 := z.2
+      h ⟨‖z.val‖⁻¹ • z.val, by
+        have hne : z.val ≠ 0 := z.property
         rw [mem_sphere_zero_iff_norm, norm_smul, Real.norm_eq_abs,
           abs_of_pos (inv_pos.mpr (norm_pos_iff.mpr hne)),
           inv_mul_cancel₀ (norm_pos_iff.mpr hne).ne']⟩
     have hf0 : Measurable f0 :=
       hh.comp (Measurable.subtype_mk
-        ((continuous_norm.measurable.comp measurable_subtype_coe).inv.smul
-          measurable_subtype_coe))
+        ((continuous_norm.measurable.comp measurable_subtypeVal).inv.smul
+          measurable_subtypeVal))
     have hnorm_meas : Measurable (fun z : E =>
         if hz : z ∈ ({(0 : E)}ᶜ : Set E) then f0 ⟨z, hz⟩ else 0) :=
       Measurable.dite hf0 measurable_const (measurableSet_singleton (0 : E)).compl
@@ -407,35 +407,35 @@ theorem lintegral_toSphere_upperHemisphere_eq_gnomonic {n : ℕ}
   -- 1. Evaluate `∫⁻ z : E, g z` via polar coordinates.
   have hpolar : ∫⁻ z : E, g z =
       ENNReal.ofReal ((n + 1 : ℝ)⁻¹) *
-        ∫⁻ u in {u : sphere (0 : E) 1 | 0 < (u.1 : E).ofLp 0},
+        ∫⁻ u in {u : sphere (0 : E) 1 | 0 < (u.val : E).ofLp 0},
           h u ∂(volume : Measure E).toSphere := by
     have hdim : Module.finrank ℝ E - 1 = n := by simp [E]
     rw [lintegral_polar_toSphere_volumeIoiPow (volume : Measure E) hmeas_g, hdim]
     have hinner : ∀ u : sphere (0 : E) 1,
-        ∫⁻ r : Ioi (0 : ℝ), g ((r : ℝ) • u.1) ∂Measure.volumeIoiPow n =
-          if 0 < (u.1 : E).ofLp 0 then ENNReal.ofReal ((n + 1 : ℝ)⁻¹) * h u else 0 := by
+        ∫⁻ r : Ioi (0 : ℝ), g ((r : ℝ) • u.val) ∂Measure.volumeIoiPow n =
+          if 0 < (u.val : E).ofLp 0 then ENNReal.ofReal ((n + 1 : ℝ)⁻¹) * h u else 0 := by
       intro u
-      have hu1 : ‖(u.1 : E)‖ = 1 := mem_sphere_zero_iff_norm.mp u.2
+      have hu1 : ‖(u.val : E)‖ = 1 := mem_sphere_zero_iff_norm.mp u.property
       have heval : ∀ r : Ioi (0 : ℝ),
-          g ((r : ℝ) • u.1) = if 0 < (u.1 : E).ofLp 0 ∧ r.1 ≤ 1 then h u else 0 := fun r => by
-        have hnorm : ‖r.1 • (u.1 : E)‖ = r.1 := by
-          rw [norm_smul, Real.norm_eq_abs, abs_of_pos r.2, hu1, mul_one]
-        have h0iff : 0 < (r.1 • (u.1 : E)).ofLp 0 ↔ 0 < (u.1 : E).ofLp 0 := by
+          g ((r : ℝ) • u.val) = if 0 < (u.val : E).ofLp 0 ∧ r.val ≤ 1 then h u else 0 := fun r => by
+        have hnorm : ‖r.val • (u.val : E)‖ = r.val := by
+          rw [norm_smul, Real.norm_eq_abs, abs_of_pos r.property, hu1, mul_one]
+        have h0iff : 0 < (r.val • (u.val : E)).ofLp 0 ↔ 0 < (u.val : E).ofLp 0 := by
           rw [WithLp.ofLp_smul, Pi.smul_apply, smul_eq_mul]
-          exact mul_pos_iff_of_pos_left r.2
+          exact mul_pos_iff_of_pos_left r.property
         simp only [g, hnorm, h0iff]
         split_ifs with hcond
         · congr 1
           apply Subtype.ext
-          change (r.1)⁻¹ • (r.1 • (u.1 : E)) = u.1
-          rw [smul_smul, inv_mul_cancel₀ r.2.ne', one_smul]
+          change (r.val)⁻¹ • (r.val • (u.val : E)) = u.val
+          rw [smul_smul, inv_mul_cancel₀ r.property.ne', one_smul]
         · rfl
       simp_rw [heval]
       split_ifs with hu_pos
-      · have hset : (fun r : Ioi (0 : ℝ) => if 0 < (u.1 : E).ofLp 0 ∧ r.1 ≤ 1 then h u else 0) =
+      · have hset : (fun r : Ioi (0 : ℝ) => if 0 < (u.val : E).ofLp 0 ∧ r.val ≤ 1 then h u else 0) =
             (Set.Iic (⟨1, zero_lt_one⟩ : Ioi (0 : ℝ))).indicator (fun _ => h u) := by
           ext r
-          by_cases hr : r.1 ≤ 1
+          by_cases hr : r.val ≤ 1
           · have hmem : r ∈ Set.Iic (⟨1, zero_lt_one⟩ : Ioi (0 : ℝ)) := hr
             rw [indicator_of_mem hmem]
             simp [hu_pos, hr]
@@ -450,14 +450,14 @@ theorem lintegral_toSphere_upperHemisphere_eq_gnomonic {n : ℕ}
         rw [hIic, mul_comm]
       · simp [hu_pos]
     simp_rw [hinner]
-    have hmeas_H : MeasurableSet {u : sphere (0 : E) 1 | 0 < (u.1 : E).ofLp 0} :=
+    have hmeas_H : MeasurableSet {u : sphere (0 : E) 1 | 0 < (u.val : E).ofLp 0} :=
       measurableSet_lt measurable_const
-        ((EuclideanSpace.proj 0).continuous.measurable.comp measurable_subtype_coe)
+        ((EuclideanSpace.proj 0).continuous.measurable.comp measurable_subtypeVal)
     have hind : (fun u : sphere (0 : E) 1 =>
-        if 0 < (u.1 : E).ofLp 0 then ENNReal.ofReal ((n + 1 : ℝ)⁻¹) * h u else 0) =
-        {u : sphere (0 : E) 1 | 0 < (u.1 : E).ofLp 0}.indicator
+        if 0 < (u.val : E).ofLp 0 then ENNReal.ofReal ((n + 1 : ℝ)⁻¹) * h u else 0) =
+        {u : sphere (0 : E) 1 | 0 < (u.val : E).ofLp 0}.indicator
           (fun u => ENNReal.ofReal ((n + 1 : ℝ)⁻¹) * h u) := by
-      ext u; by_cases hu : 0 < (u.1 : E).ofLp 0 <;> simp [hu]
+      ext u; by_cases hu : 0 < (u.val : E).ofLp 0 <;> simp [hu]
     rw [hind, lintegral_indicator hmeas_H, lintegral_const_mul _ hh]
   -- 2. Evaluate `∫⁻ z : E, g z` via the diffeomorphism `φ(s, t) = (s, s • t)` on `U`.
   have hgnom : ∫⁻ z : E, g z =

@@ -943,7 +943,7 @@ theorem exists_oblique_reflection_of_santaloMahlerVolume_eq_bodySteinerSymmDir
   have hw : ⟪w, u⟫ = 1 := by
     dsimp only [w]
     rw [inner_sub_left, real_inner_self_eq_norm_sq, hu, one_pow,
-      mem_orthoHyperplane_iff.mp v_star.2, sub_zero]
+      mem_orthoHyperplane_iff.mp v_star.property, sub_zero]
   let R : E ≃ₗ[ℝ] E := obliqueReflection u w hw
   have hR_Φ : ∀ z : E, Φ (R z) = (2 * ⟪v_star, (Φ z).2⟫ - (Φ z).1, (Φ z).2) := fun z => by
     have hz_decomp : z = (Φ z).1 • u + ((Φ z).2 : E) := by
@@ -955,7 +955,8 @@ theorem exists_oblique_reflection_of_santaloMahlerVolume_eq_bodySteinerSymmDir
       conv_lhs => rw [hz_decomp]
       dsimp only [w]
       rw [inner_add_left, inner_smul_left, RCLike.conj_to_real, real_inner_comm (u - ↑v_star) u, hw,
-        mul_one, inner_sub_right, mem_orthoHyperplane_iff.mp (Φ z).2.2, zero_sub, real_inner_comm]
+        mul_one, inner_sub_right, mem_orthoHyperplane_iff.mp (Φ z).2.property, zero_sub,
+          real_inner_comm]
       rfl
     have hRz : R z = (2 * ⟪v_star, (Φ z).2⟫ - (Φ z).1) • u + ((Φ z).2 : E) := by
       dsimp only [R]
@@ -964,7 +965,7 @@ theorem exists_oblique_reflection_of_santaloMahlerVolume_eq_bodySteinerSymmDir
       module
     have h1 : ⟪R z, u⟫ = 2 * ⟪v_star, (Φ z).2⟫ - (Φ z).1 := by
       rw [hRz, inner_add_left, inner_smul_left, RCLike.conj_to_real, real_inner_self_eq_norm_sq, hu,
-        one_pow, mul_one, mem_orthoHyperplane_iff.mp (Φ z).2.2, add_zero]
+        one_pow, mul_one, mem_orthoHyperplane_iff.mp (Φ z).2.property, add_zero]
     apply Prod.ext
     · dsimp only [Φ]; rw [orthoSplitProd_apply hu]; exact h1
     · apply Subtype.ext

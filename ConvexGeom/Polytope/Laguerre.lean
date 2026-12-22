@@ -437,13 +437,13 @@ theorem exists_conforming_triangulation_piecewiseAffineMax
   have hT_vol : volume (hPolyhedron H) = ∑ σ ∈ T, volume (convexHull ℝ (σ : Set E)) := by
     rw [← hT_cov]
     have hcov : (⋃ σ ∈ T, convexHull ℝ (σ : Set E)) =
-        ⋃ σ : T, convexHull ℝ (σ.1 : Set E) := by ext x; simp
+        ⋃ σ : T, convexHull ℝ (σ.val : Set E) := by ext x; simp
     rw [hcov]
     have hpw : Pairwise (Function.onFun (AEDisjoint (volume : Measure E))
-        (fun σ : T => convexHull ℝ (σ.1 : Set E))) := fun σ₁ σ₂ hne =>
-      hT_disj σ₁.2 σ₂.2 (fun h => hne (Subtype.ext h))
+        (fun σ : T => convexHull ℝ (σ.val : Set E))) := fun σ₁ σ₂ hne =>
+      hT_disj σ₁.property σ₂.property (fun h => hne (Subtype.ext h))
     rw [measure_iUnion₀ hpw (fun σ =>
-        (σ.1.finite_toSet.isCompact_convexHull ℝ).isClosed.measurableSet.nullMeasurableSet),
+        (σ.val.finite_toSet.isCompact_convexHull ℝ).isClosed.measurableSet.nullMeasurableSet),
       tsum_fintype, Finset.univ_eq_attach,
       Finset.sum_attach T (fun σ => volume (convexHull ℝ (σ : Set E)))]
   have hT_aff : ∀ σ ∈ T, ∃ i : ι, convexHull ℝ (σ : Set E) ⊆ laguerreCell p b i ∧

@@ -49,7 +49,7 @@ noncomputable def sphericalBPMap {m : ℕ}
     (u : sphere (0 : EuclideanSpace ℝ (Fin (m + 2))) 1) (p : ℝ)
     (v : Fin (m + 2) → sphere (0 : EuclideanSpace ℝ (Fin (m + 1))) 1) :
     Fin (m + 2) → EuclideanSpace ℝ (Fin (m + 2)) :=
-  bpHyperplaneMap u p (fun i => Real.sqrt (1 - p ^ 2) • (v i).1.ofLp)
+  bpHyperplaneMap u p (fun i => Real.sqrt (1 - p ^ 2) • (v i).val.ofLp)
 
 lemma norm_sphericalBPMap_eq_one {m : ℕ}
     (u : sphere (0 : EuclideanSpace ℝ (Fin (m + 2))) 1) {p : ℝ} (hp : p ∈ Icc (-1 : ℝ) 1)
@@ -58,22 +58,22 @@ lemma norm_sphericalBPMap_eq_one {m : ℕ}
   have hp2 : 0 ≤ 1 - p ^ 2 := by nlinarith [hp.1, hp.2]
   have hsq : ‖sphericalBPMap u p v i‖ ^ 2 = 1 := by
     rw [sphericalBPMap, norm_sq_bpHyperplaneMap]
-    have hsum : ∑ j : Fin (m + 1), (Real.sqrt (1 - p ^ 2) * (v i).1.ofLp j) ^ 2 =
-        (1 - p ^ 2) * ∑ j : Fin (m + 1), ((v i).1.ofLp j) ^ 2 := by
+    have hsum : ∑ j : Fin (m + 1), (Real.sqrt (1 - p ^ 2) * (v i).val.ofLp j) ^ 2 =
+        (1 - p ^ 2) * ∑ j : Fin (m + 1), ((v i).val.ofLp j) ^ 2 := by
       simp_rw [mul_pow, Real.sq_sqrt hp2, ← Finset.mul_sum]
-    have hv1 : ∑ j : Fin (m + 1), ((v i).1.ofLp j) ^ 2 = 1 := by
-      have hnorm : ‖(v i).1‖ = 1 := mem_sphere_zero_iff_norm.mp (v i).2
-      have hsq' : ‖(v i).1‖ ^ 2 = ∑ j : Fin (m + 1), ((v i).1.ofLp j) ^ 2 := by
+    have hv1 : ∑ j : Fin (m + 1), ((v i).val.ofLp j) ^ 2 = 1 := by
+      have hnorm : ‖(v i).val‖ = 1 := mem_sphere_zero_iff_norm.mp (v i).property
+      have hsq' : ‖(v i).val‖ ^ 2 = ∑ j : Fin (m + 1), ((v i).val.ofLp j) ^ 2 := by
         rw [EuclideanSpace.norm_sq_eq]; simp [Real.norm_eq_abs, sq_abs]
       rw [← hsq', hnorm, one_pow]
-    change p ^ 2 + ∑ j : Fin (m + 1), (Real.sqrt (1 - p ^ 2) * (v i).1.ofLp j) ^ 2 = 1
+    change p ^ 2 + ∑ j : Fin (m + 1), (Real.sqrt (1 - p ^ 2) * (v i).val.ofLp j) ^ 2 = 1
     rw [hsum, hv1, mul_one]; ring
   nlinarith [norm_nonneg (sphericalBPMap u p v i)]
 
 lemma inner_sphericalBPMap_normal {m : ℕ}
     (u : sphere (0 : EuclideanSpace ℝ (Fin (m + 2))) 1) (p : ℝ)
     (v : Fin (m + 2) → sphere (0 : EuclideanSpace ℝ (Fin (m + 1))) 1) (i : Fin (m + 2)) :
-    ⟪sphericalBPMap u p v i, u.1⟫ = p :=
+    ⟪sphericalBPMap u p v i, u.val⟫ = p :=
   inner_bpHyperplaneMap_normal u p _ i
 
 /-- Sphere-valued version of `sphericalBPMap` (clamping `p` to `[-1, 1]` so it is globally defined
@@ -109,10 +109,10 @@ lemma measurable_sphericalBPPoint {m : ℕ} :
   have hy : Measurable (fun q : sphere (0 : EuclideanSpace ℝ (Fin (m + 2))) 1 × ℝ ×
         (Fin (m + 2) → sphere (0 : EuclideanSpace ℝ (Fin (m + 1))) 1) =>
       fun i : Fin (m + 2) =>
-        Real.sqrt (1 - (max (-1 : ℝ) (min 1 q.2.1)) ^ 2) • (q.2.2 i).1.ofLp) :=
+        Real.sqrt (1 - (max (-1 : ℝ) (min 1 q.2.1)) ^ 2) • (q.2.2 i).val.ofLp) :=
     measurable_pi_iff.mpr fun i => measurable_pi_iff.mpr fun j =>
       (Real.continuous_sqrt.measurable.comp (measurable_const.sub (hc.pow_const 2))).mul
-        (((EuclideanSpace.proj j).continuous.measurable.comp measurable_subtype_coe).comp
+        (((EuclideanSpace.proj j).continuous.measurable.comp measurable_subtypeVal).comp
           ((measurable_pi_apply i).comp (measurable_snd.comp measurable_snd)))
   have hmap := measurable_bpHyperplaneMap.comp (measurable_fst.prodMk (hc.prodMk hy))
   exact measurable_pi_iff.mpr fun i => ((measurable_pi_apply i).comp hmap).subtype_mk
@@ -126,7 +126,8 @@ lemma continuous_bpHyperplaneMap_y {n : ℕ}
         (Fin.cons (α := fun _ => ℝ) (0 : ℝ) (y i)) k) :=
     fun k => Fin.cases continuous_const
       (fun l => (continuous_apply l).comp (continuous_apply i)) k
-  have hlin : Continuous (fun y : Fin (n + 1) → Fin n → ℝ => hyperplaneEmbed u.1.ofLp (y i) j) := by
+  have hlin : Continuous (fun y : Fin (n + 1) → Fin n → ℝ => hyperplaneEmbed u.val.ofLp (y i) j) :=
+    by
     dsimp only [hyperplaneEmbed]
     split_ifs
     · dsimp only [householderVec, vecDot]
@@ -145,7 +146,7 @@ lemma continuous_sphericalBPMap_v {m : ℕ}
       sphericalBPMap u p v) := by
   refine (continuous_bpHyperplaneMap_y u p).comp ?_
   refine continuous_pi fun i => continuous_pi fun j => continuous_const.mul ?_
-  exact ((EuclideanSpace.proj j).continuous.comp continuous_subtype_val).comp (continuous_apply i)
+  exact ((EuclideanSpace.proj j).continuous.comp continuous_subtypeVal).comp (continuous_apply i)
 
 lemma continuous_abs_det_simplexEdgeMatrix (n : ℕ) :
     Continuous (fun y : Fin (n + 1) → Fin n → ℝ => |(simplexEdgeMatrix y).det|) := by
@@ -197,13 +198,13 @@ private lemma isFiniteMeasure_shellRadial (n : ℕ) {a b : ℝ} (ha : 0 < a) (ha
 private lemma measurePreserving_shell_one (n : ℕ) {a b : ℝ} (ha : 0 < a) (hab : a < b) :
     let E := EuclideanSpace ℝ (Fin (n + 1))
     MeasurePreserving
-      (fun p : sphere (0 : E) 1 × ℝ => (a + (b - a) * p.2) • p.1.1)
+      (fun p : sphere (0 : E) 1 × ℝ => (a + (b - a) * p.2) • p.1.val)
       ((volume : Measure E).toSphere.prod (shellRadial n a b))
       ((volume : Measure E).restrict {x : E | a < ‖x‖ ∧ ‖x‖ < b}) := by
   intro E
-  have hmeas_φ : Measurable (fun p : sphere (0 : E) 1 × ℝ => (a + (b - a) * p.2) • p.1.1) :=
+  have hmeas_φ : Measurable (fun p : sphere (0 : E) 1 × ℝ => (a + (b - a) * p.2) • p.1.val) :=
     ((measurable_const.add (measurable_const.mul measurable_snd)).smul
-      (measurable_subtype_coe.comp measurable_fst))
+      (measurable_subtypeVal.comp measurable_fst))
   refine ⟨hmeas_φ, ?_⟩
   ext S hS
   rw [Measure.map_apply hmeas_φ hS, Measure.restrict_apply hS]
@@ -246,31 +247,32 @@ private lemma measurePreserving_shell_one (n : ℕ) {a b : ℝ} (ha : 0 < a) (ha
       ENNReal.mul_inv_cancel (ENNReal.ofReal_pos.mpr (sub_pos.mpr hab)).ne' ENNReal.ofReal_ne_top,
       one_mul]
   have hS1_meas : MeasurableSet (Prod.mk u ⁻¹' ((fun p : sphere (0 : E) 1 × ℝ =>
-      (a + (b - a) * p.2) • p.1.1) ⁻¹' S)) :=
+      (a + (b - a) * p.2) • p.1.val) ⁻¹' S)) :=
     (hS.preimage hmeas_φ).preimage measurable_prodMk_left
   rw [shellRadial, withDensity_apply _ hS1_meas, Measure.restrict_restrict hS1_meas]
-  have hset_eq : {t : ℝ | 0 < t ∧ t • u.1 ∈ S ∩ {x : E | a < ‖x‖ ∧ ‖x‖ < b}} =
-      {r : ℝ | a < r ∧ r < b ∧ r • u.1 ∈ S} := by
+  have hset_eq : {t : ℝ | 0 < t ∧ t • u.val ∈ S ∩ {x : E | a < ‖x‖ ∧ ‖x‖ < b}} =
+      {r : ℝ | a < r ∧ r < b ∧ r • u.val ∈ S} := by
     ext r
     simp only [Set.mem_ofPred_eq, Set.mem_inter_iff]
     constructor
     · rintro ⟨hr0, hrS, hlo, hhi⟩
-      have hnu : ‖r • u.1‖ = r := by
-        rw [norm_smul, Real.norm_of_nonneg hr0.le, mem_sphere_zero_iff_norm.mp u.2, mul_one]
+      have hnu : ‖r • u.val‖ = r := by
+        rw [norm_smul, Real.norm_of_nonneg hr0.le, mem_sphere_zero_iff_norm.mp u.property, mul_one]
       rw [hnu] at hlo hhi
       exact ⟨hlo, hhi, hrS⟩
     · rintro ⟨hlo, hhi, hrS⟩
       have hr0 : 0 < r := lt_trans ha hlo
-      have hnu : ‖r • u.1‖ = r := by
-        rw [norm_smul, Real.norm_of_nonneg hr0.le, mem_sphere_zero_iff_norm.mp u.2, mul_one]
+      have hnu : ‖r • u.val‖ = r := by
+        rw [norm_smul, Real.norm_of_nonneg hr0.le, mem_sphere_zero_iff_norm.mp u.property, mul_one]
       exact ⟨hr0, hrS, by rw [hnu]; exact hlo, by rw [hnu]; exact hhi⟩
   rw [hset_eq]
-  have hset_meas : MeasurableSet {r : ℝ | a < r ∧ r < b ∧ r • u.1 ∈ S} :=
+  have hset_meas : MeasurableSet {r : ℝ | a < r ∧ r < b ∧ r • u.val ∈ S} :=
     (measurableSet_lt measurable_const measurable_id).inter
       ((measurableSet_lt measurable_id measurable_const).inter
-        (hS.preimage (measurable_id.smul_const u.1)))
+        (hS.preimage (measurable_id.smul_const u.val)))
   have hmeas_rhs : Measurable (fun s : ℝ =>
-      ({r : ℝ | a < r ∧ r < b ∧ r • u.1 ∈ S}).indicator (fun x => ENNReal.ofReal (x ^ n)) (ψ s)) :=
+      ({r : ℝ | a < r ∧ r < b ∧ r • u.val ∈ S}).indicator (fun x =>
+        ENNReal.ofReal (x ^ n)) (ψ s)) :=
     ((ENNReal.measurable_ofReal.comp (measurable_id.pow_const n)).indicator hset_meas).comp
       ψ.measurable
   rw [← lintegral_indicator hset_meas,
@@ -280,8 +282,8 @@ private lemma measurePreserving_shell_one (n : ℕ) {a b : ℝ} (ha : 0 < a) (ha
   refine lintegral_congr fun s => ?_
   have hψ_val : ψ s = a + (b - a) * s := rfl
   have hiff : s ∈ Prod.mk u ⁻¹' ((fun p : sphere (0 : E) 1 × ℝ =>
-        (a + (b - a) * p.2) • p.1.1) ⁻¹' S) ∩ Ioo (0 : ℝ) 1 ↔
-      ψ s ∈ {r : ℝ | a < r ∧ r < b ∧ r • u.1 ∈ S} := by
+        (a + (b - a) * p.2) • p.1.val) ⁻¹' S) ∩ Ioo (0 : ℝ) 1 ↔
+      ψ s ∈ {r : ℝ | a < r ∧ r < b ∧ r • u.val ∈ S} := by
     simp only [Set.mem_inter_iff, Set.mem_preimage, Set.mem_Ioo, Set.mem_ofPred_eq, hψ_val]
     constructor
     · rintro ⟨hmem, hs0, hs1⟩
@@ -289,7 +291,7 @@ private lemma measurePreserving_shell_one (n : ℕ) {a b : ℝ} (ha : 0 < a) (ha
     · rintro ⟨ha', hb', hmem⟩
       exact ⟨hmem, by nlinarith, by nlinarith⟩
   by_cases hs : s ∈ Prod.mk u ⁻¹' ((fun p : sphere (0 : E) 1 × ℝ =>
-      (a + (b - a) * p.2) • p.1.1) ⁻¹' S) ∩ Ioo (0 : ℝ) 1
+      (a + (b - a) * p.2) • p.1.val) ⁻¹' S) ∩ Ioo (0 : ℝ) 1
   · rw [indicator_of_mem hs, indicator_of_mem (hiff.mp hs), shellDensity,
       ← ENNReal.ofReal_mul (sub_pos.mpr hab).le]
     rfl
@@ -325,7 +327,7 @@ theorem lintegral_shell_pi {n k : ℕ} {a b : ℝ} (ha : 0 < a) (hab : a < b)
         (∫⁻ s : Fin k → ℝ,
           ({s | ∀ i, 0 < s i ∧ s i < 1}).indicator
             (fun s => ENNReal.ofReal ((b - a) ^ k * ∏ i, (a + (b - a) * s i) ^ n) *
-              h (fun i => (a + (b - a) * s i) • (w i).1)) s)
+              h (fun i => (a + (b - a) * s i) • (w i).val)) s)
       ∂Measure.pi (fun _ => (volume : Measure (EuclideanSpace ℝ (Fin (n + 1)))).toSphere) := by
   let E := EuclideanSpace ℝ (Fin (n + 1))
   let ann : Set E := {x | a < ‖x‖ ∧ ‖x‖ < b}
@@ -337,14 +339,14 @@ theorem lintegral_shell_pi {n k : ℕ} {a b : ℝ} (ha : 0 < a) (hab : a < b)
   have : IsFiniteMeasure (shellRadial n a b) := isFiniteMeasure_shellRadial n ha hab
   have hmp_one := measurePreserving_shell_one n ha hab
   have hmp_pi : MeasurePreserving
-      (fun (q : Fin k → sphere (0 : E) 1 × ℝ) (i : Fin k) => (a + (b - a) * (q i).2) • (q i).1.1)
+      (fun (q : Fin k → sphere (0 : E) 1 × ℝ) (i : Fin k) => (a + (b - a) * (q i).2) • (q i).1.val)
       (Measure.pi fun _ : Fin k => (volume : Measure E).toSphere.prod (shellRadial n a b))
       (Measure.pi fun _ : Fin k => (volume : Measure E).restrict ann) :=
     measurePreserving_pi _ _ (fun _ => hmp_one)
   have hmp_arr := measurePreserving_arrowProdEquivProdArrow (sphere (0 : E) 1) ℝ (Fin k)
     (fun _ => (volume : Measure E).toSphere) (fun _ => shellRadial n a b)
   let φ : (Fin k → sphere (0 : E) 1) × (Fin k → ℝ) → (Fin k → E) :=
-    fun p i => (a + (b - a) * p.2 i) • (p.1 i).1
+    fun p i => (a + (b - a) * p.2 i) • (p.1 i).val
   have hmp_φ : MeasurePreserving φ
       ((Measure.pi fun _ : Fin k => (volume : Measure E).toSphere).prod
         (Measure.pi fun _ : Fin k => shellRadial n a b))
@@ -357,7 +359,7 @@ theorem lintegral_shell_pi {n k : ℕ} {a b : ℝ} (ha : 0 < a) (hab : a < b)
   rw [lintegral_prod (fun p => h (φ p)) (hh.comp hmp_φ.measurable).aemeasurable]
   refine lintegral_congr fun w => ?_
   rw [measure_pi_shellRadial n k ha hab]
-  have hmeas_w : Measurable (fun s : Fin k → ℝ => h (fun i => (a + (b - a) * s i) • (w i).1)) :=
+  have hmeas_w : Measurable (fun s : Fin k → ℝ => h (fun i => (a + (b - a) * s i) • (w i).val)) :=
     hh.comp (hmp_φ.measurable.comp (measurable_const.prodMk measurable_id))
   have hmeas_prod : Measurable (fun s : Fin k → ℝ => ∏ i : Fin k, shellDensity n a b (s i)) :=
     Finset.measurable_prod Finset.univ fun i _ =>
@@ -568,7 +570,7 @@ theorem tendsto_lhs_thinShell {m : ℕ}
             ({x | ∀ i, 1 < ‖x i‖ ∧ ‖x i‖ < 1 + ε k}).indicator
               (fun x => ENNReal.ofReal (g x)) x).toReal)
       atTop
-      (𝓝 (∫ w : Fin (m + 2) → sphere (0 : E) 1, g (fun i => (w i).1)
+      (𝓝 (∫ w : Fin (m + 2) → sphere (0 : E) 1, g (fun i => (w i).val)
         ∂Measure.pi (fun _ => (volume : Measure E).toSphere))) := by
   intro E ε
   obtain ⟨M, hM0, hM⟩ := exists_bound_ball_two hg
@@ -584,7 +586,7 @@ theorem tendsto_lhs_thinShell {m : ℕ}
   let ν := σE.prod μCube
   let F : ℕ → (Fin (m + 2) → sphere (0 : E) 1) × (Fin (m + 2) → ℝ) → ℝ := fun k ws =>
     (∏ i : Fin (m + 2), (1 + ε k * ws.2 i) ^ (m + 1)) *
-      g (fun i => (1 + ε k * ws.2 i) • (ws.1 i).1)
+      g (fun i => (1 + ε k * ws.2 i) • (ws.1 i).val)
   have hε_pos : ∀ k : ℕ, 0 < ε k := fun k => by positivity
   have hε_le : ∀ k : ℕ, ε k ≤ 1 := fun k =>
     inv_le_one_of_one_le₀ (by linarith [Nat.cast_nonneg (α := ℝ) k])
@@ -603,7 +605,7 @@ theorem tendsto_lhs_thinShell {m : ℕ}
     refine hg.measurable.comp (measurable_pi_iff.mpr fun i => ?_)
     exact (measurable_const.add (measurable_const.mul
       ((measurable_pi_apply i).comp measurable_snd))).smul
-      (measurable_subtype_coe.comp ((measurable_pi_apply i).comp measurable_fst))
+      (measurable_subtypeVal.comp ((measurable_pi_apply i).comp measurable_fst))
   have hF_bound : ∀ k, ∀ᵐ ws ∂ν, ‖F k ws‖ ≤ (2 : ℝ) ^ ((m + 1) * (m + 2)) * M := fun k => by
     filter_upwards [hae_cube] with ws hws
     have hr : ∀ i : Fin (m + 2), 0 ≤ 1 + ε k * ws.2 i ∧ 1 + ε k * ws.2 i ≤ 2 := fun i => by
@@ -619,9 +621,9 @@ theorem tendsto_lhs_thinShell {m : ℕ}
               (fun i _ => pow_le_pow_left₀ (hr i).1 (hr i).2 (m + 1))
         _ = (2 : ℝ) ^ ((m + 1) * (m + 2)) := by
             rw [Finset.prod_const, Finset.card_univ, Fintype.card_fin, ← pow_mul]
-    have hg_le : g (fun i => (1 + ε k * ws.2 i) • (ws.1 i).1) ≤ M := by
-      have hnorm : ∀ i, ‖(1 + ε k * ws.2 i) • (ws.1 i).1‖ ≤ 2 := fun i => by
-        rw [norm_smul, Real.norm_of_nonneg (hr i).1, mem_sphere_zero_iff_norm.mp (ws.1 i).2,
+    have hg_le : g (fun i => (1 + ε k * ws.2 i) • (ws.1 i).val) ≤ M := by
+      have hnorm : ∀ i, ‖(1 + ε k * ws.2 i) • (ws.1 i).val‖ ≤ 2 := fun i => by
+        rw [norm_smul, Real.norm_of_nonneg (hr i).1, mem_sphere_zero_iff_norm.mp (ws.1 i).property,
           mul_one]
         exact (hr i).2
       exact (le_abs_self _).trans (hM _ hnorm)
@@ -648,13 +650,13 @@ theorem tendsto_lhs_thinShell {m : ℕ}
           (∫⁻ s : Fin (m + 2) → ℝ,
             cube.indicator
               (fun s => ENNReal.ofReal ((ε k) ^ (m + 2) * ∏ i, (1 + ε k * s i) ^ (m + 1)) *
-                ENNReal.ofReal (g (fun i => (1 + ε k * s i) • (w i).1))) s) ∂σE =
+                ENNReal.ofReal (g (fun i => (1 + ε k * s i) • (w i).val))) s) ∂σE =
         ENNReal.ofReal ((ε k) ^ (m + 2)) * ∫⁻ ws, ENNReal.ofReal (F k ws) ∂ν := by
       have hfactor : ∀ w : Fin (m + 2) → sphere (0 : E) 1,
           ∫⁻ s : Fin (m + 2) → ℝ,
             cube.indicator
               (fun s => ENNReal.ofReal ((ε k) ^ (m + 2) * ∏ i, (1 + ε k * s i) ^ (m + 1)) *
-                ENNReal.ofReal (g (fun i => (1 + ε k * s i) • (w i).1))) s =
+                ENNReal.ofReal (g (fun i => (1 + ε k * s i) • (w i).val))) s =
           ENNReal.ofReal ((ε k) ^ (m + 2)) * ∫⁻ s, ENNReal.ofReal (F k (w, s)) ∂μCube := fun w => by
         have hmeas_w : Measurable (fun s : Fin (m + 2) → ℝ => ENNReal.ofReal (F k (w, s))) :=
           hmeas_F.comp (measurable_const.prodMk measurable_id)
@@ -680,33 +682,33 @@ theorem tendsto_lhs_thinShell {m : ℕ}
         (hg0 _)
     exact (integral_eq_lintegral_of_nonneg_ae hF_nonneg (hF_meas k).aestronglyMeasurable).symm
   simp_rw [hstep]
-  have hlim_pt : ∀ᵐ ws ∂ν, Tendsto (fun k => F k ws) atTop (𝓝 (g (fun i => (ws.1 i).1))) := by
+  have hlim_pt : ∀ᵐ ws ∂ν, Tendsto (fun k => F k ws) atTop (𝓝 (g (fun i => (ws.1 i).val))) := by
     filter_upwards with ws
     have hprod_lim : Tendsto (fun k => ∏ i : Fin (m + 2), (1 + ε k * ws.2 i) ^ (m + 1)) atTop
         (𝓝 (∏ _i : Fin (m + 2), (1 : ℝ) ^ (m + 1))) :=
       tendsto_finsetProd Finset.univ fun i _ => by
         simpa using ((tendsto_const_nhds (x := (1 : ℝ))).add
           (hε_lim.mul (tendsto_const_nhds (x := ws.2 i)))).pow (m + 1)
-    have harg_lim : Tendsto (fun k => fun i : Fin (m + 2) => (1 + ε k * ws.2 i) • (ws.1 i).1)
-        atTop (𝓝 (fun i : Fin (m + 2) => (ws.1 i).1)) :=
+    have harg_lim : Tendsto (fun k => fun i : Fin (m + 2) => (1 + ε k * ws.2 i) • (ws.1 i).val)
+        atTop (𝓝 (fun i : Fin (m + 2) => (ws.1 i).val)) :=
       tendsto_pi_nhds.mpr fun i => by
         simpa using ((tendsto_const_nhds (x := (1 : ℝ))).add
           (hε_lim.mul (tendsto_const_nhds (x := ws.2 i)))).smul
-          (tendsto_const_nhds (x := (ws.1 i).1))
+          (tendsto_const_nhds (x := (ws.1 i).val))
     simpa using hprod_lim.mul (hg.continuousAt.tendsto.comp harg_lim)
   have hdct := tendsto_integral_of_dominated_convergence
     (fun _ => (2 : ℝ) ^ ((m + 1) * (m + 2)) * M)
     (fun k => (hF_meas k).aestronglyMeasurable)
     (integrable_const _) hF_bound hlim_pt
-  have hlim_eq : ∫ ws, g (fun i => (ws.1 i).1) ∂ν =
-      ∫ w : Fin (m + 2) → sphere (0 : E) 1, g (fun i => (w i).1) ∂σE := by
+  have hlim_eq : ∫ ws, g (fun i => (ws.1 i).val) ∂ν =
+      ∫ w : Fin (m + 2) → sphere (0 : E) 1, g (fun i => (w i).val) ∂σE := by
     have hint : Integrable (fun ws : (Fin (m + 2) → sphere (0 : E) 1) × (Fin (m + 2) → ℝ) =>
-        g (fun i => (ws.1 i).1)) ν := by
+        g (fun i => (ws.1 i).val)) ν := by
       refine Integrable.of_bound
-        ((hg.comp (continuous_pi fun i => continuous_subtype_val.comp (continuous_apply i))).comp
+        ((hg.comp (continuous_pi fun i => continuous_subtypeVal.comp (continuous_apply i))).comp
           continuous_fst).aestronglyMeasurable M (Eventually.of_forall fun ws => ?_)
       rw [Real.norm_eq_abs]
-      exact hM _ fun i => by rw [mem_sphere_zero_iff_norm.mp (ws.1 i).2]; norm_num
+      exact hM _ fun i => by rw [mem_sphere_zero_iff_norm.mp (ws.1 i).property]; norm_num
     rw [integral_prod _ hint]
     simp_rw [integral_const, smul_eq_mul, Measure.real, hμCube_univ, ENNReal.toReal_one, one_mul]
   rwa [hlim_eq] at hdct
@@ -721,7 +723,7 @@ lemma interior_integrand_bound {m : ℕ} {p ε : ℝ} (hp : p ∈ Ioo (-1 : ℝ)
     let b := Real.sqrt ((1 + ε) ^ 2 - p ^ 2)
     let ρ : Fin (m + 2) → ℝ := fun i => a + (b - a) * s i
     ((b - a) / ε) ^ (m + 2) * (∏ i : Fin (m + 2), (ρ i) ^ m) *
-        |(simplexEdgeMatrix (fun i => ρ i • (v i).1.ofLp)).det| ≤
+        |(simplexEdgeMatrix (fun i => ρ i • (v i).val.ofLp)).det| ≤
       ((m + 1).factorial : ℝ) * (2 : ℝ) ^ ((m + 1) ^ 2 + m) * (3 : ℝ) ^ (m + 2) *
         (1 - p ^ 2) ^ (-(1 / 2 : ℝ)) := by
   intro a b ρ
@@ -757,21 +759,21 @@ lemma interior_integrand_bound {m : ℕ} {p ε : ℝ} (hp : p ∈ Ioo (-1 : ℝ)
             (fun i _ => pow_le_pow_left₀ (hρ_le i).1 (hρ_le i).2 m)
       _ = b ^ (m * (m + 2)) := by
           rw [Finset.prod_const, Finset.card_univ, Fintype.card_fin, ← pow_mul]
-  have hdet_le : |(simplexEdgeMatrix (fun i => ρ i • (v i).1.ofLp)).det| ≤
+  have hdet_le : |(simplexEdgeMatrix (fun i => ρ i • (v i).val.ofLp)).det| ≤
       ((m + 1).factorial : ℝ) * (2 * b) ^ (m + 1) := by
     refine abs_det_simplexEdgeMatrix_le hb0.le _ fun i j => ?_
-    change |ρ i * (v i).1.ofLp j| ≤ b
+    change |ρ i * (v i).val.ofLp j| ≤ b
     rw [abs_mul, abs_of_nonneg (hρ_le i).1]
-    have hvj : |(v i).1.ofLp j| ≤ 1 := by
+    have hvj : |(v i).val.ofLp j| ≤ 1 := by
       calc
-        |(v i).1.ofLp j| ≤ ‖(v i).1‖ := abs_coord_le_norm_euclidean (v i).1 j
-        _ = 1 := mem_sphere_zero_iff_norm.mp (v i).2
+        |(v i).val.ofLp j| ≤ ‖(v i).val‖ := abs_coord_le_norm_euclidean (v i).val j
+        _ = 1 := mem_sphere_zero_iff_norm.mp (v i).property
     nlinarith [hρ_le i]
   have ha_rpow : a⁻¹ = (1 - p ^ 2) ^ (-(1 / 2 : ℝ)) := by
     rw [Real.rpow_neg hp2.le, ← Real.sqrt_eq_rpow]
   calc
     ((b - a) / ε) ^ (m + 2) * (∏ i : Fin (m + 2), (ρ i) ^ m) *
-        |(simplexEdgeMatrix (fun i => ρ i • (v i).1.ofLp)).det|
+        |(simplexEdgeMatrix (fun i => ρ i • (v i).val.ofLp)).det|
       ≤ ((b - a) / ε) ^ (m + 2) * b ^ (m * (m + 2)) *
           (((m + 1).factorial : ℝ) * (2 * b) ^ (m + 1)) := by
         refine mul_le_mul (mul_le_mul_of_nonneg_left hprod_le (by positivity)) hdet_le

@@ -217,15 +217,16 @@ lemma exists_balanced_polar_slice_shift
   let volNeg : ℝ → ℝ := fun t => volume.real (P_of t ∩ {y : E | ⟪y, u⟫ < 0})
   let D : ℝ → ℝ := fun t => volPos t - volNeg t
   -- Step 1: Continuity of `D = volPos - volNeg` on `Ioo a₀ b₀`.
-  let Spos : Set (sphere (0 : E) 1) := {w | 0 < ⟪w.1, u⟫}
-  let Sneg : Set (sphere (0 : E) 1) := {w | ⟪w.1, u⟫ < 0}
+  let Spos : Set (sphere (0 : E) 1) := {w | 0 < ⟪w.val, u⟫}
+  let Sneg : Set (sphere (0 : E) 1) := {w | ⟪w.val, u⟫ < 0}
   have hSpos_m : MeasurableSet Spos :=
-    (isOpen_lt continuous_const (continuous_subtype_val.inner continuous_const)).measurableSet
+    (isOpen_lt continuous_const (continuous_subtypeVal.inner continuous_const)).measurableSet
   have hSneg_m : MeasurableSet Sneg :=
-    (isOpen_lt (continuous_subtype_val.inner continuous_const) continuous_const).measurableSet
+    (isOpen_lt (continuous_subtypeVal.inner continuous_const) continuous_const).measurableSet
   have hcone_half : ∀ (v : E), {y : E | 0 < ⟪y, v⟫} =
-      {y : E | ∃ (r : ℝ) (w : sphere (0 : E) 1), 0 < r ∧ w ∈ {w : sphere (0 : E) 1 | 0 < ⟪w.1, v⟫} ∧
-        y = r • w.1} := fun v => by
+      {y : E | ∃ (r : ℝ) (w : sphere (0 : E) 1), 0 < r ∧ w ∈ {w : sphere (0 : E) 1 | 0 < ⟪w.val,
+        v⟫} ∧
+        y = r • w.val} := fun v => by
     ext y
     simp only [mem_ofPred_eq]
     constructor
@@ -243,18 +244,18 @@ lemma exists_balanced_polar_slice_shift
   have hD_cont : ContinuousOn D (Ioo a₀ b₀) := by
     have hpos_eq : Set.EqOn volPos
         (fun t : ℝ => volume.real (closedBall (0 : E) 1) *
-          ∫ w in Spos, (supportFn K w.1 - t * ⟪u, w.1⟫)⁻¹ ^ Module.finrank ℝ E
+          ∫ w in Spos, (supportFn K w.val - t * ⟪u, w.val⟫)⁻¹ ^ Module.finrank ℝ E
             ∂(sphereProb (volume : Measure E))) (Ioo a₀ b₀) := fun t ht => by
       dsimp only [volPos]
       rw [hcone_half u, polarBody_cone_volumeReal K (hint_t t ht) hSpos_m]
       simp_rw [inner_smul_left, RCLike.conj_to_real]
     have hneg_eq : Set.EqOn volNeg
         (fun t : ℝ => volume.real (closedBall (0 : E) 1) *
-          ∫ w in Sneg, (supportFn K w.1 - t * ⟪u, w.1⟫)⁻¹ ^ Module.finrank ℝ E
+          ∫ w in Sneg, (supportFn K w.val - t * ⟪u, w.val⟫)⁻¹ ^ Module.finrank ℝ E
             ∂(sphereProb (volume : Measure E))) (Ioo a₀ b₀) := fun t ht => by
       have hneg_set : {y : E | ⟪y, u⟫ < 0} = {y : E | 0 < ⟪y, -u⟫} := by
         ext y; simp [inner_neg_right]
-      have hSneg_eq : {w : sphere (0 : E) 1 | 0 < ⟪w.1, -u⟫} = Sneg := by
+      have hSneg_eq : {w : sphere (0 : E) 1 | 0 < ⟪w.val, -u⟫} = Sneg := by
         ext w; simp [Sneg, inner_neg_right]
       dsimp only [volNeg]
       rw [hneg_set, hcone_half (-u), hSneg_eq, polarBody_cone_volumeReal K (hint_t t ht) hSneg_m]

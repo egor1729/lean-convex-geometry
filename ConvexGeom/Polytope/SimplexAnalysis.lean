@@ -1326,8 +1326,8 @@ theorem simplex_vertex_variance_ge_volume_rpow {d : ℕ} (hd : 1 ≤ d)
       · dsimp only [f]; split_ifs with hi hj
         · exact absurd (Fin.ext (hi.trans hj.symm)) hij
         · rw [real_inner_comm]
-          exact Submodule.mem_orthogonal_singleton_iff_inner_left.mp (b_orth _).2
-        · exact Submodule.mem_orthogonal_singleton_iff_inner_left.mp (b_orth _).2
+          exact Submodule.mem_orthogonal_singleton_iff_inner_left.mp (b_orth _).property
+        · exact Submodule.mem_orthogonal_singleton_iff_inner_left.mp (b_orth _).property
         · have hne : (⟨i.val - 1, by omega⟩ : Fin (Module.finrank ℝ (ℝ ∙ u)ᗮ)) ≠
               ⟨j.val - 1, by omega⟩ := fun h => hij (Fin.ext (by
                 have := congrArg Fin.val h; dsimp at this; omega))
@@ -1369,7 +1369,7 @@ theorem simplex_vertex_variance_ge_volume_rpow {d : ℕ} (hd : 1 ≤ d)
           have : f j = (b_orth ⟨j.val - 1, by omega⟩ : EuclideanSpace ℝ (Fin d)) := by
             simp [f, hj0]
           rw [this, real_inner_comm]
-          exact Submodule.mem_orthogonal_singleton_iff_inner_left.mp (b_orth _).2
+          exact Submodule.mem_orthogonal_singleton_iff_inner_left.mp (b_orth _).property
         rw [horth_uj, zero_smul, smul_zero, sub_zero]
         by_cases hij : i = j
         · subst hij

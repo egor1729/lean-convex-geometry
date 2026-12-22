@@ -44,7 +44,7 @@ noncomputable def sphereProb {E : Type*} [NormedAddCommGroup E] [InnerProductSpa
 noncomputable def meanWidth {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
     [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E] (K : ConvexBody E) : ℝ :=
   ∫ u : Metric.sphere (0 : E) 1,
-    sSup ((fun x : E => ⟪x, u.1⟫) '' (K : Set E)) ∂(sphereProb (E := E))
+    sSup ((fun x : E => ⟪x, u.val⟫) '' (K : Set E)) ∂(sphereProb (E := E))
 
 @[expose]
 noncomputable def powerMean (p : EReal) (t : ℝ) (a b : ℝ≥0∞) : ℝ≥0∞ :=
@@ -263,7 +263,7 @@ theorem steiner_point_mem {E : Type*} [NormedAddCommGroup E] [InnerProductSpace 
     (K : ConvexBody E) :
     (Module.finrank ℝ E : ℝ) •
         ∫ u : Metric.sphere (0 : E) 1,
-          sSup ((fun x : E => ⟪x, u.1⟫) '' (K : Set E)) • (u.1 : E) ∂(sphereProb (E := E)) ∈
+          sSup ((fun x : E => ⟪x, u.val⟫) '' (K : Set E)) • (u.val : E) ∂(sphereProb (E := E)) ∈
       (K : Set E) :=
   ConvexGeom.steinerPoint_mem K
 
@@ -273,7 +273,7 @@ theorem steiner_point_lipschitz {E : Type*} [NormedAddCommGroup E] [InnerProduct
     let s (M : ConvexBody E) : E :=
       (Module.finrank ℝ E : ℝ) •
         ∫ u : Metric.sphere (0 : E) 1,
-          sSup ((fun x : E => ⟪x, u.1⟫) '' (M : Set E)) • (u.1 : E) ∂(sphereProb (E := E))
+          sSup ((fun x : E => ⟪x, u.val⟫) '' (M : Set E)) • (u.val : E) ∂(sphereProb (E := E))
     dist (s K) (s L) ≤ Real.sqrt (Module.finrank ℝ E : ℝ) * dist K L :=
   ConvexGeom.dist_steinerPoint_le K L
 
@@ -620,7 +620,7 @@ theorem dvoretzky_rogers_lemma {E : Type*} [NormedAddCommGroup E] [InnerProductS
       (fun x => T x + c) '' Metric.closedBall (0 : E) 1 ⊆ (K : Set E) → |LinearMap.det T| ≤ 1)
     (m : ℕ) (hm : m ≤ Module.finrank ℝ E) :
     ∃ e : Fin m → E, Orthonormal ℝ e ∧
-      ∀ j : Fin m, Real.sqrt (((Module.finrank ℝ E - j.1 : ℕ) : ℝ) / (Module.finrank ℝ E : ℝ)) ≤
+      ∀ j : Fin m, Real.sqrt (((Module.finrank ℝ E - j.val : ℕ) : ℝ) / (Module.finrank ℝ E : ℝ)) ≤
         gauge (K : Set E) (e j) :=
   ConvexGeom.dvoretzky_rogers_lemma K ⟨hB, hmax⟩ m hm
 
@@ -773,7 +773,7 @@ theorem blaschke_santalo_equality {E : Type*} [NormedAddCommGroup E] [InnerProdu
     [FiniteDimensional ℝ E] [Nontrivial E] [MeasurableSpace E] [BorelSpace E]
     (K : ConvexBody E) (hne : (interior (K : Set E)).Nonempty) :
     (⨅ z : interior (K : Set E),
-      volume (K : Set E) * volume {y : E | ∀ x ∈ (K : Set E), ⟪x - z.1, y⟫ ≤ 1}) =
+      volume (K : Set E) * volume {y : E | ∀ x ∈ (K : Set E), ⟪x - z.val, y⟫ ≤ 1}) =
         volume (Metric.closedBall (0 : E) 1) ^ 2 ↔
       ∃ A : E ≃ᵃ[ℝ] E, (K : Set E) = A '' Metric.closedBall (0 : E) 1 := by
   simp_rw [mahlerVolumeAt_eq]
@@ -1065,7 +1065,7 @@ theorem eq_sphereProb_of_isOrthogonalInvariant
     ν = sphereProb (E := E) := by
   refine ConvexGeom.eq_sphereProb_of_isOrthogonalInvariant ν fun U => ?_
   have hι : MeasurableEmbedding (Subtype.val : Metric.sphere (0 : E) 1 → E) :=
-    MeasurableEmbedding.subtype_coe Metric.isClosed_sphere.measurableSet
+    MeasurableEmbedding.subtypeVal Metric.isClosed_sphere.measurableSet
   have hU_meas : Measurable (U : E → E) := U.continuous.measurable
   have hS_meas : Measurable (ConvexGeom.sphereMap U) :=
     (ConvexGeom.sphereMap U).continuous.measurable
@@ -1107,7 +1107,7 @@ theorem spherical_law_of_sines {E : Type*} [NormedAddCommGroup E] [InnerProductS
 theorem ball_spherical_cap_bound {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
     [FiniteDimensional ℝ E] [Nontrivial E] [MeasurableSpace E] [BorelSpace E]
     {e : E} (he : ‖e‖ = 1) {h : ℝ} (hh0 : 0 ≤ h) (hh1 : h ≤ 1) :
-    (sphereProb (E := E)).real {u : Metric.sphere (0 : E) 1 | h ≤ ⟪u.1, e⟫} ≤
+    (sphereProb (E := E)).real {u : Metric.sphere (0 : E) 1 | h ≤ ⟪u.val, e⟫} ≤
       Real.exp (-(Module.finrank ℝ E : ℝ) * h ^ 2 / 2) :=
   ConvexGeom.sphereProb_sphereCap_le_exp he hh0 hh1
 
@@ -1136,12 +1136,12 @@ private noncomputable def sphereEquiv {E₁ E₂ : Type*}
     [NormedAddCommGroup E₂] [InnerProductSpace ℝ E₂]
     (U : E₁ ≃ₗᵢ[ℝ] E₂) :
     Metric.sphere (0 : E₁) 1 ≃ₜ Metric.sphere (0 : E₂) 1 where
-  toFun u := ⟨U u.1, by simp⟩
-  invFun v := ⟨U.symm v.1, by simp⟩
+  toFun u := ⟨U u.val, by simp⟩
+  invFun v := ⟨U.symm v.val, by simp⟩
   left_inv u := by ext; simp
   right_inv v := by ext; simp
-  continuous_toFun := (U.continuous.comp continuous_subtype_val).subtype_mk _
-  continuous_invFun := (U.symm.continuous.comp continuous_subtype_val).subtype_mk _
+  continuous_toFun := (U.continuous.comp continuous_subtypeVal).subtype_mk _
+  continuous_invFun := (U.symm.continuous.comp continuous_subtypeVal).subtype_mk _
 
 private lemma measurePreserving_sphereEquiv_toSphere {E₁ E₂ : Type*}
     [NormedAddCommGroup E₁] [InnerProductSpace ℝ E₁] [FiniteDimensional ℝ E₁]
@@ -1224,21 +1224,21 @@ private lemma volume_convexHull_range_linearIsometryEquiv {E₁ E₂ : Type*}
 private noncomputable def hyperplaneIso {n : ℕ} {E : Type*}
     [NormedAddCommGroup E] [InnerProductSpace ℝ E] [FiniteDimensional ℝ E]
     (b : OrthonormalBasis (Fin (n + 1)) ℝ E) (u : Metric.sphere (0 : E) 1) :
-    EuclideanSpace ℝ (Fin n) ≃ₗᵢ[ℝ] (Submodule.span ℝ ({u.1} : Set E))ᗮ := by
-  let u' : Fin (n + 1) → ℝ := (b.repr u.1).ofLp
+    EuclideanSpace ℝ (Fin n) ≃ₗᵢ[ℝ] (Submodule.span ℝ ({u.val} : Set E))ᗮ := by
+  let u' : Fin (n + 1) → ℝ := (b.repr u.val).ofLp
   have hu' : dotProduct u' u' = 1 := by
-    have h1 : ‖b.repr u.1‖ ^ 2 = 1 := by
-      rw [b.repr.norm_map, mem_sphere_zero_iff_norm.mp u.2, one_pow]
+    have h1 : ‖b.repr u.val‖ ^ 2 = 1 := by
+      rw [b.repr.norm_map, mem_sphere_zero_iff_norm.mp u.property, one_pow]
     rw [EuclideanSpace.norm_sq_eq] at h1
     simpa [u', dotProduct, sq, Real.norm_eq_abs, sq_abs] using h1
   have hmem : ∀ y : EuclideanSpace ℝ (Fin n),
       b.repr.symm (WithLp.toLp 2 (ConvexGeom.hyperplaneEmbed u' y.ofLp)) ∈
-        (Submodule.span ℝ ({u.1} : Set E))ᗮ := fun y => by
+        (Submodule.span ℝ ({u.val} : Set E))ᗮ := fun y => by
     rw [Submodule.mem_orthogonal_singleton_iff_inner_left]
     rw [← b.repr.inner_map_map, b.repr.apply_symm_apply]
     rw [EuclideanSpace.inner_eq_star_dotProduct]
     simpa [u', dotProduct_comm] using ConvexGeom.dot_hyperplaneEmbed_eq_zero hu' y.ofLp
-  let lin : EuclideanSpace ℝ (Fin n) →ₗ[ℝ] (Submodule.span ℝ ({u.1} : Set E))ᗮ :=
+  let lin : EuclideanSpace ℝ (Fin n) →ₗ[ℝ] (Submodule.span ℝ ({u.val} : Set E))ᗮ :=
     { toFun := fun y =>
         ⟨b.repr.symm (WithLp.toLp 2 (ConvexGeom.hyperplaneEmbed u' y.ofLp)), hmem y⟩
       map_add' := fun y₁ y₂ => by
@@ -1292,16 +1292,16 @@ private noncomputable def hyperplaneIso {n : ℕ} {E : Type*}
     rw [hnorm, norm_eq_zero, sub_eq_zero] at h0
     exact h0
   have hfin : Module.finrank ℝ (EuclideanSpace ℝ (Fin n)) =
-      Module.finrank ℝ (Submodule.span ℝ ({u.1} : Set E))ᗮ := by
-    have hu_ne : u.1 ≠ 0 := by
+      Module.finrank ℝ (Submodule.span ℝ ({u.val} : Set E))ᗮ := by
+    have hu_ne : u.val ≠ 0 := by
       intro h0
-      have := mem_sphere_zero_iff_norm.mp u.2
+      have := mem_sphere_zero_iff_norm.mp u.property
       simp [h0] at this
     have hE : Module.finrank ℝ E = n + 1 := by
       rw [b.repr.finrank_eq, finrank_euclideanSpace_fin]
-    have hspan : Module.finrank ℝ (Submodule.span ℝ ({u.1} : Set E)) = 1 :=
+    have hspan : Module.finrank ℝ (Submodule.span ℝ ({u.val} : Set E)) = 1 :=
       finrank_span_singleton hu_ne
-    have hsum := (Submodule.span ℝ ({u.1} : Set E)).finrank_add_finrank_orthogonal
+    have hsum := (Submodule.span ℝ ({u.val} : Set E)).finrank_add_finrank_orthogonal
     rw [finrank_euclideanSpace_fin]
     omega
   have hbij : Function.Bijective lin :=
@@ -1317,9 +1317,9 @@ theorem affine_blaschke_petkantschin {E : Type*} [NormedAddCommGroup E] [InnerPr
       (2 : ℝ≥0∞)⁻¹ * ((Module.finrank ℝ E - 1).factorial : ℝ≥0∞) *
         ∫⁻ u : Metric.sphere (0 : E) 1,
           (∫⁻ p : ℝ,
-            ∫⁻ y : Fin (Module.finrank ℝ E) → (Submodule.span ℝ ({u.1} : Set E))ᗮ,
+            ∫⁻ y : Fin (Module.finrank ℝ E) → (Submodule.span ℝ ({u.val} : Set E))ᗮ,
               volume (convexHull ℝ (Set.range y)) *
-                f (fun i => p • u.1 + (y i : E)))
+                f (fun i => p • u.val + (y i : E)))
         ∂(volume : Measure E).toSphere := by
   let d := Module.finrank ℝ E
   let n := d - 1
@@ -1355,7 +1355,7 @@ theorem affine_blaschke_petkantschin {E : Type*} [NormedAddCommGroup E] [InnerPr
   -- Transfer inner `y`-integral from `Fin (n + 1) → Fin n → ℝ` to `Fin d → H u`
   let φ := hyperplaneIso b u
   let eY : (Fin (n + 1) → Fin n → ℝ) ≃ᵐ
-      (Fin d → (Submodule.span ℝ ({u.1} : Set E))ᗮ) :=
+      (Fin d → (Submodule.span ℝ ({u.val} : Set E))ᗮ) :=
     (MeasurableEquiv.piCongrLeft (fun _ : Fin d => Fin n → ℝ) eIdx).trans
       (MeasurableEquiv.piCongrRight fun _ : Fin d =>
         (MeasurableEquiv.toLp 2 (Fin n → ℝ)).trans φ.toHomeomorph.toMeasurableEquiv)
@@ -1380,15 +1380,15 @@ theorem affine_blaschke_petkantschin {E : Type*} [NormedAddCommGroup E] [InnerPr
       ConvexGeom.volume_convexHull_simplex_euclideanSpace_matrix]
     have hpos : (0 : ℝ) < (n.factorial : ℝ) := Nat.cast_pos.mpr (Nat.factorial_pos n)
     rw [← ENNReal.ofReal_natCast, ← ENNReal.ofReal_mul hpos.le, mul_div_cancel₀ _ hpos.ne']
-  have hpt : (fun i : Fin d => p • u.1 + (eY y i : E)) =
+  have hpt : (fun i : Fin d => p • u.val + (eY y i : E)) =
       fun i => b.repr.symm (ConvexGeom.bpHyperplaneMap u' p y (eIdx.symm i)) := by
     ext i
-    have hu' : b.repr u.1 = u'.1 := by simp [u, sphereEquiv]
-    change p • b.repr.symm u'.1 +
+    have hu' : b.repr u.val = u'.val := by simp [u, sphereEquiv]
+    change p • b.repr.symm u'.val +
         b.repr.symm (WithLp.toLp 2
-          (ConvexGeom.hyperplaneEmbed (b.repr u.1).ofLp (y (eIdx.symm i)))) =
+          (ConvexGeom.hyperplaneEmbed (b.repr u.val).ofLp (y (eIdx.symm i)))) =
       b.repr.symm (WithLp.toLp 2
-        (p • u'.1.ofLp + ConvexGeom.hyperplaneEmbed u'.1.ofLp (y (eIdx.symm i))))
+        (p • u'.val.ofLp + ConvexGeom.hyperplaneEmbed u'.val.ofLp (y (eIdx.symm i))))
     rw [hu', ← map_smul, ← map_add]
     congr 1
   rw [← mul_assoc, hvol, hpt]
@@ -1403,18 +1403,18 @@ theorem spherical_blaschke_petkantschin {E : Type*} [NormedAddCommGroup E]
       ∂Measure.pi (fun _ : Fin d => sphereProb (E := E)) =
       ((d - 1).factorial : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ *
         ∫⁻ u : Metric.sphere (0 : E) 1,
-          ((volume : Measure (Submodule.span ℝ ({u.1} : Set E))ᗮ).toSphere Set.univ ^ d /
+          ((volume : Measure (Submodule.span ℝ ({u.val} : Set E))ᗮ).toSphere Set.univ ^ d /
               (volume : Measure E).toSphere Set.univ ^ (d - 1)) *
             ∫⁻ p in Set.Ioo (-1 : ℝ) 1,
               ENNReal.ofReal ((1 - p ^ 2) ^ ((((d - 1 : ℕ) : ℝ) ^ 2 - 2) / 2)) *
-                ∫⁻ v : Fin d → Metric.sphere (0 : (Submodule.span ℝ ({u.1} : Set E))ᗮ) 1,
+                ∫⁻ v : Fin d → Metric.sphere (0 : (Submodule.span ℝ ({u.val} : Set E))ᗮ) 1,
                   volume (convexHull ℝ
-                    (Set.range fun i => (v i : (Submodule.span ℝ ({u.1} : Set E))ᗮ))) *
+                    (Set.range fun i => (v i : (Submodule.span ℝ ({u.val} : Set E))ᗮ))) *
                     f (fun i =>
-                      p • u.1 + Real.sqrt (1 - p ^ 2) •
-                        ((v i : (Submodule.span ℝ ({u.1} : Set E))ᗮ) : E))
+                      p • u.val + Real.sqrt (1 - p ^ 2) •
+                        ((v i : (Submodule.span ℝ ({u.val} : Set E))ᗮ) : E))
                 ∂Measure.pi
-                  (fun _ : Fin d => sphereProb (E := (Submodule.span ℝ ({u.1} : Set E))ᗮ))
+                  (fun _ : Fin d => sphereProb (E := (Submodule.span ℝ ({u.val} : Set E))ᗮ))
               ∂volume ∂(sphereProb (E := E)) := by
   intro d
   have : Nontrivial E := Module.finrank_pos_iff.mp (lt_of_lt_of_le (by norm_num) hd)
@@ -1430,7 +1430,7 @@ theorem spherical_blaschke_petkantschin {E : Type*} [NormedAddCommGroup E]
   have hg : Measurable g :=
     hf.comp (Measurable.of_eval fun i =>
       b.repr.symm.continuous.measurable.comp
-        (measurable_subtype_coe.comp (measurable_pi_apply (eIdx.symm i))))
+        (measurable_subtypeVal.comp (measurable_pi_apply (eIdx.symm i))))
   have hbp := ConvexGeom.lintegral_sphericalBlaschkePetkantschin_sphereProb hg
   dsimp only at hbp
   -- Transfer LHS
@@ -1468,7 +1468,7 @@ theorem spherical_blaschke_petkantschin {E : Type*} [NormedAddCommGroup E]
   rw [← lintegral_const_mul' _ _ ENNReal.ofReal_ne_top]
   refine lintegral_congr fun u' => ?_
   set u : Metric.sphere (0 : E) 1 := sphereEquiv b.repr.symm u'
-  set H := (Submodule.span ℝ ({u.1} : Set E))ᗮ
+  set H := (Submodule.span ℝ ({u.val} : Set E))ᗮ
   let φ : F' ≃ₗᵢ[ℝ] H := hyperplaneIso b u
   have : Nontrivial H := Module.finrank_pos_iff.mp (by
     rw [← φ.finrank_eq, finrank_euclideanSpace_fin]; omega)
@@ -1531,42 +1531,42 @@ theorem spherical_blaschke_petkantschin {E : Type*} [NormedAddCommGroup E]
   refine lintegral_congr fun v => ?_
   have hvol : ((m + 1).factorial : ℝ≥0∞) *
       volume (convexHull ℝ (Set.range fun i => (eV v i : H))) =
-      ENNReal.ofReal |(ConvexGeom.simplexEdgeMatrix fun i => (v i).1.ofLp).det| := by
+      ENNReal.ofReal |(ConvexGeom.simplexEdgeMatrix fun i => (v i).val.ofLp).det| := by
     have hrange : Set.range (fun i => (eV v i : H)) =
-        Set.range (fun j : Fin (m + 2) => φ (v j).1) := by
+        Set.range (fun j : Fin (m + 2) => φ (v j).val) := by
       ext z
       constructor
       · rintro ⟨i, rfl⟩; exact ⟨eIdx.symm i, rfl⟩
       · rintro ⟨j, rfl⟩
-        exact ⟨eIdx j, by change φ (v (eIdx.symm (eIdx j))).1 = _; simp⟩
+        exact ⟨eIdx j, by change φ (v (eIdx.symm (eIdx j))).val = _; simp⟩
     rw [hrange, volume_convexHull_range_linearIsometryEquiv,
       ConvexGeom.volume_convexHull_simplex_euclideanSpace_matrix]
     have hpos : (0 : ℝ) < ((m + 1).factorial : ℝ) := Nat.cast_pos.mpr (Nat.factorial_pos _)
     rw [← ENNReal.ofReal_natCast, ← ENNReal.ofReal_mul hpos.le, mul_div_cancel₀ _ hpos.ne']
   have hpt : (fun i : Fin d =>
-        p • u.1 + Real.sqrt (1 - p ^ 2) • ((eV v i : H) : E)) =
+        p • u.val + Real.sqrt (1 - p ^ 2) • ((eV v i : H) : E)) =
       fun i => b.repr.symm (ConvexGeom.sphericalBPPoint u' p v (eIdx.symm i) : E') := by
     ext i
     have hcoe := ConvexGeom.sphericalBPPoint_coe_eq u' ⟨hp.1.le, hp.2.le⟩ v (eIdx.symm i)
-    have hu' : b.repr u.1 = u'.1 := by simp [u, sphereEquiv]
+    have hu' : b.repr u.val = u'.val := by simp [u, sphereEquiv]
     rw [hcoe]
-    change p • b.repr.symm u'.1 +
+    change p • b.repr.symm u'.val +
         Real.sqrt (1 - p ^ 2) •
           b.repr.symm (WithLp.toLp 2
-            (ConvexGeom.hyperplaneEmbed (b.repr u.1).ofLp (v (eIdx.symm i)).1.ofLp)) =
+            (ConvexGeom.hyperplaneEmbed (b.repr u.val).ofLp (v (eIdx.symm i)).val.ofLp)) =
       b.repr.symm (WithLp.toLp 2
-        (p • u'.1.ofLp +
-          ConvexGeom.hyperplaneEmbed u'.1.ofLp
-            (Real.sqrt (1 - p ^ 2) • (v (eIdx.symm i)).1.ofLp)))
+        (p • u'.val.ofLp +
+          ConvexGeom.hyperplaneEmbed u'.val.ofLp
+            (Real.sqrt (1 - p ^ 2) • (v (eIdx.symm i)).val.ofLp)))
     have hsmul :
         Real.sqrt (1 - p ^ 2) •
           b.repr.symm (WithLp.toLp 2
-            (ConvexGeom.hyperplaneEmbed (b.repr u.1).ofLp (v (eIdx.symm i)).1.ofLp)) =
+            (ConvexGeom.hyperplaneEmbed (b.repr u.val).ofLp (v (eIdx.symm i)).val.ofLp)) =
         b.repr.symm (WithLp.toLp 2
-          (ConvexGeom.hyperplaneEmbed u'.1.ofLp
-            (Real.sqrt (1 - p ^ 2) • (v (eIdx.symm i)).1.ofLp))) := by
+          (ConvexGeom.hyperplaneEmbed u'.val.ofLp
+            (Real.sqrt (1 - p ^ 2) • (v (eIdx.symm i)).val.ofLp))) := by
       have hlin := congrArg Subtype.val
-        (φ.map_smul (Real.sqrt (1 - p ^ 2)) (v (eIdx.symm i)).1)
+        (φ.map_smul (Real.sqrt (1 - p ^ 2)) (v (eIdx.symm i)).val)
       rw [← hu']
       exact hlin.symm
     rw [hsmul, ← map_smul, ← map_add]

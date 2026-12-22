@@ -81,9 +81,9 @@ whose underlying map coincides with `sphereMap U`. -/
 def sphereIsometryEquiv (U : E ≃ₗᵢ[ℝ] E) : sphere (0 : E) 1 ≃ᵢ sphere (0 : E) 1 where
   toEquiv := (sphereMap U).toEquiv
   isometry_toFun := fun u v => by
-    change edist (sphereMap U u : E) (sphereMap U v : E) = edist u.1 v.1
+    change edist (sphereMap U u : E) (sphereMap U v : E) = edist u.val v.val
     rw [sphereMap_coe, sphereMap_coe]
-    exact U.isometry u.1 v.1
+    exact U.isometry u.val v.val
 
 @[simp]
 lemma coe_sphereIsometryEquiv (U : E ≃ₗᵢ[ℝ] E) :
@@ -111,9 +111,9 @@ theorem isCompact_unitary_clm :
 
 private lemma exists_unitary_sphereMap_eq (u v : sphere (0 : E) 1) :
     ∃ g : unitary (E →L[ℝ] E), sphereMap (Unitary.linearIsometryEquiv g) u = v := by
-  have hnorm : ‖u.1‖ = ‖v.1‖ := by
-    rw [mem_sphere_zero_iff_norm.mp u.2, mem_sphere_zero_iff_norm.mp v.2]
-  let U : E ≃ₗᵢ[ℝ] E := (ℝ ∙ (u.1 - v.1))ᗮ.reflection
+  have hnorm : ‖u.val‖ = ‖v.val‖ := by
+    rw [mem_sphere_zero_iff_norm.mp u.property, mem_sphere_zero_iff_norm.mp v.property]
+  let U : E ≃ₗᵢ[ℝ] E := (ℝ ∙ (u.val - v.val))ᗮ.reflection
   refine ⟨Unitary.linearIsometryEquiv.symm U, ?_⟩
   ext
   simp only [sphereMap_coe, MulEquiv.apply_symm_apply]
@@ -170,16 +170,16 @@ theorem eq_of_isOrthogonalInvariant [Nontrivial E]
     refine Continuous.subtype_mk ?_ _
     change Continuous (fun p : G × sphere (0 : E) 1 => (act p.1 p.2 : E))
     have hval : (fun p : G × sphere (0 : E) 1 => (act p.1 p.2 : E)) =
-        fun p => (p.1 : E →L[ℝ] E) p.2.1 := by
+        fun p => (p.1 : E →L[ℝ] E) p.2.val := by
       funext ⟨g, u⟩
       dsimp only [act]
       rw [sphereMap_coe]
-      change ((Unitary.linearIsometryEquiv g : E ≃ₗᵢ[ℝ] E) : E →L[ℝ] E) u.1 =
-        (g : E →L[ℝ] E) u.1
+      change ((Unitary.linearIsometryEquiv g : E ≃ₗᵢ[ℝ] E) : E →L[ℝ] E) u.val =
+        (g : E →L[ℝ] E) u.val
       rw [Unitary.coe_linearIsometryEquiv_apply]
     rw [hval]
-    exact Continuous.clm_apply (continuous_subtype_val.comp continuous_fst)
-      (continuous_subtype_val.comp continuous_snd)
+    exact Continuous.clm_apply (continuous_subtypeVal.comp continuous_fst)
+      (continuous_subtypeVal.comp continuous_snd)
   have hact_mul : ∀ (g h : G) (u : sphere (0 : E) 1), act (g * h) u = act g (act h u) := by
     intro g h u
     dsimp only [act]
@@ -256,16 +256,16 @@ theorem eq_sphereProb_of_isOrthogonalInvariant_addHaar [Nontrivial E]
 private lemma hausdorffMeasure_sphere_euclidean_pos (k : ℕ) :
     0 < (μH[(k : ℝ)] : Measure (sphere (0 : EuclideanSpace ℝ (Fin (k + 1))) 1)) Set.univ := by
   let π : sphere (0 : EuclideanSpace ℝ (Fin (k + 1))) 1 → EuclideanSpace ℝ (Fin k) :=
-    fun x => WithLp.toLp 2 (Fin.removeNth (Fin.last k) x.1)
+    fun x => WithLp.toLp 2 (Fin.removeNth (Fin.last k) x.val)
   have hπ_lip : LipschitzWith 1 π := by
     refine LipschitzWith.of_dist_le_mul fun x y => ?_
     rw [NNReal.coe_one, one_mul]
     have hsq : dist (π x) (π y) ^ 2 ≤ dist x y ^ 2 := by
-      change ‖π x - π y‖ ^ 2 ≤ ‖x.1 - y.1‖ ^ 2
+      change ‖π x - π y‖ ^ 2 ≤ ‖x.val - y.val‖ ^ 2
       rw [PiLp.norm_sq_eq_of_L2, PiLp.norm_sq_eq_of_L2]
       rw [Fin.sum_univ_succAbove _ (Fin.last k)]
       have hterm : ∑ i : Fin k, ‖(π x - π y) i‖ ^ 2 =
-          ∑ i : Fin k, ‖(x.1 - y.1) ((Fin.last k).succAbove i)‖ ^ 2 := rfl
+          ∑ i : Fin k, ‖(x.val - y.val) ((Fin.last k).succAbove i)‖ ^ 2 := rfl
       rw [hterm]
       exact le_add_of_nonneg_left (sq_nonneg _)
     nlinarith [dist_nonneg (x := π x) (y := π y), dist_nonneg (x := x) (y := y)]
@@ -470,7 +470,7 @@ private lemma hausdorffMeasure_sphere_euclidean_lt_top (k : ℕ) :
   have hsub_eq : (μH[(k : ℝ)] : Measure (sphere (0 : EuclideanSpace ℝ (Fin (k + 1))) 1)) Set.univ =
       (μH[(k : ℝ)] : Measure (EuclideanSpace ℝ (Fin (k + 1))))
         (sphere (0 : EuclideanSpace ℝ (Fin (k + 1))) 1) := by
-    have himg := isometry_subtype_coe.hausdorffMeasure_image (d := (k : ℝ))
+    have himg := isometry_subtypeVal.hausdorffMeasure_image (d := (k : ℝ))
       (Or.inl (Nat.cast_nonneg k))
       (Set.univ : Set (sphere (0 : EuclideanSpace ℝ (Fin (k + 1))) 1))
     rw [Set.image_univ, Subtype.range_coe] at himg
@@ -504,17 +504,17 @@ private noncomputable def sphereEquivEuclidean [Nontrivial E] :
   let e : E ≃ₗᵢ[ℝ] EuclideanSpace ℝ (Fin ((Module.finrank ℝ E - 1) + 1)) :=
     ((stdOrthonormalBasis ℝ E).reindex (finCongr hk.symm)).repr
   exact
-    { toFun := fun u => ⟨e u.1, by
+    { toFun := fun u => ⟨e u.val, by
         rw [mem_sphere_zero_iff_norm, e.norm_map]
-        exact mem_sphere_zero_iff_norm.mp u.2⟩
-      invFun := fun u => ⟨e.symm u.1, by
+        exact mem_sphere_zero_iff_norm.mp u.property⟩
+      invFun := fun u => ⟨e.symm u.val, by
         rw [mem_sphere_zero_iff_norm, e.symm.norm_map]
-        exact mem_sphere_zero_iff_norm.mp u.2⟩
-      left_inv := fun u => Subtype.ext (e.symm_apply_apply u.1)
-      right_inv := fun u => Subtype.ext (e.apply_symm_apply u.1)
+        exact mem_sphere_zero_iff_norm.mp u.property⟩
+      left_inv := fun u => Subtype.ext (e.symm_apply_apply u.val)
+      right_inv := fun u => Subtype.ext (e.apply_symm_apply u.val)
       isometry_toFun := fun u v => by
-        change edist (e u.1) (e v.1) = edist u.1 v.1
-        exact e.isometry u.1 v.1 }
+        change edist (e u.val) (e v.val) = edist u.val v.val
+        exact e.isometry u.val v.val }
 
 /-- The `(d - 1)`-dimensional Hausdorff measure of `Metric.sphere (0 : E) 1` is strictly
 positive. -/
@@ -603,13 +603,13 @@ theorem map_subtype_sphereProb_eq_normalized_euclideanHausdorffMeasure [Nontrivi
         ((μHE[Module.finrank ℝ E - 1] : Measure E).restrict (sphere (0 : E) 1)) := by
   set k := Module.finrank ℝ E - 1
   rw [← normalized_euclideanHausdorffMeasure_sphere_eq_sphereProb,
-    Measure.map_smul _ continuous_subtype_val.aemeasurable,
-    isometry_subtype_coe.map_euclideanHausdorffMeasure]
+    Measure.map_smul _ continuous_subtypeVal.aemeasurable,
+    isometry_subtypeVal.map_euclideanHausdorffMeasure]
   have hrange : Set.range (Subtype.val : sphere (0 : E) 1 → E) = sphere (0 : E) 1 :=
     Subtype.range_coe
   have huniv : (μHE[k] : Measure (sphere (0 : E) 1)) Set.univ =
       (μHE[k] : Measure E) (sphere (0 : E) 1) := by
-    have himg := isometry_subtype_coe.euclideanHausdorffMeasure_image (d := k)
+    have himg := isometry_subtypeVal.euclideanHausdorffMeasure_image (d := k)
       (Set.univ : Set (sphere (0 : E) 1))
     simpa [Set.image_univ, hrange] using himg.symm
   rw [hrange, huniv]

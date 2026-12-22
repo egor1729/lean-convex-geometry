@@ -752,7 +752,7 @@ private lemma integral_heatFlowProd_timeDeriv_nonneg
             (C_t * ((∑ i, c i) / t)) * ((|s| + (‖(y : E)‖ + R)) *
               Real.exp (-(1 / (4 * t)) * s ^ 2)) := fun s => by
         have hy_orth : ⟪eb a, (y : E)⟫ = 0 := by
-          rw [real_inner_comm]; exact mem_orthoHyperplane_iff.mp y.2
+          rw [real_inner_comm]; exact mem_orthoHyperplane_iff.mp y.property
         have hnorm_sq : ‖s • eb a + (y : E)‖ ^ 2 = s ^ 2 + ‖(y : E)‖ ^ 2 := by
           rw [norm_add_sq_real, norm_smul, Real.norm_eq_abs, hea_norm, mul_one, sq_abs,
             inner_smul_left, RCLike.conj_to_real, hy_orth]; ring

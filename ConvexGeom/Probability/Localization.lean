@@ -83,7 +83,7 @@ private lemma exists_orthonormal_pair_null_hyperplanes {μ : Measure E} [IsProba
   let V : Submodule ℝ E := constFuncSubspace μ
   let bV := Module.finBasis ℝ V
   have hconst : ∀ i : Fin (Module.finrank ℝ V), ∃ c : ℝ, ∀ᵐ x ∂μ, ⟪x, (bV i : E)⟫ = c :=
-    fun i => (bV i).2
+    fun i => (bV i).property
   choose cV hcV using hconst
   have hall : ∀ᵐ x ∂μ, ∀ i : Fin (Module.finrank ℝ V), ⟪x, (bV i : E)⟫ = cV i :=
     ae_all_iff.mpr hcV
@@ -157,8 +157,8 @@ private lemma exists_orthonormal_pair_null_hyperplanes {μ : Measure E} [IsProba
     simpa [e₁, e₂] using onb.orthonormal.2 hne_idx
   refine ⟨e₁, e₂, he₁_norm, he₂_norm, he_orth, fun θ c => ?_⟩
   let u : E := Real.cos θ • e₁ + Real.sin θ • e₂
-  have hu_mem : u ∈ Vᗮ := Submodule.add_mem _ (Submodule.smul_mem _ _ (onb i₀).2)
-    (Submodule.smul_mem _ _ (onb i₁).2)
+  have hu_mem : u ∈ Vᗮ := Submodule.add_mem _ (Submodule.smul_mem _ _ (onb i₀).property)
+    (Submodule.smul_mem _ _ (onb i₁).property)
   have hu_norm_sq : ‖u‖ ^ 2 = 1 := by
     rw [norm_add_sq_real, norm_smul, norm_smul, Real.norm_eq_abs, Real.norm_eq_abs,
       he₁_norm, he₂_norm, mul_one, mul_one, sq_abs, sq_abs,
@@ -814,7 +814,7 @@ theorem localization_theorem
   have hF_comp : IsCompact Fset := by
     have hcl_g : IsClosed {μ : ProbabilityMeasure E | 0 ≤ ∫ x, gB x ∂μ} :=
       isClosed_le continuous_const
-        (ProbabilityMeasure.continuous_integral_boundedContinuousFunction gB)
+        (ProbabilityMeasure.continuous_integral gB)
     exact (hSK_comp.inter_right isClosed_setOf_isLogConcaveMeasure).inter_right hcl_g
   let p₀ : ProbabilityMeasure E := ⟨μ₀, inferInstance⟩
   have hp₀_mem : p₀ ∈ Fset := by
@@ -824,7 +824,7 @@ theorem localization_theorem
     rw [integral_clampBCF_eq (μ := p₀) hg hMg0 hMg hμ₀_supp]
     exact hμ₀_g
   have hIf_cont : Continuous (fun μ : ProbabilityMeasure E => ∫ x, fB x ∂μ) :=
-    ProbabilityMeasure.continuous_integral_boundedContinuousFunction fB
+    ProbabilityMeasure.continuous_integral fB
   obtain ⟨p₁, hp₁_mem, hp₁_max⟩ := hF_comp.exists_isMaxOn ⟨p₀, hp₀_mem⟩ hIf_cont.continuousOn
   set M_opt : ℝ := ∫ x, fB x ∂p₁
   let F1 : Set (ProbabilityMeasure E) := Fset ∩ {μ | ∫ x, fB x ∂μ = M_opt}
@@ -837,7 +837,7 @@ theorem localization_theorem
     ∑ i : Fin (Module.finrank ℝ E), (∫ x, coordB i x ∂μ) ^ 2
   have hΨ_cont : Continuous Ψ :=
     continuous_finsetSum Finset.univ fun i _ =>
-      (ProbabilityMeasure.continuous_integral_boundedContinuousFunction (coordB i)).pow 2
+      (ProbabilityMeasure.continuous_integral (coordB i)).pow 2
   obtain ⟨μs, hμs_mem, hμs_max⟩ := hF1_comp.exists_isMaxOn ⟨p₁, hp₁_mem, rfl⟩ hΨ_cont.continuousOn
   have hΨ_eq : ∀ μ : ProbabilityMeasure E, (μ : Measure E) Kᶜ = 0 →
       Ψ μ = ‖∫ x, x ∂(μ : Measure E)‖ ^ 2 := fun μ hsupp => by

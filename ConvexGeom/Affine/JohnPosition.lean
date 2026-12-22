@@ -95,7 +95,7 @@ lemma trace_rankOne [FiniteDimensional ℝ E] (u v : E) :
   rw [LinearMap.trace_eq_matrix_trace ℝ b.toBasis, Matrix.trace]
   have hdiag : ∀ i, LinearMap.toMatrix b.toBasis b.toBasis (rankOne u v) i i =
       ⟪b i, v⟫ * ⟪u, b i⟫ := fun i => by
-    rw [LinearMap.toMatrix_apply, rankOne_apply, map_smul, Finsupp.smul_apply, smul_eq_mul,
+    rw [LinearMap.toMatrix_apply, rankOne_apply, map_smul, smul_apply, smul_eq_mul,
       OrthonormalBasis.coe_toBasis]
     have hcoord : b.toBasis.repr u i = ⟪u, b i⟫ := by
       rw [OrthonormalBasis.coe_toBasis_repr_apply, OrthonormalBasis.repr_apply_apply,

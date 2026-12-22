@@ -250,7 +250,7 @@ lemma range_simplexEnum {α : Type*} {m : ℕ} (σ : Finset α) (hcard : σ.card
     range (fun i => (simplexEnum σ hcard i : α)) = (σ : Set α) := by
   ext x
   constructor
-  · rintro ⟨i, rfl⟩; exact (simplexEnum σ hcard i).2
+  · rintro ⟨i, rfl⟩; exact (simplexEnum σ hcard i).property
   · intro hx; exact ⟨(simplexEnum σ hcard).symm ⟨x, hx⟩, by simp⟩
 
 omit [FiniteDimensional ℝ E] in
@@ -312,7 +312,7 @@ theorem inf_dist_sq_le_interpGap {σ V : Finset E}
         refine Finset.sum_le_sum fun i _ =>
           mul_le_mul_of_nonneg_left ?_ (baryCoords_nonneg_of_mem hy i)
         exact Finset.inf'_le (fun u => ‖simplexBaryMap v y - u‖ ^ 2)
-          (hσV (simplexEnum σ hcard i).2)
+          (hσV (simplexEnum σ hcard i).property)
 
 /-- `interpGap σ x ≥ 0` on `conv σ`. -/
 lemma interpGap_nonneg {σ : Finset E} (hcard : σ.card = Module.finrank ℝ E + 1)
@@ -389,14 +389,14 @@ theorem IsConformingTriangulation.setIntegral_eq_sum {D : Set E} {T : Finset (Fi
     ∫ x in D, f x = ∑ σ ∈ T, ∫ x in convexHull ℝ (σ : Set E), f x := by
   rw [← hT.iUnion_eq]
   have hcov : (⋃ σ ∈ T, convexHull ℝ (σ : Set E)) =
-      ⋃ σ : T, convexHull ℝ (σ.1 : Set E) := by ext x; simp
-  set s : T → Set E := fun σ => convexHull ℝ (σ.1 : Set E)
+      ⋃ σ : T, convexHull ℝ (σ.val : Set E) := by ext x; simp
+  set s : T → Set E := fun σ => convexHull ℝ (σ.val : Set E)
   have hm : ∀ σ : T, NullMeasurableSet (s σ) volume :=
-    fun σ => (σ.1.finite_toSet.isCompact_convexHull ℝ).isClosed.measurableSet.nullMeasurableSet
+    fun σ => (σ.val.finite_toSet.isCompact_convexHull ℝ).isClosed.measurableSet.nullMeasurableSet
   have hd : Pairwise (Function.onFun (AEDisjoint (volume : Measure E)) s) :=
-    fun σ₁ σ₂ hne => hT.aedisjoint σ₁.2 σ₂.2 (fun h => hne (Subtype.ext h))
+    fun σ₁ σ₂ hne => hT.aedisjoint σ₁.property σ₂.property (fun h => hne (Subtype.ext h))
   have hfi : IntegrableOn f (⋃ σ, s σ) volume :=
-    integrableOn_finite_iUnion.mpr fun σ => hf σ.1 σ.2
+    integrableOn_finite_iUnion.mpr fun σ => hf σ.val σ.property
   rw [hcov, integral_iUnion_ae hm hd hfi, tsum_fintype, Finset.univ_eq_attach]
   exact Finset.sum_attach T (fun σ => ∫ x in convexHull ℝ (σ : Set E), f x)
 

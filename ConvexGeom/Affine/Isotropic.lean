@@ -1435,7 +1435,7 @@ theorem hensley_slice_bounds
   · have hmul := mul_le_mul_of_nonneg_left hlow (sq_nonneg (f 0))
     have h1 : f 0 ^ 2 * (1 / (12 * (Real.exp 1 * f 0) ^ 2)) =
         1 / (12 * Real.exp 2) := by
-      rw [mul_pow, ← Real.exp_nat_mul]
+      rw [mul_pow, ← Real.exp_natCast_mul]
       norm_num
       field_simp [hf0.ne', (Real.exp_pos 2).ne']
     rwa [h1] at hmul

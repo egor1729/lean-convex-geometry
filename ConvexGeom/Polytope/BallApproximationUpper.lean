@@ -316,7 +316,7 @@ private lemma bestVertexErr_closedBall_le_at_N {d : ℕ} (hd : 2 ≤ d)
               (Pkg.cubeSet k₂ 0 \ interior (Pkg.cubeSet k₂
                 (2 * ((3 / 4) * ((3 : ℝ)⁻¹ ^ K_shell * δ₀)))))) ∪
             ⋃ g : Fin Pkg.G, (Pkg.gapBox g).sphereSet →
-        ⟪a.1, b.1⟫ ≤ 1 - θ_A)
+        ⟪a.val, b.val⟫ ≤ 1 - θ_A)
     (hθB_sep : ∀ (k : Fin Pkg.K) (a : sphere (0 : EuclideanSpace ℝ (Fin d)) 1),
       a ∈ hyperplaneRadialProj (Pkg.u k) 1
         (Pkg.cubeSet k (2 * ((3 / 4) * ((3 : ℝ)⁻¹ ^ K_shell * δ₀)))) →
@@ -324,7 +324,7 @@ private lemma bestVertexErr_closedBall_le_at_N {d : ℕ} (hd : 2 ≤ d)
         b ∈ (⋃ j ∈ (Finset.univ.erase k),
               hyperplaneRadialProj (Pkg.u j) 1 (Pkg.cubeSet j 0)) ∪
             ⋃ g : Fin Pkg.G, (Pkg.gapBox g).sphereSet →
-        ⟪a.1, b.1⟫ ≤ 1 - θ_B)
+        ⟪a.val, b.val⟫ ≤ 1 - θ_B)
     (hη_pos : 0 < η) (hη_ball_pos : 0 < η_ball)
     (hη_r2 : 2 * Pkg.a ^ 2 * η ≤ min (r ^ 2 / 4) (min (θ_A / 2) (θ_B / 4)))
     (hη_small : 3 * Real.sqrt (2 * η) < ((3 : ℝ)⁻¹ ^ K_shell * δ₀) / 8)

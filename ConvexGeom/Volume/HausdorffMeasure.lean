@@ -149,13 +149,13 @@ theorem hausdorffMeasure_closedBall_le_two_pow
       rw [ENNReal.ofReal_zero] at h1
       exact h1
     have hdiam : ∀ᶠ n in atTop, ∀ p : u n,
-        ediam (closedBall p.1.1 p.1.2) ≤ ENNReal.ofReal (1 / ((n : ℝ) + 1)) := by
+        ediam (closedBall p.val.1 p.val.2) ≤ ENNReal.ofReal (1 / ((n : ℝ) + 1)) := by
       refine Filter.Eventually.of_forall fun n p => ?_
-      have hp := hu_sub n p.2
+      have hp := hu_sub n p.property
       calc
-        ediam (closedBall p.1.1 p.1.2) ≤ 2 * ENNReal.ofReal p.1.2 :=
-          ediam_closedBall_le_two_mul p.1.1 p.1.2
-        _ = ENNReal.ofReal (2 * p.1.2) := by
+        ediam (closedBall p.val.1 p.val.2) ≤ 2 * ENNReal.ofReal p.val.2 :=
+          ediam_closedBall_le_two_mul p.val.1 p.val.2
+        _ = ENNReal.ofReal (2 * p.val.2) := by
           rw [ENNReal.ofReal_mul (by norm_num : (0 : ℝ) ≤ 2)]
           norm_num
         _ ≤ ENNReal.ofReal (1 / ((n : ℝ) + 1)) := by
@@ -163,7 +163,7 @@ theorem hausdorffMeasure_closedBall_le_two_pow
           have h2 : 2 * (1 / (2 * ((n : ℝ) + 1))) = 1 / ((n : ℝ) + 1) := by
             field_simp
           linarith [hp.2.1]
-    have hcover : ∀ᶠ n in atTop, s' ⊆ ⋃ p : u n, closedBall p.1.1 p.1.2 := by
+    have hcover : ∀ᶠ n in atTop, s' ⊆ ⋃ p : u n, closedBall p.val.1 p.val.2 := by
       refine Filter.Eventually.of_forall fun n x hx => ?_
       have hx_not : x ∉ ball (0 : E) 1 \ ⋃ p ∈ u n, closedBall p.1 p.2 := fun hmem =>
         hx.2 (mem_iUnion.mpr ⟨n, hmem⟩)
@@ -174,42 +174,43 @@ theorem hausdorffMeasure_closedBall_le_two_pow
       exact mem_iUnion.mpr ⟨⟨p, hp⟩, hxp⟩
     -- For every `n`, the sum of `r_i ^ d` is at most `1`, so `∑ ediam ^ d ≤ 2 ^ d`.
     have hsum_le : ∀ n : ℕ,
-        (∑' p : u n, ediam (closedBall p.1.1 p.1.2) ^ (d : ℝ)) ≤ (2 : ℝ≥0∞) ^ d := by
+        (∑' p : u n, ediam (closedBall p.val.1 p.val.2) ^ (d : ℝ)) ≤ (2 : ℝ≥0∞) ^ d := by
       intro n
-      have hr_sum_le_one : (∑' p : u n, ENNReal.ofReal p.1.2 ^ d) ≤ 1 := by
-        have hmul : (∑' p : u n, ENNReal.ofReal p.1.2 ^ d) * μ (ball (0 : E) 1) ≤
+      have hr_sum_le_one : (∑' p : u n, ENNReal.ofReal p.val.2 ^ d) ≤ 1 := by
+        have hmul : (∑' p : u n, ENNReal.ofReal p.val.2 ^ d) * μ (ball (0 : E) 1) ≤
             μ (ball (0 : E) 1) := by
           rw [← ENNReal.tsum_mul_right]
           have hterm : ∀ p : u n,
-              ENNReal.ofReal p.1.2 ^ d * μ (ball (0 : E) 1) = μ (closedBall p.1.1 p.1.2) := by
+              ENNReal.ofReal p.val.2 ^ d * μ (ball (0 : E) 1) = μ (closedBall p.val.1 p.val.2) := by
             intro p
-            rw [← ENNReal.ofReal_pow (hu_sub n p.2).1.le]
-            exact (μ.addHaar_closedBall p.1.1 (hu_sub n p.2).1.le).symm
+            rw [← ENNReal.ofReal_pow (hu_sub n p.property).1.le]
+            exact (μ.addHaar_closedBall p.val.1 (hu_sub n p.property).1.le).symm
           simp_rw [hterm]
-          have hdisj' : Pairwise (Function.onFun Disjoint fun p : u n => closedBall p.1.1 p.1.2) :=
-            fun p q hpq => hu_disj n p.2 q.2 (Subtype.coe_ne_coe.mpr hpq)
+          have hdisj' : Pairwise (Function.onFun Disjoint fun p : u n =>
+            closedBall p.val.1 p.val.2) :=
+            fun p q hpq => hu_disj n p.property q.property (Subtype.coe_ne_coe.mpr hpq)
           rw [← measure_iUnion hdisj' (fun _ => isClosed_closedBall.measurableSet)]
-          refine measure_mono (iUnion_subset fun p => (hu_sub n p.2).2.2)
-        have h1 : (∑' p : u n, ENNReal.ofReal p.1.2 ^ d) * μ (ball (0 : E) 1) ≤
+          refine measure_mono (iUnion_subset fun p => (hu_sub n p.property).2.2)
+        have h1 : (∑' p : u n, ENNReal.ofReal p.val.2 ^ d) * μ (ball (0 : E) 1) ≤
             1 * μ (ball (0 : E) 1) := by simpa using hmul
         exact (ENNReal.mul_le_mul_iff_left hμ_pos.ne' hμ_lt_top.ne).mp h1
       calc
-        ∑' p : u n, ediam (closedBall p.1.1 p.1.2) ^ (d : ℝ)
-            = ∑' p : u n, ediam (closedBall p.1.1 p.1.2) ^ d := by
+        ∑' p : u n, ediam (closedBall p.val.1 p.val.2) ^ (d : ℝ)
+            = ∑' p : u n, ediam (closedBall p.val.1 p.val.2) ^ d := by
               simp_rw [ENNReal.rpow_natCast]
-        _ ≤ ∑' p : u n, (2 * ENNReal.ofReal p.1.2) ^ d :=
+        _ ≤ ∑' p : u n, (2 * ENNReal.ofReal p.val.2) ^ d :=
               tsum_le_tsum fun p =>
-                pow_le_pow_left' (ediam_closedBall_le_two_mul p.1.1 p.1.2) d
-        _ = (2 : ℝ≥0∞) ^ d * ∑' p : u n, ENNReal.ofReal p.1.2 ^ d := by
+                pow_le_pow_left (ediam_closedBall_le_two_mul p.val.1 p.val.2) d
+        _ = (2 : ℝ≥0∞) ^ d * ∑' p : u n, ENNReal.ofReal p.val.2 ^ d := by
               simp_rw [mul_pow, ENNReal.tsum_mul_left]
         _ ≤ (2 : ℝ≥0∞) ^ d * 1 := by gcongr
         _ = (2 : ℝ≥0∞) ^ d := mul_one _
     have hball : μ (ball (0 : E) 1) ≤ (2 : ℝ≥0∞) ^ d := by
       rw [← hs'_eq]
       calc
-        μ s' ≤ liminf (fun n => ∑' p : u n, ediam (closedBall p.1.1 p.1.2) ^ (d : ℝ)) atTop :=
+        μ s' ≤ liminf (fun n => ∑' p : u n, ediam (closedBall p.val.1 p.val.2) ^ (d : ℝ)) atTop :=
           hausdorffMeasure_le_liminf_tsum (d : ℝ) s' _ hr_tend
-            (fun n (p : u n) => closedBall p.1.1 p.1.2) hdiam hcover
+            (fun n (p : u n) => closedBall p.val.1 p.val.2) hdiam hcover
         _ ≤ liminf (fun _ : ℕ => (2 : ℝ≥0∞) ^ d) atTop :=
           liminf_le_liminf (Filter.Eventually.of_forall hsum_le)
         _ = (2 : ℝ≥0∞) ^ d := liminf_const _

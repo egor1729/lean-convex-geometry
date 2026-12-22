@@ -78,9 +78,9 @@ private lemma exists_circumscribed_hpolytope
     (isCompact_sphere (0 : E) 1).elim_finite_subcover_image (fun v _ => isOpen_ball) hcov
   let U : Finset E := hU_fin.toFinset
   let eFin : Fin U.card ≃ U := (Fintype.equivFinOfCardEq (Fintype.card_coe U)).symm
-  let u : Fin U.card → E := fun i => (eFin i).1
+  let u : Fin U.card → E := fun i => (eFin i).val
   have hu_norm : ∀ i, ‖u i‖ = 1 := fun i =>
-    mem_sphere_zero_iff_norm.mp (hU_sub (hU_fin.mem_toFinset.mp (eFin i).2))
+    mem_sphere_zero_iff_norm.mp (hU_sub (hU_fin.mem_toFinset.mp (eFin i).property))
   have hu_inj : Function.Injective u := fun i j hij =>
     eFin.injective (Subtype.ext hij)
   set P : Set E := ⋂ i : Fin U.card, {x : E | ⟪x, u i⟫ ≤ supportFn K (u i)}
@@ -689,7 +689,7 @@ theorem euclideanHausdorffMeasure_sphere_eq_toSphere [Nontrivial E] :
   set k := Module.finrank ℝ E - 1
   have htot : (μHE[k] : Measure (sphere (0 : E) 1)) Set.univ =
       (volume : Measure E).toSphere Set.univ := by
-    have himg := isometry_subtype_coe.euclideanHausdorffMeasure_image (d := k)
+    have himg := isometry_subtypeVal.euclideanHausdorffMeasure_image (d := k)
       (Set.univ : Set (sphere (0 : E) 1))
     rw [Set.image_univ, Subtype.range_coe] at himg
     rw [← himg, euclideanHausdorffMeasure_sphere_eq, Measure.toSphere_apply_univ,

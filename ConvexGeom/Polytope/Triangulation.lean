@@ -83,7 +83,7 @@ noncomputable def pullTriang (rank : E → ℕ) (V : Finset E) : Finset (Finset 
       let Vext := polytopeVertices V
       let v₀ := minVertex rank Vext (polytopeVertices_nonempty_iff.mpr hne)
       exact (((polytopeFacets V).filter (fun F => v₀ ∉ F)).attach).biUnion fun F =>
-        (pullTriang rank F.1).image (insert v₀)
+        (pullTriang rank F.val).image (insert v₀)
     else
       exact {polytopeVertices V}
   else
@@ -91,7 +91,7 @@ noncomputable def pullTriang (rank : E → ℕ) (V : Finset E) : Finset (Finset 
 termination_by Module.finrank ℝ (vectorSpan ℝ (V : Set E))
 decreasing_by
   classical
-  have hmem : F.1 ∈ polytopeFacets V := (Finset.mem_filter.mp F.2).1
+  have hmem : F.val ∈ polytopeFacets V := (Finset.mem_filter.mp F.property).1
   have hcod := (polytopeFacets_spec hne hmem).2.2.2.2
   omega
 
@@ -110,8 +110,8 @@ private lemma convexHull_inter_eq_of_affineIndependent [DecidableEq E] {σ α β
   rw [Finset.convexHull_eq] at hxα hxβ
   rcases hxα with ⟨w₁, hw₁0, hw₁1, hcm₁⟩
   rcases hxβ with ⟨w₂, hw₂0, hw₂1, hcm₂⟩
-  let f₁ : σ → ℝ := fun v => if v.1 ∈ α then w₁ v.1 else 0
-  let f₂ : σ → ℝ := fun v => if v.1 ∈ β then w₂ v.1 else 0
+  let f₁ : σ → ℝ := fun v => if v.val ∈ α then w₁ v.val else 0
+  let f₂ : σ → ℝ := fun v => if v.val ∈ β then w₂ v.val else 0
   have hf₁1 : ∑ v : σ, f₁ v = 1 := by
     dsimp only [f₁]
     rw [Finset.univ_eq_attach, Finset.sum_attach σ (fun v => if v ∈ α then w₁ v else 0),
@@ -173,21 +173,21 @@ private lemma affineIndependent_insert_of_hyperplane [DecidableEq E] {τ : Finse
     have hinner := congrArg (fun z => ⟪z, u⟫) hsum
     rw [inner_zero_left, sum_inner] at hinner
     have hterm : ∀ i : {x : (insert v₀ τ : Finset E) // x ≠ ⟨v₀, Finset.mem_insert_self v₀ τ⟩},
-        ⟪g i • ((i.1 : E) -ᵥ v₀), u⟫ = g i * (1 - ⟪v₀ - c, u⟫) := fun i => by
-      have hiτ : i.1.1 ∈ τ := by
-        rcases Finset.mem_insert.mp i.1.2 with h | h
-        · exact absurd (Subtype.ext h) i.2
+        ⟪g i • ((i.val : E) -ᵥ v₀), u⟫ = g i * (1 - ⟪v₀ - c, u⟫) := fun i => by
+      have hiτ : i.val.val ∈ τ := by
+        rcases Finset.mem_insert.mp i.val.property with h | h
+        · exact absurd (Subtype.ext h) i.property
         · exact h
       rw [vsub_eq_sub, inner_smul_left, RCLike.conj_to_real,
-        show i.1.1 - v₀ = (i.1.1 - c) - (v₀ - c) by abel, inner_sub_left, hτ i.1.1 hiτ]
+        show i.val.val - v₀ = (i.val.val - c) - (v₀ - c) by abel, inner_sub_left, hτ i.val.val hiτ]
     simp_rw [hterm, ← Finset.sum_mul] at hinner
     exact (mul_eq_zero.mp hinner).resolve_right (sub_ne_zero.mpr hv₀.symm)
   -- Express as an affine combination on `τ` equal to `0` (`weightedVSub = 0`).
   let e : τ ≃ {x : (insert v₀ τ : Finset E) // x ≠ ⟨v₀, Finset.mem_insert_self v₀ τ⟩} :=
-    { toFun := fun v => ⟨⟨v.1, Finset.mem_insert_of_mem v.2⟩,
-        fun h => hv₀_not (by have h1 : v.1 = v₀ := congrArg Subtype.val h; exact h1 ▸ v.2)⟩
-      invFun := fun i => ⟨i.1.1, (Finset.mem_insert.mp i.1.2).resolve_left
-        (fun h => i.2 (Subtype.ext h))⟩
+    { toFun := fun v => ⟨⟨v.val, Finset.mem_insert_of_mem v.property⟩,
+        fun h => hv₀_not (by have h1 : v.val = v₀ := congrArg Subtype.val h; exact h1 ▸ v.property)⟩
+      invFun := fun i => ⟨i.val.val, (Finset.mem_insert.mp i.val.property).resolve_left
+        (fun h => i.property (Subtype.ext h))⟩
       left_inv := fun v => rfl
       right_inv := fun i => rfl }
   let w : τ → ℝ := fun v => g (e v)
@@ -195,7 +195,7 @@ private lemma affineIndependent_insert_of_hyperplane [DecidableEq E] {τ : Finse
     simpa [w] using (Equiv.sum_comp e g).trans hsum_g
   have hw_lin : ∑ v : τ, w v • (v : E) = 0 := by
     have h1 : ∑ v : τ, w v • ((v : E) - v₀) = 0 := by
-      have heq := Equiv.sum_comp e (fun i => g i • ((i.1 : E) -ᵥ v₀))
+      have heq := Equiv.sum_comp e (fun i => g i • ((i.val : E) -ᵥ v₀))
       simpa [w, e, vsub_eq_sub] using heq.trans hsum
     simp only [smul_sub, Finset.sum_sub_distrib, ← Finset.sum_smul, hw_sum, zero_smul,
       sub_zero] at h1
@@ -490,7 +490,7 @@ private theorem pullTriang_spec_aux :
       have hFs : F ∈ Fs := Finset.mem_filter.mpr ⟨hF, fun h => hv₀F (subset_convexHull ℝ _ h)⟩
       have hG_extF : IsExtreme ℝ (convexHull ℝ (F : Set E)) G :=
         ⟨hGF, fun x hx y hy z hz hseg =>
-          hG_ext.2 ((polytopeFacets_spec hV hF).2.2.1.subset hx)
+          hG_ext.left_mem_of_mem_openSegment ((polytopeFacets_spec hV hF).2.2.1.subset hx)
             ((polytopeFacets_spec hV hF).2.2.1.subset hy) hz hseg⟩
       have hFG_eq : faceVertices F G = VG := by
         have hF_sub := (polytopeFacets_spec hV hF).1
@@ -760,7 +760,8 @@ private theorem pullTriang_spec_aux :
                   ((polytopeFacets_spec hVG_ne hH_fac).1.trans hVG_sub))
               have hH_ext_fac : IsExtreme ℝ (convexHull ℝ (H_fac : Set E)) H :=
                 ⟨hH_sub_fac, fun a ha b hb z hz hseg =>
-                  hH_extG.2 ((polytopeFacets_spec hVG_ne hH_fac).2.2.1.subset ha)
+                  hH_extG.left_mem_of_mem_openSegment
+                    ((polytopeFacets_spec hVG_ne hH_fac).2.2.1.subset ha)
                     ((polytopeFacets_spec hVG_ne hH_fac).2.2.1.subset hb) hz hseg⟩
               -- Identify `faceVertices Fw H = faceVertices H_fac H`.
               have hverts_eq : faceVertices Fw H = faceVertices H_fac H := by
@@ -1073,7 +1074,7 @@ theorem pairwise_aedisjoint_of_conforming [MeasurableSpace E] [BorelSpace E]
       intro htop
       have hind_sub : AffineIndependent ℝ (Subtype.val : ↥(σ₁ ∩ σ₂ : Finset E) → E) :=
         (hind σ₁ hσ₁).comp_embedding
-          ⟨fun v : ↥(σ₁ ∩ σ₂ : Finset E) => (⟨v.1, Finset.inter_subset_left v.2⟩ : ↥σ₁),
+          ⟨fun v : ↥(σ₁ ∩ σ₂ : Finset E) => (⟨v.val, Finset.inter_subset_left v.property⟩ : ↥σ₁),
             fun _ _ h => Subtype.ext (congrArg (fun x : ↥σ₁ => (x : E)) h)⟩
       have hpos := Finset.Nonempty.card_pos ⟨x₀, hx₀⟩
       have hdim_eq := hind_sub.finrank_vectorSpan
@@ -1122,13 +1123,14 @@ theorem volume_convexHull_eq_sum_pullTriang [MeasurableSpace E] [BorelSpace E]
   classical
   rw [← pullTriang_iUnion_eq hinj]
   have hcov : (⋃ σ ∈ pullTriang rank V, convexHull ℝ (σ : Set E)) =
-      ⋃ σ : pullTriang rank V, convexHull ℝ (σ.1 : Set E) := by ext x; simp
+      ⋃ σ : pullTriang rank V, convexHull ℝ (σ.val : Set E) := by ext x; simp
   rw [hcov]
   have hpw : Pairwise (Function.onFun (AEDisjoint (volume : Measure E))
-      (fun σ : pullTriang rank V => convexHull ℝ (σ.1 : Set E))) := fun σ₁ σ₂ hne =>
-    pullTriang_pairwise_aedisjoint hV hfull hinj σ₁.2 σ₂.2 (fun h => hne (Subtype.ext h))
+      (fun σ : pullTriang rank V => convexHull ℝ (σ.val : Set E))) := fun σ₁ σ₂ hne =>
+    pullTriang_pairwise_aedisjoint hV hfull hinj σ₁.property σ₂.property (fun h =>
+      hne (Subtype.ext h))
   rw [measure_iUnion₀ hpw (fun σ =>
-      (σ.1.finite_toSet.isCompact_convexHull ℝ).isClosed.measurableSet.nullMeasurableSet),
+      (σ.val.finite_toSet.isCompact_convexHull ℝ).isClosed.measurableSet.nullMeasurableSet),
     tsum_fintype, Finset.univ_eq_attach,
     Finset.sum_attach (pullTriang rank V) (fun σ => volume (convexHull ℝ (σ : Set E)))]
 
@@ -1137,7 +1139,7 @@ omit [NormedAddCommGroup E] [InnerProductSpace ℝ E] [FiniteDimensional ℝ E] 
 lemma exists_injOn_rank (U : Finset E) : ∃ rank : E → ℕ, Set.InjOn rank (U : Set E) := by
   classical
   let e : U ≃ Fin U.card := U.equivFin
-  refine ⟨fun x => if hx : x ∈ U then (e ⟨x, hx⟩).1 else 0, ?_⟩
+  refine ⟨fun x => if hx : x ∈ U then (e ⟨x, hx⟩).val else 0, ?_⟩
   intro x hx y hy hEq
   have hx' : x ∈ U := Finset.mem_coe.mp hx
   have hy' : y ∈ U := Finset.mem_coe.mp hy

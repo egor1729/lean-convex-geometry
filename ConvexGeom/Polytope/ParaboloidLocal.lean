@@ -350,7 +350,7 @@ noncomputable def mirrorMap {m k : ℕ} (hk : 1 ≤ k) (α : Fin m → Fin k) :
 
 lemma mirrorMap_apply {m k : ℕ} (hk : 1 ≤ k) (α : Fin m → Fin k)
     (x : EuclideanSpace ℝ (Fin m)) (r : Fin m) :
-    mirrorMap hk α x r = mirrorCoord1D k (α r).1 (x r) := by
+    mirrorMap hk α x r = mirrorCoord1D k (α r).val (x r) := by
   dsimp [mirrorMap, mirrorCoord1D]
   rw [AffineEquiv.constVAdd_apply, vadd_eq_add, PiLp.add_apply]
   by_cases h : (α r : ℕ) % 2 = 0 <;> simp [h] <;> ring
@@ -388,7 +388,7 @@ lemma mirrorCube_subset_unitCube {m k : ℕ} (hk : 1 ≤ k) (α : Fin m → Fin 
     mirrorCube α ⊆ unitCube m := by
   have hk_pos : (0 : ℝ) < k := Nat.cast_pos.mpr hk
   intro y hy r
-  have ha1 : ((α r : ℕ) : ℝ) + 1 ≤ k := by exact_mod_cast (α r).2
+  have ha1 : ((α r : ℕ) : ℝ) + 1 ≤ k := by exact_mod_cast (α r).isLt
   refine ⟨le_trans (div_nonneg (Nat.cast_nonneg _) hk_pos.le) (hy r).1,
     (hy r).2.trans ((div_le_one hk_pos).mpr ha1)⟩
 
@@ -462,7 +462,7 @@ lemma mirrorMap_symm_eq_on_inter {m k : ℕ} (hk : 1 ≤ k) {α β : Fin m → F
     · have hba : (β r : ℕ) = (α r : ℕ) + 1 := by
         by_contra h
         have h2 : ((α r : ℕ) : ℝ) + 2 ≤ (β r : ℕ) := by
-          exact_mod_cast (by omega : (α r).1 + 2 ≤ (β r).1)
+          exact_mod_cast (by omega : (α r).val + 2 ≤ (β r).val)
         linarith
       have hky : (k : ℝ) * y r = ((α r : ℕ) : ℝ) + 1 := by
         have hba' : ((β r : ℕ) : ℝ) = ((α r : ℕ) : ℝ) + 1 := by exact_mod_cast hba
@@ -479,7 +479,7 @@ lemma mirrorMap_symm_eq_on_inter {m k : ℕ} (hk : 1 ≤ k) {α β : Fin m → F
     · have hab' : (α r : ℕ) = (β r : ℕ) + 1 := by
         by_contra h
         have h2 : ((β r : ℕ) : ℝ) + 2 ≤ (α r : ℕ) := by
-          exact_mod_cast (by omega : (β r).1 + 2 ≤ (α r).1)
+          exact_mod_cast (by omega : (β r).val + 2 ≤ (α r).val)
         linarith
       have hky : (k : ℝ) * y r = ((β r : ℕ) : ℝ) + 1 := by
         have hab'' : ((α r : ℕ) : ℝ) = ((β r : ℕ) : ℝ) + 1 := by exact_mod_cast hab'
@@ -532,7 +532,7 @@ lemma isExtreme_preimage_mirrorCube_inter {m k : ℕ} (hk : 1 ≤ k) (α β : Fi
       · have hba : (β r : ℕ) = (α r : ℕ) + 1 := by
           by_contra h
           have h2 : (((α r : ℕ) : ℝ) + 2) / (k : ℝ) ≤ ((β r : ℕ) : ℝ) / (k : ℝ) :=
-            div_le_div_of_nonneg_right (by exact_mod_cast (by omega : (α r).1 + 2 ≤ (β r).1))
+            div_le_div_of_nonneg_right (by exact_mod_cast (by omega : (α r).val + 2 ≤ (β r).val))
               hk_pos.le
           have h3 : (((α r : ℕ) : ℝ) + 1) / (k : ℝ) < (((α r : ℕ) : ℝ) + 2) / (k : ℝ) :=
             div_lt_div_of_pos_right (by linarith) hk_pos
@@ -555,7 +555,7 @@ lemma isExtreme_preimage_mirrorCube_inter {m k : ℕ} (hk : 1 ≤ k) (α β : Fi
       · have hab' : (α r : ℕ) = (β r : ℕ) + 1 := by
           by_contra h
           have h2 : (((β r : ℕ) : ℝ) + 2) / (k : ℝ) ≤ ((α r : ℕ) : ℝ) / (k : ℝ) :=
-            div_le_div_of_nonneg_right (by exact_mod_cast (by omega : (β r).1 + 2 ≤ (α r).1))
+            div_le_div_of_nonneg_right (by exact_mod_cast (by omega : (β r).val + 2 ≤ (α r).val))
               hk_pos.le
           have h3 : (((β r : ℕ) : ℝ) + 1) / (k : ℝ) < (((β r : ℕ) : ℝ) + 2) / (k : ℝ) :=
             div_lt_div_of_pos_right (by linarith) hk_pos
@@ -821,18 +821,18 @@ private lemma interpGap_image_mirrorMap {m k : ℕ} (hk : 1 ≤ k) (α : Fin m �
   have hcard' : σ'.card = m + 1 := (Finset.card_image_of_injective σ Φ.injective).trans hcard
   have hσ' : AffineIndependent ℝ ((↑) : σ' → EuclideanSpace ℝ (Fin m)) := by
     let e_v : σ ≃ σ' :=
-      { toFun := fun v => ⟨Φ v.1, Finset.mem_image_of_mem Φ v.2⟩
-        invFun := fun w => ⟨Φ.symm w.1, by
-          rcases Finset.mem_image.mp w.2 with ⟨v, hv, hvw⟩
+      { toFun := fun v => ⟨Φ v.val, Finset.mem_image_of_mem Φ v.property⟩
+        invFun := fun w => ⟨Φ.symm w.val, by
+          rcases Finset.mem_image.mp w.property with ⟨v, hv, hvw⟩
           rwa [← hvw, Φ.symm_apply_apply]⟩
-        left_inv := fun v => Subtype.ext (Φ.symm_apply_apply v.1)
-        right_inv := fun w => Subtype.ext (Φ.apply_symm_apply w.1) }
+        left_inv := fun v => Subtype.ext (Φ.symm_apply_apply v.val)
+        right_inv := fun w => Subtype.ext (Φ.apply_symm_apply w.val) }
     have hcomp : AffineIndependent ℝ (fun v : σ => Φ (v : EuclideanSpace ℝ (Fin m))) :=
       (AffineMap.affineIndependent_iff Φ.toAffineMap Φ.injective).mpr hσ
     have heq : ((↑) : σ' → EuclideanSpace ℝ (Fin m)) =
         (fun v : σ => Φ (v : EuclideanSpace ℝ (Fin m))) ∘ e_v.symm := by
       funext w
-      exact (Φ.apply_symm_apply w.1).symm
+      exact (Φ.apply_symm_apply w.val).symm
     rw [heq]
     exact hcomp.comp_embedding e_v.symm.toEmbedding
   -- Use barycentric coordinates on `σ` and push forward by `Φ`.
@@ -843,7 +843,8 @@ private lemma interpGap_image_mirrorMap {m k : ℕ} (hk : 1 ≤ k) (α : Fin m �
   have hnd' : IsNondegSimplex σ' :=
     isNondegSimplex_of_card (by rw [finrank_euclideanSpace_fin]; exact hcard') hσ'
   let v' : Fin (m + 1) → EuclideanSpace ℝ (Fin m) := fun i => Φ (v i)
-  have hv'_mem : ∀ i, v' i ∈ σ' := fun i => Finset.mem_image_of_mem Φ (simplexEnum σ hcard i).2
+  have hv'_mem : ∀ i,
+    v' i ∈ σ' := fun i => Finset.mem_image_of_mem Φ (simplexEnum σ hcard i).property
   have hv'_inj : Function.Injective v' := fun i j hij =>
     (simplexEnum σ hcard).injective (Subtype.ext (Φ.injective hij))
   let e' : Fin (m + 1) ≃ σ' :=
@@ -922,18 +923,18 @@ theorem delErr_submul {m n k : ℕ} (hk : 1 ≤ k) :
     let Φ := mirrorMap hk α
     let σ' := σ.image Φ
     let e_v : σ ≃ σ' :=
-      { toFun := fun v => ⟨Φ v.1, Finset.mem_image_of_mem Φ v.2⟩
-        invFun := fun w => ⟨Φ.symm w.1, by
-          rcases Finset.mem_image.mp w.2 with ⟨v, hv, hvw⟩
+      { toFun := fun v => ⟨Φ v.val, Finset.mem_image_of_mem Φ v.property⟩
+        invFun := fun w => ⟨Φ.symm w.val, by
+          rcases Finset.mem_image.mp w.property with ⟨v, hv, hvw⟩
           rwa [← hvw, Φ.symm_apply_apply]⟩
-        left_inv := fun v => Subtype.ext (Φ.symm_apply_apply v.1)
-        right_inv := fun w => Subtype.ext (Φ.apply_symm_apply w.1) }
+        left_inv := fun v => Subtype.ext (Φ.symm_apply_apply v.val)
+        right_inv := fun w => Subtype.ext (Φ.apply_symm_apply w.val) }
     have hcomp : AffineIndependent ℝ (fun v : σ => Φ (v : EuclideanSpace ℝ (Fin m))) :=
       (AffineMap.affineIndependent_iff Φ.toAffineMap Φ.injective).mpr (hT.affineIndependent σ hσ)
     have heq : ((↑) : σ' → EuclideanSpace ℝ (Fin m)) =
         (fun v : σ => Φ (v : EuclideanSpace ℝ (Fin m))) ∘ e_v.symm := by
       funext w
-      exact (Φ.apply_symm_apply w.1).symm
+      exact (Φ.apply_symm_apply w.val).symm
     change AffineIndependent ℝ ((↑) : σ' → EuclideanSpace ℝ (Fin m))
     rw [heq]
     exact hcomp.comp_embedding e_v.symm.toEmbedding
@@ -1028,7 +1029,7 @@ theorem delErr_submul {m n k : ℕ} (hk : 1 ≤ k) :
         (convexHull_mono inter_subset_left ha)
       have hbI : b ∈ unitCube m := hT.convexHull_subset hσ₁
         (convexHull_mono inter_subset_left hb)
-      exact ⟨ha, hF₀_ext.2 haI hbI hzF hopen⟩
+      exact ⟨ha, hF₀_ext.left_mem_of_mem_openSegment haI hbI hzF hopen⟩
     have hmid : (convexHull ℝ (σ₁ : Set _) ∩ convexHull ℝ (σ₂ : Set _)) ∩ F₀ =
         convexHull ℝ (((σ₁ : Set _) ∩ (σ₂ : Set _)) ∩ F₀) := by
       rw [hT.inter_eq σ₁ hσ₁ σ₂ hσ₂]
@@ -1125,16 +1126,16 @@ theorem delErr_submul {m n k : ℕ} (hk : 1 ≤ k) :
     have hint_all : IntegrableOn (triangInterpGap T') (unitCube m) := by
       rw [← hT'.iUnion_eq]
       have hcov : (⋃ τ ∈ T', convexHull ℝ (τ : Set (EuclideanSpace ℝ (Fin m)))) =
-          ⋃ τ : T', convexHull ℝ (τ.1 : Set (EuclideanSpace ℝ (Fin m))) := by ext x; simp
+          ⋃ τ : T', convexHull ℝ (τ.val : Set (EuclideanSpace ℝ (Fin m))) := by ext x; simp
       rw [hcov]
       refine integrableOn_finite_iUnion.mpr fun τ => ?_
-      have hae : triangInterpGap T' =ᵐ[volume.restrict (convexHull ℝ (τ.1 : Set _))]
-          interpGap τ.1 :=
+      have hae : triangInterpGap T' =ᵐ[volume.restrict (convexHull ℝ (τ.val : Set _))]
+          interpGap τ.val :=
         (ae_restrict_iff'
-          (τ.1.finite_toSet.isCompact_convexHull ℝ).isClosed.measurableSet).mpr
-          (hT'.triangInterpGap_ae_eq τ.2)
-      exact ((continuous_interpGap τ.1).continuousOn.integrableOn_compact
-        (τ.1.finite_toSet.isCompact_convexHull ℝ)).congr_fun_ae hae.symm
+          (τ.val.finite_toSet.isCompact_convexHull ℝ).isClosed.measurableSet).mpr
+          (hT'.triangInterpGap_ae_eq τ.property)
+      exact ((continuous_interpGap τ.val).continuousOn.integrableOn_compact
+        (τ.val.finite_toSet.isCompact_convexHull ℝ)).congr_fun_ae hae.symm
     rw [setIntegral_unitCube_eq_sum_mirrorCube hk hint_all]
     simp_rw [hsub_int, Finset.sum_const, Finset.card_univ, Fintype.card_fun, Fintype.card_fin,
       nsmul_eq_mul, Nat.cast_pow]
@@ -1274,7 +1275,7 @@ theorem ldelErrInterior_submul {m n k : ℕ} (hk : 1 ≤ k) :
   have hint' : ∀ idx r, p' idx r ∈ Ioo (0 : ℝ) 2 := fun idx r => by
     have hmem : a' idx r ∈ Ioo (0 : ℝ) 1 := by
       dsimp only [a']; rw [mirrorMap_apply]
-      exact mirrorCoord1D_mem_Ioo hk ((eι idx).1 r).2 (ha_open (eι idx).2 r)
+      exact mirrorCoord1D_mem_Ioo hk ((eι idx).1 r).isLt (ha_open (eι idx).2 r)
     change (2 : ℝ) * a' idx r ∈ Ioo (0 : ℝ) 2
     constructor <;> linarith [hmem.1, hmem.2]
   -- Exact identity for `powerCell a' w'` clipped to `unitCube m` via the Reflection Principle.

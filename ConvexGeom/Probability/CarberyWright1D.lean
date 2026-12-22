@@ -139,7 +139,7 @@ private lemma nat_add_one_mul_exp_neg_half_le (n : ℕ) :
         mul_le_mul_of_nonneg_right h4 (Real.exp_pos _).le
     _ = 4 * Real.exp ((n : ℝ) * (-(1 / 4 : ℝ))) := by
         rw [mul_assoc, ← Real.exp_add]; congr 2; ring
-    _ = 4 * (Real.exp (-(1 / 4 : ℝ))) ^ n := by rw [Real.exp_nat_mul]
+    _ = 4 * (Real.exp (-(1 / 4 : ℝ))) ^ n := by rw [Real.exp_natCast_mul]
 
 private lemma summable_nat_add_one_mul_exp_neg_half :
     Summable (fun n : ℕ => ((n : ℝ) + 1) * Real.exp (-((n : ℝ) / 2))) := by
@@ -829,7 +829,7 @@ theorem carbery_wright_1d_density {f : ℝ → ℝ}
     calc Real.exp 1 ^ 3 * (M * w * Real.exp (1 / 2))
         ≤ Real.exp 1 ^ 3 * (Real.exp 1 * Real.exp (1 / 2)) := by gcongr
       _ = Real.exp (9 / 2 : ℝ) := by
-          rw [show Real.exp 1 ^ 3 = Real.exp 3 by rw [← Real.exp_nat_mul]; norm_num,
+          rw [show Real.exp 1 ^ 3 = Real.exp 3 by rw [← Real.exp_natCast_mul]; norm_num,
             ← Real.exp_add, ← Real.exp_add]; congr 1; norm_num
       _ ≤ Real.exp 5 := Real.exp_le_exp.mpr (by norm_num)
   calc 60 * (432 * Real.exp 1 ^ 3 * k * (M * w * Real.exp (1 / 2)) * t ^ (1 / (k : ℝ)))

@@ -201,7 +201,7 @@ theorem measure_preimage_inner_null [FiniteDimensional ℝ E] [MeasurableSpace E
       rfl
     have hyu : ⟪(y : E), u⟫ = 0 := by
       have hv_mem : v ∈ L := Submodule.subset_span (Set.mem_singleton v)
-      have hyv : ⟪v, (y : E)⟫ = 0 := y.2 v hv_mem
+      have hyv : ⟪v, (y : E)⟫ = 0 := y.property v hv_mem
       have hu_eq : u = ‖u‖ • v := by simp [v, smul_smul, hu]
       rw [hu_eq, inner_smul_right, real_inner_comm v (y : E), hyv, mul_zero]
     have hvu : ⟪v, u⟫ = ‖u‖ := by
@@ -551,7 +551,7 @@ instance instIsProbabilityMeasureStdGaussianRadial [Nontrivial E] :
     have h1 := hmp.measure_preimage MeasurableSet.univ.nullMeasurableSet
     have : SFinite (stdGaussianRadial E) := by unfold stdGaussianRadial; infer_instance
     rw [← Set.univ_prod_univ, Measure.prod_prod, measure_univ, one_mul, Set.univ_prod_univ,
-      preimage_univ, comap_subtype_coe_apply (measurableSet_singleton (0 : E)).compl,
+      preimage_univ, comap_subtypeVal_apply (measurableSet_singleton (0 : E)).compl,
       Set.image_univ, Subtype.range_coe_subtype] at h1
     have hcompl : stdGaussian E ({0}ᶜ : Set E) = 1 := by
       rw [Set.compl_eq_univ_sdiff, measure_sdiff_null stdGaussian_singleton_zero, measure_univ]
@@ -567,7 +567,7 @@ theorem stdGaussian_polar_cone [Nontrivial E] {S : Set (sphere (0 : E) 1)} (hS :
       sphereProb (volume : Measure E) S * stdGaussianRadial E R := by
   have hmp := measurePreserving_homeomorphUnitSphereProd_stdGaussian (E := E)
   rw [← Measure.prod_prod, ← hmp.measure_preimage (hS.prod hR).nullMeasurableSet,
-    comap_subtype_coe_apply (measurableSet_singleton (0 : E)).compl]
+    comap_subtypeVal_apply (measurableSet_singleton (0 : E)).compl]
 
 /-- **Normalization Law of `stdGaussian E`:** for any measurable `g : E → ℝ≥0∞`, integrating
 `g (‖x‖⁻¹ • x)` against `stdGaussian E` equals integrating `g` over the unit sphere under
@@ -575,17 +575,17 @@ theorem stdGaussian_polar_cone [Nontrivial E] {S : Set (sphere (0 : E) 1)} (hS :
 theorem lintegral_comp_normalize_stdGaussian_eq_sphereProb [Nontrivial E]
     {g : E → ℝ≥0∞} (hg : Measurable g) :
     ∫⁻ x : E, g (‖x‖⁻¹ • x) ∂stdGaussian E =
-      ∫⁻ u : sphere (0 : E) 1, g u.1 ∂(sphereProb (volume : Measure E)) := by
+      ∫⁻ u : sphere (0 : E) 1, g u.val ∂(sphereProb (volume : Measure E)) := by
   have hres : (stdGaussian E).restrict ({(0 : E)}ᶜ : Set E) = stdGaussian E :=
     Measure.restrict_eq_self_of_ae_mem (by rw [ae_iff]; simpa using stdGaussian_singleton_zero)
   have hmp := measurePreserving_homeomorphUnitSphereProd_stdGaussian (E := E)
   have hcomp := hmp.lintegral_comp_emb (homeomorphUnitSphereProd E).measurableEmbedding
-    (fun p : sphere (0 : E) 1 × Ioi (0 : ℝ) => g p.1.1)
-  have hprod : ∫⁻ p : sphere (0 : E) 1 × Ioi (0 : ℝ), g p.1.1
+    (fun p : sphere (0 : E) 1 × Ioi (0 : ℝ) => g p.1.val)
+  have hprod : ∫⁻ p : sphere (0 : E) 1 × Ioi (0 : ℝ), g p.1.val
       ∂((sphereProb (volume : Measure E)).prod (stdGaussianRadial E)) =
-      ∫⁻ u : sphere (0 : E) 1, g u.1 ∂(sphereProb (volume : Measure E)) := by
-    have hgm : Measurable (fun p : sphere (0 : E) 1 × Ioi (0 : ℝ) => g p.1.1) :=
-      hg.comp (continuous_subtype_val.comp continuous_fst).measurable
+      ∫⁻ u : sphere (0 : E) 1, g u.val ∂(sphereProb (volume : Measure E)) := by
+    have hgm : Measurable (fun p : sphere (0 : E) 1 × Ioi (0 : ℝ) => g p.1.val) :=
+      hg.comp (continuous_subtypeVal.comp continuous_fst).measurable
     rw [lintegral_prod _ hgm.aemeasurable]
     simp_rw [lintegral_const, measure_univ, mul_one]
   rw [← hprod, ← hcomp]
@@ -1175,42 +1175,43 @@ theorem integral_homog_stdGaussian [Nontrivial E] {k : ℕ} {f : E → ℝ}
     (hf_hom : ∀ (t : ℝ), 0 ≤ t → ∀ x : E, f (t • x) = t ^ k * f x) :
     ∫ x : E, f x ∂stdGaussian E =
       (∫ x : E, ‖x‖ ^ k ∂stdGaussian E) *
-        ∫ u : sphere (0 : E) 1, f u.1 ∂(sphereProb (volume : Measure E)) := by
+        ∫ u : sphere (0 : E) 1, f u.val ∂(sphereProb (volume : Measure E)) := by
   have hmp := measurePreserving_homeomorphUnitSphereProd_stdGaussian (E := E)
   have hres_eq : (stdGaussian E).restrict ({(0 : E)}ᶜ : Set E) = stdGaussian E :=
     Measure.restrict_eq_self_of_ae_mem (by rw [ae_iff]; simpa using stdGaussian_singleton_zero)
   have hpull : ∀ g : E → ℝ,
       ∫ x : E, g x ∂stdGaussian E =
-        ∫ p : sphere (0 : E) 1 × Ioi (0 : ℝ), g ((p.2 : ℝ) • p.1.1)
+        ∫ p : sphere (0 : E) 1 × Ioi (0 : ℝ), g ((p.2 : ℝ) • p.1.val)
           ∂((sphereProb (volume : Measure E)).prod (stdGaussianRadial E)) := fun g => by
     rw [← hres_eq, ← integral_subtype_comap (measurableSet_singleton (0 : E)).compl g,
       ← hmp.integral_comp (homeomorphUnitSphereProd E).measurableEmbedding
-        (fun p : sphere (0 : E) 1 × Ioi (0 : ℝ) => g ((p.2 : ℝ) • p.1.1))]
+        (fun p : sphere (0 : E) 1 × Ioi (0 : ℝ) => g ((p.2 : ℝ) • p.1.val))]
     refine integral_congr_ae (ae_of_all _ fun ⟨x, hx⟩ => ?_)
     simp only [homeomorphUnitSphereProd_apply_fst_coe, homeomorphUnitSphereProd_apply_snd_coe]
     have hx0 : x ≠ 0 := hx
     rw [smul_smul, mul_inv_cancel₀ (norm_ne_zero_iff.mpr hx0), one_smul]
   have hf_eq : ∫ x : E, f x ∂stdGaussian E =
-      ∫ p : sphere (0 : E) 1 × Ioi (0 : ℝ), f p.1.1 * (p.2 : ℝ) ^ k
+      ∫ p : sphere (0 : E) 1 × Ioi (0 : ℝ), f p.1.val * (p.2 : ℝ) ^ k
         ∂((sphereProb (volume : Measure E)).prod (stdGaussianRadial E)) := by
     rw [hpull f]
     refine integral_congr_ae (ae_of_all _ fun ⟨u, r⟩ => ?_)
     dsimp only
-    rw [hf_hom (r : ℝ) r.2.out.le u.1, mul_comm]
+    rw [hf_hom (r : ℝ) r.property.out.le u.val, mul_comm]
   have hN_eq : ∫ x : E, ‖x‖ ^ k ∂stdGaussian E =
       ∫ r : Ioi (0 : ℝ), (r : ℝ) ^ k ∂stdGaussianRadial E := by
     rw [hpull (fun x => ‖x‖ ^ k)]
-    have hfun : (fun p : sphere (0 : E) 1 × Ioi (0 : ℝ) => ‖(p.2 : ℝ) • p.1.1‖ ^ k) =
+    have hfun : (fun p : sphere (0 : E) 1 × Ioi (0 : ℝ) => ‖(p.2 : ℝ) • p.1.val‖ ^ k) =
         fun p => (1 : ℝ) * (p.2 : ℝ) ^ k := by
       ext ⟨u, r⟩
-      rw [norm_smul, Real.norm_eq_abs, abs_of_pos r.2.out, mem_sphere_zero_iff_norm.mp u.2,
+      rw [norm_smul, Real.norm_eq_abs, abs_of_pos r.property.out,
+        mem_sphere_zero_iff_norm.mp u.property,
         mul_one, one_mul]
     rw [hfun, integral_prod_mul (f := fun _ : sphere (0 : E) 1 => (1 : ℝ))
       (g := fun r : Ioi (0 : ℝ) => (r : ℝ) ^ k)]
     simp
   rw [hf_eq, hN_eq, mul_comm]
   exact integral_prod_mul (μ := sphereProb (volume : Measure E))
-    (ν := stdGaussianRadial E) (f := fun u : sphere (0 : E) 1 => f u.1)
+    (ν := stdGaussianRadial E) (f := fun u : sphere (0 : E) 1 => f u.val)
     (g := fun r : Ioi (0 : ℝ) => (r : ℝ) ^ k)
 
 /-- **Exact Proportionality of Gaussian Width and Mean Width:**

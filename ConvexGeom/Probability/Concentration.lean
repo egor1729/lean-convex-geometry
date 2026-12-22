@@ -76,7 +76,7 @@ theorem measure_abs_sub_median_lt_le_of_measure_mul_le_exp_sq
       change f y < m - t at hy
       linarith)).trans_eq ?_
     dsimp only [q]
-    rw [← Real.exp_nat_mul, show ((4 : ℕ) : ℝ) = 4 from rfl, mul_div_assoc, mul_pow]
+    rw [← Real.exp_natCast_mul, show ((4 : ℕ) : ℝ) = 4 from rfl, mul_div_assoc, mul_pow]
     congr 1
     ring
   have hsub : {x | t < |f x - m|} ⊆ U ∪ V := by

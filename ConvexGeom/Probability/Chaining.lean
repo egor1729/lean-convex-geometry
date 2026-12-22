@@ -46,7 +46,7 @@ private theorem mul_two_exp_le {j : ℕ} {N c a s : ℝ} (hN : N ≤ Real.exp c)
     _ ≤ Real.exp (-(j : ℝ) * Real.log 2 - s) := Real.exp_le_exp.mpr (by nlinarith)
     _ = _ := by
       rw [show -(j : ℝ) * Real.log 2 - s = -((j : ℝ) * Real.log 2) + -s by ring,
-        Real.exp_add, Real.exp_neg, Real.exp_nat_mul, Real.exp_log two_pos, one_div, inv_pow]
+        Real.exp_add, Real.exp_neg, Real.exp_natCast_mul, Real.exp_log two_pos, one_div, inv_pow]
 
 /-- A uniform tail bound for a continuous process on a subset of the Euclidean or normed unit
 ball, under one-point and increment tail bounds with a common sub-Gaussian scale. -/
@@ -81,10 +81,10 @@ theorem measure_exists_abs_sub_gt_of_subgaussian_increments {Ω X : Type*}
     choose N hNsub hNcov hNcard using
       fun n => exists_finset_isCover_of_subset_closedBall ν hA (ε := r n) (by dsimp [r]; positivity)
     exact ⟨N, hNsub, hNcov, hNcard⟩
-  have hnear (n : ℕ) (x : A) : ∃ z ∈ N n, dist x.1 z ≤ (r n : ℝ) := by
-    obtain ⟨z, hz, hdist⟩ := hNcov n x.2
+  have hnear (n : ℕ) (x : A) : ∃ z ∈ N n, dist x.val z ≤ (r n : ℝ) := by
+    obtain ⟨z, hz, hdist⟩ := hNcov n x.property
     refine ⟨z, hz, ?_⟩
-    change edist x.1 z ≤ (r n : ℝ≥0∞) at hdist
+    change edist x.val z ≤ (r n : ℝ≥0∞) at hdist
     rwa [edist_dist, ← ENNReal.ofReal_coe_nnreal, ENNReal.ofReal_le_ofReal_iff (r n).coe_nonneg]
       at hdist
   choose near hnear_mem hnear_dist using hnear
@@ -109,13 +109,13 @@ theorem measure_exists_abs_sub_gt_of_subgaussian_increments {Ω X : Type*}
       linarith
     refine (hNcard n).trans ?_
     dsimp only [c]
-    rw [Real.exp_nat_mul]
+    rw [Real.exp_natCast_mul]
     exact pow_le_pow_left₀ (by positivity)
       ((Real.log_le_iff_le_exp (by positivity : 0 < 2 / (r n : ℝ) + 1)).mp hlog_net) _
-  let B₀ : Set Ω := ⋃ x : ↥(N 0), {ω | b * ((9 / 2) * D) < |F ω x.1 - M|}
+  let B₀ : Set Ω := ⋃ x : ↥(N 0), {ω | b * ((9 / 2) * D) < |F ω x.val - M|}
   let B (n : ℕ) : Set Ω := ⋃ x : ↥(N (n + 1)),
     {ω | b * (((11 + (n : ℝ)) / 2) * D) * (r n : ℝ) <
-      |F ω x.1 - F ω (near n ⟨x.1, hNsub (n + 1) x.2⟩)|}
+      |F ω x.val - F ω (near n ⟨x.val, hNsub (n + 1) x.property⟩)|}
   let q : ℝ≥0∞ := (2 : ℝ≥0∞)⁻¹
   let p := ENNReal.ofReal (Real.exp (-s))
   have hlog : Real.log 2 ≤ 7 / 10 := by linarith [Real.log_two_lt_d9]
@@ -125,8 +125,8 @@ theorem measure_exists_abs_sub_gt_of_subgaussian_increments {Ω X : Type*}
     norm_num [q, ENNReal.ofReal_div_of_pos]
   have hB₀ : μ B₀ ≤ q * p := by
     have h₁ := measure_iUnion_le_ofReal_card_mul μ
-      (fun x : ↥(N 0) => {ω | b * ((9 / 2) * D) < |F ω x.1 - M|})
-      fun x => hpoint _ (hNsub 0 x.2) _ (by positivity)
+      (fun x : ↥(N 0) => {ω | b * ((9 / 2) * D) < |F ω x.val - M|})
+      fun x => hpoint _ (hNsub 0 x.property) _ (by positivity)
     have h₂ : (Fintype.card ↥(N 0) : ℝ) ≤ Real.exp (c 0) := by simpa using hcard 0
     rw [← pow_one q, ← hreal]
     refine h₁.trans (ENNReal.ofReal_le_ofReal ?_)
@@ -139,12 +139,12 @@ theorem measure_exists_abs_sub_gt_of_subgaussian_increments {Ω X : Type*}
     let a := (11 + (n : ℝ)) / 2
     have h₁ := measure_iUnion_le_ofReal_card_mul μ
       (fun x : ↥(N (n + 1)) => {ω | b * (a * D) * (r n : ℝ) <
-        |F ω x.1 - F ω (near n ⟨x.1, hNsub (n + 1) x.2⟩)|})
+        |F ω x.val - F ω (near n ⟨x.val, hNsub (n + 1) x.property⟩)|})
       (p := 2 * Real.exp (-((a * D) ^ 2) / 4)) fun x => by
-      let y : A := ⟨x.1, hNsub (n + 1) x.2⟩
+      let y : A := ⟨x.val, hNsub (n + 1) x.property⟩
       have hscale := mul_le_mul_of_nonneg_left (hnear_dist n y) (show 0 ≤ b * (a * D) by positivity)
       refine (measure_mono ?_).trans
-        (hincr y.1 y.2 (near n y) (hNsub n (hnear_mem n y)) _ (by positivity))
+        (hincr y.val y.property (near n y) (hNsub n (hnear_mem n y)) _ (by positivity))
       exact fun ω hω => lt_of_le_of_lt hscale hω
     have h₂ : (Fintype.card ↥(N (n + 1)) : ℝ) ≤ Real.exp (c (n + 1)) := by simpa using hcard (n + 1)
     rw [← hreal]
@@ -189,22 +189,22 @@ theorem measure_exists_abs_sub_gt_of_subgaussian_increments {Ω X : Type*}
           ENNReal.coe_div (by norm_num : (4 : ℝ≥0) ≠ 0), ENNReal.coe_ofNat] using
           congrArg (fun a : ℝ≥0 => (a : ℝ≥0∞)) heq
   have hgood {ω : Ω} (hω : ω ∉ Bad) (n : ℕ) (x : ↥(N n)) :
-      |F ω x.1 - M| ≤ b * D * (21 / 4 - ((n : ℝ) + 12) * (r n : ℝ)) := by
+      |F ω x.val - M| ≤ b * D * (21 / 4 - ((n : ℝ) + 12) * (r n : ℝ)) := by
     induction n with
     | zero =>
-      have hx : ω ∉ {ω | b * ((9 / 2) * D) < |F ω x.1 - M|} :=
+      have hx : ω ∉ {ω | b * ((9 / 2) * D) < |F ω x.val - M|} :=
         fun hx => hω (Or.inl (mem_iUnion.mpr ⟨x, hx⟩))
-      have h₁ : |F ω x.1 - M| ≤ b * ((9 / 2) * D) := not_lt.mp hx
+      have h₁ : |F ω x.val - M| ≤ b * ((9 / 2) * D) := not_lt.mp hx
       norm_num [hr] at ⊢
       nlinarith [mul_nonneg hb hD₀]
     | succ n ih =>
-      let z : A := ⟨x.1, hNsub (n + 1) x.2⟩
+      let z : A := ⟨x.val, hNsub (n + 1) x.property⟩
       let y : ↥(N n) := ⟨near n z, hnear_mem n z⟩
-      have hx : |F ω x.1 - F ω y.1| ≤ b * (((11 + (n : ℝ)) / 2) * D) * (r n : ℝ) := by
+      have hx : |F ω x.val - F ω y.val| ≤ b * (((11 + (n : ℝ)) / 2) * D) * (r n : ℝ) := by
         apply not_lt.mp
         intro ht
         exact hω (Or.inr (mem_iUnion.mpr ⟨n, mem_iUnion.mpr ⟨x, ht⟩⟩))
-      refine (abs_sub_le (F ω x.1) (F ω y.1) M).trans
+      refine (abs_sub_le (F ω x.val) (F ω y.val) M).trans
         ((add_le_add hx (ih y)).trans_eq ?_)
       rw [hrsucc, Nat.cast_succ]
       ring

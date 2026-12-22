@@ -75,26 +75,26 @@ variable {E : Type*} [NormedAddCommGroup E] [Module ℝ E]
 
 /-- Action of a linear isometry `U : E ≃ₗᵢ[ℝ] E` on the unit sphere `sphere (0 : E) 1`. -/
 def sphereMap (U : E ≃ₗᵢ[ℝ] E) : sphere (0 : E) 1 ≃ₜ sphere (0 : E) 1 where
-  toFun u := ⟨U u.1, by
+  toFun u := ⟨U u.val, by
     rw [mem_sphere_zero_iff_norm, U.norm_map]
-    exact mem_sphere_zero_iff_norm.mp u.2⟩
-  invFun u := ⟨U.symm u.1, by
+    exact mem_sphere_zero_iff_norm.mp u.property⟩
+  invFun u := ⟨U.symm u.val, by
     rw [mem_sphere_zero_iff_norm, U.symm.norm_map]
-    exact mem_sphere_zero_iff_norm.mp u.2⟩
-  left_inv u := Subtype.ext (U.symm_apply_apply u.1)
-  right_inv u := Subtype.ext (U.apply_symm_apply u.1)
-  continuous_toFun := (U.continuous.comp continuous_subtype_val).subtype_mk fun u => by
+    exact mem_sphere_zero_iff_norm.mp u.property⟩
+  left_inv u := Subtype.ext (U.symm_apply_apply u.val)
+  right_inv u := Subtype.ext (U.apply_symm_apply u.val)
+  continuous_toFun := (U.continuous.comp continuous_subtypeVal).subtype_mk fun u => by
     dsimp only [Function.comp_apply]
     rw [mem_sphere_zero_iff_norm, U.norm_map]
-    exact mem_sphere_zero_iff_norm.mp u.2
-  continuous_invFun := (U.symm.continuous.comp continuous_subtype_val).subtype_mk fun u => by
+    exact mem_sphere_zero_iff_norm.mp u.property
+  continuous_invFun := (U.symm.continuous.comp continuous_subtypeVal).subtype_mk fun u => by
     dsimp only [Function.comp_apply]
     rw [mem_sphere_zero_iff_norm, U.symm.norm_map]
-    exact mem_sphere_zero_iff_norm.mp u.2
+    exact mem_sphere_zero_iff_norm.mp u.property
 
 @[simp]
 lemma sphereMap_coe (U : E ≃ₗᵢ[ℝ] E) (u : sphere (0 : E) 1) :
-    ((sphereMap U u : sphere (0 : E) 1) : E) = U u.1 := by
+    ((sphereMap U u : sphere (0 : E) 1) : E) = U u.val := by
   rfl
 
 end SphereMap
@@ -114,7 +114,7 @@ theorem measurableSet_sphericalSector {s : Set (sphere (0 : E) 1)} (hs : Measura
     rw [← image2_smul, image2_image_right, ← Homeomorph.image_symm, image_image,
       ← image_subtype_val_Ioi_Iio r', image2_image_left, image2_swap, ← image_prod]
     rfl
-  have hemb := MeasurableEmbedding.subtype_coe (measurableSet_singleton (0 : E)).compl
+  have hemb := MeasurableEmbedding.subtypeVal (measurableSet_singleton (0 : E)).compl
   rw [← heq]
   exact hemb.measurableSet_image.mpr
     ((hs.prod measurableSet_Iio).preimage (homeomorphUnitSphereProd E).continuous.measurable)
@@ -163,7 +163,7 @@ theorem lintegral_polar_sphereProb [Nontrivial E] (μ : Measure E) [μ.IsAddHaar
     ∫⁻ x : E, f x ∂μ =
       ((Module.finrank ℝ E : ℝ≥0∞) * μ (ball (0 : E) 1)) *
         ∫⁻ u : sphere (0 : E) 1,
-          (∫⁻ r in Ioi (0 : ℝ), ENNReal.ofReal (r ^ (Module.finrank ℝ E - 1)) * f (r • u.1))
+          (∫⁻ r in Ioi (0 : ℝ), ENNReal.ofReal (r ^ (Module.finrank ℝ E - 1)) * f (r • u.val))
             ∂(sphereProb μ) := by
   rw [lintegral_polar_toSphere μ hf, toSphere_eq_smul_sphereProb μ, lintegral_smul_measure,
     smul_eq_mul, Measure.toSphere_apply_univ]
@@ -175,7 +175,7 @@ for measurable `s ⊆ S^{d-1}` and measurable `R : S^{d-1} → ℝ` positive on 
 theorem addHaar_starSet_cone_sphereProb [Nontrivial E] (μ : Measure E) [μ.IsAddHaarMeasure]
     {s : Set (sphere (0 : E) 1)} (hs : MeasurableSet s)
     {R : sphere (0 : E) 1 → ℝ} (hRm : Measurable R) (hR_pos : ∀ u ∈ s, 0 < R u) :
-    μ {x : E | ∃ (r : ℝ) (u : sphere (0 : E) 1), 0 < r ∧ u ∈ s ∧ r ≤ R u ∧ x = r • u.1} =
+    μ {x : E | ∃ (r : ℝ) (u : sphere (0 : E) 1), 0 < r ∧ u ∈ s ∧ r ≤ R u ∧ x = r • u.val} =
       μ (closedBall (0 : E) 1) *
         ∫⁻ u in s, ENNReal.ofReal (R u ^ Module.finrank ℝ E) ∂(sphereProb μ) := by
   set d := Module.finrank ℝ E
@@ -193,7 +193,7 @@ theorem integral_polar_sphereProb [Nontrivial E] (μ : Measure E) [μ.IsAddHaarM
     ∫ x : E, f x ∂μ =
       ((Module.finrank ℝ E : ℝ) * μ.real (ball (0 : E) 1)) •
         ∫ u : sphere (0 : E) 1,
-          (∫ r in Ioi (0 : ℝ), r ^ (Module.finrank ℝ E - 1) • f (r • u.1)) ∂(sphereProb μ) := by
+          (∫ r in Ioi (0 : ℝ), r ^ (Module.finrank ℝ E - 1) • f (r • u.val)) ∂(sphereProb μ) := by
   rw [integral_polar_toSphere μ hf, toSphere_eq_smul_sphereProb μ, integral_smul_measure,
     Measure.toSphere_apply_univ, ENNReal.toReal_mul, ENNReal.toReal_natCast]
   rfl
@@ -339,16 +339,17 @@ theorem addHaar_eq_lintegral_gauge_inv_pow [Nontrivial E]
     (K : ConvexBody E) (h0 : (0 : E) ∈ interior (K : Set E)) :
     μ (K : Set E) = μ (closedBall (0 : E) 1) *
       ∫⁻ u : sphere (0 : E) 1,
-        ENNReal.ofReal ((gauge (K : Set E) u.1)⁻¹ ^ Module.finrank ℝ E) ∂(sphereProb μ) := by
+        ENNReal.ofReal ((gauge (K : Set E) u.val)⁻¹ ^ Module.finrank ℝ E) ∂(sphereProb μ) := by
   have hnhds : (K : Set E) ∈ nhds (0 : E) := mem_interior_iff_mem_nhds.mp h0
-  let R : sphere (0 : E) 1 → ℝ := fun u => (gauge (K : Set E) u.1)⁻¹
+  let R : sphere (0 : E) 1 → ℝ := fun u => (gauge (K : Set E) u.val)⁻¹
   have hR_pos : ∀ u : sphere (0 : E) 1, 0 < R u := fun u =>
-    inv_pos.mpr (gauge_pos_of_mem_sphere K h0 u.2)
+    inv_pos.mpr (gauge_pos_of_mem_sphere K h0 u.property)
   have hR_cont : Continuous R :=
-    ((continuous_gauge_of_zero_mem_interior K h0).comp continuous_subtype_val).inv₀
-      fun u => (gauge_pos_of_mem_sphere K h0 u.2).ne'
+    ((continuous_gauge_of_zero_mem_interior K h0).comp continuous_subtypeVal).inv₀
+      fun u => (gauge_pos_of_mem_sphere K h0 u.property).ne'
   have hK_eq : (K : Set E) \ {0} =
-      {x : E | ∃ (r : ℝ) (u : sphere (0 : E) 1), 0 < r ∧ u ∈ Set.univ ∧ r ≤ R u ∧ x = r • u.1} := by
+      {x : E | ∃ (r : ℝ) (u : sphere (0 : E) 1),
+        0 < r ∧ u ∈ Set.univ ∧ r ≤ R u ∧ x = r • u.val} := by
     ext x
     simp only [mem_sdiff, mem_singleton_iff, mem_ofPred_eq, mem_univ, true_and]
     constructor
@@ -357,18 +358,18 @@ theorem addHaar_eq_lintegral_gauge_inv_pow [Nontrivial E]
       let u : sphere (0 : E) 1 := ⟨‖x‖⁻¹ • x, by
         rw [mem_sphere_zero_iff_norm, norm_inv_smul_eq_one hx0]⟩
       refine ⟨‖x‖, u, hxn, ?_, eq_norm_smul_normalize hx0⟩
-      have hgle : gauge (K : Set E) (‖x‖ • u.1) ≤ 1 := by
+      have hgle : gauge (K : Set E) (‖x‖ • u.val) ≤ 1 := by
         rw [← eq_norm_smul_normalize hx0]; exact gauge_le_one_of_mem hxK
       rw [gauge_smul_of_nonneg hxn.le, smul_eq_mul] at hgle
-      rw [show R u = (gauge (K : Set E) u.1)⁻¹ from rfl, inv_eq_one_div,
-        le_div_iff₀ (gauge_pos_of_mem_sphere K h0 u.2)]
+      rw [show R u = (gauge (K : Set E) u.val)⁻¹ from rfl, inv_eq_one_div,
+        le_div_iff₀ (gauge_pos_of_mem_sphere K h0 u.property)]
       exact hgle
     · rintro ⟨r, u, hr, hrR, rfl⟩
-      refine ⟨?_, smul_ne_zero hr.ne' (ne_of_mem_sphere u.2 one_ne_zero)⟩
-      have hgle : gauge (K : Set E) (r • u.1) ≤ 1 := by
+      refine ⟨?_, smul_ne_zero hr.ne' (ne_of_mem_sphere u.property one_ne_zero)⟩
+      have hgle : gauge (K : Set E) (r • u.val) ≤ 1 := by
         rw [gauge_smul_of_nonneg hr.le, smul_eq_mul]
-        rw [show R u = (gauge (K : Set E) u.1)⁻¹ from rfl, inv_eq_one_div,
-          le_div_iff₀ (gauge_pos_of_mem_sphere K h0 u.2)] at hrR
+        rw [show R u = (gauge (K : Set E) u.val)⁻¹ from rfl, inv_eq_one_div,
+          le_div_iff₀ (gauge_pos_of_mem_sphere K h0 u.property)] at hrR
         exact hrR
       exact K.isClosed.closure_eq ▸ (gauge_le_one_iff_mem_closure K.convex hnhds).mp hgle
   rw [← measure_sdiff_null (measure_singleton (0 : E)), hK_eq]
@@ -382,23 +383,24 @@ theorem addHaar_real_eq_integral_gauge_inv_pow [Nontrivial E]
     (K : ConvexBody E) (h0 : (0 : E) ∈ interior (K : Set E)) :
     μ.real (K : Set E) = μ.real (closedBall (0 : E) 1) *
       ∫ u : sphere (0 : E) 1,
-        (gauge (K : Set E) u.1)⁻¹ ^ Module.finrank ℝ E ∂(sphereProb μ) := by
+        (gauge (K : Set E) u.val)⁻¹ ^ Module.finrank ℝ E ∂(sphereProb μ) := by
   have hcont : Continuous (fun u : sphere (0 : E) 1 =>
-      (gauge (K : Set E) u.1)⁻¹ ^ Module.finrank ℝ E) :=
-    (((continuous_gauge_of_zero_mem_interior K h0).comp continuous_subtype_val).inv₀
-      fun u => (gauge_pos_of_mem_sphere K h0 u.2).ne').pow _
+      (gauge (K : Set E) u.val)⁻¹ ^ Module.finrank ℝ E) :=
+    (((continuous_gauge_of_zero_mem_interior K h0).comp continuous_subtypeVal).inv₀
+      fun u => (gauge_pos_of_mem_sphere K h0 u.property).ne').pow _
   have hint : Integrable (fun u : sphere (0 : E) 1 =>
-      (gauge (K : Set E) u.1)⁻¹ ^ Module.finrank ℝ E) (sphereProb μ) :=
+      (gauge (K : Set E) u.val)⁻¹ ^ Module.finrank ℝ E) (sphereProb μ) :=
     hcont.integrable_of_hasCompactSupport (HasCompactSupport.of_compactSpace _)
   have hnn : 0 ≤ᵐ[sphereProb μ] fun u : sphere (0 : E) 1 =>
-      (gauge (K : Set E) u.1)⁻¹ ^ Module.finrank ℝ E :=
+      (gauge (K : Set E) u.val)⁻¹ ^ Module.finrank ℝ E :=
     Filter.Eventually.of_forall fun u =>
-      pow_nonneg (inv_nonneg.mpr (gauge_pos_of_mem_sphere K h0 u.2).le) _
+      pow_nonneg (inv_nonneg.mpr (gauge_pos_of_mem_sphere K h0 u.property).le) _
   have hlin := addHaar_eq_lintegral_gauge_inv_pow μ K h0
   rw [← ofReal_integral_eq_lintegral_ofReal hint hnn] at hlin
   have htoReal := congrArg ENNReal.toReal hlin
   rw [ENNReal.toReal_mul, ENNReal.toReal_ofReal
-    (integral_nonneg fun u => pow_nonneg (inv_nonneg.mpr (gauge_pos_of_mem_sphere K h0 u.2).le) _)]
+    (integral_nonneg fun u =>
+      pow_nonneg (inv_nonneg.mpr (gauge_pos_of_mem_sphere K h0 u.property).le) _)]
     at htoReal
   exact htoReal
 
@@ -410,7 +412,7 @@ theorem addHaar_real_polarBody_eq_integral_supportFn_inv_pow [Nontrivial E]
     (K : ConvexBody E) (h0 : (0 : E) ∈ interior (K : Set E)) :
     μ.real (polarBody (K : Set E)) = μ.real (closedBall (0 : E) 1) *
       ∫ u : sphere (0 : E) 1,
-        (supportFn K u.1)⁻¹ ^ Module.finrank ℝ E ∂(sphereProb μ) := by
+        (supportFn K u.val)⁻¹ ^ Module.finrank ℝ E ∂(sphereProb μ) := by
   have h0pol : (0 : E) ∈ interior ((bodyPolar (K : Set E) h0 : ConvexBody E) : Set E) := by
     rw [coe_bodyPolar]
     exact zero_mem_interior_polarBody_of_isBounded K.isBounded
@@ -432,11 +434,11 @@ variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
 `meanWidth K = ∫ u ∈ S^{d-1}, supportFn K u dσ(u)`, normalized so `meanWidth B(c, r) = r`. -/
 @[expose]
 noncomputable def meanWidth (K : ConvexBody E) : ℝ :=
-  ∫ u : sphere (0 : E) 1, supportFn K u.1 ∂(sphereProb (volume : Measure E))
+  ∫ u : sphere (0 : E) 1, supportFn K u.val ∂(sphereProb (volume : Measure E))
 
 lemma integrable_supportFn_sphereProb [Nontrivial E] (K : ConvexBody E) :
-    Integrable (fun u : sphere (0 : E) 1 => supportFn K u.1) (sphereProb (volume : Measure E)) :=
-  ((continuous_supportFn K).comp continuous_subtype_val).integrable_of_hasCompactSupport
+    Integrable (fun u : sphere (0 : E) 1 => supportFn K u.val) (sphereProb (volume : Measure E)) :=
+  ((continuous_supportFn K).comp continuous_subtypeVal).integrable_of_hasCompactSupport
     (HasCompactSupport.of_compactSpace _)
 
 /-- Minkowski additivity of mean width: `meanWidth (K + L) = meanWidth K + meanWidth L`. -/
@@ -458,17 +460,17 @@ theorem meanWidth_neg_one_smul (K : ConvexBody E) :
   have hmp := measurePreserving_sphereNeg_sphereProb (E := E) (volume : Measure E)
   simpa [sphereMap_coe] using
     hmp.integral_comp (sphereMap (LinearIsometryEquiv.neg ℝ (E := E))).measurableEmbedding
-      (fun u : sphere (0 : E) 1 => supportFn K u.1)
+      (fun u : sphere (0 : E) 1 => supportFn K u.val)
 
 /-- **Mean breadth vs. mean width convention:**
 integrating directional width `width K u = supportFn K u + supportFn K (-u)` over the unit
 sphere gives `2 * meanWidth K` (so `meanWidth K` is the half mean breadth, normalized to `r` on
 balls of radius `r`). -/
 theorem integral_width_eq_two_mul_meanWidth [Nontrivial E] (K : ConvexBody E) :
-    ∫ u : sphere (0 : E) 1, width K u.1 ∂(sphereProb (volume : Measure E)) =
+    ∫ u : sphere (0 : E) 1, width K u.val ∂(sphereProb (volume : Measure E)) =
       2 * meanWidth K := by
   have hpoint : ∀ u : sphere (0 : E) 1,
-      width K u.1 = supportFn K u.1 + supportFn ((-1 : ℝ) • K) u.1 := fun u => by
+      width K u.val = supportFn K u.val + supportFn ((-1 : ℝ) • K) u.val := fun u => by
     rw [width_eq_supportFn_diff, supportFn_minkowski_add]
   simp_rw [hpoint]
   rw [integral_add (integrable_supportFn_sphereProb K)
@@ -496,7 +498,7 @@ theorem meanWidth_translate [Nontrivial E] (K : ConvexBody E) (a : E) :
 theorem meanWidth_mono [Nontrivial E] {K L : ConvexBody E} (hKL : (K : Set E) ⊆ L) :
     meanWidth K ≤ meanWidth L :=
   integral_mono (integrable_supportFn_sphereProb K) (integrable_supportFn_sphereProb L)
-    fun u => supportFn_mono hKL u.1
+    fun u => supportFn_mono hKL u.val
 
 /-- Mean width is always nonnegative. -/
 theorem meanWidth_nonneg [Nontrivial E] (K : ConvexBody E) :
@@ -507,7 +509,7 @@ theorem meanWidth_nonneg [Nontrivial E] (K : ConvexBody E) :
     rw [meanWidth]
     refine integral_nonneg fun u => ?_
     rw [← width_eq_supportFn_diff]
-    exact width_nonneg K u.1
+    exact width_nonneg K u.val
   linarith
 
 /-- The closed ball of radius `r ≥ 0` has mean width exactly `r`. -/
@@ -520,8 +522,8 @@ theorem meanWidth_bodyClosedBall [Nontrivial E] (c : E) {r : ℝ} (hr : 0 ≤ r)
       supportFn_bodyClosedBall, inner_zero_left, zero_add]
   rw [hsplit, add_comm, meanWidth_translate]
   simp only [meanWidth, supportFn_bodyClosedBall, inner_zero_left, zero_add]
-  have hconst : ∀ u : sphere (0 : E) 1, r * ‖u.1‖ = r := fun u => by
-    rw [mem_sphere_zero_iff_norm.mp u.2, mul_one]
+  have hconst : ∀ u : sphere (0 : E) 1, r * ‖u.val‖ = r := fun u => by
+    rw [mem_sphere_zero_iff_norm.mp u.property, mul_one]
   simp_rw [hconst]
   simp [integral_const]
 
@@ -531,16 +533,17 @@ theorem dist_meanWidth_le [Nontrivial E] (K L : ConvexBody E) :
     dist (meanWidth K) (meanWidth L) ≤ dist K L := by
   rw [Real.dist_eq, meanWidth, meanWidth,
     ← integral_sub (integrable_supportFn_sphereProb K) (integrable_supportFn_sphereProb L)]
-  have hle : ∀ u : sphere (0 : E) 1, |supportFn K u.1 - supportFn L u.1| ≤ dist K L := fun u => by
-    have hmem : u.1 ∈ closedBall (0 : E) 1 := by
-      rw [mem_closedBall_zero_iff, mem_sphere_zero_iff_norm.mp u.2]
+  have hle : ∀ u : sphere (0 : E) 1,
+    |supportFn K u.val - supportFn L u.val| ≤ dist K L := fun u => by
+    have hmem : u.val ∈ closedBall (0 : E) 1 := by
+      rw [mem_closedBall_zero_iff, mem_sphere_zero_iff_norm.mp u.property]
     have h1 := BoundedContinuousFunction.dist_coe_le_dist
-      (f := supportFnOnBall K) (g := supportFnOnBall L) (⟨u.1, hmem⟩ : closedBall (0 : E) 1)
+      (f := supportFnOnBall K) (g := supportFnOnBall L) (⟨u.val, hmem⟩ : closedBall (0 : E) 1)
     rw [← dist_eq_dist_supportFnOnBall] at h1
     simpa [supportFnOnBall_apply, Real.dist_eq] using h1
   calc
-    |∫ u : sphere (0 : E) 1, (supportFn K u.1 - supportFn L u.1) ∂(sphereProb volume)|
-      ≤ ∫ u : sphere (0 : E) 1, |supportFn K u.1 - supportFn L u.1| ∂(sphereProb volume) :=
+    |∫ u : sphere (0 : E) 1, (supportFn K u.val - supportFn L u.val) ∂(sphereProb volume)|
+      ≤ ∫ u : sphere (0 : E) 1, |supportFn K u.val - supportFn L u.val| ∂(sphereProb volume) :=
         abs_integral_le_integral_abs
     _ ≤ ∫ _u : sphere (0 : E) 1, dist K L ∂(sphereProb volume) :=
         integral_mono (((integrable_supportFn_sphereProb K).sub
@@ -561,7 +564,7 @@ theorem meanWidth_linearIsometry (U : E ≃ₗᵢ[ℝ] E) (K L : ConvexBody E)
     U.symm.measurePreserving
   simpa [sphereMap_coe] using
     hmp.integral_comp (sphereMap U.symm).measurableEmbedding
-      (fun u : sphere (0 : E) 1 => supportFn K u.1)
+      (fun u : sphere (0 : E) 1 => supportFn K u.val)
 
 /-- Direct `mapLinear` form of orthogonal invariance of `meanWidth`. -/
 theorem meanWidth_mapLinearIsometry (U : E ≃ₗᵢ[ℝ] E) (K : ConvexBody E) :
@@ -575,8 +578,8 @@ theorem meanWidth_minkowskiSymm [Nontrivial E] {u : E} (hu : ‖u‖ = 1) (K : C
     meanWidth_linearIsometry (reflectHyperplane hu) K (reflectBody hu K) fun v => by
       rw [supportFn_reflectBody, reflectHyperplane_symm]
   have h1 : ∀ v : sphere (0 : E) 1,
-      supportFn (minkowskiSymm hu K) v.1 =
-        (1 / 2 : ℝ) * (supportFn K v.1 + supportFn (reflectBody hu K) v.1) := fun v => by
+      supportFn (minkowskiSymm hu K) v.val =
+        (1 / 2 : ℝ) * (supportFn K v.val + supportFn (reflectBody hu K) v.val) := fun v => by
     rw [supportFn_minkowskiSymm, supportFn_reflectBody]; ring
   rw [meanWidth]
   simp_rw [h1]
@@ -589,8 +592,8 @@ theorem meanWidth_minkowskiSymm [Nontrivial E] {u : E} (hu : ‖u‖ = 1) (K : C
 theorem meanWidth_centralSymm [Nontrivial E] (K : ConvexBody E) :
     meanWidth (centralSymm K) = meanWidth K := by
   have h1 : ∀ v : sphere (0 : E) 1,
-      supportFn (centralSymm K) v.1 =
-        (1 / 2 : ℝ) * (supportFn K v.1 + supportFn ((-1 : ℝ) • K) v.1) := fun v => by
+      supportFn (centralSymm K) v.val =
+        (1 / 2 : ℝ) * (supportFn K v.val + supportFn ((-1 : ℝ) • K) v.val) := fun v => by
     rw [supportFn_centralSymm, width_eq_supportFn_diff, supportFn_minkowski_add]; ring
   rw [meanWidth]
   simp_rw [h1]
@@ -620,29 +623,29 @@ theorem dual_urysohn_inequality [Nontrivial E]
   have hcb_sub : closedBall (0 : E) (r / 2) ⊆ (K : Set E) := fun x hx =>
     hball (by rw [mem_ball_zero_iff]; linarith [mem_closedBall_zero_iff.mp hx])
   have hr2_pos : 0 < r / 2 := half_pos hr
-  have hsup_ge : ∀ u : sphere (0 : E) 1, r / 2 ≤ supportFn K u.1 := fun u => by
-    have hmem : (r / 2) • u.1 ∈ K := hcb_sub (by
+  have hsup_ge : ∀ u : sphere (0 : E) 1, r / 2 ≤ supportFn K u.val := fun u => by
+    have hmem : (r / 2) • u.val ∈ K := hcb_sub (by
       rw [mem_closedBall_zero_iff, norm_smul, Real.norm_eq_abs, abs_of_pos hr2_pos,
-        mem_sphere_zero_iff_norm.mp u.2, mul_one])
+        mem_sphere_zero_iff_norm.mp u.property, mul_one])
     calc
-      r / 2 = ⟪(r / 2) • u.1, u.1⟫ := by
+      r / 2 = ⟪(r / 2) • u.val, u.val⟫ := by
         rw [inner_smul_left, RCLike.conj_to_real, real_inner_self_eq_norm_sq,
-          mem_sphere_zero_iff_norm.mp u.2, one_pow, mul_one]
-      _ ≤ supportFn K u.1 := inner_le_supportFn hmem u.1
+          mem_sphere_zero_iff_norm.mp u.property, one_pow, mul_one]
+      _ ≤ supportFn K u.val := inner_le_supportFn hmem u.val
   have hconv : ConvexOn ℝ (Ici (r / 2)) (fun x : ℝ => (x ^ d)⁻¹) := by
     have h : ConvexOn ℝ (Ioi (0 : ℝ)) (fun x : ℝ => (x ^ d)⁻¹) := by
       simpa [zpow_neg, zpow_natCast] using (convexOn_zpow (𝕜 := ℝ) (-(d : ℤ)))
     exact h.subset (fun _ hx => lt_of_lt_of_le hr2_pos hx) (convex_Ici (r / 2))
   have hcont_g : ContinuousOn (fun x : ℝ => (x ^ d)⁻¹) (Ici (r / 2)) :=
     (continuousOn_pow d).inv₀ fun x hx => pow_ne_zero d (lt_of_lt_of_le hr2_pos hx).ne'
-  have hint_comp : Integrable (fun u : sphere (0 : E) 1 => (supportFn K u.1 ^ d)⁻¹)
+  have hint_comp : Integrable (fun u : sphere (0 : E) 1 => (supportFn K u.val ^ d)⁻¹)
       (sphereProb (volume : Measure E)) := by
-    have hcont : Continuous (fun u : sphere (0 : E) 1 => (supportFn K u.1 ^ d)⁻¹) :=
-      (((continuous_supportFn K).comp continuous_subtype_val).pow d).inv₀ fun u =>
+    have hcont : Continuous (fun u : sphere (0 : E) 1 => (supportFn K u.val ^ d)⁻¹) :=
+      (((continuous_supportFn K).comp continuous_subtypeVal).pow d).inv₀ fun u =>
         pow_ne_zero d (lt_of_lt_of_le hr2_pos (hsup_ge u)).ne'
     exact hcont.integrable_of_hasCompactSupport (HasCompactSupport.of_compactSpace _)
   have hjensen : (meanWidth K ^ d)⁻¹ ≤
-      ∫ u : sphere (0 : E) 1, (supportFn K u.1 ^ d)⁻¹ ∂(sphereProb (volume : Measure E)) := by
+      ∫ u : sphere (0 : E) 1, (supportFn K u.val ^ d)⁻¹ ∂(sphereProb (volume : Measure E)) := by
     simpa [meanWidth, Function.comp_def] using
       hconv.map_integral_le hcont_g isClosed_Ici (Filter.Eventually.of_forall hsup_ge)
         (integrable_supportFn_sphereProb K) hint_comp

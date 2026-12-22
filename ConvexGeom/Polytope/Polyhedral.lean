@@ -262,7 +262,7 @@ private lemma sub_vertexBarycenter_mem_vectorSpan {V : Finset E} {v : E} (hv : v
 private noncomputable def shiftedVertices (V : Finset E) : Finset (vectorSpan ℝ (V : Set E)) := by
   classical
   exact V.attach.image fun v =>
-    ⟨v.1 - vertexBarycenter V, sub_vertexBarycenter_mem_vectorSpan v.2⟩
+    ⟨v.val - vertexBarycenter V, sub_vertexBarycenter_mem_vectorSpan v.property⟩
 
 omit [FiniteDimensional ℝ E] in
 private lemma sum_shiftedVertices_eq_zero (V : Finset E) :
@@ -271,9 +271,9 @@ private lemma sum_shiftedVertices_eq_zero (V : Finset E) :
   rcases V.eq_empty_or_nonempty with rfl | hV
   · simp [shiftedVertices]
   · have hinj : Set.InjOn (fun v : {x // x ∈ V} =>
-        (⟨v.1 - vertexBarycenter V, sub_vertexBarycenter_mem_vectorSpan v.2⟩ :
+        (⟨v.val - vertexBarycenter V, sub_vertexBarycenter_mem_vectorSpan v.property⟩ :
           vectorSpan ℝ (V : Set E))) (V.attach : Set {x // x ∈ V}) := fun a _ b _ h => by
-      have h1 : a.1 - vertexBarycenter V = b.1 - vertexBarycenter V := congrArg Subtype.val h
+      have h1 : a.val - vertexBarycenter V = b.val - vertexBarycenter V := congrArg Subtype.val h
       exact Subtype.ext (sub_left_injective h1)
     have hsum : ∑ w ∈ shiftedVertices V, (w : E) = ∑ v ∈ V, (v - vertexBarycenter V) := by
       dsimp only [shiftedVertices]
@@ -339,7 +339,7 @@ private lemma zero_mem_interior_shiftedVertices {V : Finset E} (hV : V.Nonempty)
   have hBfin_sub : Bfin ⊆ S := fun w hw => Finset.mem_coe.mp (hBS (hBfin.mem_toFinset.mp hw))
   let b : Module.Basis Bfin ℝ W :=
     Module.Basis.mk (v := fun i : Bfin => (i : W))
-      (hBind.comp (fun i : Bfin => (⟨i.1, hBfin.mem_toFinset.mp i.2⟩ : B))
+      (hBind.comp (fun i : Bfin => (⟨i.val, hBfin.mem_toFinset.mp i.property⟩ : B))
         (fun a b h => Subtype.ext (congrArg (fun x : B => (x : W)) h)))
       (by
         rw [← hBspan]
@@ -376,7 +376,7 @@ private lemma zero_mem_interior_shiftedVertices {V : Finset E} (hV : V.Nonempty)
         rw [← Finset.sum_subset hBfin_sub (fun w _ hw => by simp [hw])]
         rw [Finset.univ_eq_attach, ← Finset.sum_attach Bfin
           (fun w => if hw : w ∈ Bfin then b.repr y ⟨w, hw⟩ else 0)]
-        refine Finset.sum_congr rfl fun i _ => by simp [i.2]
+        refine Finset.sum_congr rfl fun i _ => by simp [i.property]
       simp only [coeff, Finset.sum_sub_distrib, Finset.sum_add_distrib, Finset.sum_const,
         nsmul_eq_mul, hBsum, α]
       rw [mul_inv_cancel₀ hN_pos.ne', ← mul_assoc, mul_inv_cancel₀ hN_pos.ne', one_mul]
@@ -394,10 +394,10 @@ private lemma zero_mem_interior_shiftedVertices {V : Finset E} (hV : V.Nonempty)
       rw [← Finset.sum_attach Bfin
         (fun w => (if hw : w ∈ Bfin then b.repr y ⟨w, hw⟩ else 0) • w)]
       have hsum_eq : ∑ i ∈ Bfin.attach,
-            (if hw : i.1 ∈ Bfin then b.repr y ⟨i.1, hw⟩ else 0) • i.1 =
+            (if hw : i.val ∈ Bfin then b.repr y ⟨i.val, hw⟩ else 0) • i.val =
           ∑ i : Bfin, b.repr y i • b i := by
         rw [← Finset.univ_eq_attach]
-        refine Finset.sum_congr rfl fun i _ => by simp [i.2, hb_apply]
+        refine Finset.sum_congr rfl fun i _ => by simp [i.property, hb_apply]
       rw [hsum_eq, b.sum_repr y]
     simp only [id_eq]
     rw [hlin, hS_sum, smul_zero, zero_add, hBlin]
@@ -464,7 +464,7 @@ private lemma shifted_convexHull_iff {V : Finset E} (x : E) :
     rw [← hch_img] at hx
     rcases hx with ⟨w, hw, rfl⟩
     have hsub : (φ w) - c = (w : E) := by change c + (w : E) - c = (w : E); abel
-    refine ⟨hsub.symm ▸ w.2, ?_⟩
+    refine ⟨hsub.symm ▸ w.property, ?_⟩
     convert hw using 1
     exact Subtype.ext hsub
   · rintro ⟨hx, hmem⟩

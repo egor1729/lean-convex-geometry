@@ -59,7 +59,7 @@ example : InGeneralPosition (fun _ : Fin 1 => (0 : EuclideanSpace ℝ (Fin 0))) 
   have hcard : s.card ≤ 1 := by
     simpa [finrank_euclideanSpace_fin] using hs
   have : Subsingleton (s : Set (Fin 1)) :=
-    ⟨fun a b => Subtype.ext (Finset.card_le_one.mp hcard a.1 a.2 b.1 b.2)⟩
+    ⟨fun a b => Subtype.ext (Finset.card_le_one.mp hcard a.val a.property b.val b.property)⟩
   exact affineIndependent_of_subsingleton ℝ _
 
 /-- General position in dimension 1: two distinct points `0, 1 ∈ ℝ` are in general position. -/
@@ -67,7 +67,7 @@ example : InGeneralPosition ![(0 : ℝ), 1] := by
   intro s hs
   by_cases h2 : s.card ≤ 1
   · have : Subsingleton (s : Set (Fin 2)) :=
-      ⟨fun a b => Subtype.ext (Finset.card_le_one.mp h2 a.1 a.2 b.1 b.2)⟩
+      ⟨fun a b => Subtype.ext (Finset.card_le_one.mp h2 a.val a.property b.val b.property)⟩
     exact affineIndependent_of_subsingleton ℝ _
   · have hfull : s = Finset.univ := by
       have hle : s.card ≤ Fintype.card (Fin 2) := Finset.card_le_univ s
@@ -80,13 +80,13 @@ example : InGeneralPosition ![(0 : ℝ), 1] := by
     rw [affineIndependent_iff_linearIndependent_vsub ℝ _ i0]
     rw [Fintype.linearIndependent_iff]
     intro g hg i
-    have hi1 : i.1 = ⟨(1 : Fin 2), Finset.mem_univ _⟩ := by
+    have hi1 : i.val = ⟨(1 : Fin 2), Finset.mem_univ _⟩ := by
       rcases i with ⟨⟨j, hj⟩, hne⟩
       fin_cases j
       · exact absurd (Subtype.ext rfl) hne
       · rfl
     have hsum : ∑ x : {x : ((Finset.univ : Finset (Fin 2)) : Set (Fin 2)) // x ≠ i0},
-        g x • ((![(0 : ℝ), 1] x.1.1) -ᵥ (![(0 : ℝ), 1] i0.1)) = g i := by
+        g x • ((![(0 : ℝ), 1] x.val.val) -ᵥ (![(0 : ℝ), 1] i0.val)) = g i := by
       rw [Finset.sum_eq_single i]
       · simp [hi1, i0]
       · intro b _ hbi

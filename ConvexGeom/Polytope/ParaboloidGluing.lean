@@ -61,16 +61,16 @@ private noncomputable def gluedMid {m : ℕ} (S : Finset (EuclideanSpace ℝ (Fi
     (M : ℕ) (δ : ℝ) (u : EuclideanSpace ℝ (Fin m)) : Finset (EuclideanSpace ℝ (Fin m) × ℝ) := by
   classical
   exact (Finset.univ.filter fun z : Fin m → Fin M =>
-    shiftedGridPt M u (fun i => (z i).1) ∈ glueShell m δ).image fun z =>
-    (shiftedGridPt M u (fun i => (z i).1),
-      max (‖shiftedGridPt M u (fun i => (z i).1)‖ ^ 2)
-        (lowerEnvelope S (shiftedGridPt M u (fun i => (z i).1))))
+    shiftedGridPt M u (fun i => (z i).val) ∈ glueShell m δ).image fun z =>
+    (shiftedGridPt M u (fun i => (z i).val),
+      max (‖shiftedGridPt M u (fun i => (z i).val)‖ ^ 2)
+        (lowerEnvelope S (shiftedGridPt M u (fun i => (z i).val))))
 
 private noncomputable def gluedOut (m M : ℕ) (δ : ℝ) : Finset (EuclideanSpace ℝ (Fin m) × ℝ) := by
   classical
   exact (Finset.univ.filter fun z : Fin m → Fin (M + 1) =>
-    unshiftedGridPt M (fun i => (z i).1) ∉ innerCube m ((5 / 2) * δ)).image fun z =>
-    (unshiftedGridPt M (fun i => (z i).1), ‖unshiftedGridPt M (fun i => (z i).1)‖ ^ 2)
+    unshiftedGridPt M (fun i => (z i).val) ∉ innerCube m ((5 / 2) * δ)).image fun z =>
+    (unshiftedGridPt M (fun i => (z i).val), ‖unshiftedGridPt M (fun i => (z i).val)‖ ^ 2)
 
 private noncomputable def gluedSet {m : ℕ} (S : Finset (EuclideanSpace ℝ (Fin m) × ℝ))
     (M : ℕ) (δ : ℝ) (u : EuclideanSpace ℝ (Fin m)) : Finset (EuclideanSpace ℝ (Fin m) × ℝ) := by
@@ -104,7 +104,7 @@ private lemma exists_good_shell_and_shift {m : ℕ}
     ∃ (δ : ℝ) (u : EuclideanSpace ℝ (Fin m)),
       (3 : ℝ)⁻¹ ^ K * δ₀ ≤ δ ∧ δ ≤ δ₀ / 3 ∧ u ∈ unitCube m ∧
       ((M : ℝ)⁻¹ ^ m) *
-        ∑ z : Fin m → Fin M, glueExcess S δ (shiftedGridPt M u fun i => (z i).1) ≤
+        ∑ z : Fin m → Fin M, glueExcess S δ (shiftedGridPt M u fun i => (z i).val) ≤
           (∫ x in unitCube m, |lowerEnvelope S x - ‖x‖ ^ 2|) / (K : ℝ) := by
   classical
   have hM_pos : (0 : ℝ) < M := Nat.cast_pos.mpr hM
@@ -117,7 +117,7 @@ private lemma exists_good_shell_and_shift {m : ℕ}
   have hh_int : IntegrableOn (fun x => |lowerEnvelope S x - ‖x‖ ^ 2|) (unitCube m) :=
     ((hh_cont.sub (continuous_norm.pow 2).continuousOn).abs).integrableOn_compact
       (isCompact_unitCube m)
-  let δf : Fin K → ℝ := fun r => (3 : ℝ)⁻¹ ^ (r.1 + 1) * δ₀
+  let δf : Fin K → ℝ := fun r => (3 : ℝ)⁻¹ ^ (r.val + 1) * δ₀
   let Bf : Fin K → Set (EuclideanSpace ℝ (Fin m)) := fun r => glueShell m (δf r)
   have hBf_meas : ∀ r : Fin K, MeasurableSet (Bf r) := fun r =>
     (measurableSet_innerCube m _).diff (measurableSet_innerCube m _)
@@ -125,11 +125,12 @@ private lemma exists_good_shell_and_shift {m : ℕ}
     sdiff_subset.trans (innerCube_subset_unitCube (by dsimp only [δf]; positivity))
   have hBf_disj : Pairwise (Function.onFun Disjoint Bf) := fun r₁ r₂ hne => by
     change Disjoint (Bf r₁) (Bf r₂); rw [Set.disjoint_left]; intro x hx₁ hx₂
-    have hlt_imp : ∀ {a b : Fin K}, a.1 < b.1 → (11 / 2) * δf b ≤ 2 * δf a := fun {a b} hlt => by
-      have hpow : (3 : ℝ)⁻¹ ^ (b.1 + 1) ≤ (3 : ℝ)⁻¹ * (3 : ℝ)⁻¹ ^ (a.1 + 1) := by
+    have hlt_imp : ∀ {a b : Fin K},
+      a.val < b.val → (11 / 2) * δf b ≤ 2 * δf a := fun {a b} hlt => by
+      have hpow : (3 : ℝ)⁻¹ ^ (b.val + 1) ≤ (3 : ℝ)⁻¹ * (3 : ℝ)⁻¹ ^ (a.val + 1) := by
         rw [← pow_succ']; exact pow_le_pow_of_le_one (by norm_num) (by norm_num) (by omega)
       dsimp only [δf]
-      nlinarith [hδ₀_pos, pow_nonneg (by norm_num : (0 : ℝ) ≤ 3⁻¹) (a.1 + 1)]
+      nlinarith [hδ₀_pos, pow_nonneg (by norm_num : (0 : ℝ) ≤ 3⁻¹) (a.val + 1)]
     rcases Nat.lt_or_gt_of_ne (fun h => hne (Fin.ext h)) with hlt | hgt
     · exact hx₂.2 (innerCube_mono (hlt_imp hlt) hx₁.1)
     · exact hx₁.2 (innerCube_mono (hlt_imp hgt) hx₂.1)
@@ -154,9 +155,9 @@ private lemma exists_good_shell_and_shift {m : ℕ}
   set B : Set (EuclideanSpace ℝ (Fin m)) := Bf r₀
   have hδ_ge : (3 : ℝ)⁻¹ ^ K * δ₀ ≤ δ :=
     mul_le_mul_of_nonneg_right
-      (pow_le_pow_of_le_one (by norm_num) (by norm_num) r₀.2) hδ₀_pos.le
+      (pow_le_pow_of_le_one (by norm_num) (by norm_num) r₀.isLt) hδ₀_pos.le
   have hδ_le : δ ≤ δ₀ / 3 := by
-    have hpow : (3 : ℝ)⁻¹ ^ (r₀.1 + 1) ≤ (3 : ℝ)⁻¹ ^ 1 :=
+    have hpow : (3 : ℝ)⁻¹ ^ (r₀.val + 1) ≤ (3 : ℝ)⁻¹ ^ 1 :=
       pow_le_pow_of_le_one (by norm_num) (by norm_num) (by omega)
     rw [pow_one] at hpow; dsimp only [δ, δf]; nlinarith
   have hg_nn : ∀ y, 0 ≤ glueExcess S δ y := fun y => by unfold glueExcess; split_ifs <;> positivity
@@ -178,7 +179,7 @@ private lemma exists_good_shell_and_shift {m : ℕ}
     by_cases hy : y ∈ B <;> simp [glueExcess, B, Bf, δ, hy]
   have havg_eq := integral_avg_shiftedGrid hM hg_int
   have havg_le : ∫ u in unitCube m, ((M : ℝ)⁻¹ ^ m) *
-        ∑ z : Fin m → Fin M, glueExcess S δ (shiftedGridPt M u fun i => (z i).1) ≤
+        ∑ z : Fin m → Fin M, glueExcess S δ (shiftedGridPt M u fun i => (z i).val) ≤
       (∫ x in unitCube m, |lowerEnvelope S x - ‖x‖ ^ 2|) / (K : ℝ) := by
     rw [havg_eq]
     have h1 : ∫ y in unitCube m, glueExcess S δ y =
@@ -195,12 +196,12 @@ private lemma exists_good_shell_and_shift {m : ℕ}
       fun y _ => max_le (le_abs_self _) (abs_nonneg _)).trans hr₀
   have hex_u : ∃ u ∈ unitCube m,
       ((M : ℝ)⁻¹ ^ m) *
-        ∑ z : Fin m → Fin M, glueExcess S δ (shiftedGridPt M u fun i => (z i).1) ≤
+        ∑ z : Fin m → Fin M, glueExcess S δ (shiftedGridPt M u fun i => (z i).val) ≤
           (∫ x in unitCube m, |lowerEnvelope S x - ‖x‖ ^ 2|) / (K : ℝ) := by
     by_contra hall; push Not at hall
     set c_avg := (∫ x in unitCube m, |lowerEnvelope S x - ‖x‖ ^ 2|) / (K : ℝ)
     set F_u : EuclideanSpace ℝ (Fin m) → ℝ := fun u =>
-      ((M : ℝ)⁻¹ ^ m) * ∑ z : Fin m → Fin M, glueExcess S δ (shiftedGridPt M u fun i => (z i).1)
+      ((M : ℝ)⁻¹ ^ m) * ∑ z : Fin m → Fin M, glueExcess S δ (shiftedGridPt M u fun i => (z i).val)
     have hF_int : IntegrableOn F_u (unitCube m) := by
       obtain ⟨C, hC⟩ := (isCompact_unitCube m).exists_bound_of_continuousOn
         ((hh_cont.sub (continuous_norm.pow 2).continuousOn).abs)
@@ -226,9 +227,9 @@ private lemma exists_good_shell_and_shift {m : ℕ}
         rw [Real.norm_eq_abs, abs_of_nonneg (mul_nonneg (pow_nonneg (inv_nonneg.mpr hM_pos.le) m)
           (Finset.sum_nonneg fun z _ => hg_nn _))]
         refine mul_le_mul_of_nonneg_left ?_ (pow_nonneg (inv_nonneg.mpr hM_pos.le) m)
-        calc ∑ z : Fin m → Fin M, glueExcess S δ (shiftedGridPt M u fun i => (z i).1)
+        calc ∑ z : Fin m → Fin M, glueExcess S δ (shiftedGridPt M u fun i => (z i).val)
             ≤ ∑ _z : Fin m → Fin M, max C 0 := Finset.sum_le_sum fun z _ => by
-              have hle_z := hg_le (shiftedGridPt M u fun i => (z i).1)
+              have hle_z := hg_le (shiftedGridPt M u fun i => (z i).val)
               split_ifs at hle_z with hmem
               · have hCb := hC _ (hBf_sub r₀ hmem)
                 rw [Real.norm_eq_abs, abs_abs] at hCb
@@ -296,20 +297,20 @@ private lemma gluedSet_basic_props {m : ℕ} (hm : 1 ≤ m)
     · rcases Finset.mem_image.mp h3 with ⟨z, _, rfl⟩
       intro i
       change ((z i : ℕ) : ℝ) / (M : ℝ) ∈ Icc 0 1
-      have hle : ((z i : ℕ) : ℝ) ≤ (M : ℝ) := by exact_mod_cast Nat.le_of_lt_succ (z i).2
+      have hle : ((z i : ℕ) : ℝ) ≤ (M : ℝ) := by exact_mod_cast Nat.le_of_lt_succ (z i).isLt
       exact ⟨div_nonneg (Nat.cast_nonneg _) hM_pos.le, (div_le_one hM_pos).mpr hle⟩
   have hcorners_out : ∀ v ∈ cubeCorners m, (v, ‖v‖ ^ 2) ∈ gluedOut m M δ := by
     intro v hv
     rcases Finset.mem_image.mp hv with ⟨σ, _, rfl⟩
     let z : Fin m → Fin (M + 1) := fun i =>
       if σ i then ⟨M, Nat.lt_succ_self M⟩ else ⟨0, Nat.succ_pos M⟩
-    have hw : unshiftedGridPt M (fun i => (z i).1) =
+    have hw : unshiftedGridPt M (fun i => (z i).val) =
         WithLp.toLp 2 (fun i => if σ i then (1 : ℝ) else 0) := by
       ext i; dsimp only [unshiftedGridPt, z]
       split_ifs
       · exact div_self hM_pos.ne'
       · simp
-    have hnot : unshiftedGridPt M (fun i => (z i).1) ∉ innerCube m ((5 / 2) * δ) := by
+    have hnot : unshiftedGridPt M (fun i => (z i).val) ∉ innerCube m ((5 / 2) * δ) := by
       intro hin
       have h0 := hin ⟨0, hm⟩
       rw [hw] at h0
@@ -346,8 +347,8 @@ private lemma gluedSet_basic_props {m : ℕ} (hm : 1 ≤ m)
             lowerEnvelope_le_of_mem_convexHull (subset_convexHull ℝ _ hqS)
           linarith
         · rcases Finset.mem_image.mp h2 with ⟨z, _, rfl⟩
-          have := le_max_left (‖shiftedGridPt M u fun i => (z i).1‖ ^ 2)
-            (lowerEnvelope S (shiftedGridPt M u fun i => (z i).1))
+          have := le_max_left (‖shiftedGridPt M u fun i => (z i).val‖ ^ 2)
+            (lowerEnvelope S (shiftedGridPt M u fun i => (z i).val))
           linarith
       · rcases Finset.mem_image.mp h3 with ⟨z, _, rfl⟩; linarith
   -- Cardinality bound on `S_star`.
@@ -357,7 +358,7 @@ private lemma gluedSet_basic_props {m : ℕ} (hm : 1 ≤ m)
     have hL1 : 6 * δ₀ * (M : ℝ) + 1 < (L : ℝ) := by
       dsimp only [L]; push_cast; linarith [Nat.lt_floor_add_one (6 * δ₀ * (M : ℝ))]
     have hZ_mid_sub : (Finset.univ.filter fun z : Fin m → Fin M =>
-          shiftedGridPt M u (fun i => (z i).1) ∈ glueShell m δ) ⊆
+          shiftedGridPt M u (fun i => (z i).val) ∈ glueShell m δ) ⊆
         Finset.univ.filter fun z : Fin m → Fin M =>
           ∃ r : Fin m, (z r : ℕ) < L ∨ M ≤ (z r : ℕ) + L := fun z hz => by
       have hnot := (Finset.mem_filter.mp hz).2.2
@@ -373,7 +374,7 @@ private lemma gluedSet_basic_props {m : ℕ} (hm : 1 ≤ m)
           have := (lt_div_iff₀ hM_pos).mp hr
           nlinarith [(huI r).2] : (M : ℝ) < ((z r : ℕ) : ℝ) + (L : ℝ)).le
     have hZ_out_sub : (Finset.univ.filter fun z : Fin m → Fin (M + 1) =>
-          unshiftedGridPt M (fun i => (z i).1) ∉ innerCube m ((5 / 2) * δ)) ⊆
+          unshiftedGridPt M (fun i => (z i).val) ∉ innerCube m ((5 / 2) * δ)) ⊆
         Finset.univ.filter fun z : Fin m → Fin (M + 1) =>
           ∃ r : Fin m, (z r : ℕ) < L ∨ (M + 1) ≤ (z r : ℕ) + L := fun z hz => by
       have hnot := (Finset.mem_filter.mp hz).2
@@ -423,7 +424,7 @@ private lemma gluedSet_basic_props {m : ℕ} (hm : 1 ≤ m)
           exact (hL_le_P₀ _ (hI_sub (hB_sub (Finset.mem_filter.mp hz).2))).trans
             (le_max_right _ _)
       · rcases Finset.mem_image.mp h3 with ⟨z, hz, rfl⟩
-        have hdist : δ / 8 ≤ ‖unshiftedGridPt M (fun i => (z i).1) - x‖ := by
+        have hdist : δ / 8 ≤ ‖unshiftedGridPt M (fun i => (z i).val) - x‖ := by
           rw [norm_sub_rev]
           linarith [le_norm_sub_of_mem_innerCube_not_mem hx (Finset.mem_filter.mp hz).2]
         linarith [hsep _ hdist]
@@ -523,11 +524,11 @@ private lemma gluedSet_basic_props {m : ℕ} (hm : 1 ≤ m)
           have hdist_sq : δ ^ 2 ≤ ‖q.1 - x‖ ^ 2 := pow_le_pow_left₀ hδ_pos.le hdist 2
           linarith [(hS_star_props q hq').2.2]
         · rcases Finset.mem_image.mp h2 with ⟨z, _, rfl⟩
-          have := le_max_left (‖shiftedGridPt M u fun i => (z i).1‖ ^ 2)
-            (lowerEnvelope S (shiftedGridPt M u fun i => (z i).1))
-          nlinarith [sq_nonneg ‖shiftedGridPt M u (fun i => (z i).1) - x‖]
+          have := le_max_left (‖shiftedGridPt M u fun i => (z i).val‖ ^ 2)
+            (lowerEnvelope S (shiftedGridPt M u fun i => (z i).val))
+          nlinarith [sq_nonneg ‖shiftedGridPt M u (fun i => (z i).val) - x‖]
       · rcases Finset.mem_image.mp h3 with ⟨z, _, rfl⟩
-        nlinarith [sq_nonneg ‖unshiftedGridPt M (fun i => (z i).1) - x‖]
+        nlinarith [sq_nonneg ‖unshiftedGridPt M (fun i => (z i).val) - x‖]
     have hTx := affine_le_lowerEnvelope hT_le (hdom_star.symm ▸ hxI)
     have hTxx : ⟪(2 : ℝ) • x, x⟫ + (-‖x‖ ^ 2) = ‖x‖ ^ 2 := by
       rw [inner_smul_left, real_inner_self_eq_norm_sq]; simp; ring
@@ -657,14 +658,14 @@ private lemma gluedSet_bern_upper_bounds {m : ℕ}
           ‖WithLp.toLp 2 (fun i => a i + if σ i then (M : ℝ)⁻¹ else 0)‖ ^ 2 + (0 : ℝ)) ∈
           S_star := fun σ => by
       let z' : Fin m → Fin (M + 1) := fun i =>
-        ⟨(z i : ℕ) + if σ i then 1 else 0, by have := (z i).2; split_ifs <;> omega⟩
-      have hw : unshiftedGridPt M (fun i => (z' i).1) =
+        ⟨(z i : ℕ) + if σ i then 1 else 0, by have := (z i).isLt; split_ifs <;> omega⟩
+      have hw : unshiftedGridPt M (fun i => (z' i).val) =
           WithLp.toLp 2 (fun i => a i + if σ i then (M : ℝ)⁻¹ else 0) := by
         ext i; dsimp only [unshiftedGridPt, z', a]
         split_ifs
         · push_cast; field_simp [hM_pos.ne']
         · simp
-      have hnot_out : unshiftedGridPt M (fun i => (z' i).1) ∉ innerCube m ((5 / 2) * δ) := by
+      have hnot_out : unshiftedGridPt M (fun i => (z' i).val) ∉ innerCube m ((5 / 2) * δ) := by
         simp only [innerCube, mem_ofPred_eq, mem_Icc, not_forall, not_and_or, not_le] at hxnot ⊢
         rcases hxnot with ⟨r, hr | hr⟩
         · refine ⟨r, Or.inl ?_⟩
@@ -714,23 +715,23 @@ private lemma gluedSet_bern_upper_bounds {m : ℕ}
             glueExcess S δ (shiftedGridPt M u fun i => (z i : ℕ) + if σ i then 1 else 0)) ∈
           S_star := fun σ => by
       let z' : Fin m → Fin M := fun i => ⟨(z i : ℕ) + if σ i then 1 else 0, hz_succ σ i⟩
-      have hw : shiftedGridPt M u (fun i => (z' i).1) =
+      have hw : shiftedGridPt M u (fun i => (z' i).val) =
           WithLp.toLp 2 (fun i => a i + if σ i then (M : ℝ)⁻¹ else 0) := by
         ext i; dsimp only [shiftedGridPt, z', a]
         split_ifs <;> push_cast <;> field_simp [hM_pos.ne'] <;> ring
-      have hval : ‖shiftedGridPt M u (fun i => (z' i).1)‖ ^ 2 +
-            glueExcess S δ (shiftedGridPt M u fun i => (z' i).1) =
-          max (‖shiftedGridPt M u (fun i => (z' i).1)‖ ^ 2)
-            (lowerEnvelope S (shiftedGridPt M u fun i => (z' i).1)) := by
-        have hB' : shiftedGridPt M u (fun i => (z' i).1) ∈ glueShell m δ := hw_in_B σ
+      have hval : ‖shiftedGridPt M u (fun i => (z' i).val)‖ ^ 2 +
+            glueExcess S δ (shiftedGridPt M u fun i => (z' i).val) =
+          max (‖shiftedGridPt M u (fun i => (z' i).val)‖ ^ 2)
+            (lowerEnvelope S (shiftedGridPt M u fun i => (z' i).val)) := by
+        have hB' : shiftedGridPt M u (fun i => (z' i).val) ∈ glueShell m δ := hw_in_B σ
         unfold glueExcess; simp only [hB', ↓reduceIte]
-        rcases le_total (lowerEnvelope S (shiftedGridPt M u fun i => (z' i).1))
-            (‖shiftedGridPt M u (fun i => (z' i).1)‖ ^ 2) with hle | hle
+        rcases le_total (lowerEnvelope S (shiftedGridPt M u fun i => (z' i).val))
+            (‖shiftedGridPt M u (fun i => (z' i).val)‖ ^ 2) with hle | hle
         · rw [max_eq_right (sub_nonpos.mpr hle), add_zero, max_eq_left hle]
         · rw [max_eq_left (sub_nonneg.mpr hle), max_eq_right hle]; ring
       change (WithLp.toLp 2 (fun i => a i + if σ i then (M : ℝ)⁻¹ else 0),
         ‖WithLp.toLp 2 (fun i => a i + if σ i then (M : ℝ)⁻¹ else 0)‖ ^ 2 +
-          glueExcess S δ (shiftedGridPt M u fun i => (z' i).1)) ∈ S_star
+          glueExcess S δ (shiftedGridPt M u fun i => (z' i).val)) ∈ S_star
       rw [← hw, hval]
       exact Finset.mem_union_left _ (Finset.mem_union_right _ (Finset.mem_image.mpr
         ⟨z', Finset.mem_filter.mpr ⟨Finset.mem_univ z', hw_in_B σ⟩, rfl⟩))
@@ -995,8 +996,8 @@ private lemma gluedSet_sites_in_open_cube {m : ℕ}
         linarith [hS_star_props q hq', hLz_norm q.1]
       · rcases Finset.mem_image.mp h3 with ⟨w, _, rfl⟩
         have hprod_nn : 0 ≤ ∑ i : Fin m,
-            (unshiftedGridPt M (fun i => (w i).1) i - a_z i) *
-              (unshiftedGridPt M (fun i => (w i).1) i - b_z i) :=
+            (unshiftedGridPt M (fun i => (w i).val) i - a_z i) *
+              (unshiftedGridPt M (fun i => (w i).val) i - b_z i) :=
           Finset.sum_nonneg fun i _ => by
             change 0 ≤ (((w i : ℕ) : ℝ) / (M : ℝ) - ((z i : ℕ) : ℝ) / (M : ℝ)) *
               (((w i : ℕ) : ℝ) / (M : ℝ) - (((z i : ℕ) : ℝ) + 1) / (M : ℝ))
@@ -1009,13 +1010,13 @@ private lemma gluedSet_sites_in_open_cube {m : ℕ}
               exact mul_nonneg
                 (sub_nonneg.mpr (div_le_div_of_nonneg_right (by linarith) hM_pos.le))
                 (sub_nonneg.mpr (div_le_div_of_nonneg_right h1 hM_pos.le))
-        linarith [hLz_prod (unshiftedGridPt M fun i => (w i).1)]
+        linarith [hLz_prod (unshiftedGridPt M fun i => (w i).val)]
     have hstar_eq_Lz : ∀ y : EuclideanSpace ℝ (Fin m), (∀ i, y i ∈ Icc (a_z i) (b_z i)) →
         lowerEnvelope S_star y = ⟪(2 : ℝ) • c_z, y⟫ + d_z := by
       intro y hy
       have hyI : y ∈ unitCube m := fun i =>
         ⟨(div_nonneg (Nat.cast_nonneg _) hM_pos.le).trans (hy i).1,
-         (hy i).2.trans ((div_le_one hM_pos).mpr (by exact_mod_cast (z i).2))⟩
+         (hy i).2.trans ((div_le_one hM_pos).mpr (by exact_mod_cast (z i).isLt))⟩
       apply le_antisymm ?_ (affine_le_lowerEnvelope hLz_le_star (hdom_star.symm ▸ hyI))
       let t : Fin m → ℝ := fun i => (M : ℝ) * (y i - a_z i)
       have ht : ∀ i, t i ∈ Icc (0 : ℝ) 1 := fun i =>
@@ -1026,11 +1027,11 @@ private lemma gluedSet_sites_in_open_cube {m : ℕ}
         WithLp.toLp 2 fun i => if σ i then b_z i else a_z i
       have hwc_in : ∀ σ : Fin m → Bool, (wc σ, ‖wc σ‖ ^ 2) ∈ S_star := fun σ => by
         let z' : Fin m → Fin (M + 1) := fun i =>
-          ⟨(z i : ℕ) + if σ i then 1 else 0, by have := (z i).2; split_ifs <;> omega⟩
-        have hw : unshiftedGridPt M (fun i => (z' i).1) = wc σ := by
+          ⟨(z i : ℕ) + if σ i then 1 else 0, by have := (z i).isLt; split_ifs <;> omega⟩
+        have hw : unshiftedGridPt M (fun i => (z' i).val) = wc σ := by
           ext i; dsimp only [unshiftedGridPt, z', wc, a_z, b_z]
           split_ifs <;> push_cast <;> simp
-        have hnot_out : unshiftedGridPt M (fun i => (z' i).1) ∉ innerCube m ((5 / 2) * δ) := by
+        have hnot_out : unshiftedGridPt M (fun i => (z' i).val) ∉ innerCube m ((5 / 2) * δ) := by
           have hnot_x₂ := hx₂_U.2
           simp only [innerCube, mem_ofPred_eq, mem_Icc, not_forall, not_and_or, not_le]
             at hnot_x₂ ⊢
@@ -1103,7 +1104,7 @@ private lemma gluedSet_sites_in_open_cube {m : ℕ}
     rw [mul_left_cancel₀ (half_pos hr₂).ne' hdiff,
       show 2 * c_z r = (((z r : ℕ) : ℝ) + (((z r : ℕ) : ℝ) + 1)) / (M : ℝ) from by
         change 2 * ((((z r : ℕ) : ℝ) / (M : ℝ) + (((z r : ℕ) : ℝ) + 1) / (M : ℝ)) / 2) = _; ring]
-    have hz_lt : ((z r : ℕ) : ℝ) + 1 ≤ (M : ℝ) := by exact_mod_cast (z r).2
+    have hz_lt : ((z r : ℕ) : ℝ) + 1 ≤ (M : ℝ) := by exact_mod_cast (z r).isLt
     exact ⟨by positivity, (div_lt_iff₀ hM_pos).mpr (by linarith)⟩
 
 /-- **Step 10:** `L¹` approximation error bound for `piecewiseAffineMax p b = lowerEnvelope S_star`
@@ -1114,7 +1115,7 @@ private lemma gluedSet_l1_error_bound {m : ℕ}
     {K : ℕ} {δ : ℝ} (hδ_pos : 0 < δ) {M : ℕ} (hM : 1 ≤ M)
     {u : EuclideanSpace ℝ (Fin m)}
     (hu_avg : ((M : ℝ)⁻¹ ^ m) *
-      ∑ z : Fin m → Fin M, glueExcess S δ (shiftedGridPt M u fun i => (z i).1) ≤
+      ∑ z : Fin m → Fin M, glueExcess S δ (shiftedGridPt M u fun i => (z i).val) ≤
         (∫ x in unitCube m, |lowerEnvelope S x - ‖x‖ ^ 2|) / (K : ℝ))
     {n : ℕ} {p : Fin (n + 1) → EuclideanSpace ℝ (Fin m)} {b : Fin (n + 1) → ℝ}
     (hrepr_star : ∀ x ∈ unitCube m,
@@ -1308,7 +1309,7 @@ private lemma gluedSet_l1_error_bound {m : ℕ}
       have hint_biUnion : ∀ S_idx : Finset (Fin m → Fin M),
           IntegrableOn (fun x => max (lowerEnvelope S_star x - ‖x‖ ^ 2) 0)
             (⋃ z ∈ S_idx, (R₁ ∩ shiftCell M u z)) := fun S_idx => by
-        rw [show (⋃ z ∈ S_idx, (R₁ ∩ shiftCell M u z)) = ⋃ z : S_idx, (R₁ ∩ shiftCell M u z.1) by
+        rw [show (⋃ z ∈ S_idx, (R₁ ∩ shiftCell M u z)) = ⋃ z : S_idx, (R₁ ∩ shiftCell M u z.val) by
           ext x; simp]
         exact integrableOn_finite_iUnion.mpr fun _ =>
           hpos_int.mono_set (inter_subset_left.trans hR₁_sub)
@@ -1329,7 +1330,7 @@ private lemma gluedSet_l1_error_bound {m : ℕ}
               glueExcess S δ (shiftedGridPt M u fun i => (z i : ℕ) + if σ i then 1 else 0)) ≤
         (m : ℝ) / (4 * (M : ℝ) ^ 2) +
           (2 : ℝ) ^ m * (((M : ℝ)⁻¹ ^ m) *
-            ∑ w : Fin m → Fin M, glueExcess S δ (shiftedGridPt M u fun i => (w i).1)) := by
+            ∑ w : Fin m → Fin M, glueExcess S δ (shiftedGridPt M u fun i => (w i).val)) := by
       simp_rw [mul_add, Finset.sum_add_distrib]
       have hpart1 : ∑ _z ∈ Z_good, ((M : ℝ)⁻¹ ^ m) * ((m : ℝ) / (4 * (M : ℝ) ^ 2)) ≤
           (m : ℝ) / (4 * (M : ℝ) ^ 2) := by
@@ -1345,16 +1346,16 @@ private lemma gluedSet_l1_error_bound {m : ℕ}
             ∑ σ : Fin m → Bool,
               glueExcess S δ (shiftedGridPt M u fun i => (z i : ℕ) + if σ i then 1 else 0) ≤
           (2 : ℝ) ^ m * (((M : ℝ)⁻¹ ^ m) *
-            ∑ w : Fin m → Fin M, glueExcess S δ (shiftedGridPt M u fun i => (w i).1)) := by
+            ∑ w : Fin m → Fin M, glueExcess S δ (shiftedGridPt M u fun i => (w i).val)) := by
         rw [← Finset.mul_sum, Finset.sum_comm, mul_left_comm]
         refine mul_le_mul_of_nonneg_left ?_ (pow_nonneg (inv_nonneg.mpr hM_pos.le) m)
         have hσ_le : ∀ σ : Fin m → Bool,
             ∑ z ∈ Z_good,
               glueExcess S δ (shiftedGridPt M u fun i => (z i : ℕ) + if σ i then 1 else 0) ≤
               ∑ w : Fin m → Fin M,
-                glueExcess S δ (shiftedGridPt M u fun i => (w i).1) := fun σ => by
+                glueExcess S δ (shiftedGridPt M u fun i => (w i).val) := fun σ => by
           let f_σ : {z : Fin m → Fin M // z ∈ Z_good} → (Fin m → Fin M) := fun z i =>
-            ⟨(z.1 i : ℕ) + if σ i then 1 else 0, (Finset.mem_filter.mp z.2).2 σ i⟩
+            ⟨(z.val i : ℕ) + if σ i then 1 else 0, (Finset.mem_filter.mp z.property).2 σ i⟩
           have hinj : Function.Injective f_σ := fun z₁ z₂ heq => by
             apply Subtype.ext; funext i
             have hi := congrArg (fun w : Fin m → Fin M => (w i : ℕ)) heq
@@ -1362,7 +1363,7 @@ private lemma gluedSet_l1_error_bound {m : ℕ}
           rw [show ∑ z ∈ Z_good,
                 glueExcess S δ (shiftedGridPt M u fun i => (z i : ℕ) + if σ i then 1 else 0) =
               ∑ w ∈ Z_good.attach.image f_σ,
-                glueExcess S δ (shiftedGridPt M u fun i => (w i).1) by
+                glueExcess S δ (shiftedGridPt M u fun i => (w i).val) by
             rw [Finset.sum_image (fun a _ b _ h => hinj h)]
             simpa [f_σ] using (Finset.sum_attach Z_good fun z =>
               glueExcess S δ (shiftedGridPt M u fun i => (z i : ℕ) + if σ i then 1 else 0)).symm]
@@ -1370,10 +1371,10 @@ private lemma gluedSet_l1_error_bound {m : ℕ}
         calc ∑ σ : Fin m → Bool, ∑ z ∈ Z_good,
               glueExcess S δ (shiftedGridPt M u fun i => (z i : ℕ) + if σ i then 1 else 0)
             ≤ ∑ _σ : Fin m → Bool,
-              ∑ w : Fin m → Fin M, glueExcess S δ (shiftedGridPt M u fun i => (w i).1) :=
+              ∑ w : Fin m → Fin M, glueExcess S δ (shiftedGridPt M u fun i => (w i).val) :=
               Finset.sum_le_sum fun σ _ => hσ_le σ
           _ = (2 : ℝ) ^ m *
-                ∑ w : Fin m → Fin M, glueExcess S δ (shiftedGridPt M u fun i => (w i).1) := by
+                ∑ w : Fin m → Fin M, glueExcess S δ (shiftedGridPt M u fun i => (w i).val) := by
               simp only [Finset.sum_const, Finset.card_univ, Fintype.card_fun, Fintype.card_fin,
                 Fintype.card_bool, nsmul_eq_mul, Nat.cast_pow, Nat.cast_ofNat]
       linarith

@@ -105,7 +105,7 @@ theorem volume_add_smul_ge [Nontrivial E]
   have hbm := brunn_minkowski_compact hKc hKne (hLc.smul t) hLne.smul_set
   rw [addHaar_smul_rpow_inv_finrank volume ht.le L] at hbm
   have hpow : (volume K ^ (1 / (d : ℝ)) + ENNReal.ofReal t * volume L ^ (1 / (d : ℝ))) ^ d ≤
-      (volume (K + t • L) ^ (1 / (d : ℝ))) ^ d := pow_le_pow_left' hbm d
+      (volume (K + t • L) ^ (1 / (d : ℝ))) ^ d := pow_le_pow_left hbm d
   have hcancel : ∀ x : ℝ≥0∞, (x ^ (1 / (d : ℝ))) ^ d = x := fun x => by
     rw [← ENNReal.rpow_natCast, ← ENNReal.rpow_mul, one_div_mul_cancel hd_rpos.ne',
       ENNReal.rpow_one]

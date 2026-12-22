@@ -265,7 +265,7 @@ private lemma hSection_eq_slice {e : E} (he : ‖e‖ = 1) (S : Set E) (t : ℝ)
   constructor
   · intro hy
     refine ⟨(y : E) + t • e, hy, ?_⟩
-    have hye : ⟪e, (y : E)⟫ = 0 := Submodule.mem_orthogonal_singleton_iff_inner_right.mp y.2
+    have hye : ⟪e, (y : E)⟫ = 0 := Submodule.mem_orthogonal_singleton_iff_inner_right.mp y.property
     have hin : ⟪e, (y : E) + t • e⟫ = t := by
       rw [inner_add_right, hye, zero_add, inner_smul_right, real_inner_self_eq_norm_sq, he,
         one_pow, mul_one]
@@ -420,7 +420,7 @@ private theorem exists_height_quantile {e : E} (he : ‖e‖ = 1) {K : Set E}
     simp only [Function.mem_support, ne_eq] at ht
     obtain ⟨y, hy⟩ := nonempty_of_measure_ne_zero ht
     refine ⟨(y : E) + t • e, hy, ?_⟩
-    have hye : ⟪e, (y : E)⟫ = 0 := Submodule.mem_orthogonal_singleton_iff_inner_right.mp y.2
+    have hye : ⟪e, (y : E)⟫ = 0 := Submodule.mem_orthogonal_singleton_iff_inner_right.mp y.property
     dsimp only
     rw [inner_add_right, hye, zero_add, inner_smul_right, real_inner_self_eq_norm_sq, he,
       one_pow, mul_one]

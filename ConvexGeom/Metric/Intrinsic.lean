@@ -62,11 +62,11 @@ a basepoint `x₀ ∈ K`. -/
 @[expose]
 def intrinsicBody [FiniteDimensional ℝ E] (K : ConvexBody E) {x₀ : E} (hx₀ : x₀ ∈ (K : Set E)) :
     ConvexBody (intrinsicDirection K) where
-  carrier := {v : intrinsicDirection K | x₀ + v.1 ∈ (K : Set E)}
+  carrier := {v : intrinsicDirection K | x₀ + v.val ∈ (K : Set E)}
   convex' := by
     intro v₁ hv₁ v₂ hv₂ a b ha hb hab
-    change x₀ + (a • v₁.1 + b • v₂.1) ∈ (K : Set E)
-    have hcomb : x₀ + (a • v₁.1 + b • v₂.1) = a • (x₀ + v₁.1) + b • (x₀ + v₂.1) := by
+    change x₀ + (a • v₁.val + b • v₂.val) ∈ (K : Set E)
+    have hcomb : x₀ + (a • v₁.val + b • v₂.val) = a • (x₀ + v₁.val) + b • (x₀ + v₂.val) := by
       have h1 : (a + b) • x₀ = x₀ := by rw [hab, one_smul]
       conv_lhs => rw [← h1]
       rw [add_smul, smul_add, smul_add]
@@ -74,14 +74,14 @@ def intrinsicBody [FiniteDimensional ℝ E] (K : ConvexBody E) {x₀ : E} (hx₀
     rw [hcomb]
     exact K.convex hv₁ hv₂ ha hb hab
   isCompact' := by
-    have hclosed : IsClosed {v : intrinsicDirection K | x₀ + v.1 ∈ (K : Set E)} :=
-      K.isClosed.preimage (continuous_const.add continuous_subtype_val)
+    have hclosed : IsClosed {v : intrinsicDirection K | x₀ + v.val ∈ (K : Set E)} :=
+      K.isClosed.preimage (continuous_const.add continuous_subtypeVal)
     obtain ⟨R, hKR⟩ := K.isBounded.subset_closedBall x₀
-    have hbdd : Bornology.IsBounded {v : intrinsicDirection K | x₀ + v.1 ∈ (K : Set E)} := by
+    have hbdd : Bornology.IsBounded {v : intrinsicDirection K | x₀ + v.val ∈ (K : Set E)} := by
       refine (Metric.isBounded_iff_subset_closedBall (0 : intrinsicDirection K)).mpr ⟨R, ?_⟩
       intro v hv
       rw [mem_closedBall_zero_iff]
-      have h1 : dist (x₀ + v.1) x₀ ≤ R := mem_closedBall.mp (hKR hv)
+      have h1 : dist (x₀ + v.val) x₀ ≤ R := mem_closedBall.mp (hKR hv)
       simpa [dist_eq_norm] using h1
     exact Metric.isCompact_of_isClosed_isBounded hclosed hbdd
   nonempty' := ⟨0, by simpa using hx₀⟩
@@ -89,13 +89,13 @@ def intrinsicBody [FiniteDimensional ℝ E] (K : ConvexBody E) {x₀ : E} (hx₀
 @[simp]
 lemma mem_intrinsicBody_iff [FiniteDimensional ℝ E] (K : ConvexBody E) {x₀ : E}
     (hx₀ : x₀ ∈ (K : Set E)) (v : intrinsicDirection K) :
-    v ∈ intrinsicBody K hx₀ ↔ x₀ + v.1 ∈ (K : Set E) :=
+    v ∈ intrinsicBody K hx₀ ↔ x₀ + v.val ∈ (K : Set E) :=
   Iff.rfl
 
 /-- Translating `intrinsicBody K hx₀` by `x₀` recovers `K` inside `E`. -/
 lemma image_intrinsicBody_eq [FiniteDimensional ℝ E] (K : ConvexBody E) {x₀ : E}
     (hx₀ : x₀ ∈ (K : Set E)) :
-    (fun v : intrinsicDirection K => x₀ + v.1) ''
+    (fun v : intrinsicDirection K => x₀ + v.val) ''
         (intrinsicBody K hx₀ : Set (intrinsicDirection K)) = (K : Set E) := by
   ext y
   simp only [mem_image]
@@ -115,15 +115,15 @@ theorem zero_mem_interior_intrinsicBody [FiniteDimensional ℝ E] (K : ConvexBod
       interior (intrinsicBody K (intrinsicInterior_subset hx₀) : Set (intrinsicDirection K)) := by
   rw [mem_intrinsicInterior] at hx₀
   rcases hx₀ with ⟨y, hy_int, hy_eq⟩
-  have hx₀_span : x₀ ∈ affineSpan ℝ (K : Set E) := hy_eq ▸ y.2
+  have hx₀_span : x₀ ∈ affineSpan ℝ (K : Set E) := hy_eq ▸ y.property
   let e : intrinsicDirection K ≃ₜ affineSpan ℝ (K : Set E) :=
-    { toFun := fun v => ⟨x₀ + v.1, by
-        have h := AffineSubspace.vadd_mem_of_mem_direction v.2 hx₀_span
+    { toFun := fun v => ⟨x₀ + v.val, by
+        have h := AffineSubspace.vadd_mem_of_mem_direction v.property hx₀_span
         simpa [vadd_eq_add, add_comm] using h⟩
-      invFun := fun z => ⟨z.1 - x₀,
-        AffineSubspace.vsub_mem_direction z.2 hx₀_span⟩
-      left_inv := fun v => Subtype.ext (add_sub_cancel_left x₀ v.1)
-      right_inv := fun z => Subtype.ext (add_sub_cancel x₀ z.1)
+      invFun := fun z => ⟨z.val - x₀,
+        AffineSubspace.vsub_mem_direction z.property hx₀_span⟩
+      left_inv := fun v => Subtype.ext (add_sub_cancel_left x₀ v.val)
+      right_inv := fun z => Subtype.ext (add_sub_cancel x₀ z.val)
       continuous_toFun := by fun_prop
       continuous_invFun := by fun_prop }
   have he0 : e 0 = y := Subtype.ext (by simp [e, hy_eq])
@@ -146,8 +146,8 @@ lemma nontrivial_intrinsicDirection_iff (K : ConvexBody E) :
       (Set.singleton_subset_iff.mpr hx₀)
     have hdir : intrinsicDirection K = ⊥ := by
       simp [intrinsicDirection, hK_eq]
-    have hv0 : v.1 = 0 := by
-      have : v.1 ∈ (⊥ : Submodule ℝ E) := hdir ▸ v.2
+    have hv0 : v.val = 0 := by
+      have : v.val ∈ (⊥ : Submodule ℝ E) := hdir ▸ v.property
       simpa using this
     exact hv (Subtype.ext hv0)
   · intro hnot

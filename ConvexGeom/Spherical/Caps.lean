@@ -248,23 +248,23 @@ variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
 `{u ∈ S^{d-1} | h ≤ ⟪u, e⟫}`. -/
 @[expose]
 def sphereCap (e : E) (h : ℝ) : Set (sphere (0 : E) 1) :=
-  {u | h ≤ ⟪u.1, e⟫}
+  {u | h ≤ ⟪u.val, e⟫}
 
 /-- The spherical slab orthogonal to `e` with half-width `h`:
 `{u ∈ S^{d-1} | |⟪u, e⟫| ≤ h}`. -/
 @[expose]
 def sphereSlab (e : E) (h : ℝ) : Set (sphere (0 : E) 1) :=
-  {u | |⟪u.1, e⟫| ≤ h}
+  {u | |⟪u.val, e⟫| ≤ h}
 
 lemma isClosed_sphereCap (e : E) (h : ℝ) : IsClosed (sphereCap e h) :=
-  isClosed_le continuous_const (continuous_subtype_val.inner continuous_const)
+  isClosed_le continuous_const (continuous_subtypeVal.inner continuous_const)
 
 lemma measurableSet_sphereCap [MeasurableSpace E] [BorelSpace E] (e : E) (h : ℝ) :
     MeasurableSet (sphereCap e h) :=
   (isClosed_sphereCap e h).measurableSet
 
 lemma isClosed_sphereSlab (e : E) (h : ℝ) : IsClosed (sphereSlab e h) :=
-  isClosed_le (continuous_subtype_val.inner continuous_const).abs continuous_const
+  isClosed_le (continuous_subtypeVal.inner continuous_const).abs continuous_const
 
 lemma measurableSet_sphereSlab [MeasurableSpace E] [BorelSpace E] (e : E) (h : ℝ) :
     MeasurableSet (sphereSlab e h) :=
@@ -361,7 +361,7 @@ for every measurable `g : ℝ → ℝ≥0∞`, the uniform spherical integral of
 `((k + 1) / A_{k + 2}) ∫⁻_{(-1, 1)} g(t) (1 - t²)^((k - 1)/2) dt`. -/
 private lemma lintegral_comp_coord_sphereProb_euclidean (k : ℕ)
     {g : ℝ → ℝ≥0∞} (hg : Measurable g) :
-    ∫⁻ u : sphere (0 : EuclideanSpace ℝ (Fin (k + 2))) 1, g (u.1.ofLp 0)
+    ∫⁻ u : sphere (0 : EuclideanSpace ℝ (Fin (k + 2))) 1, g (u.val.ofLp 0)
         ∂(sphereProb (volume : Measure (EuclideanSpace ℝ (Fin (k + 2))))) =
       ENNReal.ofReal ((((k + 2 : ℕ) : ℝ) - 1) / ballVolumeRatio (k + 2)) *
         ∫⁻ t in Ioo (-1 : ℝ) 1,
@@ -370,7 +370,7 @@ private lemma lintegral_comp_coord_sphereProb_euclidean (k : ℕ)
   let E1 := EuclideanSpace ℝ (Fin (k + 1))
   -- Step 1: express the spherical integral as a `stdGaussian E2` integral via polar factorization.
   have hgauss_eq : ∀ f : ℝ → ℝ≥0∞, Measurable f →
-      ∫⁻ u : sphere (0 : E2) 1, f (u.1.ofLp 0) ∂(sphereProb (volume : Measure E2)) =
+      ∫⁻ u : sphere (0 : E2) 1, f (u.val.ofLp 0) ∂(sphereProb (volume : Measure E2)) =
         ∫⁻ x : E2, f (x.ofLp 0 / ‖x‖) ∂(stdGaussian E2) := by
     intro f hf
     have hgm : Measurable (fun x : E2 => f (x.ofLp 0)) :=
@@ -660,7 +660,7 @@ $$\int_{S^{d-1}} g(\langle u, e\rangle)\,d\sigma_d(u)
 theorem lintegral_comp_inner_sphereProb
     (hd : 2 ≤ Module.finrank ℝ E) {e : E} (he : ‖e‖ = 1)
     {g : ℝ → ℝ≥0∞} (hg : Measurable g) :
-    ∫⁻ u : sphere (0 : E) 1, g ⟪u.1, e⟫ ∂(sphereProb (volume : Measure E)) =
+    ∫⁻ u : sphere (0 : E) 1, g ⟪u.val, e⟫ ∂(sphereProb (volume : Measure E)) =
       ENNReal.ofReal (((Module.finrank ℝ E : ℝ) - 1) / ballVolumeRatio (Module.finrank ℝ E)) *
         ∫⁻ t in Ioo (-1 : ℝ) 1,
           g t * ENNReal.ofReal ((1 - t ^ 2) ^ (((Module.finrank ℝ E : ℝ) - 3) / 2)) := by
@@ -682,8 +682,8 @@ theorem lintegral_comp_inner_sphereProb
     · dsimp only [f]; split_ifs with hi hj
       · exact absurd (Fin.ext (hi.trans hj.symm)) hij
       · rw [real_inner_comm]
-        exact Submodule.mem_orthogonal_singleton_iff_inner_left.mp (b_orth _).2
-      · exact Submodule.mem_orthogonal_singleton_iff_inner_left.mp (b_orth _).2
+        exact Submodule.mem_orthogonal_singleton_iff_inner_left.mp (b_orth _).property
+      · exact Submodule.mem_orthogonal_singleton_iff_inner_left.mp (b_orth _).property
       · have hne : (⟨i.val - 1, by omega⟩ : Fin (Module.finrank ℝ (ℝ ∙ e)ᗮ)) ≠
             ⟨j.val - 1, by omega⟩ := fun h => hij (Fin.ext (by
               have := congrArg Fin.val h; dsimp at this; omega))
@@ -696,18 +696,19 @@ theorem lintegral_comp_inner_sphereProb
     rw [Module.Basis.coe_toOrthonormalBasis, coe_basisOfOrthonormalOfCardEqFinrank]
     simp [f]
   let U : E ≃ₗᵢ[ℝ] EuclideanSpace ℝ (Fin (k + 2)) := b.repr
-  have hU_mem : ∀ u : sphere (0 : E) 1, U u.1 ∈ sphere (0 : EuclideanSpace ℝ (Fin (k + 2))) 1 :=
-    fun u => by rw [mem_sphere_zero_iff_norm, U.norm_map]; exact mem_sphere_zero_iff_norm.mp u.2
+  have hU_mem : ∀ u : sphere (0 : E) 1, U u.val ∈ sphere (0 : EuclideanSpace ℝ (Fin (k + 2))) 1 :=
+    fun u => by rw [mem_sphere_zero_iff_norm,
+      U.norm_map]; exact mem_sphere_zero_iff_norm.mp u.property
   have hU_symm_mem : ∀ u : sphere (0 : EuclideanSpace ℝ (Fin (k + 2))) 1,
-      U.symm u.1 ∈ sphere (0 : E) 1 := fun u => by
-    rw [mem_sphere_zero_iff_norm, U.symm.norm_map]; exact mem_sphere_zero_iff_norm.mp u.2
+      U.symm u.val ∈ sphere (0 : E) 1 := fun u => by
+    rw [mem_sphere_zero_iff_norm, U.symm.norm_map]; exact mem_sphere_zero_iff_norm.mp u.property
   let sU : sphere (0 : E) 1 ≃ₜ sphere (0 : EuclideanSpace ℝ (Fin (k + 2))) 1 :=
-    { toFun := fun u => ⟨U u.1, hU_mem u⟩
-      invFun := fun u => ⟨U.symm u.1, hU_symm_mem u⟩
-      left_inv := fun u => Subtype.ext (U.symm_apply_apply u.1)
-      right_inv := fun u => Subtype.ext (U.apply_symm_apply u.1)
-      continuous_toFun := (U.continuous.comp continuous_subtype_val).subtype_mk hU_mem
-      continuous_invFun := (U.symm.continuous.comp continuous_subtype_val).subtype_mk hU_symm_mem }
+    { toFun := fun u => ⟨U u.val, hU_mem u⟩
+      invFun := fun u => ⟨U.symm u.val, hU_symm_mem u⟩
+      left_inv := fun u => Subtype.ext (U.symm_apply_apply u.val)
+      right_inv := fun u => Subtype.ext (U.apply_symm_apply u.val)
+      continuous_toFun := (U.continuous.comp continuous_subtypeVal).subtype_mk hU_mem
+      continuous_invFun := (U.symm.continuous.comp continuous_subtypeVal).subtype_mk hU_symm_mem }
   have hsU_mp : MeasurePreserving sU (sphereProb (volume : Measure E))
       (sphereProb (volume : Measure (EuclideanSpace ℝ (Fin (k + 2))))) := by
     have hU_mp : MeasurePreserving U volume volume := b.measurePreserving_repr
@@ -744,9 +745,9 @@ theorem lintegral_comp_inner_sphereProb
     rw [sphereProb, sphereProb, huniv, Measure.map_smul, htoS.map_eq]
     exact htoS.measurable.aemeasurable
   have hcomp := hsU_mp.lintegral_comp_emb sU.measurableEmbedding
-    (fun u : sphere (0 : EuclideanSpace ℝ (Fin (k + 2))) 1 => g (u.1.ofLp 0))
-  have hpt : ∀ u : sphere (0 : E) 1, g ((sU u).1.ofLp 0) = g ⟪u.1, e⟫ := fun u => by
-    congr 1; change (b.repr u.1).ofLp 0 = ⟪u.1, e⟫
+    (fun u : sphere (0 : EuclideanSpace ℝ (Fin (k + 2))) 1 => g (u.val.ofLp 0))
+  have hpt : ∀ u : sphere (0 : E) 1, g ((sU u).val.ofLp 0) = g ⟪u.val, e⟫ := fun u => by
+    congr 1; change (b.repr u.val).ofLp 0 = ⟪u.val, e⟫
     rw [b.repr_apply_apply, hb0, real_inner_comm]
   simp_rw [hpt] at hcomp
   rw [hcomp, lintegral_comp_coord_sphereProb_euclidean k hg]
@@ -760,7 +761,7 @@ $$\int_{S^{d-1}} g(\langle u, e\rangle)\,d\sigma_d(u)
 theorem integral_comp_inner_sphereProb [Nontrivial E]
     (hd : 2 ≤ Module.finrank ℝ E) {e : E} (he : ‖e‖ = 1)
     {g : ℝ → ℝ} (hg : Continuous g) :
-    ∫ u : sphere (0 : E) 1, g ⟪u.1, e⟫ ∂(sphereProb (volume : Measure E)) =
+    ∫ u : sphere (0 : E) 1, g ⟪u.val, e⟫ ∂(sphereProb (volume : Measure E)) =
       (((Module.finrank ℝ E : ℝ) - 1) / ballVolumeRatio (Module.finrank ℝ E)) *
         ∫ t in Ioo (-1 : ℝ) 1, g t * (1 - t ^ 2) ^ (((Module.finrank ℝ E : ℝ) - 3) / 2) := by
   set d := Module.finrank ℝ E
@@ -782,19 +783,19 @@ theorem integral_comp_inner_sphereProb [Nontrivial E]
     rw [Real.norm_eq_abs, abs_mul, abs_of_nonneg hnn]
     exact mul_le_mul_of_nonneg_right (hM t ⟨ht.1.le, ht.2.le⟩) hnn
   have hnonneg : ∀ f : ℝ → ℝ, Continuous f → (∀ t, 0 ≤ f t) →
-      ∫ u : sphere (0 : E) 1, f ⟪u.1, e⟫ ∂(sphereProb (volume : Measure E)) =
+      ∫ u : sphere (0 : E) 1, f ⟪u.val, e⟫ ∂(sphereProb (volume : Measure E)) =
         (((d : ℝ) - 1) / ballVolumeRatio d) *
           ∫ t in Ioo (-1 : ℝ) 1, f t * (1 - t ^ 2) ^ (((d : ℝ) - 3) / 2) := by
     intro f hf hf0
     have hlin := lintegral_comp_inner_sphereProb hd he
       (g := fun t => ENNReal.ofReal (f t)) (ENNReal.measurable_ofReal.comp hf.measurable)
-    have hint_S : Integrable (fun u : sphere (0 : E) 1 => f ⟪u.1, e⟫)
+    have hint_S : Integrable (fun u : sphere (0 : E) 1 => f ⟪u.val, e⟫)
         (sphereProb (volume : Measure E)) :=
-      (hf.comp (continuous_subtype_val.inner continuous_const)).integrable_of_hasCompactSupport
+      (hf.comp (continuous_subtypeVal.inner continuous_const)).integrable_of_hasCompactSupport
         (HasCompactSupport.of_compactSpace _)
-    have hlin_lhs : ∫⁻ u : sphere (0 : E) 1, ENNReal.ofReal (f ⟪u.1, e⟫)
+    have hlin_lhs : ∫⁻ u : sphere (0 : E) 1, ENNReal.ofReal (f ⟪u.val, e⟫)
         ∂(sphereProb (volume : Measure E)) =
-        ENNReal.ofReal (∫ u : sphere (0 : E) 1, f ⟪u.1, e⟫ ∂(sphereProb (volume : Measure E))) :=
+        ENNReal.ofReal (∫ u : sphere (0 : E) 1, f ⟪u.val, e⟫ ∂(sphereProb (volume : Measure E))) :=
       (ofReal_integral_eq_lintegral_ofReal hint_S (ae_of_all _ fun u => hf0 _)).symm
     have hpt_rhs : ∀ t ∈ Ioo (-1 : ℝ) 1,
         ENNReal.ofReal (f t) * ENNReal.ofReal ((1 - t ^ 2) ^ (((d : ℝ) - 3) / 2)) =
@@ -823,12 +824,12 @@ theorem integral_comp_inner_sphereProb [Nontrivial E]
     · rw [max_eq_left h, max_eq_right (by linarith), sub_zero]
     · rw [max_eq_right h, max_eq_left (by linarith), zero_sub, neg_neg]
   have hint_S : ∀ f : ℝ → ℝ, Continuous f →
-      Integrable (fun u : sphere (0 : E) 1 => f ⟪u.1, e⟫) (sphereProb (volume : Measure E)) :=
+      Integrable (fun u : sphere (0 : E) 1 => f ⟪u.val, e⟫) (sphereProb (volume : Measure E)) :=
     fun f hf =>
-      (hf.comp (continuous_subtype_val.inner continuous_const)).integrable_of_hasCompactSupport
+      (hf.comp (continuous_subtypeVal.inner continuous_const)).integrable_of_hasCompactSupport
         (HasCompactSupport.of_compactSpace _)
-  have h1 : (fun u : sphere (0 : E) 1 => g ⟪u.1, e⟫) =
-      fun u => gp ⟪u.1, e⟫ - gm ⟪u.1, e⟫ := funext fun u => hsub _
+  have h1 : (fun u : sphere (0 : E) 1 => g ⟪u.val, e⟫) =
+      fun u => gp ⟪u.val, e⟫ - gm ⟪u.val, e⟫ := funext fun u => hsub _
   have h2 : (fun t : ℝ => g t * (1 - t ^ 2) ^ (((d : ℝ) - 3) / 2)) =
       fun t => gp t * (1 - t ^ 2) ^ (((d : ℝ) - 3) / 2) -
         gm t * (1 - t ^ 2) ^ (((d : ℝ) - 3) / 2) := funext fun t => by rw [hsub t, sub_mul]
@@ -855,11 +856,11 @@ theorem sphereProb_sphereCap_eq_integral
     div_pos hd1 (ballVolumeRatio_pos (by omega))
   have hlin := lintegral_comp_inner_sphereProb hd he
     (g := (Ici h).indicator (1 : ℝ → ℝ≥0∞)) (measurable_const.indicator measurableSet_Ici)
-  have hlhs : ∫⁻ u : sphere (0 : E) 1, (Ici h).indicator (1 : ℝ → ℝ≥0∞) ⟪u.1, e⟫
+  have hlhs : ∫⁻ u : sphere (0 : E) 1, (Ici h).indicator (1 : ℝ → ℝ≥0∞) ⟪u.val, e⟫
       ∂(sphereProb (volume : Measure E)) = sphereProb (volume : Measure E) (sphereCap e h) := by
-    have hind : (fun u : sphere (0 : E) 1 => (Ici h).indicator (1 : ℝ → ℝ≥0∞) ⟪u.1, e⟫) =
+    have hind : (fun u : sphere (0 : E) 1 => (Ici h).indicator (1 : ℝ → ℝ≥0∞) ⟪u.val, e⟫) =
         (sphereCap e h).indicator 1 := by
-      ext u; by_cases hu : h ≤ ⟪u.1, e⟫ <;> simp [sphereCap, hu]
+      ext u; by_cases hu : h ≤ ⟪u.val, e⟫ <;> simp [sphereCap, hu]
     rw [hind, lintegral_indicator_one (measurableSet_sphereCap e h)]
   have hrhs :
       ∫⁻ t in Ioo (-1 : ℝ) 1,
@@ -971,14 +972,14 @@ theorem sphereProb_sphereSlab_eq_integral
     div_pos hd1 (ballVolumeRatio_pos (by omega))
   have hlin := lintegral_comp_inner_sphereProb hd he
     (g := (Icc (-h) h).indicator (1 : ℝ → ℝ≥0∞)) (measurable_const.indicator measurableSet_Icc)
-  have hlhs : ∫⁻ u : sphere (0 : E) 1, (Icc (-h) h).indicator (1 : ℝ → ℝ≥0∞) ⟪u.1, e⟫
+  have hlhs : ∫⁻ u : sphere (0 : E) 1, (Icc (-h) h).indicator (1 : ℝ → ℝ≥0∞) ⟪u.val, e⟫
       ∂(sphereProb (volume : Measure E)) = sphereProb (volume : Measure E) (sphereSlab e h) := by
-    have hind : (fun u : sphere (0 : E) 1 => (Icc (-h) h).indicator (1 : ℝ → ℝ≥0∞) ⟪u.1, e⟫) =
+    have hind : (fun u : sphere (0 : E) 1 => (Icc (-h) h).indicator (1 : ℝ → ℝ≥0∞) ⟪u.val, e⟫) =
         (sphereSlab e h).indicator 1 := by
-      ext u; by_cases hu : |⟪u.1, e⟫| ≤ h
+      ext u; by_cases hu : |⟪u.val, e⟫| ≤ h
       · simp [sphereSlab, hu, abs_le.mp hu]
       · simp [sphereSlab, hu,
-          show ¬(-h ≤ ⟪u.1, e⟫ ∧ ⟪u.1, e⟫ ≤ h) from fun c => hu (abs_le.mpr c)]
+          show ¬(-h ≤ ⟪u.val, e⟫ ∧ ⟪u.val, e⟫ ≤ h) from fun c => hu (abs_le.mpr c)]
     rw [hind, lintegral_indicator_one (measurableSet_sphereSlab e h)]
   have hrhs :
       ∫⁻ t in Ioo (-1 : ℝ) 1,
@@ -1034,7 +1035,7 @@ theorem hasDerivAt_sphereProb_inner_sq_le
     (hd : 2 ≤ Module.finrank ℝ E) {e : E} (he : ‖e‖ = 1)
     {t : ℝ} (ht : t ∈ Ioo (0 : ℝ) 1) :
     HasDerivAt
-      (fun x => (sphereProb (volume : Measure E)).real {u : sphere (0 : E) 1 | ⟪u.1, e⟫ ^ 2 ≤ x})
+      (fun x => (sphereProb (volume : Measure E)).real {u : sphere (0 : E) 1 | ⟪u.val, e⟫ ^ 2 ≤ x})
       (t ^ (-(1 / 2 : ℝ)) * (1 - t) ^ (((Module.finrank ℝ E : ℝ) - 3) / 2) /
         ProbabilityTheory.beta (1 / 2) (((Module.finrank ℝ E : ℝ) - 1) / 2)) t := by
   set d := Module.finrank ℝ E
@@ -1044,10 +1045,10 @@ theorem hasDerivAt_sphereProb_inner_sq_le
     (((continuous_const.sub (continuous_pow 2)).continuousAt).rpow_const
       (Or.inl (by nlinarith [hs.1, hs.2] : (1 - s ^ 2) ≠ 0))).continuousWithinAt
   have heq_nhds : ∀ x ∈ Ioo (0 : ℝ) 1,
-      (sphereProb (volume : Measure E)).real {u : sphere (0 : E) 1 | ⟪u.1, e⟫ ^ 2 ≤ x} =
+      (sphereProb (volume : Measure E)).real {u : sphere (0 : E) 1 | ⟪u.val, e⟫ ^ 2 ≤ x} =
         c * ∫ s in (0 : ℝ)..Real.sqrt x, g s := by
     intro x hx
-    have hset : {u : sphere (0 : E) 1 | ⟪u.1, e⟫ ^ 2 ≤ x} = sphereSlab e (Real.sqrt x) := by
+    have hset : {u : sphere (0 : E) 1 | ⟪u.val, e⟫ ^ 2 ≤ x} = sphereSlab e (Real.sqrt x) := by
       ext u; simp only [mem_ofPred_eq, sphereSlab]
       rw [← Real.sqrt_sq_eq_abs, Real.sqrt_le_sqrt_iff hx.1.le]
     have hsq1 : Real.sqrt x ≤ 1 := by
@@ -1206,7 +1207,7 @@ theorem sphereProb_sphereCap_le_rpow
 
 private lemma exp_half_lt_two : Real.exp (1 / 2 : ℝ) < 2 := by
   have hsq : Real.exp (1 / 2 : ℝ) ^ 2 < (2 : ℝ) ^ 2 := by
-    rw [← Real.exp_nat_mul, show (2 : ℕ) * (1 / 2 : ℝ) = 1 by norm_num]
+    rw [← Real.exp_natCast_mul, show (2 : ℕ) * (1 / 2 : ℝ) = 1 by norm_num]
     linarith [Real.exp_one_lt_d9]
   nlinarith [Real.exp_pos (1 / 2 : ℝ)]
 
@@ -1227,10 +1228,10 @@ theorem sphereProb_sphereCap_le_exp [Nontrivial E]
       have hdisj : Disjoint (sphereCap e h)
           (sphereMap (LinearIsometryEquiv.neg ℝ) ⁻¹' sphereCap e h) :=
         Set.disjoint_left.mpr fun u hu1 hu2 => by
-          have h1 : h ≤ ⟪u.1, e⟫ := hu1
-          have h2 : h ≤ ⟪(sphereMap (LinearIsometryEquiv.neg ℝ) u).1, e⟫ := hu2
+          have h1 : h ≤ ⟪u.val, e⟫ := hu1
+          have h2 : h ≤ ⟪(sphereMap (LinearIsometryEquiv.neg ℝ) u).val, e⟫ := hu2
           rw [sphereMap_coe] at h2
-          change h ≤ ⟪-u.1, e⟫ at h2
+          change h ≤ ⟪-u.val, e⟫ at h2
           rw [inner_neg_left] at h2; linarith
       have hm1 := measurableSet_sphereCap e h
       have hpre : (sphereProb (volume : Measure E)).real

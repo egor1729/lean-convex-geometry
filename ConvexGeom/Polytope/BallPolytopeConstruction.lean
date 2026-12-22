@@ -53,14 +53,14 @@ lemma exists_packing_angular_seps {d : ℕ} (hd : 2 ≤ d)
           b ∈ (⋃ k₂ : Fin Pkg.K, hyperplaneRadialProj (Pkg.u k₂) 1
                 (Pkg.cubeSet k₂ 0 \ interior (Pkg.cubeSet k₂ (2 * δ_pack)))) ∪
               ⋃ g : Fin Pkg.G, (Pkg.gapBox g).sphereSet →
-          ⟪a.1, b.1⟫ ≤ 1 - θ_A) ∧
+          ⟪a.val, b.val⟫ ≤ 1 - θ_A) ∧
       (∀ (k : Fin Pkg.K) (a : sphere (0 : EuclideanSpace ℝ (Fin d)) 1),
         a ∈ hyperplaneRadialProj (Pkg.u k) 1 (Pkg.cubeSet k (2 * δ_pack)) →
         ∀ b : sphere (0 : EuclideanSpace ℝ (Fin d)) 1,
           b ∈ (⋃ j ∈ (Finset.univ.erase k),
                 hyperplaneRadialProj (Pkg.u j) 1 (Pkg.cubeSet j 0)) ∪
               ⋃ g : Fin Pkg.G, (Pkg.gapBox g).sphereSet →
-          ⟪a.1, b.1⟫ ≤ 1 - θ_B) := by
+          ⟪a.val, b.val⟫ ≤ 1 - θ_B) := by
   classical
   have : Nonempty (Fin d) := ⟨⟨0, by omega⟩⟩
   have : Nontrivial (EuclideanSpace ℝ (Fin d)) := nontrivial_euclidean_of_two_le hd
@@ -140,7 +140,7 @@ lemma exists_packing_angular_seps {d : ℕ} (hd : 2 ≤ d)
         ∀ b ∈ (⋃ j ∈ (Finset.univ.erase k),
               hyperplaneRadialProj (Pkg.u j) 1 (Pkg.cubeSet j 0)) ∪
             ⋃ g : Fin Pkg.G, (Pkg.gapBox g).sphereSet,
-          ⟪a.1, b.1⟫ ≤ 1 - θ := fun k => by
+          ⟪a.val, b.val⟫ ≤ 1 - θ := fun k => by
     refine exists_angular_sep_of_compact_disjoint
       (isCompact_hyperplaneRadialProj (Pkg.hu k) (hcube_comp k _ (by positivity)))
       (((Finset.finite_toSet _).isCompact_biUnion fun j _ =>
@@ -173,7 +173,7 @@ lemma exists_packing_angular_seps {d : ℕ} (hd : 2 ≤ d)
       ∀ b ∈ (⋃ j ∈ (Finset.univ.erase k),
             hyperplaneRadialProj (Pkg.u j) 1 (Pkg.cubeSet j 0)) ∪
           ⋃ g : Fin Pkg.G, (Pkg.gapBox g).sphereSet,
-        ⟪a.1, b.1⟫ ≤ 1 - θ_B := fun k a ha b hb =>
+        ⟪a.val, b.val⟫ ≤ 1 - θ_B := fun k a ha b hb =>
     (hθBf_sep k a ha b hb).trans (by linarith [Finset.inf'_le θBf (Finset.mem_univ k)])
   exact ⟨θ_A, θ_B, hθA_pos, hθB_pos,
     fun k₁ a ha b hb => hθA_sep a (mem_iUnion.mpr ⟨k₁, ha⟩) b hb, hθB_sep⟩
@@ -533,7 +533,7 @@ abbrev PackingMarginSepA {d K_shell : ℕ} {r δ₀ : ℝ}
             (Pkg.cubeSet k₂ 0 \ interior (Pkg.cubeSet k₂
               (2 * ((3 / 4) * ((3 : ℝ)⁻¹ ^ K_shell * δ₀)))))) ∪
           ⋃ g : Fin Pkg.G, (Pkg.gapBox g).sphereSet) →
-      ⟪a.1, b.1⟫ ≤ 1 - θ_A
+      ⟪a.val, b.val⟫ ≤ 1 - θ_A
 
 /-- Angular separation `θ_B` between `2 δ_pack`-shrunk cube patches and other cubes/gaps. -/
 abbrev PackingMarginSepB {d K_shell : ℕ} {r δ₀ : ℝ}
@@ -545,7 +545,7 @@ abbrev PackingMarginSepB {d K_shell : ℕ} {r δ₀ : ℝ}
       (b ∈ (⋃ j ∈ (Finset.univ.erase k),
             hyperplaneRadialProj (Pkg.u j) 1 (Pkg.cubeSet j 0)) ∪
           ⋃ g : Fin Pkg.G, (Pkg.gapBox g).sphereSet) →
-      ⟪a.1, b.1⟫ ≤ 1 - θ_B
+      ⟪a.val, b.val⟫ ≤ 1 - θ_B
 
 /-- Per-cube cardinality, domain, height, `L¹`, and `L^∞` properties of lifted sets `S_ball`. -/
 abbrev UpperBoundCubeProps {d K_shell : ℕ} {r δ₀ : ℝ}
@@ -603,7 +603,7 @@ private lemma upper_bound_cube_gauge_err {d : ℕ} (hd : 2 ≤ d)
         (b ∈ (⋃ j ∈ (Finset.univ.erase k),
               hyperplaneRadialProj (Pkg.u j) 1 (Pkg.cubeSet j 0)) ∪
             ⋃ g : Fin Pkg.G, (Pkg.gapBox g).sphereSet) →
-        ⟪a.1, b.1⟫ ≤ 1 - θ_B)
+        ⟪a.val, b.val⟫ ≤ 1 - θ_B)
     {S_ball : (k : Fin Pkg.K) → Finset ((ℝ ∙ Pkg.u k)ᗮ × ℝ)}
     {n_max : ℕ} {I_err η η_ball : ℝ} (hη_ball_pos : 0 < η_ball)
     (hη_tiny : 2 * Pkg.a ^ 2 * η ≤ min (1 / 8) (min (θ_A / 2) (θ_B / 4)))
@@ -636,7 +636,7 @@ private lemma upper_bound_cube_gauge_err {d : ℕ} (hd : 2 ≤ d)
           ⋃ g : Fin Pkg.G, (Pkg.gapBox g).sphereSet →
       1 ≤ gauge (convexHull ℝ ((Finset.univ.biUnion (fun k => (S_ball k).image
         (fun q => q.2⁻¹ • (Pkg.u k + (q.1 : EuclideanSpace ℝ (Fin d))))) ∪
-        Finset.univ.biUnion (fun g => (W_g g).image Subtype.val) : Finset _) : Set _)) u.1) :
+        Finset.univ.biUnion (fun g => (W_g g).image Subtype.val) : Finset _) : Set _)) u.val) :
     ∀ (k : Fin Pkg.K) (y : (ℝ ∙ Pkg.u k)ᗮ),
       y ∈ Pkg.cubeSet k ((3 / 4) * ((3 : ℝ)⁻¹ ^ K_shell * δ₀)) →
         |gauge (convexHull ℝ ((Finset.univ.biUnion (fun k => (S_ball k).image
@@ -748,7 +748,7 @@ private lemma upper_bound_cube_gauge_err {d : ℕ} (hd : 2 ≤ d)
                 ⟨j, Finset.mem_univ _, hvj⟩))
             let u_v : sphere (0 : EuclideanSpace ℝ (Fin d)) 1 :=
               hyperplaneRadialPoint (Pkg.hu j) one_pos q.1
-            have hv0_eq : v0 = ‖v0‖ • u_v.1 := by
+            have hv0_eq : v0 = ‖v0‖ • u_v.val := by
               have hn : ‖v0‖ = gnomonicNorm q.1 / q.2 := by
                 dsimp only [v0]
                 rw [norm_smul, Real.norm_eq_abs, abs_of_pos (inv_pos.mpr hq_pos),
@@ -762,24 +762,24 @@ private lemma upper_bound_cube_gauge_err {d : ℕ} (hd : 2 ≤ d)
             have hsep := hθB k (hyperplaneRadialPoint (Pkg.hu k) one_pos y)
               ((mem_hyperplaneRadialProj_iff (Pkg.hu k) one_pos).mpr ⟨y, hyB, rfl⟩) u_v
               (Or.inl (mem_biUnion (Finset.mem_erase.mpr ⟨hjk, Finset.mem_univ j⟩) huv_in))
-            have hcs := real_inner_le_norm u_v.1
-              (wL - (hyperplaneRadialPoint (Pkg.hu k) one_pos y).1)
-            rw [mem_sphere_zero_iff_norm.mp u_v.2, one_mul] at hcs
+            have hcs := real_inner_le_norm u_v.val
+              (wL - (hyperplaneRadialPoint (Pkg.hu k) one_pos y).val)
+            rw [mem_sphere_zero_iff_norm.mp u_v.property, one_mul] at hcs
             have hθB_pos : 0 < θ_B := by linarith [Real.sqrt_nonneg (2 * η_ball)]
-            have hinner : ⟪u_v.1, wL⟫ ≤ 1 - 3 * θ_B / 4 := by
+            have hinner : ⟪u_v.val, wL⟫ ≤ 1 - 3 * θ_B / 4 := by
               dsimp only [wL] at hcs
-              rw [show ⟪u_v.1, wL⟫ = ⟪u_v.1, (hyperplaneRadialPoint (Pkg.hu k) one_pos y).1⟫ +
-                ⟪u_v.1, wL - (hyperplaneRadialPoint (Pkg.hu k) one_pos y).1⟫ by
+              rw [show ⟪u_v.val, wL⟫ = ⟪u_v.val, (hyperplaneRadialPoint (Pkg.hu k) one_pos y).val⟫ +
+                ⟪u_v.val, wL - (hyperplaneRadialPoint (Pkg.hu k) one_pos y).val⟫ by
                   rw [inner_sub_right]; ring]
               dsimp only [wL]; rw [real_inner_comm] at hsep; linarith
             have hηB : 2 * Pkg.a ^ 2 * η ≤ θ_B / 4 :=
               hη_tiny.trans ((min_le_right _ _).trans (min_le_right _ _))
             change ⟪v0, wL⟫ ≤ 1
             rw [hv0_eq, inner_smul_left, RCLike.conj_to_real]
-            rcases le_or_gt ⟪u_v.1, wL⟫ 0 with hneg | hpos
+            rcases le_or_gt ⟪u_v.val, wL⟫ 0 with hneg | hpos
             · exact (mul_nonpos_of_nonneg_of_nonpos (norm_nonneg v0) hneg).trans zero_le_one
             · have hv_le : ‖v0‖ ≤ 1 + θ_B / 4 := by linarith
-              calc ‖v0‖ * ⟪u_v.1, wL⟫ ≤ (1 + θ_B / 4) * (1 - 3 * θ_B / 4) :=
+              calc ‖v0‖ * ⟪u_v.val, wL⟫ ≤ (1 + θ_B / 4) * (1 - 3 * θ_B / 4) :=
                     mul_le_mul hv_le hinner hpos.le (by linarith)
                 _ ≤ 1 := by nlinarith [sq_nonneg θ_B]
         · rcases Finset.mem_biUnion.mp hvW with ⟨g, _, hwg⟩
@@ -788,12 +788,12 @@ private lemma upper_bound_cube_gauge_err {d : ℕ} (hd : 2 ≤ d)
           have hsep := hθB k (hyperplaneRadialPoint (Pkg.hu k) one_pos y)
             ((mem_hyperplaneRadialProj_iff (Pkg.hu k) one_pos).mpr ⟨y, hyB, rfl⟩) w
             (Or.inr (mem_iUnion.mpr ⟨g, hW_mem g w hw⟩))
-          have hcs := real_inner_le_norm w.1
-            (wL - (hyperplaneRadialPoint (Pkg.hu k) one_pos y).1)
-          rw [mem_sphere_zero_iff_norm.mp w.2, one_mul] at hcs
+          have hcs := real_inner_le_norm w.val
+            (wL - (hyperplaneRadialPoint (Pkg.hu k) one_pos y).val)
+          rw [mem_sphere_zero_iff_norm.mp w.property, one_mul] at hcs
           dsimp only [wL] at hcs
-          rw [show ⟪w.1, wL⟫ = ⟪w.1, (hyperplaneRadialPoint (Pkg.hu k) one_pos y).1⟫ +
-            ⟪w.1, wL - (hyperplaneRadialPoint (Pkg.hu k) one_pos y).1⟫ by
+          rw [show ⟪w.val, wL⟫ = ⟪w.val, (hyperplaneRadialPoint (Pkg.hu k) one_pos y).val⟫ +
+            ⟪w.val, wL - (hyperplaneRadialPoint (Pkg.hu k) one_pos y).val⟫ by
               rw [inner_sub_right]; ring]
           dsimp only [wL]; rw [real_inner_comm] at hsep; linarith
       have hP_wL : ∀ x ∈ P_all, ⟪x, wL⟫ ≤ 1 :=
@@ -814,7 +814,7 @@ private lemma upper_bound_cube_gauge_err {d : ℕ} (hd : 2 ≤ d)
       (Or.inl (mem_iUnion.mpr ⟨k, (mem_hyperplaneRadialProj_iff (Pkg.hu k) one_pos).mpr
         ⟨y, hy_out, rfl⟩⟩))
     have hge_φ : gnomonicNorm y ≤ gauge P_all (Pkg.u k + (y : EuclideanSpace ℝ (Fin d))) := by
-      have h1 : (hyperplaneRadialPoint (Pkg.hu k) one_pos y).1 =
+      have h1 : (hyperplaneRadialPoint (Pkg.hu k) one_pos y).val =
           (gnomonicNorm y)⁻¹ • (Pkg.u k + (y : EuclideanSpace ℝ (Fin d))) := by
         simp [hyperplaneRadialPoint, norm_add_orthogonal_eq_gnomonicNorm (Pkg.hu k)]
       rw [h1, gauge_smul_of_nonneg (inv_nonneg.mpr (gnomonicNorm_pos y).le), smul_eq_mul,
@@ -849,9 +849,9 @@ private lemma upper_bound_polytope_gauge_bounds {d : ℕ} (hd : 2 ≤ d)
       (∀ u ∈ (⋃ k₂ : Fin Pkg.K, hyperplaneRadialProj (Pkg.u k₂) 1
             (Pkg.cubeSet k₂ 0 \ interior (Pkg.cubeSet k₂ (2 * δ_pack)))) ∪
           ⋃ g : Fin Pkg.G, (Pkg.gapBox g).sphereSet,
-        1 ≤ gauge (convexHull ℝ (V_all : Set _)) u.1) ∧
+        1 ≤ gauge (convexHull ℝ (V_all : Set _)) u.val) ∧
       (∀ g : Fin Pkg.G, ∀ u ∈ (Pkg.gapBox g).sphereSet,
-        gauge (convexHull ℝ (V_all : Set _)) u.1 ≤ 1 + ((m : ℝ) / 8) * h_N ^ 2) ∧
+        gauge (convexHull ℝ (V_all : Set _)) u.val ≤ 1 + ((m : ℝ) / 8) * h_N ^ 2) ∧
       ∀ (k : Fin Pkg.K) (y : (ℝ ∙ Pkg.u k)ᗮ), y ∈ Pkg.cubeSet k δ_pack →
         |gauge (convexHull ℝ (V_all : Set _)) (Pkg.u k + (y : EuclideanSpace ℝ (Fin d))) -
             gnomonicNorm y| ≤
@@ -879,8 +879,8 @@ private lemma upper_bound_polytope_gauge_bounds {d : ℕ} (hd : 2 ≤ d)
       W.card ≤ ∏ i : Fin m,
         (Nat.ceil (((Pkg.gapBox g).r i - (Pkg.gapBox g).l i) / h_N) + 1) ∧
       (∀ w ∈ W, w ∈ (Pkg.gapBox g).sphereSet) ∧
-      (∀ P : Set (EuclideanSpace ℝ (Fin d)), Convex ℝ P → (∀ w ∈ W, w.1 ∈ P) →
-        ∀ u ∈ (Pkg.gapBox g).sphereSet, gauge P u.1 ≤ 1 + (m : ℝ) / 8 * h_N ^ 2) := fun g =>
+      (∀ P : Set (EuclideanSpace ℝ (Fin d)), Convex ℝ P → (∀ w ∈ W, w.val ∈ P) →
+        ∀ u ∈ (Pkg.gapBox g).sphereSet, gauge P u.val ≤ 1 + (m : ℝ) / 8 * h_N ^ 2) := fun g =>
     exists_bernGrid_box_bound (Pkg.gapBox g).hu (Pkg.gapBox g).Φ (Pkg.gapBox g).l (Pkg.gapBox g).r
       (Pkg.gapBox g).hlr hhN_pos
   choose W_g hW_card hW_mem hW_gauge using hex_W
@@ -919,7 +919,7 @@ private lemma upper_bound_polytope_gauge_bounds {d : ℕ} (hd : 2 ≤ d)
     exact (Finset.card_union_le _ _).trans (Nat.add_le_add h1 h2)
   have hV_norm : ∀ v ∈ V_all, ‖v‖ ≤ 1 + 2 * Pkg.a ^ 2 * η ∧
       (1 < ‖v‖ → ∃ k : Fin Pkg.K, ∃ u_v : sphere (0 : EuclideanSpace ℝ (Fin d)) 1,
-        v = ‖v‖ • u_v.1 ∧
+        v = ‖v‖ • u_v.val ∧
         u_v ∈ hyperplaneRadialProj (Pkg.u k) 1 (Pkg.cubeSet k (3 * δ_min))) := by
     intro v hv
     rcases Finset.mem_union.mp hv with hvK | hvW
@@ -955,7 +955,7 @@ private lemma upper_bound_polytope_gauge_bounds {d : ℕ} (hd : 2 ≤ d)
       congr 1; field_simp [hq_pos.ne', (gnomonicNorm_pos q.1).ne']
     · rcases Finset.mem_biUnion.mp hvW with ⟨g, _, hwg⟩
       rcases Finset.mem_image.mp hwg with ⟨w, _, rfl⟩
-      have hw1 : ‖w.1‖ = 1 := mem_sphere_zero_iff_norm.mp w.2
+      have hw1 : ‖w.val‖ = 1 := mem_sphere_zero_iff_norm.mp w.property
       exact ⟨by rw [hw1]; nlinarith [sq_nonneg Pkg.a], fun hgt => by linarith⟩
   have hP_outer : P_all ⊆ closedBall (0 : EuclideanSpace ℝ (Fin d)) (1 + ε_P) :=
     convexHull_min (fun v hv => by
@@ -964,7 +964,7 @@ private lemma upper_bound_polytope_gauge_bounds {d : ℕ} (hd : 2 ≤ d)
         linarith [le_max_right (max η_ball (((m : ℝ) / 8) * h_N ^ 2)) (2 * Pkg.a ^ 2 * η)]))
       (convex_closedBall _ _)
   have hhalf_gauge : ∀ (P : Set (EuclideanSpace ℝ (Fin d))), Convex ℝ P → P_all ⊆ P →
-      ∀ u : sphere (0 : EuclideanSpace ℝ (Fin d)) 1, gauge P u.1 ≤ 1 + ε_P := by
+      ∀ u : sphere (0 : EuclideanSpace ℝ (Fin d)) 1, gauge P u.val ≤ 1 + ε_P := by
     intro P hP hsub u
     by_cases huQ : u ∈ ⋃ k : Fin Pkg.K, hyperplaneRadialProj (Pkg.u k) 1 (Pkg.cubeSet k δ_pack)
     · rcases mem_iUnion.mp huQ with ⟨k, hu_k⟩
@@ -985,7 +985,7 @@ private lemma upper_bound_polytope_gauge_bounds {d : ℕ} (hd : 2 ≤ d)
         rw [(hcube_props k).2.1]
         rcases hyQ with ⟨x, hx, rfl⟩
         exact ⟨x, innerCube_mono hδ_pack_pos.le hx, rfl⟩
-      have hu_val : u.1 = (gnomonicNorm y)⁻¹ • (Pkg.u k + (y : EuclideanSpace ℝ (Fin d))) := by
+      have hu_val : u.val = (gnomonicNorm y)⁻¹ • (Pkg.u k + (y : EuclideanSpace ℝ (Fin d))) := by
         rw [← hu_eq]; simp [hyperplaneRadialPoint, norm_add_orthogonal_eq_gnomonicNorm (Pkg.hu k)]
       rw [hu_val, gauge_smul_of_nonneg (inv_nonneg.mpr (gnomonicNorm_pos y).le), smul_eq_mul,
         inv_mul_eq_div]
@@ -1013,8 +1013,8 @@ private lemma upper_bound_polytope_gauge_bounds {d : ℕ} (hd : 2 ≤ d)
       (hV_ne.to_set.mono (subset_convexHull ℝ _)) (inv_pos.mpr (by linarith))
       fun ξ t _ _ hPle => by
         rw [inv_inv]
-        exact hhalf_gauge {z | ⟪z, ξ.1⟫ ≤ t}
-          (convex_inner_halfspace ξ.1 t)
+        exact hhalf_gauge {z | ⟪z, ξ.val⟫ ≤ t}
+          (convex_inner_halfspace ξ.val t)
           hPle ξ
   have hP_inner : closedBall (0 : EuclideanSpace ℝ (Fin d)) (1 - ε_P) ⊆ P_all :=
     (closedBall_subset_closedBall (by
@@ -1026,12 +1026,12 @@ private lemma upper_bound_polytope_gauge_bounds {d : ℕ} (hd : 2 ≤ d)
       (u ∈ (⋃ k₂ : Fin Pkg.K, hyperplaneRadialProj (Pkg.u k₂) 1
             (Pkg.cubeSet k₂ 0 \ interior (Pkg.cubeSet k₂ (2 * δ_pack)))) ∪
           ⋃ g : Fin Pkg.G, (Pkg.gapBox g).sphereSet) →
-      1 ≤ gauge P_all u.1 := by
+      1 ≤ gauge P_all u.val := by
     intro u hu
-    have hV_le1 : ∀ v ∈ V_all, ⟪v, u.1⟫ ≤ 1 := fun v hv => by
+    have hV_le1 : ∀ v ∈ V_all, ⟪v, u.val⟫ ≤ 1 := fun v hv => by
       by_cases h1 : ‖v‖ ≤ 1
-      · calc ⟪v, u.1⟫ ≤ ‖v‖ * ‖u.1‖ := real_inner_le_norm v u.1
-          _ ≤ 1 := by rw [mem_sphere_zero_iff_norm.mp u.2, mul_one]; exact h1
+      · calc ⟪v, u.val⟫ ≤ ‖v‖ * ‖u.val‖ := real_inner_le_norm v u.val
+          _ ≤ 1 := by rw [mem_sphere_zero_iff_norm.mp u.property, mul_one]; exact h1
       · push Not at h1
         obtain ⟨k, u_v, hv_eq, hu_v⟩ := (hV_norm v hv).2 h1
         have hsep := hθA k u_v hu_v u hu
@@ -1040,17 +1040,17 @@ private lemma upper_bound_polytope_gauge_bounds {d : ℕ} (hd : 2 ≤ d)
           hη_tiny.trans ((min_le_right _ _).trans (min_le_left _ _))
         rw [hv_eq, inner_smul_left, RCLike.conj_to_real]
         nlinarith [norm_nonneg v]
-    have hP_le1 : ∀ x ∈ P_all, ⟪x, u.1⟫ ≤ 1 :=
+    have hP_le1 : ∀ x ∈ P_all, ⟪x, u.val⟫ ≤ 1 :=
       convexHull_min (fun v hv => hV_le1 v (Finset.mem_coe.mp hv))
-        (convex_inner_halfspace u.1 1)
+        (convex_inner_halfspace u.val 1)
     refine le_csInf
       (absorbent_nhds_zero (mem_interior_iff_mem_nhds.mp h0P)).gauge_set_nonempty ?_
     rintro s ⟨hs_pos, x, hxP, hEq⟩
     have h1 := hP_le1 x hxP
-    have h2 : ⟪s • x, u.1⟫ ≤ s := by
+    have h2 : ⟪s • x, u.val⟫ ≤ s := by
       rw [inner_smul_left, RCLike.conj_to_real]; nlinarith
     dsimp only at hEq
-    rw [hEq, real_inner_self_eq_norm_sq, mem_sphere_zero_iff_norm.mp u.2, one_pow] at h2
+    rw [hEq, real_inner_self_eq_norm_sq, mem_sphere_zero_iff_norm.mp u.property, one_pow] at h2
     exact h2
   have hQk_err := upper_bound_cube_gauge_err hd hr1 hδ₀_pos Pkg hθB hη_ball_pos hη_tiny
     hη_ball_tiny hη_ball_sqrt hη_ball_subg hcube_props hW_mem h0P (fun v hv => (hV_norm v hv).1)
@@ -1123,10 +1123,11 @@ lemma upper_bound_from_cube_sets {d : ℕ} (hd : 2 ≤ d)
   simp only [one_pow, finrank_euclideanSpace_fin] at hvol_eq
   set σd := sphereProb (volume : Measure (EuclideanSpace ℝ (Fin d)))
   set f_sph : sphere (0 : EuclideanSpace ℝ (Fin d)) 1 → ℝ := fun u =>
-    |(gauge P_all u.1)⁻¹ ^ d - 1|
+    |(gauge P_all u.val)⁻¹ ^ d - 1|
   have hf_cont : Continuous f_sph :=
-    ((((continuous_gauge_of_zero_mem_interior P_body h0P).comp continuous_subtype_val).inv₀
-      fun u => (gauge_pos_of_mem_sphere P_body h0P u.2).ne').pow d |>.sub continuous_const).abs
+    ((((continuous_gauge_of_zero_mem_interior P_body h0P).comp continuous_subtypeVal).inv₀
+      fun u =>
+        (gauge_pos_of_mem_sphere P_body h0P u.property).ne').pow d |>.sub continuous_const).abs
   have hf_int : Integrable f_sph σd :=
     hf_cont.integrable_of_hasCompactSupport (HasCompactSupport.of_compactSpace _)
   let SQ : Fin Pkg.K → Set (sphere (0 : EuclideanSpace ℝ (Fin d)) 1) := fun k =>
@@ -1184,11 +1185,11 @@ lemma upper_bound_from_cube_sets {d : ℕ} (hd : 2 ≤ d)
               (gnomonicNorm y)⁻¹ ^ d|) (Pkg.cubeSet k δ_pack) := by
         have hadd : Continuous fun y : (ℝ ∙ Pkg.u k)ᗮ =>
             Pkg.u k + (y : EuclideanSpace ℝ (Fin d)) :=
-          continuous_const.add continuous_subtype_val
+          continuous_const.add continuous_subtypeVal
         have hpos : ∀ y : (ℝ ∙ Pkg.u k)ᗮ,
             gauge P_all (Pkg.u k + (y : EuclideanSpace ℝ (Fin d))) ≠ 0 := fun y => by
           have h1 := gauge_pos_of_mem_sphere P_body h0P
-            (hyperplaneRadialPoint (Pkg.hu k) one_pos y).2
+            (hyperplaneRadialPoint (Pkg.hu k) one_pos y).property
           simp only [hyperplaneRadialPoint, one_smul,
             norm_add_orthogonal_eq_gnomonicNorm (Pkg.hu k),
             gauge_smul_of_nonneg (inv_nonneg.mpr (gnomonicNorm_pos y).le), smul_eq_mul] at h1
@@ -1247,10 +1248,10 @@ lemma upper_bound_from_cube_sets {d : ℕ} (hd : 2 ≤ d)
         f_sph u ≤ (d : ℝ) * (1 - ε_P)⁻¹ ^ (d + 1) * (((m : ℝ) / 8) * h_N ^ 2) := by
       intro u hu
       have huG : u ∈ ⋃ g : Fin Pkg.G, (Pkg.gapBox g).sphereSet := Pkg.hgap_cover hu
-      have hge1 : 1 ≤ gauge P_all u.1 := hXA_gauge_ge1 u (Or.inr huG)
+      have hge1 : 1 ≤ gauge P_all u.val := hXA_gauge_ge1 u (Or.inr huG)
       rcases mem_iUnion.mp huG with ⟨g, hug⟩
-      have hle_g : gauge P_all u.1 ≤ 1 + (m : ℝ) / 8 * h_N ^ 2 := hgap_gauge g u hug
-      have hlin := (inv_pow_sub_inv_pow_bounds (a := gauge P_all u.1) (b := 1)
+      have hle_g : gauge P_all u.val ≤ 1 + (m : ℝ) / 8 * h_N ^ 2 := hgap_gauge g u hug
+      have hlin := (inv_pow_sub_inv_pow_bounds (a := gauge P_all u.val) (b := 1)
         (by omega : 1 ≤ d) hεP_nn (by linarith)
         ⟨by linarith, by
           linarith [le_max_right η_ball (((m : ℝ) / 8) * h_N ^ 2),
@@ -1259,7 +1260,7 @@ lemma upper_bound_from_cube_sets {d : ℕ} (hd : 2 ≤ d)
       rw [inv_one, one_pow, abs_of_nonneg (sub_nonneg.mpr hge1)] at hlin
       have hmul := mul_le_mul_of_nonneg_left hlin hd_pos.le
       rw [← mul_assoc, mul_one_div_cancel hd_pos.ne', one_mul] at hmul
-      calc f_sph u ≤ (d : ℝ) * ((1 - ε_P)⁻¹ ^ (d + 1) * (gauge P_all u.1 - 1)) := hmul
+      calc f_sph u ≤ (d : ℝ) * ((1 - ε_P)⁻¹ ^ (d + 1) * (gauge P_all u.val - 1)) := hmul
         _ ≤ (d : ℝ) * ((1 - ε_P)⁻¹ ^ (d + 1) * (((m : ℝ) / 8) * h_N ^ 2)) :=
             mul_le_mul_of_nonneg_left (mul_le_mul_of_nonneg_left (by linarith) (by positivity))
               hd_pos.le

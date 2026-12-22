@@ -471,7 +471,7 @@ private lemma sum_tangent_volume_bounds {d : ℕ} (hd : 2 ≤ d) {r : ℝ}
         ext u; simp [hyperplaneRadialProj, hyperplaneFullCone, hyperplaneRayCone]]
       exact ((measurableSet_hyperplaneRayCone (huF idx) one_pos
         (hΩ_comp idx).isClosed.measurableSet measurableSet_Ioi Subset.rfl).preimage
-        continuous_subtype_val.measurable).nullMeasurableSet
+        continuous_subtypeVal.measurable).nullMeasurableSet
     rw [hcover, measure_univ, tsum_fintype] at hunion
     have htoR := congrArg ENNReal.toReal hunion
     rw [ENNReal.toReal_one, ENNReal.toReal_sum fun _ _ => measure_ne_top _ _] at htoR
@@ -524,24 +524,24 @@ private lemma aedisjoint_of_open_cone_disjoint {d : ℕ} (hd : 2 ≤ d) {Idx : T
 private lemma exists_faceSubcube_ray {d m L₀ : ℕ} (hd : 2 ≤ d) (hL₀ : 1 ≤ L₀)
     (skipIdx : Fin d → Fin m ↪ Fin d) (u : sphere (0 : EuclideanSpace ℝ (Fin d)) 1) :
     ∃ (i : Fin d) (s : Bool) (c : Fin m → Fin L₀) (x : EuclideanSpace ℝ (Fin d)) (t : ℝ),
-      0 < t ∧ u.1 = t • x ∧ x i = (if s then (1 : ℝ) else -1) ∧
+      0 < t ∧ u.val = t • x ∧ x i = (if s then (1 : ℝ) else -1) ∧
       ∀ q : Fin m, x (skipIdx i q) ∈
         Icc (-1 + 2 * ((c q : ℕ) : ℝ) / (L₀ : ℝ)) (-1 + 2 * (((c q : ℕ) : ℝ) + 1) / (L₀ : ℝ)) := by
-  have hu_norm : ‖u.1‖ = 1 := mem_sphere_zero_iff_norm.mp u.2
+  have hu_norm : ‖u.val‖ = 1 := mem_sphere_zero_iff_norm.mp u.property
   have hL₀_pos : (0 : ℝ) < L₀ := Nat.cast_pos.mpr hL₀
-  obtain ⟨i, _, himax⟩ := Finset.exists_max_image Finset.univ (fun j : Fin d => |u.1 j|)
+  obtain ⟨i, _, himax⟩ := Finset.exists_max_image Finset.univ (fun j : Fin d => |u.val j|)
     ⟨⟨0, by omega⟩, Finset.mem_univ _⟩
-  have hMi_pos : 0 < |u.1 i| := by
+  have hMi_pos : 0 < |u.val i| := by
     by_contra h0; push Not at h0
-    have hu0 : u.1 = 0 := by
+    have hu0 : u.val = 0 := by
       ext j; exact abs_eq_zero.mp (le_antisymm ((himax j (Finset.mem_univ j)).trans h0)
         (abs_nonneg _))
     rw [hu0, norm_zero] at hu_norm; norm_num at hu_norm
-  let x : EuclideanSpace ℝ (Fin d) := |u.1 i|⁻¹ • u.1
-  let s : Bool := decide (0 ≤ u.1 i)
+  let x : EuclideanSpace ℝ (Fin d) := |u.val i|⁻¹ • u.val
+  let s : Bool := decide (0 ≤ u.val i)
   have hxi : x i = if s then (1 : ℝ) else -1 := by
-    change |u.1 i|⁻¹ * u.1 i = _
-    by_cases hpos : 0 ≤ u.1 i
+    change |u.val i|⁻¹ * u.val i = _
+    by_cases hpos : 0 ≤ u.val i
     · simp only [s, decide_eq_true hpos, ↓reduceIte, abs_of_nonneg hpos]
       exact inv_mul_cancel₀ (by linarith [abs_of_nonneg hpos])
     · push Not at hpos
@@ -549,7 +549,7 @@ private lemma exists_faceSubcube_ray {d m L₀ : ℕ} (hd : 2 ≤ d) (hL₀ : 1 
         abs_of_neg hpos]; field_simp [hpos.ne]
   have hx_le1 : ∀ q : Fin m, x (skipIdx i q) ∈ Icc (-1 : ℝ) 1 := fun q =>
     abs_le.mp (by
-      change |(|u.1 i|⁻¹ * u.1 (skipIdx i q))| ≤ 1
+      change |(|u.val i|⁻¹ * u.val (skipIdx i q))| ≤ 1
       rw [abs_mul, abs_inv, abs_abs, inv_mul_le_iff₀ hMi_pos, mul_one]
       exact himax _ (Finset.mem_univ _))
   have hex_c : ∀ q : Fin m, ∃ c : Fin L₀, x (skipIdx i q) ∈
@@ -574,7 +574,7 @@ private lemma exists_faceSubcube_ray {d m L₀ : ℕ} (hd : 2 ≤ d) (hL₀ : 1 
           mul_div_cancel_right₀ _ hL₀_pos.ne']
         linarith [(hx_le1 q).2]
   choose c hc using hex_c
-  exact ⟨i, s, c, x, |u.1 i|, hMi_pos,
+  exact ⟨i, s, c, x, |u.val i|, hMi_pos,
     by dsimp only [x]; rw [smul_smul, mul_inv_cancel₀ hMi_pos.ne', one_smul], hxi, hc⟩
 
 /-- Open-cone disjointness between distinct subcubes of `∂[-1, 1]^d`. -/
@@ -599,7 +599,7 @@ private lemma faceSubcube_dopen_disjoint {d m L₀ : ℕ} (hL₀ : 1 ≤ L₀)
       -1 + 2 * (((c : ℕ) : ℝ) + 1) / (L₀ : ℝ) ≤ 1 := fun c =>
     ⟨by have : (0 : ℝ) ≤ 2 * ((c : ℕ) : ℝ) / (L₀ : ℝ) := by positivity
         linarith,
-     by have hlt : ((c : ℕ) : ℝ) + 1 ≤ (L₀ : ℝ) := by exact_mod_cast Nat.succ_le_of_lt c.2
+     by have hlt : ((c : ℕ) : ℝ) + 1 ≤ (L₀ : ℝ) := by exact_mod_cast Nat.succ_le_of_lt c.isLt
         have : 2 * (((c : ℕ) : ℝ) + 1) / (L₀ : ℝ) ≤ 2 := by rw [div_le_iff₀ hL₀_pos]; linarith
         linarith⟩
   rintro ⟨i₁, s₁, c₁⟩ ⟨i₂, s₂, c₂⟩ hne
@@ -637,7 +637,7 @@ private lemma faceSubcube_dopen_disjoint {d m L₀ : ℕ} (hL₀ : 1 ≤ L₀)
     by_contra hq
     have h1 := hDopen_q ⟨i₁, s₁, c₁⟩ x₁ hx₁ q; rw [hx_eq] at h1
     have h2 := hD_q ⟨i₁, s₁, c₂⟩ x₂ hx₂ q
-    have hsep : ∀ {a b : Fin L₀}, a.1 < b.1 →
+    have hsep : ∀ {a b : Fin L₀}, a.val < b.val →
         -1 + 2 * (((a : ℕ) : ℝ) + 1) / (L₀ : ℝ) ≤ -1 + 2 * ((b : ℕ) : ℝ) / (L₀ : ℝ) :=
       fun {a b} hlt => by
         have hle : ((a : ℕ) : ℝ) + 1 ≤ ((b : ℕ) : ℝ) := by
@@ -866,21 +866,21 @@ private lemma cross_face_gap_disjoint {d : ℕ} {r a : ℝ} (ha : 0 < a) (hr1 : 
     {u : sphere (0 : EuclideanSpace ℝ (Fin d)) 1}
     {t_g t_k : ℝ} (ht_g : 0 < t_g) (ht_k : 0 < t_k)
     {y_k : (ℝ ∙ FC.uF idx₂)ᗮ} (hyk_int : y_k ∈ interior (FC.ΦF idx₂ '' gridCube a z_k))
-    (hu_g : u.1 = t_g • ((1 : ℝ) • FC.uF idx₁ + (FC.ΦF idx₁ x_g : EuclideanSpace ℝ (Fin d))))
-    (hu_k : u.1 = t_k • ((1 : ℝ) • FC.uF idx₂ + (y_k : EuclideanSpace ℝ (Fin d)))) : False := by
+    (hu_g : u.val = t_g • ((1 : ℝ) • FC.uF idx₁ + (FC.ΦF idx₁ x_g : EuclideanSpace ℝ (Fin d))))
+    (hu_k : u.val = t_k • ((1 : ℝ) • FC.uF idx₂ + (y_k : EuclideanSpace ℝ (Fin d)))) : False := by
   let Ωc₂ : Set (EuclideanSpace ℝ (Fin (d - 1))) := (FC.ΦF idx₂).symm '' FC.Ωset idx₂
   let y₀ : (ℝ ∙ FC.uF idx₁)ᗮ := FC.ΦF idx₁ x₀
   let v : sphere (0 : EuclideanSpace ℝ (Fin d)) 1 := hyperplaneRadialPoint (FC.huF idx₁) one_pos y₀
-  have hu_norm : ‖u.1‖ = 1 := mem_sphere_zero_iff_norm.mp u.2
-  have hu_eq_g : u.1 = ‖FC.uF idx₁ + (FC.ΦF idx₁ x_g : EuclideanSpace ℝ (Fin d))‖⁻¹ •
+  have hu_norm : ‖u.val‖ = 1 := mem_sphere_zero_iff_norm.mp u.property
+  have hu_eq_g : u.val = ‖FC.uF idx₁ + (FC.ΦF idx₁ x_g : EuclideanSpace ℝ (Fin d))‖⁻¹ •
       (FC.uF idx₁ + (FC.ΦF idx₁ x_g : EuclideanSpace ℝ (Fin d))) := by
     have h1 : t_g * ‖FC.uF idx₁ + (FC.ΦF idx₁ x_g : EuclideanSpace ℝ (Fin d))‖ = 1 := by
       have := congrArg norm hu_g
       rw [hu_norm, one_smul, norm_smul, Real.norm_eq_abs, abs_of_pos ht_g] at this; exact this.symm
     simpa [eq_inv_of_mul_eq_one_left h1] using hu_g
-  have hv_eq : v.1 = ‖FC.uF idx₁ + (y₀ : EuclideanSpace ℝ (Fin d))‖⁻¹ •
+  have hv_eq : v.val = ‖FC.uF idx₁ + (y₀ : EuclideanSpace ℝ (Fin d))‖⁻¹ •
       (FC.uF idx₁ + (y₀ : EuclideanSpace ℝ (Fin d))) := by simp [v, hyperplaneRadialPoint]
-  have hvu_dist : ‖v.1 - u.1‖ ≤ 2 * Real.sqrt ((d - 1 : ℕ) : ℝ) * a := by
+  have hvu_dist : ‖v.val - u.val‖ ≤ 2 * Real.sqrt ((d - 1 : ℕ) : ℝ) * a := by
     rw [hv_eq, hu_eq_g]
     have hge1 : 1 ≤ ‖FC.uF idx₁ + (y₀ : EuclideanSpace ℝ (Fin d))‖ := by
       rw [norm_add_orthogonal_eq_gnomonicNorm (FC.huF idx₁)]; exact one_le_gnomonicNorm _
@@ -903,7 +903,7 @@ private lemma cross_face_gap_disjoint {d : ℕ} {r a : ℝ} (ha : 0 < a) (hr1 : 
   have hyk_Ω : y_k ∈ FC.Ωset idx₂ := by
     rcases interior_subset (hz_k_sub hxk_g) with ⟨y', hy', hy'x⟩
     rw [← hxk_eq, ← hy'x, (FC.ΦF idx₂).apply_symm_apply]; exact hy'
-  have hu_in_k : 4 / 5 ≤ ⟪u.1, FC.uF idx₂⟫ := by
+  have hu_in_k : 4 / 5 ≤ ⟪u.val, FC.uF idx₂⟫ := by
     have hyk_ball : ‖(y_k : EuclideanSpace ℝ (Fin d))‖ ≤ r :=
       mem_closedBall_zero_iff.mp (FC.hΩ_ball idx₂ hyk_Ω)
     have hgn_le : gnomonicNorm y_k ≤ 5 / 4 := (gnomonicNorm_le_one_add_half_sq y_k).trans
@@ -915,16 +915,16 @@ private lemma cross_face_gap_disjoint {d : ℕ} {r a : ℝ} (ha : 0 < a) (hr1 : 
       exact eq_inv_of_mul_eq_one_left this.symm
     rw [hu_k, ht_eq, one_smul, inner_smul_left, RCLike.conj_to_real, inner_add_left,
       real_inner_self_eq_norm_sq, FC.huF idx₂, one_pow,
-      Submodule.mem_orthogonal_singleton_iff_inner_left.mp y_k.2, add_zero, mul_one,
+      Submodule.mem_orthogonal_singleton_iff_inner_left.mp y_k.property, add_zero, mul_one,
       le_inv_comm₀ (by norm_num : (0 : ℝ) < 4 / 5) (gnomonicNorm_pos y_k)]; linarith
-  have hv_in_k : 1 / 2 ≤ ⟪v.1, FC.uF idx₂⟫ := by
-    have hcs := abs_real_inner_le_norm (v.1 - u.1) (FC.uF idx₂)
+  have hv_in_k : 1 / 2 ≤ ⟪v.val, FC.uF idx₂⟫ := by
+    have hcs := abs_real_inner_le_norm (v.val - u.val) (FC.uF idx₂)
     rw [FC.huF idx₂, mul_one, abs_le] at hcs
-    rw [show ⟪v.1, FC.uF idx₂⟫ = ⟪u.1, FC.uF idx₂⟫ + ⟪v.1 - u.1, FC.uF idx₂⟫ by
+    rw [show ⟪v.val, FC.uF idx₂⟫ = ⟪u.val, FC.uF idx₂⟫ + ⟪v.val - u.val, FC.uF idx₂⟫ by
       rw [inner_sub_left]; ring]; linarith [hcs.1]
-  let w_k : (ℝ ∙ FC.uF idx₂)ᗮ := gnomonicProj (FC.uF idx₂) v.1
+  let w_k : (ℝ ∙ FC.uF idx₂)ᗮ := gnomonicProj (FC.uF idx₂) v.val
   have hwk_dist : ‖w_k - y_k‖ ≤ 9 * Real.sqrt ((d - 1 : ℕ) : ℝ) * a := by
-    have hyk_proj : gnomonicProj (FC.uF idx₂) u.1 = y_k := by
+    have hyk_proj : gnomonicProj (FC.uF idx₂) u.val = y_k := by
       rw [hu_k, one_smul]; exact gnomonicProj_smul_add (FC.huF idx₂) ht_k.ne' y_k
     dsimp only [w_k]; rw [← hyk_proj]
     exact (norm_gnomonicProj_sub_le (FC.huF idx₂) hu_norm hu_in_k hv_in_k).trans (by linarith)
@@ -955,14 +955,14 @@ private lemma cross_face_gap_disjoint {d : ℕ} {r a : ℝ} (ha : 0 < a) (hr1 : 
           rw [← hz, ← hy'x, (FC.ΦF idx₂).apply_symm_apply]; exact hy',
         fun hz => ⟨(FC.ΦF idx₂).symm z, ⟨z, hz, rfl⟩, (FC.ΦF idx₂).apply_symm_apply z⟩⟩] at hmem
     exact hmem
-  have hv_Dopen : v.1 ∈ Ioi (0 : ℝ) • FC.Dopen idx₂ :=
-    FC.hΩ_int_sub_Dopen idx₂ ⟨⟪v.1, FC.uF idx₂⟫, mem_Ioi.mpr (by linarith), w_k, hwk_Ωint, by
+  have hv_Dopen : v.val ∈ Ioi (0 : ℝ) • FC.Dopen idx₂ :=
+    FC.hΩ_int_sub_Dopen idx₂ ⟨⟪v.val, FC.uF idx₂⟫, mem_Ioi.mpr (by linarith), w_k, hwk_Ωint, by
       rw [one_smul, gnomonicProj_val (FC.huF idx₂) (by linarith), smul_smul,
         mul_inv_cancel₀ (by linarith), one_smul]⟩
   rw [FC.hΩ_eq] at hx₀_Ω
   rcases hx₀_Ω with ⟨x_D, hx_D, hx_D_eq⟩
   have hxD_in : 0 < ⟪x_D, FC.uF idx₁⟫ := lt_of_lt_of_le (by norm_num) (FC.hD_inner idx₁ x_D hx_D)
-  have hv_D : v.1 ∈ Ioi (0 : ℝ) • FC.D idx₁ :=
+  have hv_D : v.val ∈ Ioi (0 : ℝ) • FC.D idx₁ :=
     ⟨‖FC.uF idx₁ + (y₀ : EuclideanSpace ℝ (Fin d))‖⁻¹ * ⟪x_D, FC.uF idx₁⟫⁻¹,
       mul_pos (inv_pos.mpr (by
         rw [norm_add_orthogonal_eq_gnomonicNorm (FC.huF idx₁)]; exact gnomonicNorm_pos y₀))
@@ -1045,10 +1045,10 @@ private lemma mkSphereCubePacking_of_grid {d : ℕ} (hd : 2 ≤ d)
       interior (FC.ΦF idx '' S) = FC.ΦF idx '' interior S := fun idx S =>
     ((FC.ΦF idx).toHomeomorph.image_interior S).symm
   let eK : Fin Kfin.card ≃ Kfin := Kfin.equivFin.symm
-  let kFace : Fin Kfin.card → FC.Idx := fun k => (eK k).1.1
-  let kGrid : Fin Kfin.card → (Fin (d - 1) → ℤ) := fun k => (eK k).1.2
+  let kFace : Fin Kfin.card → FC.Idx := fun k => (eK k).val.1
+  let kGrid : Fin Kfin.card → (Fin (d - 1) → ℤ) := fun k => (eK k).val.2
   have hk_mem_I : ∀ k : Fin Kfin.card, kGrid k ∈ I_grid (kFace k) := fun k => by
-    have hmem := (Finset.ext_iff.mp hKfin (eK k).1).mp (eK k).2
+    have hmem := (Finset.ext_iff.mp hKfin (eK k).val).mp (eK k).property
     rcases Finset.mem_map.mp hmem with ⟨⟨idx, z⟩, hsig, heq⟩
     have hp := Prod.mk.inj heq
     dsimp only [kFace, kGrid]; rw [← hp.1, ← hp.2]; exact (Finset.mem_sigma.mp hsig).2
@@ -1176,7 +1176,7 @@ private lemma mkSphereCubePacking_of_grid {d : ℕ} (hd : 2 ≤ d)
           let k : Fin Kfin.card := eK.symm ⟨(idx, z), hmemK⟩
           have hk_face : kFace k = idx := by dsimp only [kFace, k]; simp
           have hk_grid : kGrid k = z := by dsimp only [kGrid, k]; simp
-          have hu_k_eq : u.1 = t • ((1 : ℝ) • FC.uF (kFace k) +
+          have hu_k_eq : u.val = t • ((1 : ℝ) • FC.uF (kFace k) +
               (FC.ΦF (kFace k) x : EuclideanSpace ℝ (Fin d))) := by
             have h1 : (FC.ΦF (kFace k) x : EuclideanSpace ℝ (Fin d)) =
                 (y : EuclideanSpace ℝ (Fin d)) := by

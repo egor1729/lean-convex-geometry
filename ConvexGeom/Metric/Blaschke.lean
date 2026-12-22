@@ -76,7 +76,7 @@ theorem isClosed_range_supportFnOnBall :
   intro fn f hfn htend
   choose K hK using hfn
   have hpt : ∀ u : Metric.closedBall (0 : E) 1,
-      Filter.Tendsto (fun n => supportFn (K n) u.1) Filter.atTop (nhds (f u)) := by
+      Filter.Tendsto (fun n => supportFn (K n) u.val) Filter.atTop (nhds (f u)) := by
     intro u
     have hev : Filter.Tendsto (fun n => fn n u) Filter.atTop (nhds (f u)) :=
       (continuous_eval_const u).continuousAt.tendsto.comp htend
@@ -90,7 +90,7 @@ theorem isClosed_range_supportFnOnBall :
       let u1 : Metric.closedBall (0 : E) 1 := ⟨‖u‖⁻¹ • u, by
         rw [Metric.mem_closedBall, dist_zero_right, norm_smul, Real.norm_eq_abs,
           abs_of_nonneg (inv_nonneg.mpr hpos.le), inv_mul_cancel₀ hpos.ne']⟩
-      have heq : (fun n => supportFn (K n) u) = fun n => ‖u‖ * supportFn (K n) u1.1 := by
+      have heq : (fun n => supportFn (K n) u) = fun n => ‖u‖ * supportFn (K n) u1.val := by
         ext n
         rw [← supportFn_smul (K n) hpos.le]
         congr 1
@@ -113,7 +113,7 @@ theorem isClosed_range_supportFnOnBall :
   refine ⟨K₀, ?_⟩
   ext u
   rw [supportFnOnBall_apply, hK₀]
-  exact tendsto_nhds_unique (hpt_ext u.1) (hpt u)
+  exact tendsto_nhds_unique (hpt_ext u.val) (hpt u)
 
 /-- **Completeness of `ConvexBody E` (Schneider, *Convex Bodies*, Thm. 1.8.2):**
 In a finite-dimensional real inner product space, `ConvexBody E` with the Hausdorff metric
@@ -174,12 +174,12 @@ theorem isCompact_subset_closedBall (R : ℝ) :
         let u : Metric.closedBall (0 : E) 1 := ⟨‖x‖⁻¹ • x, by
           rw [Metric.mem_closedBall, dist_zero_right, norm_smul, Real.norm_eq_abs,
             abs_of_nonneg (inv_nonneg.mpr hpos.le), inv_mul_cancel₀ hpos.ne']⟩
-        have h1 : ‖x‖ = ⟪x, u.1⟫ := by
+        have h1 : ‖x‖ = ⟪x, u.val⟫ := by
           simp only [u, inner_smul_right, real_inner_self_eq_norm_sq]
           field_simp [hpos.ne']
         rw [h1]
-        have hfu : supportFn K u.1 ≤ R := by simpa [supportFnOnBall_apply] using hfR u
-        exact (inner_le_supportFn hx u.1).trans hfu
+        have hfu : supportFn K u.val ≤ R := by simpa [supportFnOnBall_apply] using hfR u
+        exact (inner_le_supportFn hx u.val).trans hfu
   have hA_closed : IsClosed A := by
     rw [hA_eq]
     refine isClosed_range_supportFnOnBall.inter ?_
@@ -208,13 +208,13 @@ theorem isCompact_subset_closedBall (R : ℝ) :
           ((mul_le_mul_of_nonneg_left hu1 hR0).trans (by rw [mul_one]))
       exact abs_le.mp habs
     · refine (LipschitzWith.uniformEquicontinuous (fun f : A =>
-        (f.1 : Metric.closedBall (0 : E) 1 → ℝ))
+        (f.val : Metric.closedBall (0 : E) 1 → ℝ))
         ⟨R, hR0⟩ ?_).equicontinuous
       rintro ⟨_, K, hKR, rfl⟩
       refine LipschitzWith.of_dist_le_mul fun u v => ?_
       change |supportFnOnBall K u - supportFnOnBall K v| ≤ R * dist u v
       rw [supportFnOnBall_apply, supportFnOnBall_apply, Subtype.dist_eq, dist_eq_norm]
-      exact abs_supportFn_sub_le_of_subset_closedBall hKR u.1 v.1
+      exact abs_supportFn_sub_le_of_subset_closedBall hKR u.val v.val
 
 /-- **Blaschke Selection Theorem:**
 For any compact subset `C ⊆ E`, the family `{K : ConvexBody E | (K : Set E) ⊆ C}` is compact

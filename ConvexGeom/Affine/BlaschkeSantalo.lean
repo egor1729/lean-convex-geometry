@@ -155,15 +155,15 @@ theorem blaschke_santalo [Nontrivial E] (K : ConvexBody E)
   have h𝒞_compact : IsCompact 𝒞 := by
     have hsub_closed : IsClosed {L : ConvexBody E | closedBall (0 : E) 1 ⊆ (L : Set E)} := by
       have heq : {L : ConvexBody E | closedBall (0 : E) 1 ⊆ (L : Set E)} =
-          ⋂ u : sphere (0 : E) 1, {L : ConvexBody E | 1 ≤ supportFn L u.1} := by
+          ⋂ u : sphere (0 : E) 1, {L : ConvexBody E | 1 ≤ supportFn L u.val} := by
         ext L
         simp only [mem_ofPred_eq, mem_iInter]
         rw [← coe_bodyClosedBall (0 : E) zero_le_one, ← supportFn_le_iff_subset]
         constructor
         · intro h u
-          have := h u.1
+          have := h u.val
           rwa [supportFn_bodyClosedBall, inner_zero_left, zero_add, one_mul,
-            mem_sphere_zero_iff_norm.mp u.2] at this
+            mem_sphere_zero_iff_norm.mp u.property] at this
         · intro h v
           rw [supportFn_bodyClosedBall, inner_zero_left, zero_add, one_mul]
           by_cases hv : v = 0
@@ -173,18 +173,18 @@ theorem blaschke_santalo [Nontrivial E] (K : ConvexBody E)
               rw [mem_sphere_zero_iff_norm, norm_smul, Real.norm_eq_abs,
                 abs_of_pos (inv_pos.mpr hv_pos), inv_mul_cancel₀ hv_pos.ne']⟩
             have h1 := h u
-            have hv_eq : v = ‖v‖ • u.1 := by
+            have hv_eq : v = ‖v‖ • u.val := by
               dsimp only [u]; rw [smul_smul, mul_inv_cancel₀ hv_pos.ne', one_smul]
             rw [hv_eq, supportFn_smul L hv_pos.le, norm_smul, Real.norm_eq_abs, abs_of_pos hv_pos,
-              mem_sphere_zero_iff_norm.mp u.2, mul_one]
+              mem_sphere_zero_iff_norm.mp u.property, mul_one]
             nlinarith
       rw [heq]
       refine isClosed_iInter fun u => isClosed_le continuous_const ?_
       refine (LipschitzWith.of_dist_le_mul (K := 1) fun L₁ L₂ => ?_).continuous
-      have hmem : u.1 ∈ closedBall (0 : E) 1 := by
-        rw [mem_closedBall_zero_iff, mem_sphere_zero_iff_norm.mp u.2]
+      have hmem : u.val ∈ closedBall (0 : E) 1 := by
+        rw [mem_closedBall_zero_iff, mem_sphere_zero_iff_norm.mp u.property]
       have h1 := BoundedContinuousFunction.dist_coe_le_dist
-        (f := supportFnOnBall L₁) (g := supportFnOnBall L₂) ⟨u.1, hmem⟩
+        (f := supportFnOnBall L₁) (g := supportFnOnBall L₂) ⟨u.val, hmem⟩
       rw [← dist_eq_dist_supportFnOnBall] at h1
       simpa [supportFnOnBall_apply] using h1
     exact (isCompact_subset_closedBall (E := E) (d : ℝ)).of_isClosed_subset

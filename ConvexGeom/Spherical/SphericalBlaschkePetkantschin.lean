@@ -295,8 +295,8 @@ private noncomputable def interiorShellIntegrand {m : ℕ}
   let b := Real.sqrt ((1 + ε) ^ 2 - p ^ 2)
   let ρ : Fin (m + 2) → ℝ := fun i => a + (b - a) * s i
   ((b - a) / ε) ^ (m + 2) * (∏ i : Fin (m + 2), (ρ i) ^ m) *
-    |(simplexEdgeMatrix (fun i => ρ i • (v i).1.ofLp)).det| *
-    g (bpHyperplaneMap u p (fun i => ρ i • (v i).1.ofLp))
+    |(simplexEdgeMatrix (fun i => ρ i • (v i).val.ofLp)).det| *
+    g (bpHyperplaneMap u p (fun i => ρ i • (v i).val.ofLp))
 
 private lemma measurable_interiorShellIntegrand {m : ℕ}
     {g : (Fin (m + 2) → EuclideanSpace ℝ (Fin (m + 2))) → ℝ} (hg : Continuous g) (ε : ℝ) :
@@ -318,9 +318,9 @@ private lemma measurable_interiorShellIntegrand {m : ℕ}
   have hy : Measurable (fun q : α => fun i : Fin (m + 2) =>
       (Real.sqrt (1 - q.2.1 ^ 2) +
         (Real.sqrt ((1 + ε) ^ 2 - q.2.1 ^ 2) - Real.sqrt (1 - q.2.1 ^ 2)) * q.2.2.2 i) •
-        (q.2.2.1 i).1.ofLp) := by
+        (q.2.2.1 i).val.ofLp) := by
     refine measurable_pi_iff.mpr fun i => measurable_pi_iff.mpr fun j => (hρ i).mul ?_
-    exact ((EuclideanSpace.proj j).continuous.measurable.comp measurable_subtype_coe).comp
+    exact ((EuclideanSpace.proj j).continuous.measurable.comp measurable_subtypeVal).comp
       ((measurable_pi_apply i).comp (measurable_fst.comp (measurable_snd.comp measurable_snd)))
   have h1 : Measurable (fun q : α =>
       ((Real.sqrt ((1 + ε) ^ 2 - q.2.1 ^ 2) - Real.sqrt (1 - q.2.1 ^ 2)) / ε) ^ (m + 2)) :=
@@ -332,11 +332,11 @@ private lemma measurable_interiorShellIntegrand {m : ℕ}
   have h3 : Measurable (fun q : α => |(simplexEdgeMatrix (fun i =>
       (Real.sqrt (1 - q.2.1 ^ 2) +
         (Real.sqrt ((1 + ε) ^ 2 - q.2.1 ^ 2) - Real.sqrt (1 - q.2.1 ^ 2)) * q.2.2.2 i) •
-        (q.2.2.1 i).1.ofLp)).det|) := hdet_meas.comp hy
+        (q.2.2.1 i).val.ofLp)).det|) := hdet_meas.comp hy
   have h4 : Measurable (fun q : α => g (bpHyperplaneMap q.1 q.2.1 (fun i =>
       (Real.sqrt (1 - q.2.1 ^ 2) +
         (Real.sqrt ((1 + ε) ^ 2 - q.2.1 ^ 2) - Real.sqrt (1 - q.2.1 ^ 2)) * q.2.2.2 i) •
-        (q.2.2.1 i).1.ofLp))) :=
+        (q.2.2.1 i).val.ofLp))) :=
     hg.measurable.comp (measurable_bpHyperplaneMap.comp
       (measurable_fst.prodMk (hp.prodMk hy)))
   exact ((h1.mul h2).mul h3).mul h4
@@ -383,9 +383,9 @@ private lemma interiorShell_pointwise_eq {m : ℕ}
     ENNReal.ofReal ((b - a) ^ (m + 2) *
         ∏ i : Fin (m + 2), (a + (b - a) * s i) ^ m) *
       (ENNReal.ofReal |(simplexEdgeMatrix
-          (fun i => ((a + (b - a) * s i) • (v i).1).ofLp)).det| *
+          (fun i => ((a + (b - a) * s i) • (v i).val).ofLp)).det| *
         ENNReal.ofReal (g (bpHyperplaneMap u p
-          (fun i => ((a + (b - a) * s i) • (v i).1).ofLp)))) =
+          (fun i => ((a + (b - a) * s i) • (v i).val).ofLp)))) =
       ENNReal.ofReal (ε ^ (m + 2)) *
         ENNReal.ofReal (interiorShellIntegrand g ε (u, p, v, s)) := by
   intro a b
@@ -403,8 +403,8 @@ private lemma interiorShell_pointwise_eq {m : ℕ}
     ← ENNReal.ofReal_mul (mul_nonneg (pow_nonneg hba0.le _) hprod0),
     ← ENNReal.ofReal_mul (pow_nonneg hε.le _)]
   congr 1
-  have hsmul_eq : (fun i : Fin (m + 2) => ((a + (b - a) * s i) • (v i).1).ofLp) =
-      (fun i : Fin (m + 2) => (a + (b - a) * s i) • (v i).1.ofLp) := by
+  have hsmul_eq : (fun i : Fin (m + 2) => ((a + (b - a) * s i) • (v i).val).ofLp) =
+      (fun i : Fin (m + 2) => (a + (b - a) * s i) • (v i).val.ofLp) := by
     ext i j; simp
   rw [hsmul_eq, hdiv_eq]
   ring
@@ -429,9 +429,9 @@ private lemma lintegral_interior_y_to_shell {m : ℕ}
           ENNReal.ofReal ((b - a) ^ (m + 2) *
               ∏ i : Fin (m + 2), (a + (b - a) * s i) ^ m) *
             (ENNReal.ofReal |(simplexEdgeMatrix
-                (fun i => ((a + (b - a) * s i) • (v i).1).ofLp)).det| *
+                (fun i => ((a + (b - a) * s i) • (v i).val).ofLp)).det| *
               ENNReal.ofReal (g (bpHyperplaneMap u p
-                (fun i => ((a + (b - a) * s i) • (v i).1).ofLp))))) ∂σF := by
+                (fun i => ((a + (b - a) * s i) • (v i).val).ofLp))))) ∂σF := by
   intro E F a b σF cube
   have hcube_m : MeasurableSet cube := MeasurableSet.univ_pi fun _ => measurableSet_Ioo
   have hdet_meas := measurable_abs_det_simplexEdgeMatrix (m + 1)
@@ -523,11 +523,11 @@ private lemma lintegral_interior_inner_eq_prod {m : ℕ}
             (ENNReal.ofReal |(simplexEdgeMatrix
                 (fun i => ((Real.sqrt (1 - p ^ 2) +
                   (Real.sqrt ((1 + ε) ^ 2 - p ^ 2) - Real.sqrt (1 - p ^ 2)) * s i) •
-                    (v i).1).ofLp)).det| *
+                    (v i).val).ofLp)).det| *
               ENNReal.ofReal (g (bpHyperplaneMap u p
                 (fun i => ((Real.sqrt (1 - p ^ 2) +
                   (Real.sqrt ((1 + ε) ^ 2 - p ^ 2) - Real.sqrt (1 - p ^ 2)) * s i) •
-                    (v i).1).ofLp))))) ∂σF =
+                    (v i).val).ofLp))))) ∂σF =
       ∫⁻ v : Fin (m + 2) → sphere (0 : F) 1,
         (ENNReal.ofReal (ε ^ (m + 2)) * ∫⁻ s, Φ (v, s) ∂μCube) ∂σF := by
     refine lintegral_congr fun v => ?_
@@ -607,7 +607,7 @@ private lemma tendsto_interiorShellIntegrand {m : ℕ}
     (v : Fin (m + 2) → sphere (0 : EuclideanSpace ℝ (Fin (m + 1))) 1) (s : Fin (m + 2) → ℝ) :
     Tendsto (fun k => interiorShellIntegrand g (ε k) (u, p, v, s)) atTop
       (𝓝 ((1 - p ^ 2) ^ (((m + 1 : ℝ) ^ 2 - 2) / 2) *
-        |(simplexEdgeMatrix (fun i => (v i).1.ofLp)).det| * g (sphericalBPMap u p v))) := by
+        |(simplexEdgeMatrix (fun i => (v i).val.ofLp)).det| * g (sphericalBPMap u p v))) := by
   have hdet_cont := continuous_abs_det_simplexEdgeMatrix (m + 1)
   have hp2 : 0 < 1 - p ^ 2 := by nlinarith [hp.1, hp.2]
   set a := Real.sqrt (1 - p ^ 2)
@@ -650,31 +650,31 @@ private lemma tendsto_interiorShellIntegrand {m : ℕ}
     have h1 := tendsto_finsetProd Finset.univ fun i _ => (hρ_lim i).pow m
     simpa [Finset.prod_const, Finset.card_univ, Fintype.card_fin, ← pow_mul] using h1
   have hy_lim : Tendsto (fun k => fun i : Fin (m + 2) =>
-      (a + (Real.sqrt ((1 + ε k) ^ 2 - p ^ 2) - a) * s i) • (v i).1.ofLp) atTop
-      (𝓝 (fun i : Fin (m + 2) => a • (v i).1.ofLp)) :=
+      (a + (Real.sqrt ((1 + ε k) ^ 2 - p ^ 2) - a) * s i) • (v i).val.ofLp) atTop
+      (𝓝 (fun i : Fin (m + 2) => a • (v i).val.ofLp)) :=
     tendsto_pi_nhds.mpr fun i => tendsto_pi_nhds.mpr fun j =>
       (hρ_lim i).mul tendsto_const_nhds
   have hdet_lim : Tendsto (fun k => |(simplexEdgeMatrix (fun i =>
-      (a + (Real.sqrt ((1 + ε k) ^ 2 - p ^ 2) - a) * s i) • (v i).1.ofLp)).det|) atTop
-      (𝓝 (a ^ (m + 1) * |(simplexEdgeMatrix (fun i => (v i).1.ofLp)).det|)) := by
+      (a + (Real.sqrt ((1 + ε k) ^ 2 - p ^ 2) - a) * s i) • (v i).val.ofLp)).det|) atTop
+      (𝓝 (a ^ (m + 1) * |(simplexEdgeMatrix (fun i => (v i).val.ofLp)).det|)) := by
     have h1 := hdet_cont.continuousAt.tendsto.comp hy_lim
-    have hsmul_det : |(simplexEdgeMatrix (fun i => a • (v i).1.ofLp)).det| =
-        a ^ (m + 1) * |(simplexEdgeMatrix (fun i => (v i).1.ofLp)).det| := by
-      have hmat : simplexEdgeMatrix (fun i => a • (v i).1.ofLp) =
-          a • simplexEdgeMatrix (fun i => (v i).1.ofLp) := by
+    have hsmul_det : |(simplexEdgeMatrix (fun i => a • (v i).val.ofLp)).det| =
+        a ^ (m + 1) * |(simplexEdgeMatrix (fun i => (v i).val.ofLp)).det| := by
+      have hmat : simplexEdgeMatrix (fun i => a • (v i).val.ofLp) =
+          a • simplexEdgeMatrix (fun i => (v i).val.ofLp) := by
         ext j k; simp [simplexEdgeMatrix_apply, mul_sub]
       rw [hmat, Matrix.det_smul, Fintype.card_fin, abs_mul, abs_of_nonneg (pow_nonneg ha0.le _)]
     rwa [hsmul_det] at h1
   have hg_lim : Tendsto (fun k => g (bpHyperplaneMap u p (fun i =>
-      (a + (Real.sqrt ((1 + ε k) ^ 2 - p ^ 2) - a) * s i) • (v i).1.ofLp))) atTop
+      (a + (Real.sqrt ((1 + ε k) ^ 2 - p ^ 2) - a) * s i) • (v i).val.ofLp))) atTop
       (𝓝 (g (sphericalBPMap u p v))) :=
     (hg.comp (continuous_bpHyperplaneMap_y u p)).continuousAt.tendsto.comp hy_lim
   have hcomb := (((hba_div_lim.pow (m + 2)).mul hprod_lim).mul hdet_lim).mul hg_lim
   have hpow_eq : (a⁻¹) ^ (m + 2) * a ^ (m * (m + 2)) *
-      (a ^ (m + 1) * |(simplexEdgeMatrix (fun i => (v i).1.ofLp)).det|) *
+      (a ^ (m + 1) * |(simplexEdgeMatrix (fun i => (v i).val.ofLp)).det|) *
       g (sphericalBPMap u p v) =
       (1 - p ^ 2) ^ (((m + 1 : ℝ) ^ 2 - 2) / 2) *
-        |(simplexEdgeMatrix (fun i => (v i).1.ofLp)).det| * g (sphericalBPMap u p v) := by
+        |(simplexEdgeMatrix (fun i => (v i).val.ofLp)).det| * g (sphericalBPMap u p v) := by
     have ha_eq : (a⁻¹) ^ (m + 2) * a ^ (m * (m + 2)) * a ^ (m + 1) =
         (1 - p ^ 2) ^ (((m + 1 : ℝ) ^ 2 - 2) / 2) := by
       dsimp only [a]
@@ -686,10 +686,10 @@ private lemma tendsto_interiorShellIntegrand {m : ℕ}
       congr 1; push_cast; ring
     calc
       (a⁻¹) ^ (m + 2) * a ^ (m * (m + 2)) *
-          (a ^ (m + 1) * |(simplexEdgeMatrix (fun i => (v i).1.ofLp)).det|) *
+          (a ^ (m + 1) * |(simplexEdgeMatrix (fun i => (v i).val.ofLp)).det|) *
           g (sphericalBPMap u p v)
         = ((a⁻¹) ^ (m + 2) * a ^ (m * (m + 2)) * a ^ (m + 1)) *
-            |(simplexEdgeMatrix (fun i => (v i).1.ofLp)).det| * g (sphericalBPMap u p v) := by
+            |(simplexEdgeMatrix (fun i => (v i).val.ofLp)).det| * g (sphericalBPMap u p v) := by
               ring
       _ = _ := by rw [ha_eq]
   rwa [hpow_eq] at hcomb
@@ -716,7 +716,7 @@ private lemma tendsto_rhs_interior {m : ℕ}
           ∫ p in Ioo (-1 : ℝ) 1,
             (1 - p ^ 2) ^ (((m + 1 : ℝ) ^ 2 - 2) / 2) *
               (∫ v : Fin (m + 2) → sphere (0 : F) 1,
-                |(simplexEdgeMatrix (fun i => (v i).1.ofLp)).det| * g (sphericalBPMap u p v)
+                |(simplexEdgeMatrix (fun i => (v i).val.ofLp)).det| * g (sphericalBPMap u p v)
               ∂Measure.pi (fun _ => (volume : Measure F).toSphere))
           ∂volume ∂(volume : Measure E).toSphere)) := by
   intro E F ε intPart
@@ -746,7 +746,7 @@ private lemma tendsto_rhs_interior {m : ℕ}
   let G_lim : sphere (0 : E) 1 × ℝ × (Fin (m + 2) → sphere (0 : F) 1) × (Fin (m + 2) → ℝ) → ℝ :=
     fun q =>
       (1 - q.2.1 ^ 2) ^ (((m + 1 : ℝ) ^ 2 - 2) / 2) *
-        |(simplexEdgeMatrix (fun i => (q.2.2.1 i).1.ofLp)).det| *
+        |(simplexEdgeMatrix (fun i => (q.2.2.1 i).val.ofLp)).det| *
         g (sphericalBPMap q.1 q.2.1 q.2.2.1)
   have hG_meas : ∀ k, Measurable (G k) := fun k => measurable_interiorShellIntegrand hg (ε k)
   have hae_ν : ∀ᵐ q ∂ν, q.2.1 ∈ Ioo (-1 : ℝ) 1 ∧ q.2.2.2 ∈ cube := by
@@ -793,7 +793,7 @@ private lemma tendsto_rhs_interior {m : ℕ}
     have hg_le : g (bpHyperplaneMap q.1 q.2.1 (fun i =>
         (Real.sqrt (1 - q.2.1 ^ 2) +
           (Real.sqrt ((1 + ε k) ^ 2 - q.2.1 ^ 2) - Real.sqrt (1 - q.2.1 ^ 2)) * q.2.2.2 i) •
-          (q.2.2.1 i).1.ofLp)) ≤ M := by
+          (q.2.2.1 i).val.ofLp)) ≤ M := by
       refine (le_abs_self _).trans (hM _ fun i => ?_)
       set a := Real.sqrt (1 - q.2.1 ^ 2)
       set b := Real.sqrt ((1 + ε k) ^ 2 - q.2.1 ^ 2)
@@ -801,21 +801,22 @@ private lemma tendsto_rhs_interior {m : ℕ}
       have hρ0 : 0 ≤ ρi := by nlinarith [ha0, hba0, (hs i (mem_univ i)).1]
       have hρb : ρi ≤ b := by nlinarith [hba0, (hs i (mem_univ i)).2]
       have hsq : ‖bpHyperplaneMap q.1 q.2.1 (fun l =>
-          (a + (b - a) * q.2.2.2 l) • (q.2.2.1 l).1.ofLp) i‖ ^ 2 ≤ 4 := by
+          (a + (b - a) * q.2.2.2 l) • (q.2.2.1 l).val.ofLp) i‖ ^ 2 ≤ 4 := by
         rw [norm_sq_bpHyperplaneMap]
-        have hsum : ∑ j : Fin (m + 1), (ρi * (q.2.2.1 i).1.ofLp j) ^ 2 = ρi ^ 2 := by
+        have hsum : ∑ j : Fin (m + 1), (ρi * (q.2.2.1 i).val.ofLp j) ^ 2 = ρi ^ 2 := by
           simp_rw [mul_pow, ← Finset.mul_sum]
-          have hv1 : ∑ j : Fin (m + 1), ((q.2.2.1 i).1.ofLp j) ^ 2 = 1 := by
-            have hsq' : ‖(q.2.2.1 i).1‖ ^ 2 = ∑ j : Fin (m + 1), ((q.2.2.1 i).1.ofLp j) ^ 2 := by
+          have hv1 : ∑ j : Fin (m + 1), ((q.2.2.1 i).val.ofLp j) ^ 2 = 1 := by
+            have hsq' : ‖(q.2.2.1 i).val‖ ^ 2 = ∑ j : Fin (m + 1),
+              ((q.2.2.1 i).val.ofLp j) ^ 2 := by
               rw [EuclideanSpace.norm_sq_eq]; simp [Real.norm_eq_abs, sq_abs]
-            rw [← hsq', mem_sphere_zero_iff_norm.mp (q.2.2.1 i).2, one_pow]
+            rw [← hsq', mem_sphere_zero_iff_norm.mp (q.2.2.1 i).property, one_pow]
           rw [hv1, mul_one]
-        change q.2.1 ^ 2 + ∑ j : Fin (m + 1), (ρi * (q.2.2.1 i).1.ofLp j) ^ 2 ≤ 4
+        change q.2.1 ^ 2 + ∑ j : Fin (m + 1), (ρi * (q.2.2.1 i).val.ofLp j) ^ 2 ≤ 4
         rw [hsum]
         have hb2 : b ^ 2 = (1 + ε k) ^ 2 - q.2.1 ^ 2 := Real.sq_sqrt (by nlinarith [hp2, hε_pos k])
         nlinarith [hρ0, hρb, hb2, hε_pos k, hε_le k]
       nlinarith [norm_nonneg (bpHyperplaneMap q.1 q.2.1 (fun l =>
-        (a + (b - a) * q.2.2.2 l) • (q.2.2.1 l).1.ofLp) i)]
+        (a + (b - a) * q.2.2.2 l) • (q.2.2.1 l).val.ofLp) i)]
     have hmain := interior_integrand_bound hp (hε_pos k) (hε_le k) q.2.2.1 q.2.2.2
       (fun i => hs i (mem_univ i))
     calc
@@ -869,7 +870,7 @@ private lemma tendsto_rhs_interior {m : ℕ}
         ∫ p in Ioo (-1 : ℝ) 1,
           (1 - p ^ 2) ^ (((m + 1 : ℝ) ^ 2 - 2) / 2) *
             (∫ v : Fin (m + 2) → sphere (0 : F) 1,
-              |(simplexEdgeMatrix (fun i => (v i).1.ofLp)).det| * g (sphericalBPMap u p v) ∂σF)
+              |(simplexEdgeMatrix (fun i => (v i).val.ofLp)).det| * g (sphericalBPMap u p v) ∂σF)
         ∂volume ∂σE1 := by
     rw [integral_prod _ hG_lim_int]
     refine integral_congr_ae ?_
@@ -894,7 +895,7 @@ private noncomputable def sphericalBPIntegralRHS {m : ℕ}
       ∫ p in Ioo (-1 : ℝ) 1,
         (1 - p ^ 2) ^ (((m + 1 : ℝ) ^ 2 - 2) / 2) *
           (∫ v : Fin (m + 2) → sphere (0 : F) 1,
-            |(simplexEdgeMatrix (fun i => (v i).1.ofLp)).det| * g (sphericalBPMap u p v)
+            |(simplexEdgeMatrix (fun i => (v i).val.ofLp)).det| * g (sphericalBPMap u p v)
           ∂Measure.pi (fun _ => (volume : Measure F).toSphere))
       ∂volume ∂(volume : Measure E).toSphere
 
@@ -902,7 +903,7 @@ private lemma integral_sphericalBlaschkePetkantschin_toSphere_of_nonneg {m : ℕ
     {g : (Fin (m + 2) → EuclideanSpace ℝ (Fin (m + 2))) → ℝ}
     (hg : Continuous g) (hg0 : ∀ x, 0 ≤ g x) :
     let E := EuclideanSpace ℝ (Fin (m + 2))
-    ∫ w : Fin (m + 2) → sphere (0 : E) 1, g (fun i => (w i).1)
+    ∫ w : Fin (m + 2) → sphere (0 : E) 1, g (fun i => (w i).val)
         ∂Measure.pi (fun _ => (volume : Measure E).toSphere) =
       sphericalBPIntegralRHS g := by
   intro E
@@ -997,15 +998,16 @@ private lemma integrable_sphericalBP_rhs {m : ℕ}
       Measure.pi fun _ => (volume : Measure F).toSphere
     let σE1 : Measure (sphere (0 : E) 1) := (volume : Measure E).toSphere
     (∀ u p, Integrable (fun v : Fin (m + 2) → sphere (0 : F) 1 =>
-      |(simplexEdgeMatrix (fun i => (v i).1.ofLp)).det| * f (sphericalBPMap u p v)) σF) ∧
+      |(simplexEdgeMatrix (fun i => (v i).val.ofLp)).det| * f (sphericalBPMap u p v)) σF) ∧
     (∀ u, IntegrableOn (fun p : ℝ => (1 - p ^ 2) ^ (((m + 1 : ℝ) ^ 2 - 2) / 2) *
       ∫ v : Fin (m + 2) → sphere (0 : F) 1,
-        |(simplexEdgeMatrix (fun i => (v i).1.ofLp)).det| * f (sphericalBPMap u p v) ∂σF)
+        |(simplexEdgeMatrix (fun i => (v i).val.ofLp)).det| * f (sphericalBPMap u p v) ∂σF)
       (Ioo (-1 : ℝ) 1) volume) ∧
     Integrable (fun u : sphere (0 : E) 1 => ∫ p in Ioo (-1 : ℝ) 1,
       (1 - p ^ 2) ^ (((m + 1 : ℝ) ^ 2 - 2) / 2) *
       ∫ v : Fin (m + 2) → sphere (0 : F) 1,
-        |(simplexEdgeMatrix (fun i => (v i).1.ofLp)).det| * f (sphericalBPMap u p v) ∂σF) σE1 := by
+        |(simplexEdgeMatrix (fun i => (v i).val.ofLp)).det| * f (sphericalBPMap u p v) ∂σF) σE1 :=
+          by
   intro E F σF σE1
   have : IsFiniteMeasure σF := inferInstance
   have : IsFiniteMeasure σE1 := inferInstance
@@ -1013,37 +1015,37 @@ private lemma integrable_sphericalBP_rhs {m : ℕ}
   have hdet_cont := continuous_abs_det_simplexEdgeMatrix (m + 1)
   have hdet_meas := measurable_abs_det_simplexEdgeMatrix (m + 1)
   have hdet_le : ∀ v : Fin (m + 2) → sphere (0 : F) 1,
-      |(simplexEdgeMatrix (fun i => (v i).1.ofLp)).det| ≤
+      |(simplexEdgeMatrix (fun i => (v i).val.ofLp)).det| ≤
         ((m + 1).factorial : ℝ) * (2 : ℝ) ^ (m + 1) := fun v => by
-    simpa using abs_det_simplexEdgeMatrix_le zero_le_one (fun i => (v i).1.ofLp) fun i j => by
+    simpa using abs_det_simplexEdgeMatrix_le zero_le_one (fun i => (v i).val.ofLp) fun i j => by
       calc
-        |(v i).1.ofLp j| ≤ ‖(v i).1‖ := abs_coord_le_norm_euclidean (v i).1 j
-        _ = 1 := mem_sphere_zero_iff_norm.mp (v i).2
+        |(v i).val.ofLp j| ≤ ‖(v i).val‖ := abs_coord_le_norm_euclidean (v i).val j
+        _ = 1 := mem_sphere_zero_iff_norm.mp (v i).property
   have hmeas_all : Measurable (fun q : sphere (0 : E) 1 × ℝ × (Fin (m + 2) → sphere (0 : F) 1) =>
-      |(simplexEdgeMatrix (fun i => (q.2.2 i).1.ofLp)).det| *
+      |(simplexEdgeMatrix (fun i => (q.2.2 i).val.ofLp)).det| *
         f (sphericalBPMap q.1 q.2.1 q.2.2)) := by
     have hv : Measurable (fun q : sphere (0 : E) 1 × ℝ × (Fin (m + 2) → sphere (0 : F) 1) =>
-        fun i : Fin (m + 2) => (q.2.2 i).1.ofLp) :=
+        fun i : Fin (m + 2) => (q.2.2 i).val.ofLp) :=
       measurable_pi_iff.mpr fun i => measurable_pi_iff.mpr fun j =>
-        ((EuclideanSpace.proj j).continuous.measurable.comp measurable_subtype_coe).comp
+        ((EuclideanSpace.proj j).continuous.measurable.comp measurable_subtypeVal).comp
           ((measurable_pi_apply i).comp (measurable_snd.comp measurable_snd))
     have hy : Measurable (fun q : sphere (0 : E) 1 × ℝ × (Fin (m + 2) → sphere (0 : F) 1) =>
-        fun i : Fin (m + 2) => Real.sqrt (1 - q.2.1 ^ 2) • (q.2.2 i).1.ofLp) :=
+        fun i : Fin (m + 2) => Real.sqrt (1 - q.2.1 ^ 2) • (q.2.2 i).val.ofLp) :=
       measurable_pi_iff.mpr fun i => measurable_pi_iff.mpr fun j =>
         (Real.continuous_sqrt.measurable.comp
           (measurable_const.sub ((measurable_fst.comp measurable_snd).pow_const 2))).mul
-          (((EuclideanSpace.proj j).continuous.measurable.comp measurable_subtype_coe).comp
+          (((EuclideanSpace.proj j).continuous.measurable.comp measurable_subtypeVal).comp
             ((measurable_pi_apply i).comp (measurable_snd.comp measurable_snd)))
     exact (hdet_meas.comp hv).mul (hf.measurable.comp
       (measurable_bpHyperplaneMap.comp
         (measurable_fst.prodMk ((measurable_fst.comp measurable_snd).prodMk hy))))
   have h1 : ∀ u p, Integrable (fun v : Fin (m + 2) → sphere (0 : F) 1 =>
-      |(simplexEdgeMatrix (fun i => (v i).1.ofLp)).det| * f (sphericalBPMap u p v)) σF := by
+      |(simplexEdgeMatrix (fun i => (v i).val.ofLp)).det| * f (sphericalBPMap u p v)) σF := by
     intro u p
     have hv_c : Continuous (fun v : Fin (m + 2) → sphere (0 : F) 1 =>
-        fun i : Fin (m + 2) => (v i).1.ofLp) :=
+        fun i : Fin (m + 2) => (v i).val.ofLp) :=
       continuous_pi fun i => continuous_pi fun j =>
-        ((EuclideanSpace.proj j).continuous.comp continuous_subtype_val).comp (continuous_apply i)
+        ((EuclideanSpace.proj j).continuous.comp continuous_subtypeVal).comp (continuous_apply i)
     exact ((hdet_cont.comp hv_c).mul (hf.comp (continuous_sphericalBPMap_v u p)))
       |>.integrable_of_hasCompactSupport (HasCompactSupport.of_compactSpace _)
   have hpow_le : ∀ p ∈ Ioo (-1 : ℝ) 1,
@@ -1059,14 +1061,14 @@ private lemma integrable_sphericalBP_rhs {m : ℕ}
   have hint_bd : ∀ (u : sphere (0 : E) 1) {p : ℝ}, p ∈ Ioo (-1 : ℝ) 1 →
       ‖(1 - p ^ 2) ^ (((m + 1 : ℝ) ^ 2 - 2) / 2) *
         ∫ v : Fin (m + 2) → sphere (0 : F) 1,
-          |(simplexEdgeMatrix (fun i => (v i).1.ofLp)).det| * f (sphericalBPMap u p v) ∂σF‖ ≤
+          |(simplexEdgeMatrix (fun i => (v i).val.ofLp)).det| * f (sphericalBPMap u p v) ∂σF‖ ≤
         B * (1 - p ^ 2) ^ (-(1 / 2 : ℝ)) := fun u p hp => by
     have hp0 : 0 ≤ 1 - p ^ 2 := by nlinarith [hp.1, hp.2]
     rw [norm_mul, Real.norm_of_nonneg (Real.rpow_nonneg hp0 _)]
-    have hinner_le : ‖∫ v, |(simplexEdgeMatrix (fun i => (v i).1.ofLp)).det| *
+    have hinner_le : ‖∫ v, |(simplexEdgeMatrix (fun i => (v i).val.ofLp)).det| *
           f (sphericalBPMap u p v) ∂σF‖ ≤ B := by
       calc
-        _ ≤ ∫ v, ‖|(simplexEdgeMatrix (fun i => (v i).1.ofLp)).det| *
+        _ ≤ ∫ v, ‖|(simplexEdgeMatrix (fun i => (v i).val.ofLp)).det| *
               f (sphericalBPMap u p v)‖ ∂σF := norm_integral_le_integral_norm _
         _ ≤ ∫ _v, ((m + 1).factorial : ℝ) * (2 : ℝ) ^ (m + 1) * Mf ∂σF := by
           refine integral_mono_of_nonneg (Eventually.of_forall fun _ => norm_nonneg _)
@@ -1084,17 +1086,17 @@ private lemma integrable_sphericalBP_rhs {m : ℕ}
   have h2 : ∀ u : sphere (0 : E) 1, IntegrableOn (fun p : ℝ =>
       (1 - p ^ 2) ^ (((m + 1 : ℝ) ^ 2 - 2) / 2) *
         ∫ v : Fin (m + 2) → sphere (0 : F) 1,
-          |(simplexEdgeMatrix (fun i => (v i).1.ofLp)).det| * f (sphericalBPMap u p v) ∂σF)
+          |(simplexEdgeMatrix (fun i => (v i).val.ofLp)).det| * f (sphericalBPMap u p v) ∂σF)
       (Ioo (-1 : ℝ) 1) volume := fun u => by
     have hm_inner : StronglyMeasurable (fun p : ℝ =>
         ∫ v : Fin (m + 2) → sphere (0 : F) 1,
-          |(simplexEdgeMatrix (fun i => (v i).1.ofLp)).det| * f (sphericalBPMap u p v) ∂σF) :=
+          |(simplexEdgeMatrix (fun i => (v i).val.ofLp)).det| * f (sphericalBPMap u p v) ∂σF) :=
       (hmeas_all.comp
         (measurable_const.prodMk measurable_id)).stronglyMeasurable.integral_prod_right'
     have hm : AEStronglyMeasurable (fun p : ℝ =>
         (1 - p ^ 2) ^ (((m + 1 : ℝ) ^ 2 - 2) / 2) *
           ∫ v : Fin (m + 2) → sphere (0 : F) 1,
-            |(simplexEdgeMatrix (fun i => (v i).1.ofLp)).det| * f (sphericalBPMap u p v) ∂σF)
+            |(simplexEdgeMatrix (fun i => (v i).val.ofLp)).det| * f (sphericalBPMap u p v) ∂σF)
         (volume.restrict (Ioo (-1 : ℝ) 1)) :=
       (((continuous_const.sub (continuous_id.pow 2)).measurable.pow_const _).stronglyMeasurable.mul
         hm_inner).aestronglyMeasurable
@@ -1104,32 +1106,33 @@ private lemma integrable_sphericalBP_rhs {m : ℕ}
   have h3 : Integrable (fun u : sphere (0 : E) 1 => ∫ p in Ioo (-1 : ℝ) 1,
       (1 - p ^ 2) ^ (((m + 1 : ℝ) ^ 2 - 2) / 2) *
       ∫ v : Fin (m + 2) → sphere (0 : F) 1,
-        |(simplexEdgeMatrix (fun i => (v i).1.ofLp)).det| * f (sphericalBPMap u p v) ∂σF) σE1 := by
+        |(simplexEdgeMatrix (fun i => (v i).val.ofLp)).det| * f (sphericalBPMap u p v) ∂σF) σE1 :=
+          by
     let eAssoc : (sphere (0 : E) 1 × ℝ) × (Fin (m + 2) → sphere (0 : F) 1) ≃ᵐ
         sphere (0 : E) 1 × ℝ × (Fin (m + 2) → sphere (0 : F) 1) := MeasurableEquiv.prodAssoc
     have hcur : StronglyMeasurable
         (fun r : (sphere (0 : E) 1 × ℝ) × (Fin (m + 2) → sphere (0 : F) 1) =>
-          |(simplexEdgeMatrix (fun i => (r.2 i).1.ofLp)).det| *
+          |(simplexEdgeMatrix (fun i => (r.2 i).val.ofLp)).det| *
             f (sphericalBPMap r.1.1 r.1.2 r.2)) := by
       convert (hmeas_all.comp eAssoc.measurable).stronglyMeasurable using 1
       ext ⟨⟨u, p⟩, v⟩; rfl
     have hsm_up : StronglyMeasurable (fun q : sphere (0 : E) 1 × ℝ =>
         (1 - q.2 ^ 2) ^ (((m + 1 : ℝ) ^ 2 - 2) / 2) *
-          ∫ v, |(simplexEdgeMatrix (fun i => (v i).1.ofLp)).det| *
+          ∫ v, |(simplexEdgeMatrix (fun i => (v i).val.ofLp)).det| *
             f (sphericalBPMap q.1 q.2 v) ∂σF) :=
       (((continuous_const.sub (continuous_snd.pow 2)).measurable.pow_const _).stronglyMeasurable.mul
         hcur.integral_prod_right')
     have hsm_u : StronglyMeasurable (fun u : sphere (0 : E) 1 =>
         ∫ p in Ioo (-1 : ℝ) 1,
           (1 - p ^ 2) ^ (((m + 1 : ℝ) ^ 2 - 2) / 2) *
-            ∫ v, |(simplexEdgeMatrix (fun i => (v i).1.ofLp)).det| *
+            ∫ v, |(simplexEdgeMatrix (fun i => (v i).val.ofLp)).det| *
               f (sphericalBPMap u p v) ∂σF) :=
       hsm_up.integral_prod_right' (ν := volume.restrict (Ioo (-1 : ℝ) 1))
     refine Integrable.of_bound hsm_u.aestronglyMeasurable
       (B * ∫ p in Ioo (-1 : ℝ) 1, (1 - p ^ 2) ^ (-(1 / 2 : ℝ))) (Eventually.of_forall fun u => ?_)
     calc
       _ ≤ ∫ p in Ioo (-1 : ℝ) 1, ‖(1 - p ^ 2) ^ (((m + 1 : ℝ) ^ 2 - 2) / 2) *
-            ∫ v, |(simplexEdgeMatrix (fun i => (v i).1.ofLp)).det| *
+            ∫ v, |(simplexEdgeMatrix (fun i => (v i).val.ofLp)).det| *
               f (sphericalBPMap u p v) ∂σF‖ := norm_integral_le_integral_norm _
       _ ≤ ∫ p in Ioo (-1 : ℝ) 1, B * (1 - p ^ 2) ^ (-(1 / 2 : ℝ)) := by
         refine integral_mono_ae (h2 u).norm (integrableOn_one_sub_sq_inv_sqrt.const_mul B) ?_
@@ -1144,13 +1147,13 @@ private noncomputable def sphericalBPWeight (m : ℕ)
     (q : sphere (0 : EuclideanSpace ℝ (Fin (m + 2))) 1 × ℝ ×
       (Fin (m + 2) → sphere (0 : EuclideanSpace ℝ (Fin (m + 1))) 1)) : ℝ≥0∞ :=
   ENNReal.ofReal ((1 - q.2.1 ^ 2) ^ (((m + 1 : ℝ) ^ 2 - 2) / 2)) *
-    ENNReal.ofReal |(simplexEdgeMatrix (fun i => (q.2.2 i).1.ofLp)).det|
+    ENNReal.ofReal |(simplexEdgeMatrix (fun i => (q.2.2 i).val.ofLp)).det|
 
 private lemma measurable_sphericalBPWeight (m : ℕ) : Measurable (sphericalBPWeight m) :=
   ((((continuous_const.sub (continuous_id.pow 2)).measurable.pow_const _).comp
       (measurable_fst.comp measurable_snd)).ennreal_ofReal).mul
     ((((continuous_abs_det_simplexEdgeMatrix (m + 1)).comp (continuous_pi fun i =>
-      continuous_pi fun j => ((EuclideanSpace.proj j).continuous.comp continuous_subtype_val).comp
+      continuous_pi fun j => ((EuclideanSpace.proj j).continuous.comp continuous_subtypeVal).comp
         (continuous_apply i))).measurable.comp (measurable_snd.comp measurable_snd)).ennreal_ofReal)
 
 /-- The right-hand side of the spherical Blaschke–Petkantschin formula, as a measure on
@@ -1172,7 +1175,7 @@ private lemma lintegral_sphericalBPMeasure {m : ℕ}
         ∫⁻ p in Ioo (-1 : ℝ) 1,
           ENNReal.ofReal ((1 - p ^ 2) ^ (((m + 1 : ℝ) ^ 2 - 2) / 2)) *
             ∫⁻ v : Fin (m + 2) → sphere (0 : EuclideanSpace ℝ (Fin (m + 1))) 1,
-              ENNReal.ofReal |(simplexEdgeMatrix (fun i => (v i).1.ofLp)).det| *
+              ENNReal.ofReal |(simplexEdgeMatrix (fun i => (v i).val.ofLp)).det| *
                 g (sphericalBPPoint u p v)
             ∂Measure.pi (fun _ => (volume : Measure (EuclideanSpace ℝ (Fin (m + 1)))).toSphere)
           ∂volume ∂(volume : Measure (EuclideanSpace ℝ (Fin (m + 2)))).toSphere := by
@@ -1205,20 +1208,20 @@ private lemma lintegral_sphericalBP_of_continuous {m : ℕ}
         ∫⁻ p in Ioo (-1 : ℝ) 1,
           ENNReal.ofReal ((1 - p ^ 2) ^ (((m + 1 : ℝ) ^ 2 - 2) / 2)) *
             ∫⁻ v : Fin (m + 2) → sphere (0 : EuclideanSpace ℝ (Fin (m + 1))) 1,
-              ENNReal.ofReal |(simplexEdgeMatrix (fun i => (v i).1.ofLp)).det| *
+              ENNReal.ofReal |(simplexEdgeMatrix (fun i => (v i).val.ofLp)).det| *
                 ENNReal.ofReal (g (sphericalBPPoint u p v))
             ∂Measure.pi (fun _ => (volume : Measure (EuclideanSpace ℝ (Fin (m + 1)))).toSphere)
           ∂volume ∂(volume : Measure (EuclideanSpace ℝ (Fin (m + 2)))).toSphere := by
   -- extend `g` to a continuous `G ≥ 0` on the ambient tuple space
   let ι : (Fin (m + 2) → sphere (0 : EuclideanSpace ℝ (Fin (m + 2))) 1) →
-      (Fin (m + 2) → EuclideanSpace ℝ (Fin (m + 2))) := fun w i => (w i).1
+      (Fin (m + 2) → EuclideanSpace ℝ (Fin (m + 2))) := fun w i => (w i).val
   have hι : Topology.IsClosedEmbedding ι :=
-    (continuous_pi fun i => continuous_subtype_val.comp (continuous_apply i)).isClosedEmbedding
+    (continuous_pi fun i => continuous_subtypeVal.comp (continuous_apply i)).isClosedEmbedding
       fun w w' h => funext fun i => Subtype.ext (congrFun h i)
   obtain ⟨G, hG0, hGι⟩ := ContinuousMap.exists_extension_forall_mem_of_isClosedEmbedding
     ⟨g, hg⟩ (t := Ici 0) (fun w => hg0 w) nonempty_Ici hι
   have hG0' : ∀ x, 0 ≤ G x := fun x => hG0 x
-  have hGg : ∀ w, G (fun i => (w i).1) = g w := fun w => congrFun hGι w
+  have hGg : ∀ w, G (fun i => (w i).val) = g w := fun w => congrFun hGι w
   have hGpt : ∀ (u : sphere (0 : EuclideanSpace ℝ (Fin (m + 2))) 1) {p : ℝ}, p ∈ Icc (-1 : ℝ) 1 →
       ∀ v, G (sphericalBPMap u p v) = g (sphericalBPPoint u p v) := fun u p hp v => by
     rw [← hGg]
@@ -1231,16 +1234,16 @@ private lemma lintegral_sphericalBP_of_continuous {m : ℕ}
   have hρ0 : ∀ p ∈ Ioo (-1 : ℝ) 1, 0 ≤ (1 - p ^ 2) ^ (((m + 1 : ℝ) ^ 2 - 2) / 2) :=
     fun p hp => Real.rpow_nonneg (by nlinarith [hp.1, hp.2]) _
   have hint_lhs : Integrable (fun w : Fin (m + 2) → sphere (0 : EuclideanSpace ℝ (Fin (m + 2))) 1 =>
-      G (fun i => (w i).1))
+      G (fun i => (w i).val))
       (Measure.pi fun _ => (volume : Measure (EuclideanSpace ℝ (Fin (m + 2)))).toSphere) :=
     (G.continuous.comp hι.continuous).integrable_of_hasCompactSupport
       (HasCompactSupport.of_compactSpace _)
   have hJ : ∀ (u : sphere (0 : EuclideanSpace ℝ (Fin (m + 2))) 1) (p : ℝ), p ∈ Ioo (-1 : ℝ) 1 →
       ENNReal.ofReal (∫ v : Fin (m + 2) → sphere (0 : EuclideanSpace ℝ (Fin (m + 1))) 1,
-          |(simplexEdgeMatrix (fun i => (v i).1.ofLp)).det| * G (sphericalBPMap u p v)
+          |(simplexEdgeMatrix (fun i => (v i).val.ofLp)).det| * G (sphericalBPMap u p v)
           ∂Measure.pi (fun _ => (volume : Measure (EuclideanSpace ℝ (Fin (m + 1)))).toSphere)) =
         ∫⁻ v : Fin (m + 2) → sphere (0 : EuclideanSpace ℝ (Fin (m + 1))) 1,
-          ENNReal.ofReal |(simplexEdgeMatrix (fun i => (v i).1.ofLp)).det| *
+          ENNReal.ofReal |(simplexEdgeMatrix (fun i => (v i).val.ofLp)).det| *
             ENNReal.ofReal (g (sphericalBPPoint u p v))
           ∂Measure.pi (fun _ => (volume : Measure (EuclideanSpace ℝ (Fin (m + 1)))).toSphere) :=
     fun u p hp => by
@@ -1251,12 +1254,12 @@ private lemma lintegral_sphericalBP_of_continuous {m : ℕ}
   have hP : ∀ u : sphere (0 : EuclideanSpace ℝ (Fin (m + 2))) 1,
       ENNReal.ofReal (∫ p in Ioo (-1 : ℝ) 1, (1 - p ^ 2) ^ (((m + 1 : ℝ) ^ 2 - 2) / 2) *
           ∫ v : Fin (m + 2) → sphere (0 : EuclideanSpace ℝ (Fin (m + 1))) 1,
-            |(simplexEdgeMatrix (fun i => (v i).1.ofLp)).det| * G (sphericalBPMap u p v)
+            |(simplexEdgeMatrix (fun i => (v i).val.ofLp)).det| * G (sphericalBPMap u p v)
             ∂Measure.pi (fun _ => (volume : Measure (EuclideanSpace ℝ (Fin (m + 1)))).toSphere)) =
         ∫⁻ p in Ioo (-1 : ℝ) 1,
           ENNReal.ofReal ((1 - p ^ 2) ^ (((m + 1 : ℝ) ^ 2 - 2) / 2)) *
             ∫⁻ v : Fin (m + 2) → sphere (0 : EuclideanSpace ℝ (Fin (m + 1))) 1,
-              ENNReal.ofReal |(simplexEdgeMatrix (fun i => (v i).1.ofLp)).det| *
+              ENNReal.ofReal |(simplexEdgeMatrix (fun i => (v i).val.ofLp)).det| *
                 ENNReal.ofReal (g (sphericalBPPoint u p v))
             ∂Measure.pi (fun _ => (volume : Measure (EuclideanSpace ℝ (Fin (m + 1)))).toSphere) :=
     fun u => by
@@ -1267,7 +1270,7 @@ private lemma lintegral_sphericalBP_of_continuous {m : ℕ}
         exact mul_nonneg (hρ0 p hp) (integral_nonneg fun v => mul_nonneg (abs_nonneg _) (hG0' _))
   have hL : ∫⁻ w, ENNReal.ofReal (g w)
       ∂Measure.pi (fun _ => (volume : Measure (EuclideanSpace ℝ (Fin (m + 2)))).toSphere) =
-      ENNReal.ofReal (∫ w, G (fun i => (w i).1)
+      ENNReal.ofReal (∫ w, G (fun i => (w i).val)
         ∂Measure.pi (fun _ => (volume : Measure (EuclideanSpace ℝ (Fin (m + 2)))).toSphere)) := by
     rw [ofReal_integral_eq_lintegral_ofReal hint_lhs (Eventually.of_forall fun w => hG0' _)]
     simp_rw [hGg]
@@ -1289,7 +1292,7 @@ private lemma pi_toSphere_eq_sphericalBPMeasure (m : ℕ) :
   rw [lintegral_sphericalBPMeasure f.continuous.measurable.coe_nnreal_ennreal]
   simpa only [ENNReal.ofReal_coe_nnreal] using
     lintegral_sphericalBP_of_continuous (g := fun w => (f w : ℝ))
-      (NNReal.continuous_coe.comp f.continuous) fun w => (f w).2
+      (NNReal.continuous_coe.comp f.continuous) fun w => (f w).val_nonneg
 
 /-- **Spherical Blaschke–Petkantschin formula for hyperplanes** (`toSphere`, `ℝ≥0∞` form):
 for every measurable `g ≥ 0` on `(S^{m+1})^{m+2}`,
@@ -1308,7 +1311,7 @@ theorem lintegral_sphericalBlaschkePetkantschin_toSphere {m : ℕ}
         ∫⁻ p in Ioo (-1 : ℝ) 1,
           ENNReal.ofReal ((1 - p ^ 2) ^ (((m + 1 : ℝ) ^ 2 - 2) / 2)) *
             ∫⁻ v : Fin (m + 2) → sphere (0 : F) 1,
-              ENNReal.ofReal |(simplexEdgeMatrix (fun i => (v i).1.ofLp)).det| *
+              ENNReal.ofReal |(simplexEdgeMatrix (fun i => (v i).val.ofLp)).det| *
                 g (sphericalBPPoint u p v)
             ∂Measure.pi (fun _ => (volume : Measure F).toSphere)
           ∂volume ∂(volume : Measure E).toSphere := by
@@ -1335,7 +1338,7 @@ theorem integral_sphericalBlaschkePetkantschin_toSphere {m : ℕ}
           ∫ p in Ioo (-1 : ℝ) 1,
             (1 - p ^ 2) ^ (((m + 1 : ℝ) ^ 2 - 2) / 2) *
               (∫ v : Fin (m + 2) → sphere (0 : F) 1,
-                |(simplexEdgeMatrix (fun i => (v i).1.ofLp)).det| * g (sphericalBPPoint u p v)
+                |(simplexEdgeMatrix (fun i => (v i).val.ofLp)).det| * g (sphericalBPPoint u p v)
               ∂Measure.pi (fun _ => (volume : Measure F).toSphere))
           ∂volume ∂(volume : Measure E).toSphere := by
   intro E F
@@ -1409,7 +1412,7 @@ theorem lintegral_sphericalBlaschkePetkantschin_sphereProb {m : ℕ}
           ∫⁻ p in Ioo (-1 : ℝ) 1,
             ENNReal.ofReal ((1 - p ^ 2) ^ (((m + 1 : ℝ) ^ 2 - 2) / 2)) *
               ∫⁻ v : Fin (m + 2) → sphere (0 : F) 1,
-                ENNReal.ofReal |(simplexEdgeMatrix (fun i => (v i).1.ofLp)).det| *
+                ENNReal.ofReal |(simplexEdgeMatrix (fun i => (v i).val.ofLp)).det| *
                   g (sphericalBPPoint u p v)
               ∂Measure.pi (fun _ => sphereProb (volume : Measure F))
             ∂volume ∂sphereProb (volume : Measure E) := by
@@ -1463,7 +1466,7 @@ theorem integral_sphericalBlaschkePetkantschin_sphereProb {m : ℕ}
           ∫ p in Ioo (-1 : ℝ) 1,
             (1 - p ^ 2) ^ (((m + 1 : ℝ) ^ 2 - 2) / 2) *
               (∫ v : Fin (m + 2) → sphere (0 : F) 1,
-                |(simplexEdgeMatrix (fun i => (v i).1.ofLp)).det| * g (sphericalBPPoint u p v)
+                |(simplexEdgeMatrix (fun i => (v i).val.ofLp)).det| * g (sphericalBPPoint u p v)
               ∂Measure.pi (fun _ => sphereProb (volume : Measure F)))
           ∂volume ∂sphereProb (volume : Measure E) := by
   intro E F

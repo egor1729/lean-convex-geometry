@@ -103,7 +103,7 @@ private lemma affineSpan_gnomonicProj_eq_top {E : Type*} [NormedAddCommGroup E]
       rwa [inner_sub_left] at hw_diff)
     have hv_decomp : v = ⟪v, u₀⟫ • (u₀ + (gnomonicProj u₀ v : E)) := by
       rw [gnomonicProj_val hu₀ hv_in, smul_smul, mul_inv_cancel₀ hv_in, one_smul]
-    have hwu : ⟪(w : E), u₀⟫ = 0 := Submodule.mem_orthogonal_singleton_iff_inner_left.mp w.2
+    have hwu : ⟪(w : E), u₀⟫ = 0 := Submodule.mem_orthogonal_singleton_iff_inner_left.mp w.property
     have hv_w : ⟪v, (w : E)⟫ = ⟪v, u₀⟫ * ⟪gnomonicProj u₀ v, w⟫ := by
       conv_lhs => rw [hv_decomp]
       rw [inner_smul_left, inner_add_left, RCLike.conj_to_real, real_inner_comm (w : E) u₀, hwu,
@@ -122,7 +122,7 @@ private lemma affineSpan_gnomonicProj_eq_top {E : Type*} [NormedAddCommGroup E]
     have h1 : (w : E) ∈ LinearMap.ker (innerSL ℝ z).toLinearMap := by rw [hker]; trivial
     simp only [LinearMap.mem_ker, ContinuousLinearMap.coe_coe, innerSL_apply_apply] at h1
     rwa [real_inner_comm] at h1
-  have hwu : ⟪(w : E), u₀⟫ = 0 := Submodule.mem_orthogonal_singleton_iff_inner_left.mp w.2
+  have hwu : ⟪(w : E), u₀⟫ = 0 := Submodule.mem_orthogonal_singleton_iff_inner_left.mp w.property
   dsimp only [z] at hww
   rw [inner_sub_right, inner_smul_right, hwu, mul_zero, sub_zero, real_inner_self_eq_norm_sq] at hww
   have hw0 : (w : E) = 0 := norm_eq_zero.mp (sq_eq_zero_iff.mp hww)
@@ -168,7 +168,7 @@ private lemma lower_bound_cube_pullback {d : ℕ} (hd : 2 ≤ d)
     (Pkg : SphereCubePacking d r δ_pack)
     (hρ_sep : ∀ (k : Fin Pkg.K) (a b : sphere (0 : EuclideanSpace ℝ (Fin d)) 1),
       a ∈ hyperplaneRadialProj (Pkg.u k) 1 (Pkg.cubeSet k δ_pack) →
-      ‖a.1 - b.1‖ < ρ_sep →
+      ‖a.val - b.val‖ < ρ_sep →
       b ∈ hyperplaneRadialProj (Pkg.u k) 1 (interior (Pkg.cubeSet k 0)))
     (hε0 : 0 < ε) (hε1 : ε ≤ 1 / 16) (hε_sep : 16 * Real.sqrt ε < ρ_sep)
     {V : Finset (EuclideanSpace ℝ (Fin d))} (hV_ne : V.Nonempty)
@@ -308,12 +308,12 @@ private lemma lower_bound_cube_pullback {d : ℕ} (hd : 2 ≤ d)
         ⟨‖w₀‖⁻¹ * t₀, mul_pos (inv_pos.mpr hw₀_pos) ht₀, y₀, hy₀Q, by
           change ‖w₀‖⁻¹ • (t₀ • (Pkg.u k + (y₀ : EuclideanSpace ℝ (Fin d)))) = _
           rw [one_smul, smul_smul]⟩
-      have hdist : ‖a_s.1 - b_s.1‖ < ρ_sep :=
+      have hdist : ‖a_s.val - b_s.val‖ < ρ_sep :=
         (norm_unit_sub_le_of_norm_ge (by linarith) hw₀_ge hw_ge).trans_lt
           ((mul_le_mul_of_nonneg_left (hw₀_diam w hw) (by norm_num)).trans_lt (by linarith))
       obtain ⟨t_b, ht_b, y_b, hy_b, hb_eq⟩ := hρ_sep k a_s b_s ha_in hdist
       have hw_eq : w = (‖w‖ * t_b) • (Pkg.u k + (y_b : EuclideanSpace ℝ (Fin d))) := by
-        have h1 : w = ‖w‖ • b_s.1 := by
+        have h1 : w = ‖w‖ • b_s.val := by
           change w = ‖w‖ • (‖w‖⁻¹ • w); rw [smul_smul, mul_inv_cancel₀ hw_pos.ne', one_smul]
         conv_lhs => rw [h1, hb_eq, one_smul, smul_smul]
       have hcone : w ∈ hyperplaneFullCone (Pkg.u k) 1 (interior (Pkg.cubeSet k 0)) :=
@@ -322,7 +322,7 @@ private lemma lower_bound_cube_pullback {d : ℕ} (hd : 2 ≤ d)
         conv_lhs => rw [hw_eq]
         rw [inner_smul_left, inner_add_left, RCLike.conj_to_real,
           real_inner_self_eq_norm_sq, Pkg.hu k, one_pow,
-          Submodule.mem_orthogonal_singleton_iff_inner_left.mp y_b.2, add_zero, mul_one]
+          Submodule.mem_orthogonal_singleton_iff_inner_left.mp y_b.property, add_zero, mul_one]
       have hproj : gnomonicProj (Pkg.u k) w = y_b := by
         rw [hw_eq]; exact gnomonicProj_smul_add (Pkg.hu k) (mul_pos hw_pos ht_b).ne' y_b
       exact ⟨hcone, hwin ▸ mul_pos hw_pos ht_b, hproj ▸ hy_b⟩
@@ -387,9 +387,9 @@ private lemma lower_bound_cube_pullback {d : ℕ} (hd : 2 ≤ d)
       exact ⟨hproj_eq, hint_ne, hsub_C, hW_sub, haff⟩
     -- Choose conforming triangulations `T_u` for each `u ∈ U_k` and form `T_k = U_k.biUnion T_u`.
     have hex_Tu : ∀ u : U_k, ∃ T : Finset (Finset (ℝ ∙ Pkg.u k)ᗮ),
-        IsConformingTriangulation (convexHull ℝ (W_u u.1 : Set _)) T ∧
-        triangVertices T ⊆ W_u u.1 := fun u =>
-      exists_conforming_triangulation_convexHull (hFu_props u.1 u.2).2.1
+        IsConformingTriangulation (convexHull ℝ (W_u u.val : Set _)) T ∧
+        triangVertices T ⊆ W_u u.val := fun u =>
+      exists_conforming_triangulation_convexHull (hFu_props u.val u.property).2.1
     choose Tu hTu_conf hTu_verts using hex_Tu
     let T_k : Finset (Finset (ℝ ∙ Pkg.u k)ᗮ) := U_k.attach.biUnion Tu
     -- Verify the 6 hypotheses of `transfer_gnomonic_to_paraboloid` for `T_k`.
@@ -437,13 +437,13 @@ private lemma lower_bound_cube_pullback {d : ℕ} (hd : 2 ≤ d)
       exact mem_biUnion (Finset.mem_biUnion.mpr ⟨⟨u, huUk⟩, Finset.mem_attach _ _, hσu⟩) hyσ
     have hTk_sub : ∀ σ ∈ T_k, convexHull ℝ (σ : Set _) ⊆ Pkg.cubeSet k 0 := fun σ hσ => by
       rcases Finset.mem_biUnion.mp hσ with ⟨u, _, hσu⟩
-      exact ((hTu_conf u).convexHull_subset hσu).trans (hFu_props u.1 u.2).2.2.1
+      exact ((hTu_conf u).convexHull_subset hσu).trans (hFu_props u.val u.property).2.2.1
     have hTk_aff : ∀ σ ∈ T_k, ∃ (aL : (ℝ ∙ Pkg.u k)ᗮ) (bL : ℝ),
         ∀ y ∈ convexHull ℝ (σ : Set (ℝ ∙ Pkg.u k)ᗮ),
           gauge P (Pkg.u k + (y : EuclideanSpace ℝ (Fin d))) = ⟪aL, y⟫ + bL := fun σ hσ => by
       rcases Finset.mem_biUnion.mp hσ with ⟨u, _, hσu⟩
-      exact ⟨(ℝ ∙ Pkg.u k)ᗮ.orthogonalProjectionOnto u.1, ⟪Pkg.u k, u.1⟫,
-        fun y hy => (hFu_props u.1 u.2).2.2.2.2 y ((hTu_conf u).convexHull_subset hσu hy)⟩
+      exact ⟨(ℝ ∙ Pkg.u k)ᗮ.orthogonalProjectionOnto u.val, ⟪Pkg.u k, u.val⟫,
+        fun y hy => (hFu_props u.val u.property).2.2.2.2 y ((hTu_conf u).convexHull_subset hσu hy)⟩
     have hTk_disj : (T_k : Set (Finset (ℝ ∙ Pkg.u k)ᗮ)).Pairwise
         (Function.onFun (AEDisjoint volume) fun σ : Finset (ℝ ∙ Pkg.u k)ᗮ =>
           convexHull ℝ (σ : Set (ℝ ∙ Pkg.u k)ᗮ)) := by
@@ -458,33 +458,33 @@ private lemma lower_bound_cube_pullback {d : ℕ} (hd : 2 ≤ d)
             convexHull ℝ (σ₂ : Set (ℝ ∙ Pkg.u k)ᗮ)) = 0
         have hsub_F : convexHull ℝ (σ₁ : Set (ℝ ∙ Pkg.u k)ᗮ) ∩
               convexHull ℝ (σ₂ : Set (ℝ ∙ Pkg.u k)ᗮ) ⊆
-            convexHull ℝ (W_u u₁.1 : Set (ℝ ∙ Pkg.u k)ᗮ) ∩
-              convexHull ℝ (W_u u₂.1 : Set (ℝ ∙ Pkg.u k)ᗮ) :=
+            convexHull ℝ (W_u u₁.val : Set (ℝ ∙ Pkg.u k)ᗮ) ∩
+              convexHull ℝ (W_u u₂.val : Set (ℝ ∙ Pkg.u k)ᗮ) :=
           inter_subset_inter ((hTu_conf u₁).convexHull_subset hσ₁u)
             ((hTu_conf u₂).convexHull_subset hσ₂u)
-        rcases (convexHull ℝ (W_u u₁.1 : Set (ℝ ∙ Pkg.u k)ᗮ) ∩
-            convexHull ℝ (W_u u₂.1 : Set (ℝ ∙ Pkg.u k)ᗮ)).eq_empty_or_nonempty
+        rcases (convexHull ℝ (W_u u₁.val : Set (ℝ ∙ Pkg.u k)ᗮ) ∩
+            convexHull ℝ (W_u u₂.val : Set (ℝ ∙ Pkg.u k)ᗮ)).eq_empty_or_nonempty
           with hemp | ⟨y₀, hy₀₁, hy₀₂⟩
         · exact measure_mono_null (hsub_F.trans hemp.subset) measure_empty
-        · let w_d : (ℝ ∙ Pkg.u k)ᗮ := (ℝ ∙ Pkg.u k)ᗮ.orthogonalProjectionOnto (u₁.1 - u₂.1)
+        · let w_d : (ℝ ∙ Pkg.u k)ᗮ := (ℝ ∙ Pkg.u k)ᗮ.orthogonalProjectionOnto (u₁.val - u₂.val)
           have hwd_ne : w_d ≠ 0 := fun h0 => by
-            have hmem_span : u₁.1 - u₂.1 ∈ ℝ ∙ Pkg.u k := by
+            have hmem_span : u₁.val - u₂.val ∈ ℝ ∙ Pkg.u k := by
               rw [← Submodule.orthogonal_orthogonal (ℝ ∙ Pkg.u k),
                 ← Submodule.orthogonalProjectionOnto_eq_zero_iff]
               exact h0
             rcases Submodule.mem_span_singleton.mp hmem_span with ⟨c, hc⟩
-            have h1 := (hFu_props u₁.1 u₁.2).2.2.2.2 y₀ hy₀₁
-            have h2 := (hFu_props u₂.1 u₂.2).2.2.2.2 y₀ hy₀₂
-            have hzero : ⟪Pkg.u k + (y₀ : EuclideanSpace ℝ (Fin d)), u₁.1 - u₂.1⟫ = 0 := by
+            have h1 := (hFu_props u₁.val u₁.property).2.2.2.2 y₀ hy₀₁
+            have h2 := (hFu_props u₂.val u₂.property).2.2.2.2 y₀ hy₀₂
+            have hzero : ⟪Pkg.u k + (y₀ : EuclideanSpace ℝ (Fin d)), u₁.val - u₂.val⟫ = 0 := by
               have hproj_in : ∀ u : EuclideanSpace ℝ (Fin d),
                   ⟪Pkg.u k + (y₀ : EuclideanSpace ℝ (Fin d)), u⟫ =
                     ⟪(ℝ ∙ Pkg.u k)ᗮ.orthogonalProjectionOnto u, y₀⟫ + ⟪Pkg.u k, u⟫ := fun u => by
                 rw [inner_add_left, add_comm]; congr 1
                 rw [← (ℝ ∙ Pkg.u k)ᗮ.inner_orthogonalProjectionOnto_eq_of_mem_left y₀ u,
                   real_inner_comm]
-              rw [inner_sub_right, hproj_in u₁.1, hproj_in u₂.1]; linarith
+              rw [inner_sub_right, hproj_in u₁.val, hproj_in u₂.val]; linarith
             rw [← hc, inner_smul_right, inner_add_left, real_inner_self_eq_norm_sq, Pkg.hu k,
-              one_pow, Submodule.mem_orthogonal_singleton_iff_inner_left.mp y₀.2, add_zero,
+              one_pow, Submodule.mem_orthogonal_singleton_iff_inner_left.mp y₀.property, add_zero,
               mul_one] at hzero
             rw [hzero, zero_smul] at hc
             exact hu12 (Subtype.ext (sub_eq_zero.mp hc.symm))
@@ -498,10 +498,10 @@ private lemma lower_bound_cube_pullback {d : ℕ} (hd : 2 ≤ d)
             exact hwd_ne (inner_self_eq_zero.mp h0)
           refine measure_mono_null (hsub_F.trans fun y ⟨hy₁, hy₂⟩ => ?_)
             (Measure.addHaar_affineSubspace volume H_aff hH_ne)
-          have h1 := (hFu_props u₁.1 u₁.2).2.2.2.2 y hy₁
-          have h2 := (hFu_props u₂.1 u₂.2).2.2.2.2 y hy₂
-          have h10 := (hFu_props u₁.1 u₁.2).2.2.2.2 y₀ hy₀₁
-          have h20 := (hFu_props u₂.1 u₂.2).2.2.2.2 y₀ hy₀₂
+          have h1 := (hFu_props u₁.val u₁.property).2.2.2.2 y hy₁
+          have h2 := (hFu_props u₂.val u₂.property).2.2.2.2 y hy₂
+          have h10 := (hFu_props u₁.val u₁.property).2.2.2.2 y₀ hy₀₁
+          have h20 := (hFu_props u₂.val u₂.property).2.2.2.2 y₀ hy₀₂
           change y -ᵥ y₀ ∈ LinearMap.ker (innerSL ℝ w_d).toLinearMap
           simp only [LinearMap.mem_ker, ContinuousLinearMap.coe_coe, innerSL_apply_apply,
             vsub_eq_sub]
@@ -532,7 +532,7 @@ private lemma lower_bound_cube_pullback {d : ℕ} (hd : 2 ≤ d)
           |gauge P (Pkg.u k + (y : EuclideanSpace ℝ (Fin d))) - gnomonicNorm y|)
         (Pkg.cubeSet k 0) :=
       ((((continuous_gauge_of_zero_mem_interior P_body h0P).comp
-        (continuous_const.add continuous_subtype_val)).sub continuous_gnomonicNorm).abs
+        (continuous_const.add continuous_subtypeVal)).sub continuous_gnomonicNorm).abs
           |>.continuousOn)
         |>.integrableOn_compact hC0_comp
     have hT1 := transfer_gnomonic_to_paraboloid (u₀ := Pkg.u k) (by omega : 1 ≤ Module.finrank ℝ _)
@@ -557,7 +557,8 @@ private lemma lower_bound_cube_pullback {d : ℕ} (hd : 2 ≤ d)
           intro v hv
           rcases mem_triangVertices.mp hv with ⟨σ, hσ, hvσ⟩
           rcases Finset.mem_biUnion.mp hσ with ⟨u, _, hσu⟩
-          exact (hFu_props u.1 u.2).2.2.2.1 (hTu_verts u (mem_triangVertices.mpr ⟨σ, hσu, hvσ⟩))
+          exact (hFu_props u.val u.property).2.2.2.1 (hTu_verts u (mem_triangVertices.mpr ⟨σ, hσu,
+            hvσ⟩))
         convert (Finset.card_image_le (s := triangVertices T_k)
           (f := fun v => (v, 2 * (gauge P (Pkg.u k + (v : EuclideanSpace ℝ (Fin d))) +
             gnomonicPsi v)))).trans
@@ -600,10 +601,11 @@ private lemma lower_bound_cube_pullback {d : ℕ} (hd : 2 ≤ d)
   choose S_k hSk_card hSk_dom hSk_int using hex_S
   -- Sum the per-cube bounds and compare with `volume.real (symmDiff B_1 P)` via `hsph_aedisj`.
   set σd := sphereProb (volume : Measure (EuclideanSpace ℝ (Fin d)))
-  set f_sph : sphere (0 : EuclideanSpace ℝ (Fin d)) 1 → ℝ := fun u => |(gauge P u.1)⁻¹ ^ d - 1|
+  set f_sph : sphere (0 : EuclideanSpace ℝ (Fin d)) 1 → ℝ := fun u => |(gauge P u.val)⁻¹ ^ d - 1|
   have hf_cont : Continuous f_sph :=
-    ((((continuous_gauge_of_zero_mem_interior P_body h0P).comp continuous_subtype_val).inv₀
-      fun u => (gauge_pos_of_mem_sphere P_body h0P u.2).ne').pow d |>.sub continuous_const).abs
+    ((((continuous_gauge_of_zero_mem_interior P_body h0P).comp continuous_subtypeVal).inv₀
+      fun u =>
+        (gauge_pos_of_mem_sphere P_body h0P u.property).ne').pow d |>.sub continuous_const).abs
   have hf_int : Integrable f_sph σd :=
     hf_cont.integrable_of_hasCompactSupport (HasCompactSupport.of_compactSpace _)
   have hper_cube : ∀ k : Fin Pkg.K,
@@ -648,7 +650,7 @@ private lemma lower_bound_cube_pullback {d : ℕ} (hd : 2 ≤ d)
         |gauge P (Pkg.u k + (y : EuclideanSpace ℝ (Fin d))) - gnomonicNorm y|)
         (Pkg.cubeSet k 0) :=
       ((((continuous_gauge_of_zero_mem_interior P_body h0P).comp
-        (continuous_const.add continuous_subtype_val)).sub continuous_gnomonicNorm).abs
+        (continuous_const.add continuous_subtypeVal)).sub continuous_gnomonicNorm).abs
           |>.continuousOn)
         |>.integrableOn_compact hC0_comp
     have hint_rhs : IntegrableOn (fun y : (ℝ ∙ Pkg.u k)ᗮ =>
@@ -657,11 +659,11 @@ private lemma lower_bound_cube_pullback {d : ℕ} (hd : 2 ≤ d)
             (gnomonicNorm y)⁻¹ ^ d|)) (Pkg.cubeSet k 0) := by
       have hadd : Continuous fun y : (ℝ ∙ Pkg.u k)ᗮ =>
           Pkg.u k + (y : EuclideanSpace ℝ (Fin d)) :=
-        continuous_const.add continuous_subtype_val
+        continuous_const.add continuous_subtypeVal
       have hpos : ∀ y : (ℝ ∙ Pkg.u k)ᗮ,
           gauge P (Pkg.u k + (y : EuclideanSpace ℝ (Fin d))) ≠ 0 := fun y => by
         have h1 := gauge_pos_of_mem_sphere P_body h0P
-          (hyperplaneRadialPoint (Pkg.hu k) one_pos y).2
+          (hyperplaneRadialPoint (Pkg.hu k) one_pos y).property
         simp only [hyperplaneRadialPoint, one_smul,
           norm_add_orthogonal_eq_gnomonicNorm (Pkg.hu k),
           gauge_smul_of_nonneg (inv_nonneg.mpr (gnomonicNorm_pos y).le), smul_eq_mul] at h1
@@ -944,7 +946,7 @@ private lemma bestVertexErr_closedBall_eventually_ge_of_params {d : ℕ} (hd : 2
   have hex_ρ : ∀ k : Fin Pkg.K, ∃ ρ > 0,
       ∀ a b : sphere (0 : EuclideanSpace ℝ (Fin d)) 1,
         a ∈ hyperplaneRadialProj (Pkg.u k) 1 (Pkg.cubeSet k δ_pack) →
-        ‖a.1 - b.1‖ < ρ →
+        ‖a.val - b.val‖ < ρ →
         b ∈ hyperplaneRadialProj (Pkg.u k) 1 (interior (Pkg.cubeSet k 0)) := fun k => by
     have hA_comp : IsCompact (hyperplaneRadialProj (Pkg.u k) 1 (Pkg.cubeSet k δ_pack)) :=
       isCompact_hyperplaneRadialProj (Pkg.hu k)
@@ -955,7 +957,7 @@ private lemma bestVertexErr_closedBall_eventually_ge_of_params {d : ℕ} (hd : 2
       rw [show hyperplaneRadialProj (Pkg.u k) 1 (interior (Pkg.cubeSet k 0)) =
           Subtype.val ⁻¹' hyperplaneFullCone (Pkg.u k) 1 (interior (Pkg.cubeSet k 0)) by
         ext u; simp [hyperplaneRadialProj, hyperplaneFullCone, hyperplaneRayCone]]
-      exact (isOpen_hyperplaneFullCone (Pkg.hu k) isOpen_interior).preimage continuous_subtype_val
+      exact (isOpen_hyperplaneFullCone (Pkg.hu k) isOpen_interior).preimage continuous_subtypeVal
     have hB_comp : IsCompact (hyperplaneRadialProj (Pkg.u k) 1 (interior (Pkg.cubeSet k 0)))ᶜ :=
       hU_open.isClosed_compl.isCompact
     have hsub_int : Pkg.cubeSet k δ_pack ⊆ interior (Pkg.cubeSet k 0) := by
@@ -990,7 +992,7 @@ private lemma bestVertexErr_closedBall_eventually_ge_of_params {d : ℕ} (hd : 2
     dsimp only [ρ_sep]; rw [hmin]; exact hρf_pos k₀
   have hρ_sep : ∀ (k : Fin Pkg.K) (a b : sphere (0 : EuclideanSpace ℝ (Fin d)) 1),
       a ∈ hyperplaneRadialProj (Pkg.u k) 1 (Pkg.cubeSet k δ_pack) →
-      ‖a.1 - b.1‖ < ρ_sep →
+      ‖a.val - b.val‖ < ρ_sep →
       b ∈ hyperplaneRadialProj (Pkg.u k) 1 (interior (Pkg.cubeSet k 0)) := fun k a b ha hlt =>
     hρf_sep k a b ha (hlt.trans_le (Finset.inf'_le ρf (Finset.mem_univ k)))
   -- Sandwich radius `ε_sand` and gluing parameters.

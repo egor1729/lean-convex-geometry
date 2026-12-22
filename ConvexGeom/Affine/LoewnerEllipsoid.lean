@@ -255,7 +255,7 @@ theorem eq_closedBall_of_isLoewnerPosition_of_det_eq_one [FiniteDimensional ℝ 
         Matrix.diagonal (fun i => (1 + lam i) / 2) := by
       ext i j
       rw [LinearMap.toMatrix_apply, OrthonormalBasis.coe_toBasis, hM_eig j, map_smul,
-        Finsupp.smul_apply, smul_eq_mul, OrthonormalBasis.coe_toBasis_repr_apply,
+        smul_apply, smul_eq_mul, OrthonormalBasis.coe_toBasis_repr_apply,
         OrthonormalBasis.repr_self, Matrix.diagonal_apply]
       by_cases hij : i = j
       · subst hij; simp
@@ -471,7 +471,7 @@ theorem unique_min_det_enclosing_ellipsoid [FiniteDimensional ℝ E] [Nontrivial
     apply B.injective
     rw [show B (A k) = k from B.apply_symm_apply k, hB_apply]
     dsimp only [S, b]
-    rw [LinearMap.comp_apply, map_add, LinearEquiv.coe_coe, LinearEquiv.coe_coe,
+    rw [LinearMap.comp_apply, map_add, LinearEquiv.coe_toLinearMap, LinearEquiv.coe_toLinearMap,
       T₁.apply_symm_apply, T₁.apply_symm_apply]
     have hT2 : T₂ x + c₂ = k := hxk
     rw [← hT2]; abel
@@ -813,7 +813,7 @@ theorem isLoewnerPosition_of_john_decomposition [FiniteDimensional ℝ E] [Nontr
     refine Finset.sum_congr rfl fun k _ => ?_
     rw [Matrix.diag_apply, LinearMap.toMatrix_apply, OrthonormalBasis.coe_toBasis,
       LinearMap.comp_apply, hA_symm.apply_eigenvectorBasis rfl k, map_smul,
-      hA_symm.apply_eigenvectorBasis rfl k, smul_smul, map_smul, Finsupp.smul_apply, smul_eq_mul,
+      hA_symm.apply_eigenvectorBasis rfl k, smul_smul, map_smul, smul_apply, smul_eq_mul,
       OrthonormalBasis.coe_toBasis_repr_apply, OrthonormalBasis.repr_self]
     simp [lam, sq]
   have hamgm : (∏ k, lam k ^ 2) ^ (1 / (d : ℝ)) ≤ (∑ k, lam k ^ 2) / (d : ℝ) := by

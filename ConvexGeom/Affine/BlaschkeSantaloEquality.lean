@@ -291,7 +291,7 @@ private lemma sphereProb_pos_of_open_nonempty [Nontrivial E]
   have hδ_pos : 0 < δ := lt_min (by linarith) (by norm_num)
   have hδ_le14 : δ ≤ 1 / 4 := min_le_right _ _
   have hδ_ler9 : δ ≤ r / 9 := min_le_left _ _
-  have hu₀_norm : ‖(u₀ : E)‖ = 1 := mem_sphere_zero_iff_norm.mp u₀.2
+  have hu₀_norm : ‖(u₀ : E)‖ = 1 := mem_sphere_zero_iff_norm.mp u₀.property
   have hnorm12 : ‖(1 / 2 : ℝ) • (u₀ : E)‖ = 1 / 2 := by
     rw [norm_smul, Real.norm_eq_abs, abs_of_pos (by norm_num), hu₀_norm, mul_one]
   have hcone_sub : ball ((1 / 2 : ℝ) • (u₀ : E)) δ ⊆ Ioo (0 : ℝ) 1 • ((↑) '' U) := by
@@ -447,25 +447,26 @@ theorem urysohn_inequality_eq_iff_exists_eq_closedBall [Nontrivial E] (K : Conve
         simpa [inv_div] using this
       have hint_pol := addHaar_real_polarBody_eq_integral_supportFn_inv_pow volume K' h0'
       have hint_eq : ∫ u : Metric.sphere (0 : E) 1,
-          (supportFn K' u.1)⁻¹ ^ d ∂(sphereProb (volume : Measure E)) = (m ^ d)⁻¹ := by
+          (supportFn K' u.val)⁻¹ ^ d ∂(sphereProb (volume : Measure E)) = (m ^ d)⁻¹ := by
         rw [← hpol_eq, hint_pol, mul_div_cancel_left₀ _ hvB_pos.ne']
       let φ : Metric.sphere (0 : E) 1 → ℝ := fun u =>
-        (supportFn K' u.1)⁻¹ ^ d - ((m ^ d)⁻¹ - (d : ℝ) * (m ^ (d + 1))⁻¹ * (supportFn K' u.1 - m))
-      have hsup_pos : ∀ u : Metric.sphere (0 : E) 1, 0 < supportFn K' u.1 := fun u => by
+        (supportFn K' u.val)⁻¹ ^ d - ((m ^ d)⁻¹ - (d : ℝ) * (m ^ (d +
+          1))⁻¹ * (supportFn K' u.val - m))
+      have hsup_pos : ∀ u : Metric.sphere (0 : E) 1, 0 < supportFn K' u.val := fun u => by
         obtain ⟨r, hr, hball⟩ := Metric.mem_nhds_iff.mp (mem_interior_iff_mem_nhds.mp h0')
-        have hmem : (r / 2) • u.1 ∈ (K' : Set E) := hball (by
+        have hmem : (r / 2) • u.val ∈ (K' : Set E) := hball (by
           rw [mem_ball, dist_eq_norm, sub_zero, norm_smul, Real.norm_eq_abs,
-            abs_of_pos (half_pos hr), mem_sphere_zero_iff_norm.mp u.2, mul_one]
+            abs_of_pos (half_pos hr), mem_sphere_zero_iff_norm.mp u.property, mul_one]
           exact half_lt_self hr)
-        have hle := inner_le_supportFn hmem u.1
+        have hle := inner_le_supportFn hmem u.val
         rw [inner_smul_left, RCLike.conj_to_real, real_inner_self_eq_norm_sq,
-          mem_sphere_zero_iff_norm.mp u.2, one_pow, mul_one] at hle
+          mem_sphere_zero_iff_norm.mp u.property, one_pow, mul_one] at hle
         linarith
       have hφ_nn : ∀ u : Metric.sphere (0 : E) 1, 0 ≤ φ u := fun u => by
         have ht := hsup_pos u
         have h1 := (add_one_le_pow_add_mul_inv hd_pos (div_pos hm_pos ht)).1
-        have hmul : φ u = (m ^ d)⁻¹ * ((m / supportFn K' u.1) ^ d +
-            (d : ℝ) * (m / supportFn K' u.1)⁻¹ - ((d : ℝ) + 1)) := by
+        have hmul : φ u = (m ^ d)⁻¹ * ((m / supportFn K' u.val) ^ d +
+            (d : ℝ) * (m / supportFn K' u.val)⁻¹ - ((d : ℝ) + 1)) := by
           dsimp only [φ]
           rw [div_pow, inv_div, inv_pow]
           field_simp [hm_pos.ne', ht.ne']
@@ -473,28 +474,29 @@ theorem urysohn_inequality_eq_iff_exists_eq_closedBall [Nontrivial E] (K : Conve
         rw [hmul]
         exact mul_nonneg (inv_nonneg.mpr (pow_pos hm_pos d).le) (by linarith)
       have hφ_cont : Continuous φ := by
-        have hsup_cont : Continuous (fun u : Metric.sphere (0 : E) 1 => supportFn K' u.1) :=
-          (continuous_supportFn K').comp continuous_subtype_val
-        have hinv_cont : Continuous (fun u : Metric.sphere (0 : E) 1 => (supportFn K' u.1)⁻¹ ^ d) :=
+        have hsup_cont : Continuous (fun u : Metric.sphere (0 : E) 1 => supportFn K' u.val) :=
+          (continuous_supportFn K').comp continuous_subtypeVal
+        have hinv_cont : Continuous (fun u : Metric.sphere (0 : E) 1 =>
+          (supportFn K' u.val)⁻¹ ^ d) :=
           (hsup_cont.inv₀ fun u => (hsup_pos u).ne').pow d
         exact hinv_cont.sub
           (continuous_const.sub (continuous_const.mul (hsup_cont.sub continuous_const)))
       have hφ_int : ∫ u : Metric.sphere (0 : E) 1, φ u ∂(sphereProb (volume : Measure E)) = 0 := by
-        have hsup_int : Integrable (fun u : Metric.sphere (0 : E) 1 => supportFn K' u.1)
+        have hsup_int : Integrable (fun u : Metric.sphere (0 : E) 1 => supportFn K' u.val)
             (sphereProb (volume : Measure E)) := integrable_supportFn_sphereProb K'
-        have hinv_int : Integrable (fun u : Metric.sphere (0 : E) 1 => (supportFn K' u.1)⁻¹ ^ d)
+        have hinv_int : Integrable (fun u : Metric.sphere (0 : E) 1 => (supportFn K' u.val)⁻¹ ^ d)
             (sphereProb (volume : Measure E)) :=
-          ((continuous_supportFn K').comp continuous_subtype_val
+          ((continuous_supportFn K').comp continuous_subtypeVal
             |>.inv₀ (fun u => (hsup_pos u).ne') |>.pow d).integrable_of_hasCompactSupport
             (HasCompactSupport.of_compactSpace _)
         have hlin_int : Integrable (fun u : Metric.sphere (0 : E) 1 =>
-            (m ^ d)⁻¹ - (d : ℝ) * (m ^ (d + 1))⁻¹ * (supportFn K' u.1 - m))
+            (m ^ d)⁻¹ - (d : ℝ) * (m ^ (d + 1))⁻¹ * (supportFn K' u.val - m))
             (sphereProb (volume : Measure E)) :=
           (integrable_const _).sub ((hsup_int.sub (integrable_const _)).const_mul _)
         have hconst_int : Integrable (fun _ : Metric.sphere (0 : E) 1 => (m ^ d)⁻¹)
             (sphereProb (volume : Measure E)) := integrable_const _
         have hmul_int : Integrable (fun u : Metric.sphere (0 : E) 1 =>
-            (d : ℝ) * (m ^ (d + 1))⁻¹ * (supportFn K' u.1 - m))
+            (d : ℝ) * (m ^ (d + 1))⁻¹ * (supportFn K' u.val - m))
             (sphereProb (volume : Measure E)) :=
           (hsup_int.sub (integrable_const _)).const_mul _
         dsimp only [φ]
@@ -503,7 +505,7 @@ theorem urysohn_inequality_eq_iff_exists_eq_closedBall [Nontrivial E] (K : Conve
           integral_const, probReal_univ, one_smul, integral_const_mul,
           integral_sub hsup_int (integrable_const _), integral_const, probReal_univ, one_smul]
         have hmw_def :
-            ∫ u : Metric.sphere (0 : E) 1, supportFn K' u.1 ∂(sphereProb (volume : Measure E)) =
+            ∫ u : Metric.sphere (0 : E) 1, supportFn K' u.val ∂(sphereProb (volume : Measure E)) =
               m := rfl
         rw [hmw_def]; ring
       have hφ_zero : ∀ u : Metric.sphere (0 : E) 1, φ u = 0 := by
@@ -527,15 +529,15 @@ theorem urysohn_inequality_eq_iff_exists_eq_closedBall [Nontrivial E] (K : Conve
           rw [setIntegral_const, smul_eq_mul, mul_comm] at h1
           exact h1.trans (setIntegral_le_integral hφ_int' (ae_of_all _ hφ_nn))
         nlinarith [half_pos hpos0]
-      have hsup_eq_m : ∀ u : Metric.sphere (0 : E) 1, supportFn K' u.1 = m := by
+      have hsup_eq_m : ∀ u : Metric.sphere (0 : E) 1, supportFn K' u.val = m := by
         intro u
         by_contra hne_m
         have ht := hsup_pos u
-        have hx_ne : m / supportFn K' u.1 ≠ 1 :=
+        have hx_ne : m / supportFn K' u.val ≠ 1 :=
           fun h => hne_m ((div_eq_one_iff_eq ht.ne').mp h).symm
         have hstrict := (add_one_le_pow_add_mul_inv hd_pos (div_pos hm_pos ht)).2 hx_ne
-        have hmul : φ u = (m ^ d)⁻¹ * ((m / supportFn K' u.1) ^ d +
-            (d : ℝ) * (m / supportFn K' u.1)⁻¹ - ((d : ℝ) + 1)) := by
+        have hmul : φ u = (m ^ d)⁻¹ * ((m / supportFn K' u.val) ^ d +
+            (d : ℝ) * (m / supportFn K' u.val)⁻¹ - ((d : ℝ) + 1)) := by
           dsimp only [φ]; rw [div_pow, inv_div, inv_pow]; field_simp [hm_pos.ne', ht.ne']; ring
         have hpos : 0 < φ u := by
           rw [hmul]; exact mul_pos (inv_pos.mpr (pow_pos hm_pos d)) (by linarith)
@@ -549,10 +551,10 @@ theorem urysohn_inequality_eq_iff_exists_eq_closedBall [Nontrivial E] (K : Conve
         let u : Metric.sphere (0 : E) 1 := ⟨‖v‖⁻¹ • v, by
           rw [mem_sphere_zero_iff_norm, norm_smul, Real.norm_eq_abs,
             abs_of_pos (inv_pos.mpr hv_pos), inv_mul_cancel₀ hv_pos.ne']⟩
-        have hv_eq : v = ‖v‖ • u.1 := by
+        have hv_eq : v = ‖v‖ • u.val := by
           simp only [u, smul_smul, mul_inv_cancel₀ hv_pos.ne', one_smul]
         rw [hv_eq, supportFn_smul K' hv_pos.le, hsup_eq_m u, norm_smul, Real.norm_eq_abs,
-          abs_of_pos hv_pos, mem_sphere_zero_iff_norm.mp u.2, mul_one, mul_comm]
+          abs_of_pos hv_pos, mem_sphere_zero_iff_norm.mp u.property, mul_one, mul_comm]
       refine ⟨z, m, hm_pos.le, ?_⟩
       ext x
       have hx_iff : x ∈ (K : Set E) ↔ x - z ∈ (K' : Set E) := by
@@ -576,25 +578,25 @@ theorem urysohn_inequality_eq_iff_exists_eq_closedBall [Nontrivial E] (K : Conve
         rw [ConvexBody.coe_add, coe_bodySingleton]
         exact ⟨x₀, hx₀, -x₀, rfl, add_neg_cancel x₀⟩
       have hmw'0 : meanWidth K' = 0 := by rw [meanWidth_translate, hmw0]
-      have hsup_nn : ∀ u : Metric.sphere (0 : E) 1, 0 ≤ supportFn K' u.1 := fun u => by
-        have := inner_le_supportFn h0K' u.1
+      have hsup_nn : ∀ u : Metric.sphere (0 : E) 1, 0 ≤ supportFn K' u.val := fun u => by
+        have := inner_le_supportFn h0K' u.val
         simpa using this
-      have hsup_cont : Continuous (fun u : Metric.sphere (0 : E) 1 => supportFn K' u.1) :=
-        (continuous_supportFn K').comp continuous_subtype_val
-      have hsup_zero : ∀ u : Metric.sphere (0 : E) 1, supportFn K' u.1 = 0 := by
+      have hsup_cont : Continuous (fun u : Metric.sphere (0 : E) 1 => supportFn K' u.val) :=
+        (continuous_supportFn K').comp continuous_subtypeVal
+      have hsup_zero : ∀ u : Metric.sphere (0 : E) 1, supportFn K' u.val = 0 := by
         intro u₀
         by_contra hne0
-        have hpos0 : 0 < supportFn K' u₀.1 := lt_of_le_of_ne (hsup_nn u₀) (Ne.symm hne0)
-        let U : Set (Metric.sphere (0 : E) 1) := {u | supportFn K' u₀.1 / 2 < supportFn K' u.1}
+        have hpos0 : 0 < supportFn K' u₀.val := lt_of_le_of_ne (hsup_nn u₀) (Ne.symm hne0)
+        let U : Set (Metric.sphere (0 : E) 1) := {u | supportFn K' u₀.val / 2 < supportFn K' u.val}
         have hU_open : IsOpen U := isOpen_lt continuous_const hsup_cont
         have hU_pos : 0 < (sphereProb (volume : Measure E)).real U := by
           rw [Measure.real, ENNReal.toReal_pos_iff]
           exact ⟨sphereProb_pos_of_open_nonempty hU_open ⟨u₀, half_lt_self hpos0⟩,
             measure_lt_top _ _⟩
-        have hle_int : (supportFn K' u₀.1 / 2) * (sphereProb (volume : Measure E)).real U ≤
+        have hle_int : (supportFn K' u₀.val / 2) * (sphereProb (volume : Measure E)).real U ≤
             meanWidth K' := by
-          have h1 : ∫ u in U, (supportFn K' u₀.1 / 2) ∂(sphereProb (volume : Measure E)) ≤
-              ∫ u in U, supportFn K' u.1 ∂(sphereProb (volume : Measure E)) :=
+          have h1 : ∫ u in U, (supportFn K' u₀.val / 2) ∂(sphereProb (volume : Measure E)) ≤
+              ∫ u in U, supportFn K' u.val ∂(sphereProb (volume : Measure E)) :=
             setIntegral_mono_on (integrableOn_const (measure_ne_top _ _))
               (integrable_supportFn_sphereProb K').integrableOn
               hU_open.measurableSet (fun u hu => le_of_lt hu)
@@ -615,9 +617,9 @@ theorem urysohn_inequality_eq_iff_exists_eq_closedBall [Nontrivial E] (K : Conve
         let u : Metric.sphere (0 : E) 1 := ⟨‖x - x₀‖⁻¹ • (x - x₀), by
           rw [mem_sphere_zero_iff_norm, norm_smul, Real.norm_eq_abs,
             abs_of_pos (inv_pos.mpr hpos), inv_mul_cancel₀ hpos.ne']⟩
-        have hle := inner_le_supportFn hx' u.1
+        have hle := inner_le_supportFn hx' u.val
         rw [hsup_zero u] at hle
-        have hip : ⟪x - x₀, u.1⟫ = ‖x - x₀‖ := by
+        have hip : ⟪x - x₀, u.val⟫ = ‖x - x₀‖ := by
           dsimp only [u]
           rw [inner_smul_right, real_inner_self_eq_norm_sq, sq, ← mul_assoc,
             inv_mul_cancel₀ hpos.ne', one_mul]

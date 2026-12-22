@@ -370,11 +370,11 @@ theorem exists_piecewiseAffineMax_eq_lowerEnvelope {S : Finset (E × ℝ)}
   -- Enumerate `F_low` by `Fin (n + 1)`.
   obtain ⟨n, hn⟩ := Nat.exists_eq_succ_of_ne_zero (Finset.card_pos.mpr hFlow_ne).ne'
   let e : Fin (n + 1) ≃ F_low := (finCongr hn.symm).trans F_low.equivFin.symm
-  let p : Fin (n + 1) → E := fun j => (-((WithLp.ofLp (e j).1).2))⁻¹ • (WithLp.ofLp (e j).1).1
+  let p : Fin (n + 1) → E := fun j => (-((WithLp.ofLp (e j).val).2))⁻¹ • (WithLp.ofLp (e j).val).1
   let b : Fin (n + 1) → ℝ := fun j =>
-    (-((WithLp.ofLp (e j).1).2))⁻¹ * (-(1 + ⟪c, (e j).1⟫))
-  have hu2_neg : ∀ j : Fin (n + 1), (WithLp.ofLp (e j).1).2 < 0 := fun j =>
-    (Finset.mem_filter.mp (e j).2).2
+    (-((WithLp.ofLp (e j).val).2))⁻¹ * (-(1 + ⟪c, (e j).val⟫))
+  have hu2_neg : ∀ j : Fin (n + 1), (WithLp.ofLp (e j).val).2 < 0 := fun j =>
+    (Finset.mem_filter.mp (e j).property).2
   have hexp_inner : ∀ (u : WithLp 2 (E × ℝ)) (x : E) (t : ℝ),
       ⟪WithLp.toLp 2 (x, t) - c, u⟫ =
         ⟪x, (WithLp.ofLp u).1⟫ + t * (WithLp.ofLp u).2 - ⟪c, u⟫ := fun u x t => by
@@ -382,9 +382,9 @@ theorem exists_piecewiseAffineMax_eq_lowerEnvelope {S : Finset (E × ℝ)}
     change ⟪x, (WithLp.ofLp u).1⟫ + ⟪t, (WithLp.ofLp u).2⟫ - ⟪c, u⟫ = _
     rw [RCLike.inner_apply, conj_trivial, mul_comm]
   have haff_iff : ∀ (j : Fin (n + 1)) (x : E) (t : ℝ),
-      ⟪WithLp.toLp 2 (x, t) - c, (e j).1⟫ ≤ 1 ↔ ⟪p j, x⟫ + b j ≤ t := by
+      ⟪WithLp.toLp 2 (x, t) - c, (e j).val⟫ ≤ 1 ↔ ⟪p j, x⟫ + b j ≤ t := by
     intro j x t
-    set u := (e j).1
+    set u := (e j).val
     have hu_pos : 0 < -((WithLp.ofLp u).2) := neg_pos.mpr (hu2_neg j)
     have hp_x : ⟪p j, x⟫ + b j =
         (-((WithLp.ofLp u).2))⁻¹ * (⟪x, (WithLp.ofLp u).1⟫ - (1 + ⟪c, u⟫)) := by
@@ -393,9 +393,9 @@ theorem exists_piecewiseAffineMax_eq_lowerEnvelope {S : Finset (E × ℝ)}
     rw [hexp_inner u x t, hp_x, inv_mul_le_iff₀ hu_pos]
     constructor <;> intro h <;> linarith
   have haff_eq_iff : ∀ (j : Fin (n + 1)) (x : E) (t : ℝ),
-      ⟪WithLp.toLp 2 (x, t) - c, (e j).1⟫ = 1 ↔ ⟪p j, x⟫ + b j = t := by
+      ⟪WithLp.toLp 2 (x, t) - c, (e j).val⟫ = 1 ↔ ⟪p j, x⟫ + b j = t := by
     intro j x t
-    set u := (e j).1
+    set u := (e j).val
     have hu_pos : 0 < -((WithLp.ofLp u).2) := neg_pos.mpr (hu2_neg j)
     have hp_x : ⟪p j, x⟫ + b j =
         (-((WithLp.ofLp u).2))⁻¹ * (⟪x, (WithLp.ofLp u).1⟫ - (1 + ⟪c, u⟫)) := by
@@ -410,17 +410,17 @@ theorem exists_piecewiseAffineMax_eq_lowerEnvelope {S : Finset (E × ℝ)}
     · refine Finset.sup'_le _ _ fun j _ => ?_
       have hmem := hmem_cap_of_S (mem_convexHull_lowerEnvelope hxP)
       exact (haff_iff j x (lowerEnvelope S x)).mp
-        ((hWM _).mp hmem (e j).1 (Finset.mem_filter.mp (e j).2).1)
+        ((hWM _).mp hmem (e j).val (Finset.mem_filter.mp (e j).property).1)
     · set t₀ := piecewiseAffineMax p b x
       have htop_mem := hmem_cap_top hxP
       have ht₀_le_M : t₀ ≤ M := Finset.sup'_le _ _ fun j _ =>
-        (haff_iff j x M).mp ((hWM _).mp htop_mem (e j).1 (Finset.mem_filter.mp (e j).2).1)
+        (haff_iff j x M).mp ((hWM _).mp htop_mem (e j).val (Finset.mem_filter.mp (e j).property).1)
       have hmem_cap : WithLp.toLp 2 (x, t₀) ∈ convexHull ℝ (S_cap : Set _) := by
         rw [hWM]
         intro u huF
         by_cases hu_neg : (WithLp.ofLp u).2 < 0
         · let j : Fin (n + 1) := e.symm ⟨u, Finset.mem_filter.mpr ⟨huF, hu_neg⟩⟩
-          have hej : (e j).1 = u := congrArg Subtype.val (e.apply_symm_apply _)
+          have hej : (e j).val = u := congrArg Subtype.val (e.apply_symm_apply _)
           rw [← hej, haff_iff]
           exact le_piecewiseAffineMax p b j x
         · push Not at hu_neg
@@ -438,41 +438,41 @@ theorem exists_piecewiseAffineMax_eq_lowerEnvelope {S : Finset (E × ℝ)}
           exact ⟨q, hq, rfl, le_rfl⟩
         · rcases Finset.mem_image.mp hr2 with ⟨q, hq, rfl⟩
           exact ⟨q, hq, rfl, by linarith [hq_le q hq]⟩
-      choose lift hlift_mem hlift_fst hlift_snd using fun r : S_cap => hlift r.1 r.2
-      let t' : ℝ := ∑ r : S_cap, w r.1 * (lift r).2
-      have hcm' : ∑ r : S_cap, w r.1 • r.1 = WithLp.toLp 2 (x, t₀) := by
+      choose lift hlift_mem hlift_fst hlift_snd using fun r : S_cap => hlift r.val r.property
+      let t' : ℝ := ∑ r : S_cap, w r.val * (lift r).2
+      have hcm' : ∑ r : S_cap, w r.val • r.val = WithLp.toLp 2 (x, t₀) := by
         rw [Finset.centerMass_eq_of_sum_1 _ _ hw1] at hcm
         rw [Finset.univ_eq_attach, Finset.sum_attach S_cap (fun r => w r • r)]
         exact hcm
       have hcomb_S : (x, t') ∈ convexHull ℝ (S : Set (E × ℝ)) := by
-        have hfst' : ∑ r : S_cap, w r.1 • (lift r).1 = x := by
+        have hfst' : ∑ r : S_cap, w r.val • (lift r).1 = x := by
           have h := congrArg fstL hcm'
           rw [map_sum] at h
           simpa [fstL, ofE, hlift_fst] using h
-        have hw1' : ∑ r : S_cap, w r.1 = 1 := by
+        have hw1' : ∑ r : S_cap, w r.val = 1 := by
           rw [Finset.univ_eq_attach, Finset.sum_attach S_cap w]; exact hw1
-        have hcm_pair : Finset.univ.centerMass (fun r : S_cap => w r.1) lift = (x, t') := by
+        have hcm_pair : Finset.univ.centerMass (fun r : S_cap => w r.val) lift = (x, t') := by
           rw [Finset.centerMass_eq_of_sum_1 _ _ hw1']
           ext
           · simpa [Prod.fst_sum] using hfst'
           · simp [t', Prod.snd_sum]
         rw [← hcm_pair]
-        exact (convex_convexHull ℝ _).centerMass_mem (fun r _ => hw0 r.1 r.2)
+        exact (convex_convexHull ℝ _).centerMass_mem (fun r _ => hw0 r.val r.property)
           (by linarith) fun r _ => subset_convexHull ℝ _ (hlift_mem r)
       have ht'_le : t' ≤ t₀ := by
-        have hsnd' : ∑ r : S_cap, w r.1 * (WithLp.ofLp r.1).2 = t₀ := by
+        have hsnd' : ∑ r : S_cap, w r.val * (WithLp.ofLp r.val).2 = t₀ := by
           have h := congrArg sndL hcm'
           rw [map_sum] at h
           simpa [sndL, ofE] using h
         rw [← hsnd']
         exact Finset.sum_le_sum fun r _ =>
-          mul_le_mul_of_nonneg_left (hlift_snd r) (hw0 r.1 r.2)
+          mul_le_mul_of_nonneg_left (hlift_snd r) (hw0 r.val r.property)
       exact (lowerEnvelope_le_of_mem_convexHull hcomb_S).trans ht'_le
   refine ⟨n, p, b, hrepr, ?_, ?_⟩
   · -- Step 5: Nonempty interior of every `P₀ ∩ laguerreCell p b j` via `facetNormals_irredundant`.
     intro j
-    set u := (e j).1
-    have huF : u ∈ F := (Finset.mem_filter.mp (e j).2).1
+    set u := (e j).val
+    have huF : u ∈ F := (Finset.mem_filter.mp (e j).property).1
     obtain ⟨z, hz_le, hz_gt⟩ := facetNormals_irredundant (S := S_shift) huF
     have hzu_pos : 0 < ⟪z, u⟫ := lt_trans zero_lt_one hz_gt
     set s : ℝ := ⟪z, u⟫⁻¹
@@ -520,7 +520,7 @@ theorem exists_piecewiseAffineMax_eq_lowerEnvelope {S : Finset (E × ℝ)}
         ext y
         simp only [S_cap, Finset.coe_union, Finset.coe_image, Set.mem_image, mem_union,
           Finset.mem_coe, fstL, ofE, LinearMap.comp_apply, LinearMap.fst_apply,
-          LinearEquiv.coe_coe, WithLp.linearEquiv_apply]
+          LinearEquiv.coe_toLinearMap, WithLp.linearEquiv_apply]
         constructor
         · rintro ⟨_, (⟨q, hq, rfl⟩ | ⟨q, hq, rfl⟩), rfl⟩ <;> exact ⟨q, hq, rfl⟩
         · rintro ⟨q, hq, rfl⟩; exact ⟨WithLp.toLp 2 q, Or.inl ⟨q, hq, rfl⟩, rfl⟩
@@ -528,7 +528,7 @@ theorem exists_piecewiseAffineMax_eq_lowerEnvelope {S : Finset (E × ℝ)}
       exact ⟨g x, hgx_cap, rfl⟩
     refine ⟨hxP, fun k => ?_⟩
     exact (haff_iff k x (⟪p j, x⟫ + b j)).mp
-      ((hWM _).mp hgx_cap (e k).1 (Finset.mem_filter.mp (e k).2).1)
+      ((hWM _).mp hgx_cap (e k).val (Finset.mem_filter.mp (e k).property).1)
   · -- Step 6: Every extreme point of `P₀ ∩ laguerreCell p b j` lies in `Prod.fst '' S`.
     intro j v hv_ext
     have hvP : v ∈ P₀ := hv_ext.1.1
@@ -539,8 +539,8 @@ theorem exists_piecewiseAffineMax_eq_lowerEnvelope {S : Finset (E × ℝ)}
     set q_v : WithLp 2 (E × ℝ) := WithLp.toLp 2 (v, t_v)
     have hqv_cap : q_v ∈ convexHull ℝ (S_cap : Set _) :=
       hmem_cap_of_S (ht_v ▸ mem_convexHull_lowerEnvelope hvP)
-    set u := (e j).1
-    have huF : u ∈ F := (Finset.mem_filter.mp (e j).2).1
+    set u := (e j).val
+    have huF : u ∈ F := (Finset.mem_filter.mp (e j).property).1
     have hqv_tight : q_v - c ∈ polytopeFacet S_shift u := by
       refine ⟨?_, (haff_eq_iff j v t_v).mpr rfl⟩
       rw [hshift_eq, Set.mem_vadd_set]
@@ -567,7 +567,8 @@ theorem exists_piecewiseAffineMax_eq_lowerEnvelope {S : Finset (E × ℝ)}
       refine ⟨hr'P, fun k => ?_⟩
       rw [hr'_eq_aff]
       exact (haff_iff k (WithLp.ofLp r').1 (WithLp.ofLp r').2).mp
-        ((hWM _).mp (subset_convexHull ℝ _ hr'cap) (e k).1 (Finset.mem_filter.mp (e k).2).1)
+        ((hWM _).mp (subset_convexHull ℝ _ hr'cap) (e k).val (Finset.mem_filter.mp
+          (e k).property).1)
     have hex_pos : ∃ r ∈ tightVertices S_shift u, 0 < w r := by
       by_contra hall
       push Not at hall

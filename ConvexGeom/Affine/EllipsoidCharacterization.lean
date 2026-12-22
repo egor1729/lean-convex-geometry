@@ -69,7 +69,7 @@ lemma obliqueReflection_det (u w : E) (hw : ⟪w, u⟫ = 1) :
   have hsq : (obliqueReflection u w hw : E →ₗ[ℝ] E) ∘ₗ (obliqueReflection u w hw : E →ₗ[ℝ] E) =
       LinearMap.id := by
     ext z
-    simp only [LinearMap.comp_apply, LinearMap.id_apply, LinearEquiv.coe_coe,
+    simp only [LinearMap.comp_apply, LinearMap.id_apply, LinearEquiv.coe_toLinearMap,
       obliqueReflection_apply, inner_sub_left, inner_smul_left, RCLike.conj_to_real,
       real_inner_comm w u, hw]
     module
@@ -167,9 +167,9 @@ lemma const_div_of_concave_supergradient_pair {a b : ℝ} {α β : ℝ → ℝ}
       dsimp only [P']
       simp only [Nat.zero_le, ↓reduceDIte, le_refl]
       congr 1
-      · exact congrArg (fun p : {s // s ∈ Ioo 0 b} => P p.1 p.2)
+      · exact congrArg (fun p : {s // s ∈ Ioo 0 b} => P p.val p.property)
           (Subtype.ext (a1 := ⟨s₁, hs₁⟩) (a2 := ⟨x 0, hx_mem 0 (Nat.zero_le N)⟩) hx0.symm)
-      · exact congrArg (fun p : {s // s ∈ Ioo 0 b} => P p.1 p.2)
+      · exact congrArg (fun p : {s // s ∈ Ioo 0 b} => P p.val p.property)
           (Subtype.ext (a1 := ⟨s₂, hs₂⟩) (a2 := ⟨x N, hx_mem N le_rfl⟩) hxN.symm)
     calc
       |φ s₂ - φ s₁|
