@@ -8,8 +8,8 @@ Checks enforced by default:
 3. Duplicate public declaration names across `ConvexGeom/`.
 4. Unused `private` declarations within a file.
 5. Disallowed low-level patterns that have shared Mathlib or library replacements:
-   - manual `Measure.comap_apply` with `Subtype.val_injective` (use `comap_subtype_coe_apply`,
-     `measurePreserving_subtype_coe`, `lintegral_subtype_comap`, or `integral_subtype_comap`);
+   - manual `Measure.comap_apply` with `Subtype.val_injective` (use `comap_subtypeVal_apply`,
+     `measurePreserving_subtypeVal`, `lintegral_subtype_comap`, or `integral_subtype_comap`);
    - direct `homeomorphUnitSphereProd` calls outside `ConvexGeom/Spherical/Polar.lean`,
      `ConvexGeom/Spherical/Integration.lean`, and `ConvexGeom/Probability/GaussianMeasure.lean`.
 6. Repeated proof/code blocks (normalized sliding-window clone check of length >= `--min-clone-lines`).
@@ -168,8 +168,8 @@ def check_patterns(files: list[Path], root: Path) -> list[str]:
                 if "Measure.comap_apply" in line:
                     errors.append(
                         f"{rel}:{lineno}: manual `Measure.comap_apply` with "
-                        "`Subtype.val_injective`; use `comap_subtype_coe_apply`, "
-                        "`measurePreserving_subtype_coe`, `lintegral_subtype_comap`, "
+                        "`Subtype.val_injective`; use `comap_subtypeVal_apply`, "
+                        "`measurePreserving_subtypeVal`, `lintegral_subtype_comap`, "
                         "or `integral_subtype_comap`"
                     )
 

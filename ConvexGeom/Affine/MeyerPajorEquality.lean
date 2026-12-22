@@ -473,7 +473,7 @@ private lemma eq_of_harmonicTransport_eq_one {s1 s2 f1 g2 h_val : ℝ}
 opposite translates of `sliceQ t`. -/
 private lemma slice_translate_of_half_sum_subset
     {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℝ H]
-    [FiniteDimensional ℝ H] [Nontrivial H] [MeasurableSpace H] [BorelSpace H]
+    [FiniteDimensional ℝ H] [MeasurableSpace H] [BorelSpace H]
     {P Q : Set (ℝ × H)} (hPc : IsCompact P) (hPconv : Convex ℝ P)
     (hQc : IsCompact Q) (hQconv : Convex ℝ Q) {t : ℝ}
     (hf_pos : 0 < volume.real {y : H | (t, y) ∈ P})

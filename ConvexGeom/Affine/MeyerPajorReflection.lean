@@ -104,7 +104,7 @@ private lemma sep_hyperplane_to_polar_orthoSplit {u : E} (hu : ‖u‖ = 1)
 /-- Helper: every nonempty vertical fiber of a compact convex set `S₀ ⊆ ℝ × H` is the closed
 interval `[steinerLower S₀ x, steinerUpper S₀ x]`. -/
 private lemma steinerFiber_endpoints_mem {H : Type*} [NormedAddCommGroup H]
-    [InnerProductSpace ℝ H] [FiniteDimensional ℝ H]
+    [InnerProductSpace ℝ H]
     {S₀ : Set (ℝ × H)} (hS₀_c : IsCompact S₀) (hS₀_conv : Convex ℝ S₀)
     {x : H} (hx : x ∈ Prod.snd '' S₀) :
     (steinerUpper S₀ x, x) ∈ S₀ ∧ (steinerLower S₀ x, x) ∈ S₀ ∧
@@ -333,7 +333,7 @@ private lemma halfHeight_pos_and_mem_interior_steinerSymm {H : Type*} [NormedAdd
 /-- Helper (Step 1): the maximum height `M = sSup (Prod.fst '' Q)` of the polar body `Q` equals
 `(L 0)⁻¹`, the reciprocal of the central half-height of `S₁`. -/
 private lemma sSup_fst_polar_steinerSymm_eq_inv_halfHeight {H : Type*} [NormedAddCommGroup H]
-    [InnerProductSpace ℝ H] [FiniteDimensional ℝ H]
+    [InnerProductSpace ℝ H]
     {S₀ S₁ Q : Set (ℝ × H)} (hS₁_conv : Convex ℝ S₁) (hQc : IsCompact Q)
     (h0Q : ((0 : ℝ), (0 : H)) ∈ Q)
     (h0U : (0 : H) ∈ interior (Prod.snd '' S₀))
@@ -498,7 +498,7 @@ private lemma exists_polar_slice_shift_limit {H : Type*} [NormedAddCommGroup H]
 /-- Helper (Step 3A): along every ray `s ↦ s • x₀` through `x₀ ∈ U \ {0}`, supergradient pairs
 from `hlimit_P` force the midpoint function `s ↦ m (s • x₀)` to be linear on `(0, s_hi)`. -/
 private lemma midpoint_ray_linear_of_polar_slice_shifts {H : Type*} [NormedAddCommGroup H]
-    [InnerProductSpace ℝ H] [FiniteDimensional ℝ H]
+    [InnerProductSpace ℝ H]
     {S₀ S₁ P Q : Set (ℝ × H)} (hS₀_c : IsCompact S₀) (hS₀_conv : Convex ℝ S₀)
     (hS₁_conv : Convex ℝ S₁) (hQc : IsCompact Q)
     (h0U : (0 : H) ∈ interior (Prod.snd '' S₀))
@@ -639,7 +639,7 @@ private lemma midpoint_ray_linear_of_polar_slice_shifts {H : Type*} [NormedAddCo
 /-- Helper (Step 3B): separating the right-derivative ray at `(ℓ 0, 0)` from `interior S₁` via
 Hahn–Banach and applying `hlimit_M` forces the ray slope `m x₀` to equal `⟪v_star, x₀⟫`. -/
 private lemma midpoint_eq_inner_on_ray {H : Type*} [NormedAddCommGroup H]
-    [InnerProductSpace ℝ H] [FiniteDimensional ℝ H]
+    [InnerProductSpace ℝ H]
     {S₀ S₁ P Q : Set (ℝ × H)} {v_star : H}
     (hS₀_c : IsCompact S₀) (hS₀_conv : Convex ℝ S₀) (hS₁_conv : Convex ℝ S₁) (hQc : IsCompact Q)
     (h0U : (0 : H) ∈ interior (Prod.snd '' S₀))

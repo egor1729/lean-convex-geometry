@@ -366,7 +366,7 @@ private lemma tendsto_volume_parallel_of_sandwiched (K₀ : ConvexBody E)
 
 /-- Right-continuity at `0` of `t ↦ vol(K₀ + t B)^{1/d}` for a convex body with
 `0 ∈ interior K₀`. -/
-private lemma tendsto_volume_parallel_rpow_right [Nontrivial E]
+private lemma tendsto_volume_parallel_rpow_right
     (K₀ : ConvexBody E) (h0_int : (0 : E) ∈ interior (K₀ : Set E)) :
     Tendsto
       (fun t : ℝ =>
