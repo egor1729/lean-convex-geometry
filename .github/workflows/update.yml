@@ -34,6 +34,7 @@ jobs:
     needs: check-for-updates
     if: ${{ needs.check-for-updates.outputs.is-update-available == 'true' }}
     strategy:
+      fail-fast: false
       max-parallel: 1
       matrix:
         tag: ${{ fromJSON(needs.check-for-updates.outputs.new-tags) }}
@@ -45,5 +46,101 @@ jobs:
           tag: ${{ matrix.tag }}
           # START CONFIGURATION BLOCK 2
           on_update_succeeds: pr
-          on_update_fails: issue
+          # Handled below with --body-file and truncated error-only output so large
+          # warning logs cannot crash upstream create-issue.sh (ARG_MAX / 65k limit).
+          on_update_fails: silent
           # END CONFIGURATION BLOCK 2
+
+      - name: Open or update issue if the updated Lean build fails
+        if: steps.update-the-repo.outputs.result == 'update-fail'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ matrix.tag }}
+          LATEST_LEAN: ${{ steps.update-the-repo.outputs.latest_lean }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+
+          LABEL_NAME="auto-update-lean-fail"
+          LABEL_COLOR="D73A4A"
+          MAX_LINES=250
+          MAX_BYTES=25000
+
+          ERR_FILE=$(mktemp)
+          TRUNC_FILE=$(mktemp)
+          BODY_FILE=$(mktemp)
+          trap 'rm -f "${ERR_FILE}" "${TRUNC_FILE}" "${BODY_FILE}"' EXIT
+
+          # Capture compiler errors only (not full warning output, which can be huge).
+          lake build --log-level=error > "${ERR_FILE}" 2>&1 || true
+          WARN_COUNT=$(lake build --no-build --log-level=warning 2>&1 | grep -c '^warning:' || true)
+
+          TOTAL_LINES=$(wc -l < "${ERR_FILE}")
+          TOTAL_BYTES=$(wc -c < "${ERR_FILE}")
+          head -n "${MAX_LINES}" "${ERR_FILE}" | head -c "${MAX_BYTES}" > "${TRUNC_FILE}"
+          TRUNC_NOTE=""
+          if [ "${TOTAL_LINES}" -gt "${MAX_LINES}" ] || [ "${TOTAL_BYTES}" -gt "${MAX_BYTES}" ]; then
+            TRUNC_NOTE=" (truncated to ${MAX_LINES} lines / ${MAX_BYTES} bytes; see full workflow log)"
+          fi
+
+          CHANGED_LIST=$(git diff --name-only | sed 's/^/- `/; s/$/`/')
+          if [ -z "${CHANGED_LIST}" ]; then
+            CHANGED_LIST="- (none detected)"
+          fi
+
+          {
+            echo "Automated Mathlib update to \`${TAG}\` (Lean \`${LATEST_LEAN}\`) failed to build."
+            echo
+            echo "- Workflow run: ${RUN_URL}"
+            echo "- Warning count: ${WARN_COUNT}"
+            echo
+            echo "Files changed in update:"
+            echo "${CHANGED_LIST}"
+            echo
+            echo "## Build Errors${TRUNC_NOTE}"
+            echo
+            echo '```'
+            if [ -s "${TRUNC_FILE}" ]; then
+              cat "${TRUNC_FILE}"
+            else
+              echo "(No error lines emitted by \`lake build --log-level=error\`; inspect the workflow run log.)"
+            fi
+            echo '```'
+          } > "${BODY_FILE}"
+
+          if ! gh api "repos/${GH_REPO}/labels/${LABEL_NAME}" --silent 2>/dev/null; then
+            gh api "repos/${GH_REPO}/labels" \
+              -F name="${LABEL_NAME}" \
+              -F color="${LABEL_COLOR}" \
+              -F description="Auto update for Lean dependencies" >/dev/null
+          fi
+
+          EXISTING_ISSUE=$(gh issue list \
+            --repo "${GH_REPO}" \
+            --label "${LABEL_NAME}" \
+            --state open \
+            --limit 1 \
+            --json number \
+            --jq '.[0].number // empty')
+
+          if [ -n "${EXISTING_ISSUE}" ]; then
+            ALREADY_REPORTED=$(gh issue view "${EXISTING_ISSUE}" \
+              --repo "${GH_REPO}" \
+              --json body,comments \
+              | jq -r --arg tag "\`${TAG}\`" \
+                '([(.body // ""), (.comments[]?.body // "")] | join("\n")) | contains($tag)')
+            if [ "${ALREADY_REPORTED}" = "true" ]; then
+              echo "Open issue #${EXISTING_ISSUE} already reports ${TAG}; skipping."
+            else
+              gh issue comment "${EXISTING_ISSUE}" \
+                --repo "${GH_REPO}" \
+                --body-file "${BODY_FILE}"
+            fi
+          else
+            gh issue create \
+              --repo "${GH_REPO}" \
+              --title "Mathlib update to ${TAG} failed" \
+              --label "${LABEL_NAME}" \
+              --body-file "${BODY_FILE}"
+          fi
