@@ -105,27 +105,22 @@ private lemma tendsto_rhs_caps_zero {m : ℕ}
       MeasurableSet.univ_pi fun _ => MeasurableSet.univ_pi fun _ => measurableSet_Icc
     have hvol_cubeY : (volume : Measure (Fin (m + 2) → Fin (m + 1) → ℝ)) cubeY =
         ENNReal.ofReal ((2 * R) ^ ((m + 2) * (m + 1))) := by
-      rw [show (volume : Measure (Fin (m + 2) → Fin (m + 1) → ℝ)) =
-        Measure.pi (fun _ => (volume : Measure (Fin (m + 1) → ℝ))) from rfl, Measure.pi_pi]
       have hrow : (volume : Measure (Fin (m + 1) → ℝ)) (Set.univ.pi fun _ => Icc (-R) R) =
-            ENNReal.ofReal ((2 * R) ^ (m + 1)) := by
+          ENNReal.ofReal ((2 * R) ^ (m + 1)) := by
         rw [show (volume : Measure (Fin (m + 1) → ℝ)) =
           Measure.pi (fun _ => (volume : Measure ℝ)) from rfl, Measure.pi_pi]
         simp only [Real.volume_Icc, sub_neg_eq_add, ← two_mul, Finset.prod_const, Finset.card_univ,
           Fintype.card_fin]
         rw [ENNReal.ofReal_pow (by positivity)]
+      rw [show (volume : Measure (Fin (m + 2) → Fin (m + 1) → ℝ)) =
+        Measure.pi (fun _ => (volume : Measure (Fin (m + 1) → ℝ))) from rfl, Measure.pi_pi]
       simp only [hrow, Finset.prod_const, Finset.card_univ, Fintype.card_fin]
       rw [← ENNReal.ofReal_pow (by positivity), ← pow_mul, mul_comm (m + 1) (m + 2)]
     let capP : Set ℝ := Icc (-(1 + ε k)) (-1) ∪ Icc 1 (1 + ε k)
     have hcapP_m : MeasurableSet capP := measurableSet_Icc.union measurableSet_Icc
-    have hvol_capP : (volume : Measure ℝ) capP ≤ ENNReal.ofReal (2 * ε k) := by
-      calc
-        volume capP ≤ volume (Icc (-(1 + ε k)) (-1)) + volume (Icc 1 (1 + ε k)) :=
-          measure_union_le _ _
-        _ = ENNReal.ofReal (ε k) + ENNReal.ofReal (ε k) := by
-          simp [Real.volume_Icc]
-        _ = ENNReal.ofReal (2 * ε k) := by
-          rw [← ENNReal.ofReal_add (hε_pos k).le (hε_pos k).le, two_mul]
+    have hvol_capP : (volume : Measure ℝ) capP ≤ ENNReal.ofReal (2 * ε k) :=
+      (measure_union_le _ _).trans_eq (by
+        simp [Real.volume_Icc, ← ENNReal.ofReal_add (hε_pos k).le (hε_pos k).le, two_mul])
     have hpoint : ∀ (u : sphere (0 : E) 1) (p : ℝ), p ∈ (Ioo (-1 : ℝ) 1)ᶜ →
         ∫⁻ y : Fin (m + 2) → Fin (m + 1) → ℝ,
             ENNReal.ofReal |(simplexEdgeMatrix y).det| *
@@ -144,17 +139,12 @@ private lemma tendsto_rhs_caps_zero {m : ℕ}
               rw [← norm_sq_bpHyperplaneMap u p y i]
               exact sq_lt_sq' (by linarith [norm_nonneg (bpHyperplaneMap u p y i), hε_pos k])
                 (hmem i).2
-            have hp_ge : 1 ≤ p ^ 2 := by
-              rcases hpc with ⟨_, h1⟩ | ⟨h1, _⟩ <;> nlinarith
-            have hy_sq : (y i j) ^ 2 ≤ 3 * ε k := by
-              have hle_sum : (y i j) ^ 2 ≤ ∑ l : Fin (m + 1), (y i l) ^ 2 :=
-                Finset.single_le_sum (fun l _ => sq_nonneg (y i l)) (Finset.mem_univ j)
-              nlinarith [hε_pos k, hε_le k]
-            have habs : |y i j| ≤ R := by
-              have h1 : |y i j| ^ 2 ≤ R ^ 2 := by
-                rw [sq_abs, Real.sq_sqrt (by positivity)]; exact hy_sq
-              nlinarith [abs_nonneg (y i j), hR0]
-            exact abs_le.mp habs
+            have hp_ge : 1 ≤ p ^ 2 := by rcases hpc with ⟨_, h1⟩ | ⟨h1, _⟩ <;> nlinarith
+            have hle_sum : (y i j) ^ 2 ≤ ∑ l : Fin (m + 1), (y i l) ^ 2 :=
+              Finset.single_le_sum (fun l _ => sq_nonneg (y i l)) (Finset.mem_univ j)
+            have h1 : |y i j| ^ 2 ≤ R ^ 2 := by
+              rw [sq_abs, Real.sq_sqrt (by positivity)]; nlinarith [hε_pos k, hε_le k]
+            exact abs_le.mp (by nlinarith [abs_nonneg (y i j), hR0])
           rw [indicator_of_mem hmem, indicator_of_mem hy_cube,
             ← ENNReal.ofReal_mul (abs_nonneg _)]
           refine ENNReal.ofReal_le_ofReal ?_
@@ -166,36 +156,30 @@ private lemma tendsto_rhs_caps_zero {m : ℕ}
             (le_abs_self _).trans (hM _ fun i => by linarith [(hmem i).2, hε_le k])
           by_cases h0 : 0 ≤ g (bpHyperplaneMap u p y)
           · exact mul_le_mul hdet_le hg_le h0 (by positivity)
-          · have hneg : |(simplexEdgeMatrix y).det| * g (bpHyperplaneMap u p y) ≤ 0 :=
-              mul_nonpos_of_nonneg_of_nonpos (abs_nonneg _) (le_of_not_ge h0)
-            exact hneg.trans (by positivity)
+          · exact (mul_nonpos_of_nonneg_of_nonpos (abs_nonneg _) (le_of_not_ge h0)).trans
+              (by positivity)
         · rw [indicator_of_notMem hmem, mul_zero]; exact zero_le
       · rw [indicator_of_notMem hpc]
         have hp_big : 1 + ε k ≤ |p| := by
           simp only [capP, Set.mem_union, Set.mem_Icc, not_or, not_and_or, not_le] at hpc
           simp only [Set.mem_compl_iff, Set.mem_Ioo, not_and_or, not_lt] at hp
           rcases hp with hle | hge
-          · rcases hpc.1 with hlt | hgt
-            · rw [abs_of_nonpos (by linarith)]; linarith
-            · linarith
-          · rcases hpc.2 with hlt | hgt
-            · linarith
-            · rw [abs_of_nonneg (by linarith)]; linarith
+          · have : p < -(1 + ε k) := hpc.1.resolve_right (not_lt.mpr hle)
+            rw [abs_of_nonpos (by linarith)]; linarith
+          · have : 1 + ε k < p := hpc.2.resolve_left (not_lt.mpr hge)
+            rw [abs_of_nonneg (by linarith)]; linarith
         have hzero : ∀ y : Fin (m + 2) → Fin (m + 1) → ℝ,
             ENNReal.ofReal |(simplexEdgeMatrix y).det| *
               ({x : Fin (m + 2) → E | ∀ i, 1 < ‖x i‖ ∧ ‖x i‖ < 1 + ε k}).indicator
                 (fun x => ENNReal.ofReal (g x)) (bpHyperplaneMap u p y) = 0 := fun y => by
           have hnot : ¬ (∀ i, 1 < ‖bpHyperplaneMap u p y i‖ ∧
-              ‖bpHyperplaneMap u p y i‖ < 1 + ε k) := by
-            intro h
+              ‖bpHyperplaneMap u p y i‖ < 1 + ε k) := fun h => by
             have h0 := (h 0).2
+            have hsum0 : 0 ≤ ∑ j : Fin (m + 1), (y 0 j) ^ 2 :=
+              Finset.sum_nonneg fun _ _ => sq_nonneg _
+            have hp2 : (1 + ε k) ^ 2 ≤ p ^ 2 := by rw [← sq_abs p]; nlinarith [hε_pos k, hp_big]
             have hsq : (1 + ε k) ^ 2 ≤ ‖bpHyperplaneMap u p y 0‖ ^ 2 := by
-              rw [norm_sq_bpHyperplaneMap]
-              have hsum0 : 0 ≤ ∑ j : Fin (m + 1), (y 0 j) ^ 2 :=
-                Finset.sum_nonneg fun _ _ => sq_nonneg _
-              have hp2 : (1 + ε k) ^ 2 ≤ p ^ 2 := by
-                rw [← sq_abs p]; nlinarith [hε_pos k, hp_big]
-              linarith
+              rw [norm_sq_bpHyperplaneMap]; linarith
             nlinarith [norm_nonneg (bpHyperplaneMap u p y 0), hε_pos k]
           rw [indicator_of_notMem hnot, mul_zero]
         simp_rw [hzero, lintegral_zero, le_rfl]
@@ -209,11 +193,9 @@ private lemma tendsto_rhs_caps_zero {m : ℕ}
                 ({x : Fin (m + 2) → E | ∀ i, 1 < ‖x i‖ ∧ ‖x i‖ < 1 + ε k}).indicator
                   (fun x => ENNReal.ofReal (g x)) (bpHyperplaneMap u p y) ≤
           B_val * ENNReal.ofReal (2 * ε k) := fun u => by
-      calc
-        _ ≤ ∫⁻ p in (Ioo (-1 : ℝ) 1)ᶜ, capP.indicator (fun _ => B_val) p :=
+      calc _ ≤ ∫⁻ p in (Ioo (-1 : ℝ) 1)ᶜ, capP.indicator (fun _ => B_val) p :=
             setLIntegral_mono' measurableSet_Ioo.compl (hpoint u)
-        _ ≤ ∫⁻ p : ℝ, capP.indicator (fun _ => B_val) p :=
-            setLIntegral_le_lintegral _ _
+        _ ≤ ∫⁻ p : ℝ, capP.indicator (fun _ => B_val) p := setLIntegral_le_lintegral _ _
         _ = B_val * volume capP := by rw [lintegral_indicator hcapP_m, setLIntegral_const]
         _ ≤ B_val * ENNReal.ofReal (2 * ε k) := by gcongr
     have halg : ((volume : Measure E).toSphere.real Set.univ) *
@@ -222,25 +204,20 @@ private lemma tendsto_rhs_caps_zero {m : ℕ}
         C * (ε k) ^ (m + 2) * (Real.sqrt (ε k)) ^ ((m + 1) ^ 2) := by
       have hR_eq : 2 * R = (2 * Real.sqrt 3) * Real.sqrt (ε k) := by
         dsimp only [R]; rw [Real.sqrt_mul (by norm_num)]; ring
-      have hpow_sum : (m + 1) + (m + 2) * (m + 1) = (m + 1) * (m + 3) := by ring
-      have hsq_eps : (Real.sqrt (ε k)) ^ ((m + 1) * (m + 3)) * (ε k) =
+      have hsq_eps : (Real.sqrt (ε k)) ^ ((m + 1) * (m + 3)) * ε k =
           (ε k) ^ (m + 2) * (Real.sqrt (ε k)) ^ ((m + 1) ^ 2) := by
-        have hsplit : (m + 1) * (m + 3) = 2 * (m + 1) + (m + 1) ^ 2 := by ring
-        rw [hsplit, pow_add, pow_mul, Real.sq_sqrt (hε_pos k).le]
-        ring
-      calc
-        _ = ((volume : Measure E).toSphere.real Set.univ) * 2 * ((m + 1).factorial : ℝ) * M *
-            ((2 * R) ^ (m + 1) * (2 * R) ^ ((m + 2) * (m + 1))) * ε k := by ring
-        _ = ((volume : Measure E).toSphere.real Set.univ) * 2 * ((m + 1).factorial : ℝ) * M *
-            ((2 * R) ^ ((m + 1) * (m + 3))) * ε k := by rw [← pow_add, hpow_sum]
+        rw [show (m + 1) * (m + 3) = 2 * (m + 1) + (m + 1) ^ 2 by ring,
+          pow_add, pow_mul, Real.sq_sqrt (hε_pos k).le]; ring
+      calc _ = ((volume : Measure E).toSphere.real Set.univ) * 2 * ((m + 1).factorial : ℝ) * M *
+            (2 * R) ^ ((m + 1) + (m + 2) * (m + 1)) * ε k := by rw [pow_add]; ring
         _ = ((volume : Measure E).toSphere.real Set.univ) * 2 * ((m + 1).factorial : ℝ) *
             (2 * Real.sqrt 3) ^ ((m + 1) * (m + 3)) * M *
             ((Real.sqrt (ε k)) ^ ((m + 1) * (m + 3)) * ε k) := by
-              rw [hR_eq, mul_pow]; ring
+              rw [show (m + 1) + (m + 2) * (m + 1) = (m + 1) * (m + 3) by ring, hR_eq, mul_pow]
+              ring
         _ = C * (ε k) ^ (m + 2) * (Real.sqrt (ε k)) ^ ((m + 1) ^ 2) := by
               rw [hsq_eps]; dsimp only [C]; ring
-    calc
-      capInt k ≤ ∫⁻ _ : sphere (0 : E) 1, (B_val * ENNReal.ofReal (2 * ε k))
+    calc capInt k ≤ ∫⁻ _ : sphere (0 : E) 1, (B_val * ENNReal.ofReal (2 * ε k))
             ∂(volume : Measure E).toSphere := lintegral_mono hinner
       _ = (B_val * ENNReal.ofReal (2 * ε k)) * (volume : Measure E).toSphere Set.univ :=
           lintegral_const _
@@ -257,27 +234,17 @@ private lemma tendsto_rhs_caps_zero {m : ℕ}
   have hε_lim : Tendsto ε atTop (𝓝 0) :=
     tendsto_inv_atTop_zero.comp (tendsto_natCast_atTop_atTop.atTop_add tendsto_const_nhds)
   have hupper_lim : Tendsto (fun k => C * (Real.sqrt (ε k)) ^ ((m + 1) ^ 2)) atTop (𝓝 0) := by
-    have hsq : Tendsto (fun k => Real.sqrt (ε k)) atTop (𝓝 0) := by
-      have h1 := Real.continuous_sqrt.continuousAt.tendsto.comp hε_lim
-      rw [Real.sqrt_zero] at h1
-      exact h1
+    have hsq : Tendsto (fun k => Real.sqrt (ε k)) atTop (𝓝 0) :=
+      Real.sqrt_zero ▸ Real.continuous_sqrt.continuousAt.tendsto.comp hε_lim
     have hpow : Tendsto (fun k => (Real.sqrt (ε k)) ^ ((m + 1) ^ 2)) atTop (𝓝 0) := by
-      have hne : (m + 1) ^ 2 ≠ 0 := by positivity
-      have h1 := hsq.pow ((m + 1) ^ 2)
-      rw [zero_pow hne] at h1
-      exact h1
+      rw [← zero_pow (by positivity : (m + 1) ^ 2 ≠ 0)]; exact hsq.pow _
     simpa using tendsto_const_nhds.mul hpow
   refine squeeze_zero (fun k => mul_nonneg (inv_nonneg.mpr (pow_nonneg (hε_pos k).le _))
     ENNReal.toReal_nonneg) (fun k => ?_) hupper_lim
-  have hle : (capInt k).toReal ≤ C * (ε k) ^ (m + 2) * (Real.sqrt (ε k)) ^ ((m + 1) ^ 2) := by
-    calc
-      (capInt k).toReal
-        ≤ (ENNReal.ofReal (C * (ε k) ^ (m + 2) * (Real.sqrt (ε k)) ^ ((m + 1) ^ 2))).toReal :=
-          ENNReal.toReal_mono ENNReal.ofReal_lt_top.ne (hbound k)
-      _ = C * (ε k) ^ (m + 2) * (Real.sqrt (ε k)) ^ ((m + 1) ^ 2) :=
-          ENNReal.toReal_ofReal (by positivity)
-  calc
-    (((ε k) ^ (m + 2))⁻¹) * (capInt k).toReal
+  have hle : (capInt k).toReal ≤ C * (ε k) ^ (m + 2) * (Real.sqrt (ε k)) ^ ((m + 1) ^ 2) :=
+    (ENNReal.toReal_mono ENNReal.ofReal_lt_top.ne (hbound k)).trans_eq
+      (ENNReal.toReal_ofReal (by positivity))
+  calc (((ε k) ^ (m + 2))⁻¹) * (capInt k).toReal
       ≤ (((ε k) ^ (m + 2))⁻¹) * (C * (ε k) ^ (m + 2) * (Real.sqrt (ε k)) ^ ((m + 1) ^ 2)) :=
         mul_le_mul_of_nonneg_left hle (inv_nonneg.mpr (pow_nonneg (hε_pos k).le _))
     _ = C * (Real.sqrt (ε k)) ^ ((m + 1) ^ 2) := by

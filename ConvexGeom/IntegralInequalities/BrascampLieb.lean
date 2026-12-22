@@ -448,6 +448,169 @@ section ReverseBrascampLieb
 variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
   [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E]
 
+omit [MeasurableSpace E] [BorelSpace E] in
+private lemma prod_gaussianPDFReal_rpow_eq_stdGaussianDensity {ι : Type*} [Fintype ι]
+    {u : ι → E} {c : ι → ℝ} (h : IsJohnDecomposition u c) (x : E) :
+    ∏ i, gaussianPDFReal 0 1 ⟪x, u i⟫ ^ c i = stdGaussianDensity x := by
+  have h2pi_pos : (0 : ℝ) < 2 * Real.pi := by positivity
+  have hγ_form : ∀ t : ℝ,
+      gaussianPDFReal 0 1 t = (2 * Real.pi) ^ (-(1 : ℝ) / 2) * Real.exp (-(t ^ 2) / 2) :=
+    fun t => by
+    rw [gaussianPDFReal_def]
+    simp only [NNReal.coe_one, mul_one, sub_zero]
+    congr 1
+    rw [Real.sqrt_eq_rpow, ← Real.rpow_neg h2pi_pos.le]
+    ring_nf
+  have hterm : ∀ i, gaussianPDFReal 0 1 ⟪x, u i⟫ ^ c i =
+      (2 * Real.pi) ^ (-c i / 2) * Real.exp (-(c i * ⟪x, u i⟫ ^ 2) / 2) := fun i => by
+    rw [hγ_form, Real.mul_rpow (by positivity) (Real.exp_pos _).le,
+      ← Real.rpow_mul h2pi_pos.le, ← Real.exp_mul]
+    congr 1
+    · congr 1; ring
+    · congr 1; ring
+  simp_rw [hterm, Finset.prod_mul_distrib, ← Real.exp_sum]
+  rw [← Real.rpow_sum_of_pos h2pi_pos]
+  unfold stdGaussianDensity
+  congr 1
+  · congr 1
+    rw [← Finset.sum_div, Finset.sum_neg_distrib, h.sum_weights]
+  · congr 1
+    rw [← Finset.sum_div, Finset.sum_neg_distrib, h.norm_sq_eq_sum x]
+
+private lemma reverse_brascamp_lieb_rankOne_of_lt_top {ι : Type*} [Fintype ι]
+    {u : ι → E} {c : ι → ℝ} (h : IsJohnDecomposition u c)
+    {f : ι → ℝ → ℝ≥0∞} (hf : ∀ i, Measurable (f i))
+    (hf_ne_top : ∀ i t, f i t ≠ ⊤) (hf_int_lt_top : ∀ i, ∫⁻ t : ℝ, f i t < ⊤)
+    {H : E → ℝ≥0∞}
+    (hdom : ∀ y : ι → ℝ, ∏ i, f i (y i) ^ c i ≤ H (∑ i, (c i * y i) • u i)) :
+    ∏ i, (∫⁻ t : ℝ, f i t) ^ c i ≤ ∫⁻ z : E, H z := by
+  by_cases hzero : ∃ i, ∫⁻ t : ℝ, f i t = 0
+  · obtain ⟨i₀, hi₀⟩ := hzero
+    rw [Finset.prod_eq_zero (Finset.mem_univ i₀)
+      (by rw [hi₀, ENNReal.zero_rpow_of_pos (h.weight_pos i₀)])]
+    exact zero_le
+  push Not at hzero
+  let γ : ℝ → ℝ := gaussianPDFReal 0 1
+  let M : ι → ℝ := fun i => (∫⁻ t : ℝ, f i t).toReal
+  have hM_pos : ∀ i, 0 < M i := fun i =>
+    ENNReal.toReal_pos (hzero i) (hf_int_lt_top i).ne
+  have hM_ofReal : ∀ i, ENNReal.ofReal (M i) = ∫⁻ t : ℝ, f i t := fun i =>
+    ENNReal.ofReal_toReal (hf_int_lt_top i).ne
+  let g : ι → ℝ → ℝ := fun i t => (f i t).toReal / M i
+  have hg_meas : ∀ i, Measurable (g i) := fun i =>
+    (hf i).ennreal_toReal.div_const (M i)
+  have hg_nn : ∀ i t, 0 ≤ g i t := fun i t =>
+    div_nonneg ENNReal.toReal_nonneg (hM_pos i).le
+  have hg_int : ∀ i, Integrable (g i) volume := fun i =>
+    (integrable_toReal_of_lintegral_ne_top (hf i).aemeasurable
+      (hf_int_lt_top i).ne).div_const (M i)
+  have hg_one : ∀ i, ∫ t : ℝ, g i t = 1 := fun i => by
+    dsimp only [g]
+    rw [integral_div,
+      integral_toReal (hf i).aemeasurable (ae_of_all _ fun t => (hf_ne_top i t).lt_top),
+      div_self (hM_pos i).ne']
+  have hg_mul_ofReal : ∀ i t, ENNReal.ofReal (M i * g i t) = f i t := fun i t => by
+    dsimp only [g]
+    rw [mul_div_cancel₀ _ (hM_pos i).ne', ENNReal.ofReal_toReal (hf_ne_top i t)]
+  choose S E_good hS_mono hE_meas hE_null hE_pos hE_deriv using
+    fun i => exists_gaussian_quantile_transport (hg_meas i) (hg_nn i) (hg_int i) (hg_one i)
+  let S' : ι → ℝ → ℝ := fun i y => γ y / g i (S i y)
+  let Ψ : E → E := fun x => ∑ i, (c i * S i ⟪x, u i⟫) • u i
+  let DΨ : E → (E →L[ℝ] E) :=
+    fun x => ∑ i, (c i * S' i ⟪x, u i⟫) • InnerProductSpace.rankOne ℝ (u i) (u i)
+  let s : Set E := {x : E | ∀ i, ⟪x, u i⟫ ∈ E_good i}
+  have hs_meas : MeasurableSet s := by
+    have heq : s = ⋂ i : ι, (fun x : E => ⟪x, u i⟫) ⁻¹' E_good i := by
+      ext x; simp [s]
+    rw [heq]
+    exact MeasurableSet.iInter fun i =>
+      (continuous_id.inner continuous_const).measurable (hE_meas i)
+  have hs_compl_null : volume sᶜ = 0 := by
+    have heq : sᶜ = ⋃ i : ι, {x : E | ⟪x, u i⟫ ∈ (E_good i)ᶜ} := by
+      ext x; simp [s]
+    rw [heq]
+    refine measure_iUnion_null fun i => measure_preimage_inner_null ?_ (hE_null i)
+    intro hu0
+    have h1 := h.norm_eq_one i
+    rw [hu0, norm_zero] at h1
+    norm_num at h1
+  have hΨ_inj : Function.Injective Ψ := transport_injective h hS_mono
+  have hΨ_fderiv : ∀ x ∈ s, HasFDerivAt Ψ (DΨ x) x := fun x hx =>
+    hasFDerivAt_transport u c S S' x fun i => hE_deriv i ⟪x, u i⟫ (hx i)
+  have hpt : ∀ x ∈ s,
+      (∏ i, ENNReal.ofReal (M i) ^ c i) * ENNReal.ofReal (stdGaussianDensity x) ≤
+        ENNReal.ofReal |(DΨ x).det| * H (Ψ x) := fun x hx => by
+    have hg_pos_x : ∀ i, 0 < g i (S i ⟪x, u i⟫) := fun i => hE_pos i ⟪x, u i⟫ (hx i)
+    have hS'_pos_x : ∀ i, 0 < S' i ⟪x, u i⟫ := fun i =>
+      div_pos (gaussianPDFReal_pos 0 1 _ one_ne_zero) (hg_pos_x i)
+    have hMg_pos_x : ∀ i, 0 < M i * g i (S i ⟪x, u i⟫) := fun i =>
+      mul_pos (hM_pos i) (hg_pos_x i)
+    have hprod_γ : ∏ i, γ ⟪x, u i⟫ ^ c i = stdGaussianDensity x :=
+      prod_gaussianPDFReal_rpow_eq_stdGaussianDensity h x
+    have hdet_eq : (DΨ x).det =
+        LinearMap.det (∑ i, (c i * S' i ⟪x, u i⟫) • rankOne (u i) (u i)) := by
+      change LinearMap.det (DΨ x : E →ₗ[ℝ] E) = _
+      congr 1; ext v; simp [DΨ, rankOne_apply, real_inner_comm]
+    have hdet_ge : ∏ i, S' i ⟪x, u i⟫ ^ c i ≤ (DΨ x).det := by
+      rw [hdet_eq]
+      exact h.det_sum_rankOne_ge_prod hS'_pos_x
+    have hdet_nn : 0 ≤ (DΨ x).det :=
+      (Finset.prod_nonneg fun i _ => Real.rpow_nonneg (hS'_pos_x i).le _).trans hdet_ge
+    have hsplit : (∏ i, M i ^ c i) * stdGaussianDensity x =
+        (∏ i, S' i ⟪x, u i⟫ ^ c i) * ∏ i, (M i * g i (S i ⟪x, u i⟫)) ^ c i := by
+      rw [← hprod_γ, ← Finset.prod_mul_distrib, ← Finset.prod_mul_distrib]
+      refine Finset.prod_congr rfl fun i _ => ?_
+      rw [← Real.mul_rpow (hM_pos i).le (gaussianPDFReal_pos 0 1 _ one_ne_zero).le,
+        ← Real.mul_rpow (hS'_pos_x i).le (hMg_pos_x i).le]
+      congr 1
+      dsimp only [S', γ]
+      field_simp [(hg_pos_x i).ne']
+    have hreal_le : (∏ i, M i ^ c i) * stdGaussianDensity x ≤
+        |(DΨ x).det| * ∏ i, (M i * g i (S i ⟪x, u i⟫)) ^ c i := by
+      rw [hsplit, abs_of_nonneg hdet_nn]
+      exact mul_le_mul_of_nonneg_right hdet_ge
+        (Finset.prod_nonneg fun i _ => Real.rpow_nonneg (hMg_pos_x i).le _)
+    have hlhs_eq : (∏ i, ENNReal.ofReal (M i) ^ c i) * ENNReal.ofReal (stdGaussianDensity x) =
+        ENNReal.ofReal ((∏ i, M i ^ c i) * stdGaussianDensity x) := by
+      rw [ENNReal.ofReal_mul (Finset.prod_nonneg fun i _ => Real.rpow_nonneg (hM_pos i).le _),
+        ENNReal.ofReal_prod_of_nonneg (fun i _ => Real.rpow_nonneg (hM_pos i).le _)]
+      congr 1
+      refine Finset.prod_congr rfl fun i _ => ENNReal.ofReal_rpow_of_pos (hM_pos i)
+    have hmid_eq : ENNReal.ofReal (|(DΨ x).det| * ∏ i, (M i * g i (S i ⟪x, u i⟫)) ^ c i) =
+        ENNReal.ofReal |(DΨ x).det| * ∏ i, f i (S i ⟪x, u i⟫) ^ c i := by
+      rw [ENNReal.ofReal_mul (abs_nonneg _),
+        ENNReal.ofReal_prod_of_nonneg (fun i _ => Real.rpow_nonneg (hMg_pos_x i).le _)]
+      congr 1
+      refine Finset.prod_congr rfl fun i _ => ?_
+      rw [← ENNReal.ofReal_rpow_of_pos (hMg_pos_x i), hg_mul_ofReal]
+    calc
+      (∏ i, ENNReal.ofReal (M i) ^ c i) * ENNReal.ofReal (stdGaussianDensity x)
+        = ENNReal.ofReal ((∏ i, M i ^ c i) * stdGaussianDensity x) := hlhs_eq
+      _ ≤ ENNReal.ofReal (|(DΨ x).det| * ∏ i, (M i * g i (S i ⟪x, u i⟫)) ^ c i) :=
+          ENNReal.ofReal_le_ofReal hreal_le
+      _ = ENNReal.ofReal |(DΨ x).det| * ∏ i, f i (S i ⟪x, u i⟫) ^ c i := hmid_eq
+      _ ≤ ENNReal.ofReal |(DΨ x).det| * H (Ψ x) := by
+          gcongr
+          exact hdom (fun i => S i ⟪x, u i⟫)
+  have hgauss_s : ∫⁻ x in s, ENNReal.ofReal (stdGaussianDensity x) = 1 := by
+    have hs_ae : s =ᵐ[volume] (Set.univ : Set E) := ae_eq_univ.mpr hs_compl_null
+    rw [Measure.restrict_congr_set hs_ae, Measure.restrict_univ]
+    exact lintegral_stdGaussianDensity_eq_one
+  calc
+    ∏ i, (∫⁻ t : ℝ, f i t) ^ c i
+      = ∏ i, ENNReal.ofReal (M i) ^ c i := by simp_rw [hM_ofReal]
+    _ = (∏ i, ENNReal.ofReal (M i) ^ c i) *
+          ∫⁻ x in s, ENNReal.ofReal (stdGaussianDensity x) := by
+        rw [hgauss_s, mul_one]
+    _ = ∫⁻ x in s, (∏ i, ENNReal.ofReal (M i) ^ c i) *
+          ENNReal.ofReal (stdGaussianDensity x) :=
+        (lintegral_const_mul _ measurable_stdGaussianDensity.ennreal_ofReal).symm
+    _ ≤ ∫⁻ x in s, ENNReal.ofReal |(DΨ x).det| * H (Ψ x) := setLIntegral_mono' hs_meas hpt
+    _ = ∫⁻ z in Ψ '' s, H z :=
+        (lintegral_image_eq_lintegral_abs_det_fderiv_mul volume hs_meas
+          (fun x hx => (hΨ_fderiv x hx).hasFDerivWithinAt) hΨ_inj.injOn H).symm
+    _ ≤ ∫⁻ z : E, H z := setLIntegral_le_lintegral _ _
+
 /-- **Barthe's Reverse Brascamp–Lieb Inequality (Measurable Rank-1 Geometric Form, Barthe 1998):**
 for a John decomposition `IsJohnDecomposition u c` on `E`, arbitrary measurable functions
 `f : ι → ℝ → ℝ≥0∞`, and any `H : E → ℝ≥0∞` satisfying
@@ -538,160 +701,12 @@ theorem reverse_brascamp_lieb_rankOne {ι : Type*} [Fintype ι]
           min_eq_left (hN₂.le.trans (Nat.cast_le.mpr (le_max_right N₁ N₂)))]
       rw [← hval]
       exact le_iSup (fun k => fn k i t) n
-  have hstep : ∀ n : ℕ, ∏ i, (∫⁻ t : ℝ, fn n i t) ^ c i ≤ ∫⁻ z : E, H z := fun n => by
-    by_cases hzero : ∃ i, ∫⁻ t : ℝ, fn n i t = 0
-    · obtain ⟨i₀, hi₀⟩ := hzero
-      rw [Finset.prod_eq_zero (Finset.mem_univ i₀)
-        (by rw [hi₀, ENNReal.zero_rpow_of_pos (h.weight_pos i₀)])]
-      exact zero_le
-    push Not at hzero
-    let γ : ℝ → ℝ := gaussianPDFReal 0 1
-    let M : ι → ℝ := fun i => (∫⁻ t : ℝ, fn n i t).toReal
-    have hM_pos : ∀ i, 0 < M i := fun i =>
-      ENNReal.toReal_pos (hzero i) (hfn_int_lt_top n i).ne
-    have hM_ofReal : ∀ i, ENNReal.ofReal (M i) = ∫⁻ t : ℝ, fn n i t := fun i =>
-      ENNReal.ofReal_toReal (hfn_int_lt_top n i).ne
-    let g : ι → ℝ → ℝ := fun i t => (fn n i t).toReal / M i
-    have hg_meas : ∀ i, Measurable (g i) := fun i =>
-      (hfn_meas n i).ennreal_toReal.div_const (M i)
-    have hg_nn : ∀ i t, 0 ≤ g i t := fun i t =>
-      div_nonneg ENNReal.toReal_nonneg (hM_pos i).le
-    have hg_int : ∀ i, Integrable (g i) volume := fun i =>
-      (integrable_toReal_of_lintegral_ne_top (hfn_meas n i).aemeasurable
-        (hfn_int_lt_top n i).ne).div_const (M i)
-    have hg_one : ∀ i, ∫ t : ℝ, g i t = 1 := fun i => by
-      dsimp only [g]
-      rw [integral_div,
-        integral_toReal (hfn_meas n i).aemeasurable
-          (ae_of_all _ fun t => (hfn_ne_top n i t).lt_top),
-        div_self (hM_pos i).ne']
-    have hg_mul_ofReal : ∀ i t, ENNReal.ofReal (M i * g i t) = fn n i t := fun i t => by
-      dsimp only [g]
-      rw [mul_div_cancel₀ _ (hM_pos i).ne', ENNReal.ofReal_toReal (hfn_ne_top n i t)]
-    choose S E_good hS_mono hE_meas hE_null hE_pos hE_deriv using
-      fun i => exists_gaussian_quantile_transport (hg_meas i) (hg_nn i) (hg_int i) (hg_one i)
-    let S' : ι → ℝ → ℝ := fun i y => γ y / g i (S i y)
-    let Ψ : E → E := fun x => ∑ i, (c i * S i ⟪x, u i⟫) • u i
-    let DΨ : E → (E →L[ℝ] E) :=
-      fun x => ∑ i, (c i * S' i ⟪x, u i⟫) • InnerProductSpace.rankOne ℝ (u i) (u i)
-    let s : Set E := {x : E | ∀ i, ⟪x, u i⟫ ∈ E_good i}
-    have hs_meas : MeasurableSet s := by
-      have heq : s = ⋂ i : ι, (fun x : E => ⟪x, u i⟫) ⁻¹' E_good i := by
-        ext x; simp [s]
-      rw [heq]
-      exact MeasurableSet.iInter fun i =>
-        (continuous_id.inner continuous_const).measurable (hE_meas i)
-    have hs_compl_null : volume sᶜ = 0 := by
-      have heq : sᶜ = ⋃ i : ι, {x : E | ⟪x, u i⟫ ∈ (E_good i)ᶜ} := by
-        ext x; simp [s]
-      rw [heq]
-      refine measure_iUnion_null fun i => measure_preimage_inner_null ?_ (hE_null i)
-      intro hu0
-      have h1 := h.norm_eq_one i
-      rw [hu0, norm_zero] at h1
-      norm_num at h1
-    have hΨ_inj : Function.Injective Ψ := transport_injective h hS_mono
-    have hΨ_fderiv : ∀ x ∈ s, HasFDerivAt Ψ (DΨ x) x := fun x hx =>
-      hasFDerivAt_transport u c S S' x fun i => hE_deriv i ⟪x, u i⟫ (hx i)
-    have hpt : ∀ x ∈ s,
-        (∏ i, ENNReal.ofReal (M i) ^ c i) * ENNReal.ofReal (stdGaussianDensity x) ≤
-          ENNReal.ofReal |(DΨ x).det| * H (Ψ x) := fun x hx => by
-      have hg_pos_x : ∀ i, 0 < g i (S i ⟪x, u i⟫) := fun i => hE_pos i ⟪x, u i⟫ (hx i)
-      have hS'_pos_x : ∀ i, 0 < S' i ⟪x, u i⟫ := fun i =>
-        div_pos (gaussianPDFReal_pos 0 1 _ one_ne_zero) (hg_pos_x i)
-      have hMg_pos_x : ∀ i, 0 < M i * g i (S i ⟪x, u i⟫) := fun i =>
-        mul_pos (hM_pos i) (hg_pos_x i)
-      have hprod_γ : ∏ i, γ ⟪x, u i⟫ ^ c i = stdGaussianDensity x := by
-        have h2pi_pos : (0 : ℝ) < 2 * Real.pi := by positivity
-        have hγ_form : ∀ t : ℝ,
-            γ t = (2 * Real.pi) ^ (-(1 : ℝ) / 2) * Real.exp (-(t ^ 2) / 2) := fun t => by
-          rw [show γ t = gaussianPDFReal 0 1 t from rfl, gaussianPDFReal_def]
-          simp only [NNReal.coe_one, mul_one, sub_zero]
-          congr 1
-          rw [Real.sqrt_eq_rpow, ← Real.rpow_neg h2pi_pos.le]
-          ring_nf
-        have hterm : ∀ i, γ ⟪x, u i⟫ ^ c i =
-            (2 * Real.pi) ^ (-c i / 2) * Real.exp (-(c i * ⟪x, u i⟫ ^ 2) / 2) := fun i => by
-          rw [hγ_form, Real.mul_rpow (by positivity) (Real.exp_pos _).le,
-            ← Real.rpow_mul h2pi_pos.le, ← Real.exp_mul]
-          congr 1
-          · congr 1; ring
-          · congr 1; ring
-        simp_rw [hterm, Finset.prod_mul_distrib, ← Real.exp_sum]
-        rw [← Real.rpow_sum_of_pos h2pi_pos]
-        unfold stdGaussianDensity
-        congr 1
-        · congr 1
-          rw [← Finset.sum_div, Finset.sum_neg_distrib, h.sum_weights]
-        · congr 1
-          rw [← Finset.sum_div, Finset.sum_neg_distrib, h.norm_sq_eq_sum x]
-      have hdet_eq : (DΨ x).det =
-          LinearMap.det (∑ i, (c i * S' i ⟪x, u i⟫) • rankOne (u i) (u i)) := by
-        change LinearMap.det (DΨ x : E →ₗ[ℝ] E) = _
-        congr 1; ext v; simp [DΨ, rankOne_apply, real_inner_comm]
-      have hdet_ge : ∏ i, S' i ⟪x, u i⟫ ^ c i ≤ (DΨ x).det := by
-        rw [hdet_eq]
-        exact h.det_sum_rankOne_ge_prod hS'_pos_x
-      have hdet_nn : 0 ≤ (DΨ x).det :=
-        (Finset.prod_nonneg fun i _ => Real.rpow_nonneg (hS'_pos_x i).le _).trans hdet_ge
-      have hsplit : (∏ i, M i ^ c i) * stdGaussianDensity x =
-          (∏ i, S' i ⟪x, u i⟫ ^ c i) * ∏ i, (M i * g i (S i ⟪x, u i⟫)) ^ c i := by
-        rw [← hprod_γ, ← Finset.prod_mul_distrib, ← Finset.prod_mul_distrib]
-        refine Finset.prod_congr rfl fun i _ => ?_
-        rw [← Real.mul_rpow (hM_pos i).le (gaussianPDFReal_pos 0 1 _ one_ne_zero).le,
-          ← Real.mul_rpow (hS'_pos_x i).le (hMg_pos_x i).le]
-        congr 1
-        dsimp only [S', γ]
-        field_simp [(hg_pos_x i).ne']
-      have hreal_le : (∏ i, M i ^ c i) * stdGaussianDensity x ≤
-          |(DΨ x).det| * ∏ i, (M i * g i (S i ⟪x, u i⟫)) ^ c i := by
-        rw [hsplit, abs_of_nonneg hdet_nn]
-        exact mul_le_mul_of_nonneg_right hdet_ge
-          (Finset.prod_nonneg fun i _ => Real.rpow_nonneg (hMg_pos_x i).le _)
-      have hlhs_eq : (∏ i, ENNReal.ofReal (M i) ^ c i) * ENNReal.ofReal (stdGaussianDensity x) =
-          ENNReal.ofReal ((∏ i, M i ^ c i) * stdGaussianDensity x) := by
-        rw [ENNReal.ofReal_mul (Finset.prod_nonneg fun i _ => Real.rpow_nonneg (hM_pos i).le _),
-          ENNReal.ofReal_prod_of_nonneg (fun i _ => Real.rpow_nonneg (hM_pos i).le _)]
-        congr 1
-        refine Finset.prod_congr rfl fun i _ => ENNReal.ofReal_rpow_of_pos (hM_pos i)
-      have hmid_eq : ENNReal.ofReal (|(DΨ x).det| * ∏ i, (M i * g i (S i ⟪x, u i⟫)) ^ c i) =
-          ENNReal.ofReal |(DΨ x).det| * ∏ i, fn n i (S i ⟪x, u i⟫) ^ c i := by
-        rw [ENNReal.ofReal_mul (abs_nonneg _),
-          ENNReal.ofReal_prod_of_nonneg (fun i _ => Real.rpow_nonneg (hMg_pos_x i).le _)]
-        congr 1
-        refine Finset.prod_congr rfl fun i _ => ?_
-        rw [← ENNReal.ofReal_rpow_of_pos (hMg_pos_x i), hg_mul_ofReal]
-      calc
-        (∏ i, ENNReal.ofReal (M i) ^ c i) * ENNReal.ofReal (stdGaussianDensity x)
-          = ENNReal.ofReal ((∏ i, M i ^ c i) * stdGaussianDensity x) := hlhs_eq
-        _ ≤ ENNReal.ofReal (|(DΨ x).det| * ∏ i, (M i * g i (S i ⟪x, u i⟫)) ^ c i) :=
-            ENNReal.ofReal_le_ofReal hreal_le
-        _ = ENNReal.ofReal |(DΨ x).det| * ∏ i, fn n i (S i ⟪x, u i⟫) ^ c i := hmid_eq
-        _ ≤ ENNReal.ofReal |(DΨ x).det| * ∏ i, f i (S i ⟪x, u i⟫) ^ c i := by
-            gcongr with i _
-            · exact (h.weight_pos i).le
-            · exact hfn_le n i (S i ⟪x, u i⟫)
-        _ ≤ ENNReal.ofReal |(DΨ x).det| * H (Ψ x) := by
-            gcongr
-            exact hdom (fun i => S i ⟪x, u i⟫)
-    have hgauss_s : ∫⁻ x in s, ENNReal.ofReal (stdGaussianDensity x) = 1 := by
-      have hs_ae : s =ᵐ[volume] (Set.univ : Set E) := ae_eq_univ.mpr hs_compl_null
-      rw [Measure.restrict_congr_set hs_ae, Measure.restrict_univ]
-      exact lintegral_stdGaussianDensity_eq_one
-    calc
-      ∏ i, (∫⁻ t : ℝ, fn n i t) ^ c i
-        = ∏ i, ENNReal.ofReal (M i) ^ c i := by simp_rw [hM_ofReal]
-      _ = (∏ i, ENNReal.ofReal (M i) ^ c i) *
-            ∫⁻ x in s, ENNReal.ofReal (stdGaussianDensity x) := by
-          rw [hgauss_s, mul_one]
-      _ = ∫⁻ x in s, (∏ i, ENNReal.ofReal (M i) ^ c i) *
-            ENNReal.ofReal (stdGaussianDensity x) :=
-          (lintegral_const_mul _ measurable_stdGaussianDensity.ennreal_ofReal).symm
-      _ ≤ ∫⁻ x in s, ENNReal.ofReal |(DΨ x).det| * H (Ψ x) := setLIntegral_mono' hs_meas hpt
-      _ = ∫⁻ z in Ψ '' s, H z :=
-          (lintegral_image_eq_lintegral_abs_det_fderiv_mul volume hs_meas
-            (fun x hx => (hΨ_fderiv x hx).hasFDerivWithinAt) hΨ_inj.injOn H).symm
-      _ ≤ ∫⁻ z : E, H z := setLIntegral_le_lintegral _ _
+  have hstep : ∀ n : ℕ, ∏ i, (∫⁻ t : ℝ, fn n i t) ^ c i ≤ ∫⁻ z : E, H z := fun n =>
+    reverse_brascamp_lieb_rankOne_of_lt_top h (hfn_meas n) (hfn_ne_top n) (hfn_int_lt_top n)
+      fun y => (by
+        gcongr with i _
+        · exact (h.weight_pos i).le
+        · exact hfn_le n i (y i) : ∏ i, fn n i (y i) ^ c i ≤ ∏ i, f i (y i) ^ c i).trans (hdom y)
   have htend_each : ∀ i : ι,
       Tendsto (fun n => (∫⁻ t : ℝ, fn n i t) ^ c i) atTop (𝓝 ((∫⁻ t : ℝ, f i t) ^ c i)) :=
     fun i => by

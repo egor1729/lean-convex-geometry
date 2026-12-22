@@ -181,30 +181,70 @@ private lemma exists_orthonormal_pair_null_hyperplanes {μ : Measure E} [IsProba
     rw [ae_iff]
     simpa only [hℓ_eq] using hc0
 
-/-- **Balanced half-space split:** a compactly supported log-concave probability measure not
-supported on any 1D affine line splits as `μ = (1/2) μ⁺ + (1/2) μ⁻` into two compactly supported
-log-concave probability measures with the same `g`-integral and strictly distinct barycenters. -/
-private lemma exists_balanced_halfSpace_split
+omit [FiniteDimensional ℝ E] in
+private lemma halfSpace_cdf_strictMono {μ : ProbabilityMeasure E}
+    (hμ_lc : IsLogConcaveMeasure (μ : Measure E)) (v : E) {a b : ℝ} (hab : a < b)
+    (ha : 0 < (μ : Measure E).real {x : E | ⟪x, v⟫ ≤ a})
+    (hb : (μ : Measure E).real {x : E | ⟪x, v⟫ ≤ b} < 1) :
+    (μ : Measure E).real {x : E | ⟪x, v⟫ ≤ a} < (μ : Measure E).real {x : E | ⟪x, v⟫ ≤ b} := by
+  let ℓ : E →L[ℝ] ℝ := innerSL ℝ v
+  have hℓm : Measurable (ℓ : E → ℝ) := ℓ.continuous.measurable
+  have hℓeq : ∀ x : E, ℓ x = ⟪x, v⟫ := fun x => by
+    simp [ℓ, innerSL_apply_apply, real_inner_comm]
+  let ν := (μ : Measure E).map ℓ
+  have hν_lc : IsLogConcaveMeasure ν := hμ_lc.map_linearMap (L := ℓ.toLinearMap) hℓm
+  have hν_a : 0 < ν (Iic a) := by
+    rw [Measure.map_apply hℓm measurableSet_Iic]
+    change 0 < (μ : Measure E) {x : E | ℓ x ≤ a}
+    simp_rw [hℓeq]
+    exact (ENNReal.toReal_pos_iff.mp ha).1
+  have hν_b : 0 < ν (Ioi b) := by
+    rw [Measure.map_apply hℓm measurableSet_Ioi]
+    change 0 < (μ : Measure E) {x : E | b < ℓ x}
+    simp_rw [hℓeq]
+    have hm_b : MeasurableSet {x : E | ⟪x, v⟫ ≤ b} :=
+      (isClosed_le (continuous_id.inner continuous_const) continuous_const).measurableSet
+    have hcompl : {x : E | b < ⟪x, v⟫} = {x : E | ⟪x, v⟫ ≤ b}ᶜ := by ext x; simp
+    rw [hcompl, measure_compl hm_b (measure_ne_top _ _), measure_univ]
+    have hlt1 : (μ : Measure E) {x : E | ⟪x, v⟫ ≤ b} < 1 := by
+      rw [← ENNReal.toReal_lt_toReal (measure_ne_top _ _) ENNReal.one_ne_top, ENNReal.toReal_one]
+      exact hb
+    exact tsub_pos_of_lt hlt1
+  have hpos_oo : 0 < ν (Ioo a b) := measure_Ioo_pos_of_Iic_pos_of_Ioi_pos hν_lc hab hν_a hν_b
+  rw [Measure.map_apply hℓm measurableSet_Ioo] at hpos_oo
+  have hdisj : Disjoint {x : E | ⟪x, v⟫ ≤ a} {x : E | a < ⟪x, v⟫ ∧ ⟪x, v⟫ < b} :=
+    Set.disjoint_left.mpr fun x h1 h2 => not_lt_of_ge h1 h2.1
+  have hsub : {x : E | ⟪x, v⟫ ≤ a} ∪ {x : E | a < ⟪x, v⟫ ∧ ⟪x, v⟫ < b} ⊆ {x : E | ⟪x, v⟫ ≤ b} := by
+    rintro x (hx | hx)
+    · exact hx.trans hab.le
+    · exact hx.2.le
+  have hm_oo : MeasurableSet {x : E | a < ⟪x, v⟫ ∧ ⟪x, v⟫ < b} := by
+    have heq : {x : E | a < ⟪x, v⟫ ∧ ⟪x, v⟫ < b} = {x : E | a < ⟪x, v⟫} ∩ {x : E | ⟪x, v⟫ < b} :=
+      rfl
+    rw [heq]
+    exact (isOpen_lt continuous_const (continuous_id.inner continuous_const)).measurableSet.inter
+      (isOpen_lt (continuous_id.inner continuous_const) continuous_const).measurableSet
+  have hpos_oo' : 0 < (μ : Measure E).real {x : E | a < ⟪x, v⟫ ∧ ⟪x, v⟫ < b} := by
+    refine ENNReal.toReal_pos ?_ (measure_ne_top _ _)
+    convert hpos_oo.ne' using 2; ext x; simp [hℓeq]
+  have hadd : (μ : Measure E).real {x : E | ⟪x, v⟫ ≤ a} +
+      (μ : Measure E).real {x : E | a < ⟪x, v⟫ ∧ ⟪x, v⟫ < b} ≤
+      (μ : Measure E).real {x : E | ⟪x, v⟫ ≤ b} := by
+    rw [← measureReal_union hdisj hm_oo]
+    exact measureReal_mono hsub
+  linarith
+
+omit [FiniteDimensional ℝ E] in
+private lemma exists_continuous_halfSpace_median
     {K : Set E} (hKc : IsCompact K)
-    {g : E → ℝ} (hg : Continuous g)
-    {μ : ProbabilityMeasure E}
-    (hμ_lc : IsLogConcaveMeasure (μ : Measure E))
+    {μ : ProbabilityMeasure E} (hμ_lc : IsLogConcaveMeasure (μ : Measure E))
     (hμ_supp : (μ : Measure E) Kᶜ = 0)
-    (hnot1D : ∀ a b : E, (μ : Measure E) (affineSpan ℝ ({a, b} : Set E) : Set E)ᶜ ≠ 0) :
-    ∃ (μ₁ μ₂ : ProbabilityMeasure E),
-      IsLogConcaveMeasure (μ₁ : Measure E) ∧
-      IsLogConcaveMeasure (μ₂ : Measure E) ∧
-      (μ₁ : Measure E) Kᶜ = 0 ∧
-      (μ₂ : Measure E) Kᶜ = 0 ∧
-      (∫ x, g x ∂μ₁) = (∫ x, g x ∂μ) ∧
-      (∫ x, g x ∂μ₂) = (∫ x, g x ∂μ) ∧
-      (∀ h : E → ℝ, Continuous h →
-        ∫ x, h x ∂μ = (2 : ℝ)⁻¹ * ∫ x, h x ∂μ₁ + (2 : ℝ)⁻¹ * ∫ x, h x ∂μ₂) ∧
-      (∫ x, x ∂(μ : Measure E) =
-        (2 : ℝ)⁻¹ • ∫ x, x ∂(μ₁ : Measure E) + (2 : ℝ)⁻¹ • ∫ x, x ∂(μ₂ : Measure E)) ∧
-      (∫ x, x ∂(μ₁ : Measure E) ≠ ∫ x, x ∂(μ₂ : Measure E)) := by
-  obtain ⟨e₁, e₂, he₁, he₂, he_orth, hnull⟩ :=
-    exists_orthonormal_pair_null_hyperplanes hμ_lc hnot1D
+    {e₁ e₂ : E} (he₁ : ‖e₁‖ = 1) (he₂ : ‖e₂‖ = 1) (he_orth : ⟪e₁, e₂⟫ = 0)
+    (hnull : ∀ θ c : ℝ,
+      (μ : Measure E) {x : E | ⟪x, Real.cos θ • e₁ + Real.sin θ • e₂⟫ = c} = 0) :
+    ∃ m : ℝ → ℝ, Continuous m ∧
+      (∀ θ, (μ : Measure E).real {x : E | ⟪x, Real.cos θ • e₁ + Real.sin θ • e₂⟫ ≤ m θ} = 1 / 2) ∧
+      m Real.pi = -m 0 := by
   let u : ℝ → E := fun θ => Real.cos θ • e₁ + Real.sin θ • e₂
   have hu_cont : Continuous u :=
     (Real.continuous_cos.smul continuous_const).add (Real.continuous_sin.smul continuous_const)
@@ -215,21 +255,10 @@ private lemma exists_balanced_halfSpace_split
         real_inner_smul_left, real_inner_smul_right, he_orth, mul_zero, mul_zero, mul_zero,
         add_zero, Real.cos_sq_add_sin_sq]
     nlinarith [norm_nonneg (u θ)]
-  have hK_bdd : ∃ R : ℝ, 0 < R ∧ ∀ x ∈ K, ‖x‖ ≤ R := by
+  obtain ⟨R, hR_pos, hKR⟩ : ∃ R : ℝ, 0 < R ∧ ∀ x ∈ K, ‖x‖ ≤ R := by
     obtain ⟨R, hR⟩ := hKc.isBounded.subset_closedBall 0
     refine ⟨max R 1, by positivity, fun x hx => ?_⟩
-    have := mem_closedBall_zero_iff.mp (hR hx)
-    exact this.trans (le_max_left R 1)
-  obtain ⟨R, hR_pos, hKR⟩ := hK_bdd
-  have hK_ne : K.Nonempty := by
-    by_contra hempty
-    rw [not_nonempty_iff_eq_empty] at hempty
-    rw [hempty, compl_empty, measure_univ] at hμ_supp
-    exact one_ne_zero hμ_supp
-  obtain ⟨Mg, hMg_nonneg, hMg⟩ : ∃ M : ℝ, 0 ≤ M ∧ ∀ x ∈ K, |g x| ≤ M := by
-    obtain ⟨x₀, _, hx₀⟩ := hKc.exists_isMaxOn hK_ne (continuous_abs.comp hg).continuousOn
-    exact ⟨|g x₀|, abs_nonneg _, fun x hx => hx₀ hx⟩
-  have hμ_ae_K : ∀ᵐ x ∂(μ : Measure E), x ∈ K := by rw [ae_iff]; exact hμ_supp
+    exact (mem_closedBall_zero_iff.mp (hR hx)).trans (le_max_left R 1)
   let F : ℝ → ℝ → ℝ := fun θ c => (μ : Measure E).real {x : E | ⟪x, u θ⟫ ≤ c}
   have hF_eq_int : ∀ θ c, F θ c = ∫ x, ({x : E | ⟪x, u θ⟫ ≤ c}).indicator (fun _ => (1 : ℝ)) x
       ∂(μ : Measure E) := fun θ c => by
@@ -248,8 +277,7 @@ private lemma exists_balanced_halfSpace_split
       (integrable_const 1) (fun n => Eventually.of_forall fun x => by
         by_cases h : x ∈ {x : E | ⟪x, u (θs n)⟫ ≤ cs n} <;> simp [h]) ?_
     have hae_ne : ∀ᵐ x ∂(μ : Measure E), ⟪x, u θ⟫ ≠ c := by
-      rw [ae_iff]
-      simpa only [not_not] using hnull θ c
+      rw [ae_iff]; simpa only [not_not] using hnull θ c
     filter_upwards [hae_ne] with x hx
     have hinner_lim : Tendsto (fun n => ⟪x, u (θs n)⟫ - cs n) atTop (𝓝 (⟪x, u θ⟫ - c)) :=
       ((continuous_const.inner hu_cont).continuousAt.tendsto.comp hθs).sub hcs
@@ -279,85 +307,24 @@ private lemma exists_balanced_halfSpace_split
   have hF_low : ∀ θ, F θ (-(R + 1)) = 0 := fun θ => by
     have hsub : {x : E | ⟪x, u θ⟫ ≤ -(R + 1)} ⊆ Kᶜ := fun x hx hxK => by
       simp only [mem_ofPred_eq] at hx
-      have habs : |⟪x, u θ⟫| ≤ R := by
-        calc
-          |⟪x, u θ⟫| ≤ ‖x‖ * ‖u θ‖ := abs_real_inner_le_norm x (u θ)
-          _ = ‖x‖ := by rw [hu_norm θ, mul_one]
-          _ ≤ R := hKR x hxK
+      have habs : |⟪x, u θ⟫| ≤ R :=
+        (abs_real_inner_le_norm x (u θ)).trans (by rw [hu_norm θ, mul_one]; exact hKR x hxK)
       linarith [(abs_le.mp habs).1]
-    have h0 : (μ : Measure E) {x : E | ⟪x, u θ⟫ ≤ -(R + 1)} = 0 :=
-      measure_mono_null hsub hμ_supp
     dsimp only [F, Measure.real]
-    rw [h0, ENNReal.toReal_zero]
+    rw [measure_mono_null hsub hμ_supp, ENNReal.toReal_zero]
   have hF_high : ∀ θ, F θ (R + 1) = 1 := fun θ => by
     have hsub : {x : E | ⟪x, u θ⟫ ≤ R + 1}ᶜ ⊆ Kᶜ := fun x hx hxK => by
       apply hx
       change ⟪x, u θ⟫ ≤ R + 1
-      have habs : |⟪x, u θ⟫| ≤ R := by
-        calc
-          |⟪x, u θ⟫| ≤ ‖x‖ * ‖u θ‖ := abs_real_inner_le_norm x (u θ)
-          _ = ‖x‖ := by rw [hu_norm θ, mul_one]
-          _ ≤ R := hKR x hxK
+      have habs : |⟪x, u θ⟫| ≤ R :=
+        (abs_real_inner_le_norm x (u θ)).trans (by rw [hu_norm θ, mul_one]; exact hKR x hxK)
       linarith [(abs_le.mp habs).2]
     have hm : MeasurableSet {x : E | ⟪x, u θ⟫ ≤ R + 1} :=
       (isClosed_le (continuous_id.inner continuous_const) continuous_const).measurableSet
-    have hcompl0 : (μ : Measure E) {x : E | ⟪x, u θ⟫ ≤ R + 1}ᶜ = 0 :=
-      measure_mono_null hsub hμ_supp
     have h1 : (μ : Measure E) {x : E | ⟪x, u θ⟫ ≤ R + 1} = 1 := by
       have hsum := measure_add_measure_compl hm (μ := (μ : Measure E))
-      rw [hcompl0, add_zero, measure_univ] at hsum
-      exact hsum
-    dsimp only [F, Measure.real]
-    rw [h1, ENNReal.toReal_one]
-  have hF_strict : ∀ θ {a b : ℝ}, a < b → 0 < F θ a → F θ b < 1 → F θ a < F θ b := by
-    intro θ a b hab ha hb
-    let ℓ : E →L[ℝ] ℝ := innerSL ℝ (u θ)
-    have hℓm : Measurable (ℓ : E → ℝ) := ℓ.continuous.measurable
-    have hℓeq : ∀ x : E, ℓ x = ⟪x, u θ⟫ := fun x => by
-      simp [ℓ, innerSL_apply_apply, real_inner_comm]
-    let ν := (μ : Measure E).map ℓ
-    have hν_lc : IsLogConcaveMeasure ν := hμ_lc.map_linearMap (L := ℓ.toLinearMap) hℓm
-    have hν_a : 0 < ν (Iic a) := by
-      rw [Measure.map_apply hℓm measurableSet_Iic]
-      change 0 < (μ : Measure E) {x : E | ℓ x ≤ a}
-      simp_rw [hℓeq]
-      exact (ENNReal.toReal_pos_iff.mp ha).1
-    have hν_b : 0 < ν (Ioi b) := by
-      rw [Measure.map_apply hℓm measurableSet_Ioi]
-      change 0 < (μ : Measure E) {x : E | b < ℓ x}
-      simp_rw [hℓeq]
-      have hm_b : MeasurableSet {x : E | ⟪x, u θ⟫ ≤ b} :=
-        (isClosed_le (continuous_id.inner continuous_const) continuous_const).measurableSet
-      have hcompl : {x : E | b < ⟪x, u θ⟫} = {x : E | ⟪x, u θ⟫ ≤ b}ᶜ := by ext x; simp
-      rw [hcompl, measure_compl hm_b (measure_ne_top _ _), measure_univ]
-      have hlt1 : (μ : Measure E) {x : E | ⟪x, u θ⟫ ≤ b} < 1 := by
-        rw [← ENNReal.toReal_lt_toReal (measure_ne_top _ _) ENNReal.one_ne_top, ENNReal.toReal_one]
-        exact hb
-      exact tsub_pos_of_lt hlt1
-    have hpos_oo : 0 < ν (Ioo a b) := measure_Ioo_pos_of_Iic_pos_of_Ioi_pos hν_lc hab hν_a hν_b
-    rw [Measure.map_apply hℓm measurableSet_Ioo] at hpos_oo
-    have hdisj : Disjoint {x : E | ⟪x, u θ⟫ ≤ a} {x : E | a < ⟪x, u θ⟫ ∧ ⟪x, u θ⟫ < b} :=
-      Set.disjoint_left.mpr fun x h1 h2 => not_lt_of_ge h1 h2.1
-    have hsub : {x : E | ⟪x, u θ⟫ ≤ a} ∪ {x : E | a < ⟪x, u θ⟫ ∧ ⟪x, u θ⟫ < b} ⊆
-        {x : E | ⟪x, u θ⟫ ≤ b} := by
-      rintro x (hx | hx)
-      · exact hx.trans hab.le
-      · exact hx.2.le
-    have hm_oo : MeasurableSet {x : E | a < ⟪x, u θ⟫ ∧ ⟪x, u θ⟫ < b} := by
-      have heq : {x : E | a < ⟪x, u θ⟫ ∧ ⟪x, u θ⟫ < b} =
-          {x : E | a < ⟪x, u θ⟫} ∩ {x : E | ⟪x, u θ⟫ < b} := rfl
-      rw [heq]
-      exact (isOpen_lt continuous_const (continuous_id.inner continuous_const)).measurableSet.inter
-        (isOpen_lt (continuous_id.inner continuous_const) continuous_const).measurableSet
-    have hpos_oo' : 0 < (μ : Measure E).real {x : E | a < ⟪x, u θ⟫ ∧ ⟪x, u θ⟫ < b} := by
-      refine ENNReal.toReal_pos ?_ (measure_ne_top _ _)
-      convert hpos_oo.ne' using 2; ext x; simp [hℓeq]
-    have hadd : (μ : Measure E).real {x : E | ⟪x, u θ⟫ ≤ a} +
-        (μ : Measure E).real {x : E | a < ⟪x, u θ⟫ ∧ ⟪x, u θ⟫ < b} ≤
-        (μ : Measure E).real {x : E | ⟪x, u θ⟫ ≤ b} := by
-      rw [← measureReal_union hdisj hm_oo]
-      exact measureReal_mono hsub
-    dsimp only [F]; linarith
+      rw [measure_mono_null hsub hμ_supp, add_zero, measure_univ] at hsum; exact hsum
+    dsimp only [F, Measure.real]; rw [h1, ENNReal.toReal_one]
   have hex_med : ∀ θ : ℝ, ∃ c : ℝ, F θ c = 1 / 2 := fun θ => by
     have hmem : (1 / 2 : ℝ) ∈ Icc (F θ (-(R + 1))) (F θ (R + 1)) := by
       rw [hF_low θ, hF_high θ]; constructor <;> norm_num
@@ -365,6 +332,8 @@ private lemma exists_balanced_halfSpace_split
       (hF_cont_c θ).continuousOn hmem
     exact ⟨c, hc⟩
   choose m hm using hex_med
+  have hF_strict : ∀ θ {a b : ℝ}, a < b → 0 < F θ a → F θ b < 1 → F θ a < F θ b :=
+    fun θ {_ _} hab ha hb => halfSpace_cdf_strictMono hμ_lc (u θ) hab ha hb
   have hm_uniq : ∀ {θ c : ℝ}, F θ c = 1 / 2 → c = m θ := fun {θ c} hc => by
     rcases lt_trichotomy c (m θ) with hlt | heq | hgt
     · exfalso
@@ -391,9 +360,8 @@ private lemma exists_balanced_halfSpace_split
       · have hle1 : F θ (m θ + ε) ≤ 1 :=
           (ENNReal.toReal_mono ENNReal.one_ne_top (prob_le_one (μ := (μ : Measure E)))).trans_eq
             ENNReal.toReal_one
-        have hlt1 : F θ (m θ + ε) < 1 := lt_of_le_of_ne hle1 h1
         have hlt := hF_strict θ (a := m θ) (b := m θ + ε) (by linarith)
-          (by rw [hm θ]; norm_num) hlt1
+          (by rw [hm θ]; norm_num) (lt_of_le_of_ne hle1 h1)
         rwa [hm θ] at hlt
     have hU₁ : {θ' : ℝ | F θ' (m θ - ε) < 1 / 2} ∈ 𝓝 θ :=
       (isOpen_lt (hF_cont_θ (m θ - ε)) continuous_const).mem_nhds hlt_left
@@ -412,16 +380,59 @@ private lemma exists_balanced_halfSpace_split
     · by_contra hge
       have hmono := hF_mono θ' (show m θ + ε ≤ m θ' by linarith)
       linarith [hm θ']
+  have hm_pi : m Real.pi = -m 0 := by
+    have hu_pi : u Real.pi = -u 0 := by
+      simp [u, Real.cos_pi, Real.sin_pi, Real.cos_zero, Real.sin_zero]
+    refine (hm_uniq ?_).symm
+    have hset : {x : E | ⟪x, u Real.pi⟫ ≤ -m 0} = {x : E | m 0 ≤ ⟪x, u 0⟫} := by
+      ext x; simp [hu_pi, inner_neg_right]
+    have hcompl : {x : E | ⟪x, u 0⟫ < m 0} = {x : E | m 0 ≤ ⟪x, u 0⟫}ᶜ := by ext x; simp
+    have hae_eq : ({x : E | ⟪x, u 0⟫ < m 0} : Set E) =ᵐ[(μ : Measure E)]
+        {x : E | ⟪x, u 0⟫ ≤ m 0} := by
+      rw [ae_eq_set]
+      exact ⟨measure_mono_null (fun x hx =>
+          (hx.2 (show ⟪x, u 0⟫ ≤ m 0 from le_of_lt hx.1)).elim) (measure_empty (μ := _)),
+        measure_mono_null (fun x ⟨h1, h2⟩ => le_antisymm h1 (not_lt.mp h2)) (hnull 0 (m 0))⟩
+    have hm0 : MeasurableSet {x : E | m 0 ≤ ⟪x, u 0⟫} :=
+      (isClosed_le continuous_const (continuous_id.inner continuous_const)).measurableSet
+    have hsum := measureReal_add_measureReal_compl (μ := (μ : Measure E)) hm0
+    rw [← hcompl, measureReal_congr hae_eq] at hsum
+    have huniv : (μ : Measure E).real Set.univ = 1 := by simp [Measure.real]
+    rw [huniv] at hsum
+    have hF0 : (μ : Measure E).real {x : E | ⟪x, u 0⟫ ≤ m 0} = 1 / 2 := hm 0
+    dsimp only [F]; rw [hset]; linarith
+  exact ⟨m, hm_cont, hm, hm_pi⟩
+
+omit [FiniteDimensional ℝ E] in
+private lemma exists_balanced_halfSpace_angle
+    {K : Set E} (hKc : IsCompact K) {g : E → ℝ} (hg : Continuous g)
+    {μ : ProbabilityMeasure E} (hμ_supp : (μ : Measure E) Kᶜ = 0)
+    {e₁ e₂ : E}
+    (hnull : ∀ θ c : ℝ,
+      (μ : Measure E) {x : E | ⟪x, Real.cos θ • e₁ + Real.sin θ • e₂⟫ = c} = 0)
+    {m : ℝ → ℝ} (hm_cont : Continuous m) (hm_pi : m Real.pi = -m 0) :
+    let u : ℝ → E := fun θ => Real.cos θ • e₁ + Real.sin θ • e₂
+    ∃ θ₀ : ℝ,
+      (∫ x in {x : E | m θ₀ ≤ ⟪x, u θ₀⟫}, g x ∂(μ : Measure E)) =
+        (∫ x in {x : E | ⟪x, u θ₀⟫ ≤ m θ₀}, g x ∂(μ : Measure E)) := by
+  intro u
+  have hu_cont : Continuous u :=
+    (Real.continuous_cos.smul continuous_const).add (Real.continuous_sin.smul continuous_const)
+  have hK_ne : K.Nonempty := by
+    by_contra hempty
+    rw [not_nonempty_iff_eq_empty] at hempty
+    rw [hempty, compl_empty, measure_univ] at hμ_supp
+    exact one_ne_zero hμ_supp
+  obtain ⟨Mg, hMg_nonneg, hMg⟩ : ∃ M : ℝ, 0 ≤ M ∧ ∀ x ∈ K, |g x| ≤ M := by
+    obtain ⟨x₀, _, hx₀⟩ := hKc.exists_isMaxOn hK_ne (continuous_abs.comp hg).continuousOn
+    exact ⟨|g x₀|, abs_nonneg _, fun x hx => hx₀ hx⟩
+  have hμ_ae_K : ∀ᵐ x ∂(μ : Measure E), x ∈ K := by rw [ae_iff]; exact hμ_supp
   let Hpos : ℝ → Set E := fun θ => {x : E | m θ ≤ ⟪x, u θ⟫}
   let Hneg : ℝ → Set E := fun θ => {x : E | ⟪x, u θ⟫ ≤ m θ}
   have hHpos_m : ∀ θ, MeasurableSet (Hpos θ) := fun θ =>
     (isClosed_le continuous_const (continuous_id.inner continuous_const)).measurableSet
   have hHneg_m : ∀ θ, MeasurableSet (Hneg θ) := fun θ =>
     (isClosed_le (continuous_id.inner continuous_const) continuous_const).measurableSet
-  have hg_int : Integrable g (μ : Measure E) := by
-    refine Integrable.of_bound hg.aestronglyMeasurable Mg ?_
-    filter_upwards [hμ_ae_K] with x hx
-    simpa [Real.norm_eq_abs] using hMg x hx
   let Φ : ℝ → ℝ := fun θ =>
     (∫ x in Hpos θ, g x ∂(μ : Measure E)) - (∫ x in Hneg θ, g x ∂(μ : Measure E))
   have hΦ_cont : Continuous Φ := by
@@ -476,36 +487,14 @@ private lemma exists_balanced_halfSpace_split
       rw [← integral_indicator (hHpos_m θ), ← integral_indicator (hHneg_m θ)]
     rw [hΦ_eq]
     exact (hcont_ind 1).sub (hcont_ind (-1))
-  have hu_pi : u Real.pi = -u 0 := by
-    simp [u, Real.cos_pi, Real.sin_pi, Real.cos_zero, Real.sin_zero]
-  have hm_pi : m Real.pi = -m 0 := by
-    refine (hm_uniq ?_).symm
-    have hset : {x : E | ⟪x, u Real.pi⟫ ≤ -m 0} = {x : E | m 0 ≤ ⟪x, u 0⟫} := by
-      ext x; simp [hu_pi, inner_neg_right]
-    have hcompl : {x : E | ⟪x, u 0⟫ < m 0} = {x : E | m 0 ≤ ⟪x, u 0⟫}ᶜ := by ext x; simp
-    have hae_eq : ({x : E | ⟪x, u 0⟫ < m 0} : Set E) =ᵐ[(μ : Measure E)]
-        {x : E | ⟪x, u 0⟫ ≤ m 0} := by
-      rw [ae_eq_set]
-      constructor
-      · exact measure_mono_null (fun x hx =>
-          (hx.2 (show ⟪x, u 0⟫ ≤ m 0 from le_of_lt hx.1)).elim) (measure_empty (μ := _))
-      · exact measure_mono_null (fun x ⟨h1, h2⟩ => le_antisymm h1 (not_lt.mp h2)) (hnull 0 (m 0))
-    have hsum := measureReal_add_measureReal_compl (s := {x : E | m 0 ≤ ⟪x, u 0⟫})
-      (μ := (μ : Measure E)) (hHpos_m 0)
-    rw [← hcompl, measureReal_congr hae_eq] at hsum
-    have huniv : (μ : Measure E).real Set.univ = 1 := by simp [Measure.real]
-    rw [huniv] at hsum
-    have hF0 : (μ : Measure E).real {x : E | ⟪x, u 0⟫ ≤ m 0} = 1 / 2 := hm 0
-    dsimp only [F]
-    rw [hset]
-    linarith
   have hΦ_pi : Φ Real.pi = -Φ 0 := by
+    have hu_pi : u Real.pi = -u 0 := by
+      simp [u, Real.cos_pi, Real.sin_pi, Real.cos_zero, Real.sin_zero]
     have h1 : Hpos Real.pi = Hneg 0 := by
       ext x; simp [Hpos, Hneg, hu_pi, hm_pi, inner_neg_right]
     have h2 : Hneg Real.pi = Hpos 0 := by
       ext x; simp [Hpos, Hneg, hu_pi, hm_pi, inner_neg_right]
-    dsimp only [Φ]
-    rw [h1, h2]; ring
+    dsimp only [Φ]; rw [h1, h2]; ring
   have hex_zero : ∃ θ₀ ∈ Icc (0 : ℝ) Real.pi, Φ θ₀ = 0 := by
     rcases le_total (Φ 0) 0 with hle | hge
     · exact intermediate_value_Icc Real.pi_pos.le hΦ_cont.continuousOn
@@ -513,19 +502,101 @@ private lemma exists_balanced_halfSpace_split
     · exact intermediate_value_Icc' Real.pi_pos.le hΦ_cont.continuousOn
         ⟨by rw [hΦ_pi]; linarith, hge⟩
   obtain ⟨θ₀, _, hΦ0⟩ := hex_zero
-  set S₁ : Set E := Hpos θ₀
-  set S₂ : Set E := Hneg θ₀
-  have hS₁m : MeasurableSet S₁ := hHpos_m θ₀
-  have hS₂m : MeasurableSet S₂ := hHneg_m θ₀
+  exact ⟨θ₀, sub_eq_zero.mp hΦ0⟩
+
+private lemma inner_barycenter_gt_of_restrict_halfSpace
+    {K : Set E} (hKc : IsCompact K) {μ : ProbabilityMeasure E}
+    {v : E} (hv : ‖v‖ = 1) (c : ℝ)
+    (hnull_c : (μ : Measure E) {x : E | ⟪x, v⟫ = c} = 0)
+    (hμ_supp : (μ : Measure E) Kᶜ = 0)
+    (hμ_ge : ∀ᵐ x ∂(μ : Measure E), c ≤ ⟪x, v⟫) :
+    c < ⟪∫ x, x ∂(μ : Measure E), v⟫ := by
+  obtain ⟨R, _, hKR⟩ : ∃ R : ℝ, 0 < R ∧ ∀ x ∈ K, ‖x‖ ≤ R := by
+    obtain ⟨R, hR⟩ := hKc.isBounded.subset_closedBall 0
+    exact ⟨max R 1, by positivity, fun x hx =>
+      (mem_closedBall_zero_iff.mp (hR hx)).trans (le_max_left R 1)⟩
+  have haeK : ∀ᵐ x ∂(μ : Measure E), x ∈ K := by rw [ae_iff]; exact hμ_supp
+  have hid_int : Integrable (fun x : E => x) (μ : Measure E) :=
+    Integrable.of_bound continuous_id.aestronglyMeasurable R
+      (by filter_upwards [haeK] with x hx; exact hKR x hx)
+  have hint_u : Integrable (fun x : E => ⟪x, v⟫) (μ : Measure E) := by
+    refine Integrable.of_bound (continuous_id.inner continuous_const).aestronglyMeasurable R ?_
+    filter_upwards [haeK] with x hx
+    rw [Real.norm_eq_abs]
+    exact (abs_real_inner_le_norm x v).trans (by rw [hv, mul_one]; exact hKR x hx)
+  have hint_eq : ⟪∫ x, x ∂(μ : Measure E), v⟫ = ∫ x, ⟪x, v⟫ ∂(μ : Measure E) := by
+    rw [real_inner_comm, ← integral_inner hid_int v]
+    simp_rw [real_inner_comm]
+  rw [hint_eq]
+  have hpos_diff : 0 < ∫ x, (⟪x, v⟫ - c) ∂(μ : Measure E) := by
+    have hnonneg : ∀ᵐ x ∂(μ : Measure E), 0 ≤ ⟪x, v⟫ - c := by
+      filter_upwards [hμ_ge] with x hx; exact sub_nonneg.mpr hx
+    have hnot_zero : ¬ (∀ᵐ x ∂(μ : Measure E), ⟪x, v⟫ - c = 0) := by
+      intro hz
+      have hm_eq : MeasurableSet {x : E | ⟪x, v⟫ = c} :=
+        (isClosed_eq (continuous_id.inner continuous_const) continuous_const).measurableSet
+      have h1' : (μ : Measure E) {x : E | ⟪x, v⟫ = c}ᶜ = 0 := by
+        change (μ : Measure E) {x : E | ¬ ⟪x, v⟫ = c} = 0
+        rw [← ae_iff]; filter_upwards [hz] with x hx; exact sub_eq_zero.mp hx
+      have hsum := measure_add_measure_compl hm_eq (μ := (μ : Measure E))
+      rw [hnull_c, h1', zero_add, measure_univ] at hsum
+      exact zero_ne_one hsum
+    refine lt_of_le_of_ne (integral_nonneg_of_ae hnonneg) fun heq0 => hnot_zero ?_
+    exact (integral_eq_zero_iff_of_nonneg_ae hnonneg (hint_u.sub (integrable_const _))).mp heq0.symm
+  rw [integral_sub hint_u (integrable_const _), integral_const, probReal_univ,
+    one_smul] at hpos_diff
+  linarith
+
+/-- **Balanced half-space split:** a compactly supported log-concave probability measure not
+supported on any 1D affine line splits as `μ = (1/2) μ⁺ + (1/2) μ⁻` into two compactly supported
+log-concave probability measures with the same `g`-integral and strictly distinct barycenters. -/
+private lemma exists_balanced_halfSpace_split
+    {K : Set E} (hKc : IsCompact K)
+    {g : E → ℝ} (hg : Continuous g)
+    {μ : ProbabilityMeasure E}
+    (hμ_lc : IsLogConcaveMeasure (μ : Measure E))
+    (hμ_supp : (μ : Measure E) Kᶜ = 0)
+    (hnot1D : ∀ a b : E, (μ : Measure E) (affineSpan ℝ ({a, b} : Set E) : Set E)ᶜ ≠ 0) :
+    ∃ (μ₁ μ₂ : ProbabilityMeasure E),
+      IsLogConcaveMeasure (μ₁ : Measure E) ∧
+      IsLogConcaveMeasure (μ₂ : Measure E) ∧
+      (μ₁ : Measure E) Kᶜ = 0 ∧
+      (μ₂ : Measure E) Kᶜ = 0 ∧
+      (∫ x, g x ∂μ₁) = (∫ x, g x ∂μ) ∧
+      (∫ x, g x ∂μ₂) = (∫ x, g x ∂μ) ∧
+      (∀ h : E → ℝ, Continuous h →
+        ∫ x, h x ∂μ = (2 : ℝ)⁻¹ * ∫ x, h x ∂μ₁ + (2 : ℝ)⁻¹ * ∫ x, h x ∂μ₂) ∧
+      (∫ x, x ∂(μ : Measure E) =
+        (2 : ℝ)⁻¹ • ∫ x, x ∂(μ₁ : Measure E) + (2 : ℝ)⁻¹ • ∫ x, x ∂(μ₂ : Measure E)) ∧
+      (∫ x, x ∂(μ₁ : Measure E) ≠ ∫ x, x ∂(μ₂ : Measure E)) := by
+  obtain ⟨e₁, e₂, he₁, he₂, he_orth, hnull⟩ :=
+    exists_orthonormal_pair_null_hyperplanes hμ_lc hnot1D
+  let u : ℝ → E := fun θ => Real.cos θ • e₁ + Real.sin θ • e₂
+  have hu_norm : ∀ θ : ℝ, ‖u θ‖ = 1 := fun θ => by
+    have hsq : ‖u θ‖ ^ 2 = 1 := by
+      rw [norm_add_sq_real, norm_smul, norm_smul, Real.norm_eq_abs, Real.norm_eq_abs,
+        he₁, he₂, mul_one, mul_one, sq_abs, sq_abs,
+        real_inner_smul_left, real_inner_smul_right, he_orth, mul_zero, mul_zero, mul_zero,
+        add_zero, Real.cos_sq_add_sin_sq]
+    nlinarith [norm_nonneg (u θ)]
+  obtain ⟨m, hm_cont, hm, hm_pi⟩ :=
+    exists_continuous_halfSpace_median hKc hμ_lc hμ_supp he₁ he₂ he_orth hnull
+  obtain ⟨θ₀, hΦ0⟩ := exists_balanced_halfSpace_angle hKc hg hμ_supp hnull hm_cont hm_pi
+  set S₁ : Set E := {x : E | m θ₀ ≤ ⟪x, u θ₀⟫}
+  set S₂ : Set E := {x : E | ⟪x, u θ₀⟫ ≤ m θ₀}
+  have hS₁m : MeasurableSet S₁ :=
+    (isClosed_le continuous_const (continuous_id.inner continuous_const)).measurableSet
+  have hS₂m : MeasurableSet S₂ :=
+    (isClosed_le (continuous_id.inner continuous_const) continuous_const).measurableSet
   have hS₁conv : Convex ℝ S₁ := by
     intro x hx y hy a b ha hb hab
-    simp only [S₁, Hpos, mem_ofPred_eq] at hx hy ⊢
+    simp only [S₁, mem_ofPred_eq] at hx hy ⊢
     rw [inner_add_left, real_inner_smul_left, real_inner_smul_left]
     linarith [mul_le_mul_of_nonneg_left hx ha, mul_le_mul_of_nonneg_left hy hb,
       show (a + b) * m θ₀ = m θ₀ by rw [hab, one_mul]]
   have hS₂conv : Convex ℝ S₂ := by
     intro x hx y hy a b ha hb hab
-    simp only [S₂, Hneg, mem_ofPred_eq] at hx hy ⊢
+    simp only [S₂, mem_ofPred_eq] at hx hy ⊢
     rw [inner_add_left, real_inner_smul_left, real_inner_smul_left]
     linarith [mul_le_mul_of_nonneg_left hx ha, mul_le_mul_of_nonneg_left hy hb,
       show (a + b) * m θ₀ = m θ₀ by rw [hab, one_mul]]
@@ -538,7 +609,7 @@ private lemma exists_balanced_halfSpace_split
     have hsub : S₁ ∩ S₂ ⊆ {x : E | ⟪x, u θ₀⟫ = m θ₀} := fun x ⟨h1, h2⟩ => le_antisymm h2 h1
     exact measure_mono_null hsub (hnull θ₀ (m θ₀))
   have hS_union : S₁ ∪ S₂ = Set.univ := by
-    ext x; simp only [S₁, S₂, Hpos, Hneg, mem_union, mem_ofPred_eq, mem_univ, iff_true]
+    ext x; simp only [S₁, S₂, mem_union, mem_ofPred_eq, mem_univ, iff_true]
     exact le_total (m θ₀) ⟪x, u θ₀⟫
   have hS₁_meas : (μ : Measure E) S₁ = (2 : ℝ≥0∞)⁻¹ := by
     have hadd := measure_union_add_inter S₁ hS₂m (μ := (μ : Measure E))
@@ -570,10 +641,9 @@ private lemma exists_balanced_halfSpace_split
       ∫ x, φ x ∂(μ : Measure E) =
         (2 : ℝ)⁻¹ * ∫ x, φ x ∂(μ₁ : Measure E) + (2 : ℝ)⁻¹ * ∫ x, φ x ∂(μ₂ : Measure E) := by
     intro φ hφ
-    have hdisj : AEDisjoint (μ : Measure E) S₁ S₂ := hS_inter
     have h1 : ∫ x, φ x ∂(μ : Measure E) =
         (∫ x in S₁, φ x ∂(μ : Measure E)) + (∫ x in S₂, φ x ∂(μ : Measure E)) := by
-      rw [← setIntegral_union₀ hdisj hS₂m.nullMeasurableSet hφ.integrableOn hφ.integrableOn,
+      rw [← setIntegral_union₀ hS_inter hS₂m.nullMeasurableSet hφ.integrableOn hφ.integrableOn,
         hS_union, setIntegral_univ]
     have hm1 : ∫ x, φ x ∂(μ₁ : Measure E) = 2 * ∫ x in S₁, φ x ∂(μ : Measure E) := by
       change ∫ x, φ x ∂((2 : ℝ≥0∞) • (μ : Measure E).restrict S₁) = _
@@ -586,10 +656,9 @@ private lemma exists_balanced_halfSpace_split
       ∫ x, φ x ∂(μ : Measure E) =
         (2 : ℝ)⁻¹ • ∫ x, φ x ∂(μ₁ : Measure E) + (2 : ℝ)⁻¹ • ∫ x, φ x ∂(μ₂ : Measure E) := by
     intro φ hφ
-    have hdisj : AEDisjoint (μ : Measure E) S₁ S₂ := hS_inter
     have h1 : ∫ x, φ x ∂(μ : Measure E) =
         (∫ x in S₁, φ x ∂(μ : Measure E)) + (∫ x in S₂, φ x ∂(μ : Measure E)) := by
-      rw [← setIntegral_union₀ hdisj hS₂m.nullMeasurableSet hφ.integrableOn hφ.integrableOn,
+      rw [← setIntegral_union₀ hS_inter hS₂m.nullMeasurableSet hφ.integrableOn hφ.integrableOn,
         hS_union, setIntegral_univ]
     have hm1 : ∫ x, φ x ∂(μ₁ : Measure E) = (2 : ℝ) • ∫ x in S₁, φ x ∂(μ : Measure E) := by
       change ∫ x, φ x ∂((2 : ℝ≥0∞) • (μ : Measure E).restrict S₁) = _
@@ -598,10 +667,20 @@ private lemma exists_balanced_halfSpace_split
       change ∫ x, φ x ∂((2 : ℝ≥0∞) • (μ : Measure E).restrict S₂) = _
       rw [integral_smul_measure]; simp
     rw [hm1, hm2, smul_smul, smul_smul, inv_mul_cancel₀ two_ne_zero, one_smul, one_smul, h1]
+  have hK_ne : K.Nonempty := by
+    by_contra hempty
+    rw [not_nonempty_iff_eq_empty] at hempty
+    rw [hempty, compl_empty, measure_univ] at hμ_supp
+    exact one_ne_zero hμ_supp
+  have hμ_ae_K : ∀ᵐ x ∂(μ : Measure E), x ∈ K := by rw [ae_iff]; exact hμ_supp
+  have hcont_int : ∀ {h : E → ℝ}, Continuous h → Integrable h (μ : Measure E) := by
+    intro h hh
+    obtain ⟨x₀, _, hx₀⟩ := hKc.exists_isMaxOn hK_ne (continuous_abs.comp hh).continuousOn
+    refine Integrable.of_bound hh.aestronglyMeasurable |h x₀| ?_
+    filter_upwards [hμ_ae_K] with x hx
+    simpa [Real.norm_eq_abs] using hx₀ hx
   have hg₁ : ∫ x, g x ∂μ₁ = ∫ x, g x ∂μ := by
-    have hsum := hsplit_real hg_int
-    have heq_g : ∫ x in S₁, g x ∂(μ : Measure E) = ∫ x in S₂, g x ∂(μ : Measure E) :=
-      sub_eq_zero.mp hΦ0
+    have hsum := hsplit_real (hcont_int hg)
     have hm1 : ∫ x, g x ∂μ₁ = 2 * ∫ x in S₁, g x ∂(μ : Measure E) := by
       change ∫ x, g x ∂((2 : ℝ≥0∞) • (μ : Measure E).restrict S₁) = _
       rw [integral_smul_measure]; simp
@@ -610,117 +689,49 @@ private lemma exists_balanced_halfSpace_split
       rw [integral_smul_measure]; simp
     linarith
   have hg₂ : ∫ x, g x ∂μ₂ = ∫ x, g x ∂μ := by
-    have hsum := hsplit_real hg_int
-    linarith
+    have hsum := hsplit_real (hcont_int hg); linarith
   have hid_int : Integrable (fun x : E => x) (μ : Measure E) := by
-    refine Integrable.of_bound continuous_id.aestronglyMeasurable R ?_
-    filter_upwards [hμ_ae_K] with x hx; exact hKR x hx
-  have hid_int₁ : Integrable (fun x : E => x) (μ₁ : Measure E) := by
-    refine Integrable.of_bound continuous_id.aestronglyMeasurable R ?_
-    have hae₁ : ∀ᵐ x ∂(μ₁ : Measure E), x ∈ K := by rw [ae_iff]; exact hμ₁_supp
-    filter_upwards [hae₁] with x hx; exact hKR x hx
-  have hid_int₂ : Integrable (fun x : E => x) (μ₂ : Measure E) := by
-    refine Integrable.of_bound continuous_id.aestronglyMeasurable R ?_
-    have hae₂ : ∀ᵐ x ∂(μ₂ : Measure E), x ∈ K := by rw [ae_iff]; exact hμ₂_supp
-    filter_upwards [hae₂] with x hx; exact hKR x hx
+    obtain ⟨R, hR⟩ := hKc.isBounded.subset_closedBall 0
+    refine Integrable.of_bound continuous_id.aestronglyMeasurable (max R 1) ?_
+    filter_upwards [hμ_ae_K] with x hx
+    exact (mem_closedBall_zero_iff.mp (hR hx)).trans (le_max_left R 1)
   have hbary_ne : ∫ x, x ∂(μ₁ : Measure E) ≠ ∫ x, x ∂(μ₂ : Measure E) := by
     intro heq
     have hm_eq : MeasurableSet {x : E | ⟪x, u θ₀⟫ = m θ₀} :=
       (isClosed_eq (continuous_id.inner continuous_const) continuous_const).measurableSet
-    have hint_u₁ : Integrable (fun x : E => ⟪x, u θ₀⟫) (μ₁ : Measure E) := by
-      refine Integrable.of_bound (continuous_id.inner continuous_const).aestronglyMeasurable R ?_
-      have hae₁ : ∀ᵐ x ∂(μ₁ : Measure E), x ∈ K := by rw [ae_iff]; exact hμ₁_supp
-      filter_upwards [hae₁] with x hx
-      rw [Real.norm_eq_abs]
-      exact (abs_real_inner_le_norm x (u θ₀)).trans (by rw [hu_norm θ₀, mul_one]; exact hKR x hx)
-    have hint_u₂ : Integrable (fun x : E => ⟪x, u θ₀⟫) (μ₂ : Measure E) := by
-      refine Integrable.of_bound (continuous_id.inner continuous_const).aestronglyMeasurable R ?_
-      have hae₂ : ∀ᵐ x ∂(μ₂ : Measure E), x ∈ K := by rw [ae_iff]; exact hμ₂_supp
-      filter_upwards [hae₂] with x hx
-      rw [Real.norm_eq_abs]
-      exact (abs_real_inner_le_norm x (u θ₀)).trans (by rw [hu_norm θ₀, mul_one]; exact hKR x hx)
-    have h1 : m θ₀ < ⟪∫ x, x ∂(μ₁ : Measure E), u θ₀⟫ := by
-      have hint_eq₁ : ⟪∫ x, x ∂(μ₁ : Measure E), u θ₀⟫ = ∫ x, ⟪x, u θ₀⟫ ∂(μ₁ : Measure E) := by
-        rw [real_inner_comm, ← integral_inner hid_int₁ (u θ₀)]
-        simp_rw [real_inner_comm]
-      rw [hint_eq₁]
-      have hpos_diff : 0 < ∫ x, (⟪x, u θ₀⟫ - m θ₀) ∂(μ₁ : Measure E) := by
-        have hint_diff : Integrable (fun x : E => ⟪x, u θ₀⟫ - m θ₀) (μ₁ : Measure E) :=
-          hint_u₁.sub (integrable_const _)
-        have hnonneg : ∀ᵐ x ∂(μ₁ : Measure E), 0 ≤ ⟪x, u θ₀⟫ - m θ₀ := by
-          have haeS₁ : ∀ᵐ x ∂(μ₁ : Measure E), x ∈ S₁ := by
-            rw [ae_iff]
-            change ((2 : ℝ≥0∞) • (μ : Measure E).restrict S₁) S₁ᶜ = 0
-            rw [smul_apply, smul_eq_mul, Measure.restrict_apply hS₁m.compl,
-              Set.compl_inter_self, measure_empty, mul_zero]
-          filter_upwards [haeS₁] with x hx
-          exact sub_nonneg.mpr hx
-        have hnot_zero : ¬ (∀ᵐ x ∂(μ₁ : Measure E), ⟪x, u θ₀⟫ - m θ₀ = 0) := by
-          intro hz
-          have h0 : (μ₁ : Measure E) {x : E | ⟪x, u θ₀⟫ = m θ₀} = 0 := by
-            change ((2 : ℝ≥0∞) • (μ : Measure E).restrict S₁) {x : E | ⟪x, u θ₀⟫ = m θ₀} = 0
-            rw [smul_apply, smul_eq_mul, Measure.restrict_apply hm_eq,
-              measure_mono_null Set.inter_subset_left (hnull θ₀ (m θ₀)), mul_zero]
-          have h1' : (μ₁ : Measure E) {x : E | ⟪x, u θ₀⟫ = m θ₀}ᶜ = 0 := by
-            change (μ₁ : Measure E) {x : E | ¬ ⟪x, u θ₀⟫ = m θ₀} = 0
-            rw [← ae_iff]; filter_upwards [hz] with x hx; exact sub_eq_zero.mp hx
-          have hsum := measure_add_measure_compl hm_eq (μ := (μ₁ : Measure E))
-          rw [h0, h1', zero_add, measure_univ] at hsum
-          exact zero_ne_one hsum
-        have h0_le : 0 ≤ ∫ x, (⟪x, u θ₀⟫ - m θ₀) ∂(μ₁ : Measure E) :=
-          integral_nonneg_of_ae hnonneg
-        refine lt_of_le_of_ne h0_le fun heq0 => hnot_zero ?_
-        exact (integral_eq_zero_iff_of_nonneg_ae hnonneg hint_diff).mp heq0.symm
-      rw [integral_sub hint_u₁ (integrable_const _), integral_const,
-        probReal_univ, one_smul] at hpos_diff
-      linarith
-    have h2 : ⟪∫ x, x ∂(μ₂ : Measure E), u θ₀⟫ < m θ₀ := by
-      have hint_eq₂ : ⟪∫ x, x ∂(μ₂ : Measure E), u θ₀⟫ = ∫ x, ⟪x, u θ₀⟫ ∂(μ₂ : Measure E) := by
-        rw [real_inner_comm, ← integral_inner hid_int₂ (u θ₀)]
-        simp_rw [real_inner_comm]
-      rw [hint_eq₂]
-      have hpos_diff : 0 < ∫ x, (m θ₀ - ⟪x, u θ₀⟫) ∂(μ₂ : Measure E) := by
-        have hint_diff : Integrable (fun x : E => m θ₀ - ⟪x, u θ₀⟫) (μ₂ : Measure E) :=
-          (integrable_const _).sub hint_u₂
-        have hnonneg : ∀ᵐ x ∂(μ₂ : Measure E), 0 ≤ m θ₀ - ⟪x, u θ₀⟫ := by
-          have haeS₂ : ∀ᵐ x ∂(μ₂ : Measure E), x ∈ S₂ := by
-            rw [ae_iff]
-            change ((2 : ℝ≥0∞) • (μ : Measure E).restrict S₂) S₂ᶜ = 0
-            rw [smul_apply, smul_eq_mul, Measure.restrict_apply hS₂m.compl,
-              Set.compl_inter_self, measure_empty, mul_zero]
-          filter_upwards [haeS₂] with x hx
-          exact sub_nonneg.mpr hx
-        have hnot_zero : ¬ (∀ᵐ x ∂(μ₂ : Measure E), m θ₀ - ⟪x, u θ₀⟫ = 0) := by
-          intro hz
-          have h0 : (μ₂ : Measure E) {x : E | ⟪x, u θ₀⟫ = m θ₀} = 0 := by
-            change ((2 : ℝ≥0∞) • (μ : Measure E).restrict S₂) {x : E | ⟪x, u θ₀⟫ = m θ₀} = 0
-            rw [smul_apply, smul_eq_mul, Measure.restrict_apply hm_eq,
-              measure_mono_null Set.inter_subset_left (hnull θ₀ (m θ₀)), mul_zero]
-          have h1' : (μ₂ : Measure E) {x : E | ⟪x, u θ₀⟫ = m θ₀}ᶜ = 0 := by
-            change (μ₂ : Measure E) {x : E | ¬ ⟪x, u θ₀⟫ = m θ₀} = 0
-            rw [← ae_iff]; filter_upwards [hz] with x hx; exact (sub_eq_zero.mp hx).symm
-          have hsum := measure_add_measure_compl hm_eq (μ := (μ₂ : Measure E))
-          rw [h0, h1', zero_add, measure_univ] at hsum
-          exact zero_ne_one hsum
-        have h0_le : 0 ≤ ∫ x, (m θ₀ - ⟪x, u θ₀⟫) ∂(μ₂ : Measure E) :=
-          integral_nonneg_of_ae hnonneg
-        refine lt_of_le_of_ne h0_le fun heq0 => hnot_zero ?_
-        exact (integral_eq_zero_iff_of_nonneg_ae hnonneg hint_diff).mp heq0.symm
-      rw [integral_sub (integrable_const _) hint_u₂, integral_const,
-        probReal_univ, one_smul] at hpos_diff
-      linarith
+    have hnull₁ : (μ₁ : Measure E) {x : E | ⟪x, u θ₀⟫ = m θ₀} = 0 := by
+      change ((2 : ℝ≥0∞) • (μ : Measure E).restrict S₁) {x : E | ⟪x, u θ₀⟫ = m θ₀} = 0
+      rw [smul_apply, smul_eq_mul, Measure.restrict_apply hm_eq,
+        measure_mono_null Set.inter_subset_left (hnull θ₀ (m θ₀)), mul_zero]
+    have hnull₂ : (μ₂ : Measure E) {x : E | ⟪x, -u θ₀⟫ = -m θ₀} = 0 := by
+      have heq_set : {x : E | ⟪x, -u θ₀⟫ = -m θ₀} = {x : E | ⟪x, u θ₀⟫ = m θ₀} := by
+        ext x; simp [inner_neg_right]
+      rw [heq_set]
+      change ((2 : ℝ≥0∞) • (μ : Measure E).restrict S₂) {x : E | ⟪x, u θ₀⟫ = m θ₀} = 0
+      rw [smul_apply, smul_eq_mul, Measure.restrict_apply hm_eq,
+        measure_mono_null Set.inter_subset_left (hnull θ₀ (m θ₀)), mul_zero]
+    have hge₁ : ∀ᵐ x ∂(μ₁ : Measure E), m θ₀ ≤ ⟪x, u θ₀⟫ := by
+      rw [ae_iff]
+      change ((2 : ℝ≥0∞) • (μ : Measure E).restrict S₁) S₁ᶜ = 0
+      rw [smul_apply, smul_eq_mul, Measure.restrict_apply hS₁m.compl,
+        Set.compl_inter_self, measure_empty, mul_zero]
+    have hge₂ : ∀ᵐ x ∂(μ₂ : Measure E), -m θ₀ ≤ ⟪x, -u θ₀⟫ := by
+      have hsub : ∀ᵐ x ∂(μ₂ : Measure E), x ∈ S₂ := by
+        rw [ae_iff]
+        change ((2 : ℝ≥0∞) • (μ : Measure E).restrict S₂) S₂ᶜ = 0
+        rw [smul_apply, smul_eq_mul, Measure.restrict_apply hS₂m.compl,
+          Set.compl_inter_self, measure_empty, mul_zero]
+      filter_upwards [hsub] with x hx
+      rw [inner_neg_right]; exact neg_le_neg hx
+    have h1 := inner_barycenter_gt_of_restrict_halfSpace hKc (hu_norm θ₀) (m θ₀)
+      hnull₁ hμ₁_supp hge₁
+    have h2 := inner_barycenter_gt_of_restrict_halfSpace hKc
+      (by rw [norm_neg]; exact hu_norm θ₀) (-m θ₀) hnull₂ hμ₂_supp hge₂
+    rw [inner_neg_right] at h2
     rw [heq] at h1
     linarith
-  refine ⟨μ₁, μ₂, hμ₁_lc, hμ₂_lc, hμ₁_supp, hμ₂_supp, hg₁, hg₂, ?_, hsplit_vec hid_int, hbary_ne⟩
-  intro h hh
-  obtain ⟨Mh, _, hMh⟩ : ∃ M : ℝ, 0 ≤ M ∧ ∀ x ∈ K, |h x| ≤ M := by
-    obtain ⟨x₀, _, hx₀⟩ := hKc.exists_isMaxOn hK_ne (continuous_abs.comp hh).continuousOn
-    exact ⟨|h x₀|, abs_nonneg _, fun x hx => hx₀ hx⟩
-  have hh_int : Integrable h (μ : Measure E) := by
-    refine Integrable.of_bound hh.aestronglyMeasurable Mh ?_
-    filter_upwards [hμ_ae_K] with x hx
-    simpa [Real.norm_eq_abs] using hMh x hx
-  exact hsplit_real hh_int
+  exact ⟨μ₁, μ₂, hμ₁_lc, hμ₂_lc, hμ₁_supp, hμ₂_supp, hg₁, hg₂,
+    fun h hh => hsplit_real (hcont_int hh), hsplit_vec hid_int, hbary_ne⟩
 
 end HalfSpaceSplit
 
@@ -758,6 +769,176 @@ private lemma integral_clampBCF_eq {K : Set E} {f : E → ℝ} (hf : Continuous 
   have hae : ∀ᵐ x ∂(μ : Measure E), x ∈ K := by rw [ae_iff]; exact hsupp
   filter_upwards [hae] with x hx
   exact clampBCF_eq_of_abs_le f hf hM (hMf x hx)
+
+private lemma exists_needle_of_supported_on_affineSpan_pair
+    {K : Set E} (hKc : IsCompact K) (hKconv : Convex ℝ K)
+    {f g : E → ℝ} (hf : Continuous f) (hg : Continuous g)
+    {μs : ProbabilityMeasure E} (hμs_lc : IsLogConcaveMeasure (μs : Measure E))
+    (hμs_supp : (μs : Measure E) Kᶜ = 0) {a₀ b₀ : E}
+    (hline : (μs : Measure E) (affineSpan ℝ ({a₀, b₀} : Set E) : Set E)ᶜ = 0) :
+    ∃ (x₀ v : E) (ν : Measure ℝ) (_ : IsProbabilityMeasure ν) (a b : ℝ),
+      a ≤ b ∧
+      IsLogConcaveMeasure ν ∧
+      ν (Icc a b)ᶜ = 0 ∧
+      (∀ t ∈ Icc a b, x₀ + t • v ∈ K) ∧
+      (∫ t, g (x₀ + t • v) ∂ν = ∫ x, g x ∂μs) ∧
+      (∫ t, f (x₀ + t • v) ∂ν = ∫ x, f x ∂μs) := by
+  obtain ⟨R, _, hKR⟩ : ∃ R : ℝ, 0 ≤ R ∧ ∀ x ∈ K, ‖x‖ ≤ R := by
+    obtain ⟨R, hR⟩ := hKc.isBounded.subset_closedBall 0
+    exact ⟨max R 0, le_max_right _ _, fun x hx =>
+      (mem_closedBall_zero_iff.mp (hR hx)).trans (le_max_left _ _)⟩
+  by_cases hab_eq : b₀ = a₀
+  · subst b₀
+    have ha₀_mem : a₀ ∈ K := by
+      by_contra hnot
+      have hsub : (affineSpan ℝ ({a₀, a₀} : Set E) : Set E) ⊆ Kᶜ := by
+        intro x hx
+        have hx' : x = a₀ := by simpa using hx
+        rwa [hx']
+      have h0 : (μs : Measure E) (affineSpan ℝ ({a₀, a₀} : Set E) : Set E) = 0 :=
+        measure_mono_null hsub hμs_supp
+      have hsum := measure_add_measure_compl
+        (AffineSubspace.isClosed_of_finiteDimensional
+          (affineSpan ℝ ({a₀, a₀} : Set E))).measurableSet
+        (μ := (μs : Measure E))
+      rw [h0, hline, zero_add, measure_univ] at hsum
+      exact zero_ne_one hsum
+    have hdirac : (μs : Measure E) = Measure.dirac a₀ := by
+      ext s hs
+      have hae : ∀ᵐ x ∂(μs : Measure E), x = a₀ := by
+        rw [ae_iff]
+        have heq : {x : E | ¬ x = a₀} = (affineSpan ℝ ({a₀, a₀} : Set E) : Set E)ᶜ := by
+          ext x; simp
+        rwa [heq]
+      by_cases hmem : a₀ ∈ s
+      · rw [Measure.dirac_apply' a₀ hs, indicator_of_mem hmem]
+        have hcs : (μs : Measure E) sᶜ = 0 := by
+          change (μs : Measure E) {x | ¬ x ∈ s} = 0
+          rw [← ae_iff]; filter_upwards [hae] with x hx; rwa [hx]
+        have hsum := measure_add_measure_compl hs (μ := (μs : Measure E))
+        rw [hcs, add_zero, measure_univ] at hsum; exact hsum
+      · rw [Measure.dirac_apply' a₀ hs, indicator_of_notMem hmem]
+        have hsub : s ⊆ {x : E | ¬ x = a₀} := fun x hx hxa => hmem (hxa ▸ hx)
+        exact measure_mono_null hsub (ae_iff.mp hae)
+    have hlc_dirac : IsLogConcaveMeasure (Measure.dirac (0 : ℝ)) := by
+      intro A B hA hB t ht0 ht1
+      by_cases h0A : (0 : ℝ) ∈ A <;> by_cases h0B : (0 : ℝ) ∈ B
+      · have h0AB : (0 : ℝ) ∈ (1 - t) • A + t • B := by
+          refine ⟨(1 - t) • 0, Set.smul_mem_smul_set h0A, t • 0, Set.smul_mem_smul_set h0B,
+            by simp⟩
+        simp only [Measure.dirac_apply' _ hA, Measure.dirac_apply' _ hB,
+          indicator_of_mem h0A, indicator_of_mem h0B, Pi.one_apply, ENNReal.one_rpow, mul_one]
+        exact le_trans (by simp) (measure_mono (Set.singleton_subset_iff.mpr h0AB))
+      · rw [Measure.dirac_apply' _ hB, indicator_of_notMem h0B,
+          ENNReal.zero_rpow_of_pos ht0, mul_zero]; exact zero_le
+      · rw [Measure.dirac_apply' _ hA, indicator_of_notMem h0A,
+          ENNReal.zero_rpow_of_pos (sub_pos.mpr ht1), zero_mul]; exact zero_le
+      · rw [Measure.dirac_apply' _ hA, indicator_of_notMem h0A,
+          ENNReal.zero_rpow_of_pos (sub_pos.mpr ht1), zero_mul]; exact zero_le
+    refine ⟨a₀, 0, Measure.dirac 0, inferInstance, 0, 0, le_rfl, hlc_dirac, ?_, ?_, ?_, ?_⟩
+    · rw [Measure.dirac_apply' _ measurableSet_Icc.compl, indicator_of_notMem]; simp
+    · intro t _; simp [ha₀_mem]
+    · simp only [smul_zero, add_zero, integral_dirac, hdirac]
+    · simp only [smul_zero, add_zero, integral_dirac, hdirac]
+  · let v : E := ‖b₀ - a₀‖⁻¹ • (b₀ - a₀)
+    have hv_norm : ‖v‖ = 1 := by
+      rw [norm_smul, norm_inv, norm_norm,
+        inv_mul_cancel₀ (norm_ne_zero_iff.mpr (sub_ne_zero.mpr hab_eq))]
+    let proj : E →ᵃ[ℝ] ℝ :=
+      { toFun := fun x => ⟪x - a₀, v⟫
+        linear := (innerSL ℝ v).toLinearMap
+        map_vadd' := fun p w => by
+          simp only [vadd_eq_add, ContinuousLinearMap.coe_coe, innerSL_apply_apply,
+            add_sub_assoc, inner_add_left, real_inner_comm v w] }
+    have hproj_cont : Continuous proj :=
+      (continuous_id.sub continuous_const).inner continuous_const
+    let γ : ℝ → E := fun t => a₀ + t • v
+    have hγ_cont : Continuous γ := continuous_const.add (continuous_id.smul continuous_const)
+    have hline_eq : (affineSpan ℝ ({a₀, b₀} : Set E) : Set E) = Set.range γ := by
+      ext x
+      constructor
+      · intro hx
+        rw [SetLike.mem_coe, mem_affineSpan_pair_iff_exists_lineMap_eq] at hx
+        obtain ⟨s, rfl⟩ := hx
+        refine ⟨s * ‖b₀ - a₀‖, ?_⟩
+        dsimp only [γ, v]
+        rw [AffineMap.lineMap_apply_module, smul_smul,
+          mul_assoc, mul_inv_cancel₀ (norm_ne_zero_iff.mpr (sub_ne_zero.mpr hab_eq)), mul_one]
+        rw [smul_sub, sub_smul, one_smul]; abel
+      · rintro ⟨t, rfl⟩
+        rw [SetLike.mem_coe, mem_affineSpan_pair_iff_exists_lineMap_eq]
+        refine ⟨t * ‖b₀ - a₀‖⁻¹, ?_⟩
+        dsimp only [γ, v]
+        rw [AffineMap.lineMap_apply_module, smul_smul, smul_sub, sub_smul, one_smul]; abel
+    have hγ_proj : ∀ x ∈ Set.range γ, γ (proj x) = x := by
+      rintro x ⟨t, rfl⟩
+      simp [γ, proj, real_inner_smul_left, hv_norm]
+    let ν : Measure ℝ := (μs : Measure E).map proj
+    have hν_prob : IsProbabilityMeasure ν :=
+      ⟨by rw [Measure.map_apply hproj_cont.measurable MeasurableSet.univ, Set.preimage_univ,
+        measure_univ]⟩
+    have hν_lc : IsLogConcaveMeasure ν := hμs_lc.map_affineMap hproj_cont.measurable
+    let T : Set ℝ := γ ⁻¹' K
+    have hT_closed : IsClosed T := hKc.isClosed.preimage hγ_cont
+    have hT_bdd : Bornology.IsBounded T := by
+      rw [Metric.isBounded_iff_subset_closedBall 0]
+      refine ⟨R + ‖a₀‖, fun t ht => ?_⟩
+      rw [mem_closedBall_zero_iff, Real.norm_eq_abs]
+      have h1 : ‖t • v‖ = |t| := by rw [norm_smul, Real.norm_eq_abs, hv_norm, mul_one]
+      have h2 : ‖a₀ + t • v‖ ≤ R := hKR _ ht
+      have h3 : ‖t • v‖ ≤ ‖a₀ + t • v‖ + ‖a₀‖ := by
+        simpa [add_sub_cancel_left] using norm_sub_le (a₀ + t • v) a₀
+      linarith
+    have hT_comp : IsCompact T := Metric.isCompact_of_isClosed_isBounded hT_closed hT_bdd
+    have hT_conv : Convex ℝ T := by
+      intro t₁ ht₁ t₂ ht₂ α β hα hβ hαβ
+      change a₀ + (α * t₁ + β * t₂) • v ∈ K
+      have hcomb : a₀ + (α * t₁ + β * t₂) • v = α • (a₀ + t₁ • v) + β • (a₀ + t₂ • v) := by
+        have ha₀ : a₀ = α • a₀ + β • a₀ := by rw [← add_smul, hαβ, one_smul]
+        rw [add_smul, mul_smul, mul_smul, smul_add, smul_add]
+        nth_rw 1 [ha₀]; abel
+      rw [hcomb]
+      exact hKconv ht₁ ht₂ hα hβ hαβ
+    have hν_T : ν Tᶜ = 0 := by
+      rw [Measure.map_apply hproj_cont.measurable hT_closed.measurableSet.compl]
+      have hsub : proj ⁻¹' Tᶜ ⊆ Kᶜ ∪ (Set.range γ)ᶜ := by
+        intro x hx
+        by_cases hr : x ∈ Set.range γ
+        · left
+          intro hxK
+          apply hx
+          change γ (proj x) ∈ K
+          rwa [hγ_proj x hr]
+        · exact Or.inr hr
+      have hrange0 : (μs : Measure E) (Set.range γ)ᶜ = 0 := by rwa [← hline_eq]
+      exact measure_mono_null hsub
+        (le_antisymm ((measure_union_le _ _).trans (by rw [hμs_supp, hrange0, add_zero])) zero_le)
+    have hT_ne : T.Nonempty := by
+      by_contra hempty
+      rw [not_nonempty_iff_eq_empty] at hempty
+      rw [hempty, compl_empty, measure_univ] at hν_T
+      exact one_ne_zero hν_T
+    obtain ⟨a, haT, ha_min⟩ := hT_comp.exists_isMinOn hT_ne continuousOn_id
+    obtain ⟨b, hbT, hb_max⟩ := hT_comp.exists_isMaxOn hT_ne continuousOn_id
+    have hab : a ≤ b := ha_min hbT
+    have hT_eq : T = Icc a b := by
+      refine Subset.antisymm (fun t ht => ⟨ha_min ht, hb_max ht⟩) ?_
+      exact hT_conv.ordConnected.out haT hbT
+    have hmap_int : ∀ {φ : E → ℝ}, Continuous φ →
+        ∫ t, φ (γ t) ∂ν = ∫ x, φ x ∂(μs : Measure E) := fun {φ} hφ => by
+      dsimp only [ν]
+      rw [integral_map (f := fun t => φ (γ t)) hproj_cont.measurable.aemeasurable
+        (hφ.comp hγ_cont).aestronglyMeasurable]
+      refine integral_congr_ae ?_
+      have hae_r : ∀ᵐ x ∂(μs : Measure E), x ∈ Set.range γ := by
+        rw [ae_iff]
+        change (μs : Measure E) (Set.range γ)ᶜ = 0
+        rwa [← hline_eq]
+      filter_upwards [hae_r] with x hx
+      rw [hγ_proj x hx]
+    refine ⟨a₀, v, ν, hν_prob, a, b, hab, hν_lc, ?_, ?_, hmap_int hg, hmap_int hf⟩
+    · rwa [← hT_eq]
+    · intro t ht; rw [← hT_eq] at ht; exact ht
 
 /-- **Lovász–Simonovits / Fradelizi–Guédon Localization Theorem:**
 given a compact convex set `K ⊆ E`, continuous functions `f, g : E → ℝ`, and a log-concave
@@ -922,162 +1103,9 @@ theorem localization_theorem
     have h1 : ∫ x, fB x ∂p₀ ≤ M_opt := hp₁_max hp₀_mem
     have h2 : ∫ x, fB x ∂μs = M_opt := hμs_mem.2
     linarith
-  by_cases hab_eq : b₀ = a₀
-  · subst b₀
-    have ha₀_mem : a₀ ∈ K := by
-      by_contra hnot
-      have hsub : (affineSpan ℝ ({a₀, a₀} : Set E) : Set E) ⊆ Kᶜ := by
-        intro x hx
-        have hx' : x = a₀ := by simpa using hx
-        rwa [hx']
-      have h0 : (μs : Measure E) (affineSpan ℝ ({a₀, a₀} : Set E) : Set E) = 0 :=
-        measure_mono_null hsub hμs_supp
-      have hsum := measure_add_measure_compl
-        (AffineSubspace.isClosed_of_finiteDimensional
-          (affineSpan ℝ ({a₀, a₀} : Set E))).measurableSet
-        (μ := (μs : Measure E))
-      rw [h0, hline, zero_add, measure_univ] at hsum
-      exact zero_ne_one hsum
-    have hdirac : (μs : Measure E) = Measure.dirac a₀ := by
-      ext s hs
-      have hae : ∀ᵐ x ∂(μs : Measure E), x = a₀ := by
-        rw [ae_iff]
-        have heq : {x : E | ¬ x = a₀} = (affineSpan ℝ ({a₀, a₀} : Set E) : Set E)ᶜ := by
-          ext x; simp
-        rwa [heq]
-      by_cases hmem : a₀ ∈ s
-      · rw [Measure.dirac_apply' a₀ hs, indicator_of_mem hmem]
-        have hcs : (μs : Measure E) sᶜ = 0 := by
-          change (μs : Measure E) {x | ¬ x ∈ s} = 0
-          rw [← ae_iff]; filter_upwards [hae] with x hx; rwa [hx]
-        have hsum := measure_add_measure_compl hs (μ := (μs : Measure E))
-        rw [hcs, add_zero, measure_univ] at hsum; exact hsum
-      · rw [Measure.dirac_apply' a₀ hs, indicator_of_notMem hmem]
-        have hsub : s ⊆ {x : E | ¬ x = a₀} := fun x hx hxa => hmem (hxa ▸ hx)
-        exact measure_mono_null hsub (ae_iff.mp hae)
-    have hlc_dirac : IsLogConcaveMeasure (Measure.dirac (0 : ℝ)) := by
-      intro A B hA hB t ht0 ht1
-      by_cases h0A : (0 : ℝ) ∈ A <;> by_cases h0B : (0 : ℝ) ∈ B
-      · have h0AB : (0 : ℝ) ∈ (1 - t) • A + t • B := by
-          refine ⟨(1 - t) • 0, Set.smul_mem_smul_set h0A, t • 0, Set.smul_mem_smul_set h0B,
-            by simp⟩
-        simp only [Measure.dirac_apply' _ hA, Measure.dirac_apply' _ hB,
-          indicator_of_mem h0A, indicator_of_mem h0B, Pi.one_apply, ENNReal.one_rpow, mul_one]
-        exact le_trans (by simp) (measure_mono (Set.singleton_subset_iff.mpr h0AB))
-      · rw [Measure.dirac_apply' _ hB, indicator_of_notMem h0B,
-          ENNReal.zero_rpow_of_pos ht0, mul_zero]; exact zero_le
-      · rw [Measure.dirac_apply' _ hA, indicator_of_notMem h0A,
-          ENNReal.zero_rpow_of_pos (sub_pos.mpr ht1), zero_mul]; exact zero_le
-      · rw [Measure.dirac_apply' _ hA, indicator_of_notMem h0A,
-          ENNReal.zero_rpow_of_pos (sub_pos.mpr ht1), zero_mul]; exact zero_le
-    refine ⟨a₀, 0, Measure.dirac 0, inferInstance, 0, 0, le_rfl, hlc_dirac, ?_, ?_, ?_, ?_⟩
-    · rw [Measure.dirac_apply' _ measurableSet_Icc.compl, indicator_of_notMem]; simp
-    · intro t ht; simp [ha₀_mem]
-    · simp only [smul_zero, add_zero, integral_dirac]
-      rwa [hdirac, integral_dirac] at hμs_g
-    · simp only [smul_zero, add_zero, integral_dirac]
-      rwa [hdirac, integral_dirac] at hμs_f
-  · let v : E := ‖b₀ - a₀‖⁻¹ • (b₀ - a₀)
-    have hv_norm : ‖v‖ = 1 := by
-      rw [norm_smul, norm_inv, norm_norm,
-        inv_mul_cancel₀ (norm_ne_zero_iff.mpr (sub_ne_zero.mpr hab_eq))]
-    let proj : E →ᵃ[ℝ] ℝ :=
-      { toFun := fun x => ⟪x - a₀, v⟫
-        linear := (innerSL ℝ v).toLinearMap
-        map_vadd' := fun p w => by
-          simp only [vadd_eq_add, ContinuousLinearMap.coe_coe, innerSL_apply_apply,
-            add_sub_assoc, inner_add_left, real_inner_comm v w] }
-    have hproj_cont : Continuous proj :=
-      (continuous_id.sub continuous_const).inner continuous_const
-    let γ : ℝ → E := fun t => a₀ + t • v
-    have hγ_cont : Continuous γ := continuous_const.add (continuous_id.smul continuous_const)
-    have hline_eq : (affineSpan ℝ ({a₀, b₀} : Set E) : Set E) = Set.range γ := by
-      ext x
-      constructor
-      · intro hx
-        rw [SetLike.mem_coe, mem_affineSpan_pair_iff_exists_lineMap_eq] at hx
-        obtain ⟨s, rfl⟩ := hx
-        refine ⟨s * ‖b₀ - a₀‖, ?_⟩
-        dsimp only [γ, v]
-        rw [AffineMap.lineMap_apply_module, smul_smul,
-          mul_assoc, mul_inv_cancel₀ (norm_ne_zero_iff.mpr (sub_ne_zero.mpr hab_eq)), mul_one]
-        rw [smul_sub, sub_smul, one_smul]; abel
-      · rintro ⟨t, rfl⟩
-        rw [SetLike.mem_coe, mem_affineSpan_pair_iff_exists_lineMap_eq]
-        refine ⟨t * ‖b₀ - a₀‖⁻¹, ?_⟩
-        dsimp only [γ, v]
-        rw [AffineMap.lineMap_apply_module, smul_smul, smul_sub, sub_smul, one_smul]; abel
-    have hγ_proj : ∀ x ∈ Set.range γ, γ (proj x) = x := by
-      rintro x ⟨t, rfl⟩
-      simp [γ, proj, real_inner_smul_left, hv_norm]
-    let ν : Measure ℝ := (μs : Measure E).map proj
-    have hν_prob : IsProbabilityMeasure ν :=
-      ⟨by rw [Measure.map_apply hproj_cont.measurable MeasurableSet.univ, Set.preimage_univ,
-        measure_univ]⟩
-    have hν_lc : IsLogConcaveMeasure ν := hμs_lc.map_affineMap hproj_cont.measurable
-    let T : Set ℝ := γ ⁻¹' K
-    have hT_closed : IsClosed T := hKc.isClosed.preimage hγ_cont
-    have hT_bdd : Bornology.IsBounded T := by
-      rw [Metric.isBounded_iff_subset_closedBall 0]
-      refine ⟨R + ‖a₀‖, fun t ht => ?_⟩
-      rw [mem_closedBall_zero_iff, Real.norm_eq_abs]
-      have h1 : ‖t • v‖ = |t| := by rw [norm_smul, Real.norm_eq_abs, hv_norm, mul_one]
-      have h2 : ‖a₀ + t • v‖ ≤ R := hKR _ ht
-      have h3 : ‖t • v‖ ≤ ‖a₀ + t • v‖ + ‖a₀‖ := by
-        simpa [add_sub_cancel_left] using norm_sub_le (a₀ + t • v) a₀
-      linarith
-    have hT_comp : IsCompact T := Metric.isCompact_of_isClosed_isBounded hT_closed hT_bdd
-    have hT_conv : Convex ℝ T := by
-      intro t₁ ht₁ t₂ ht₂ α β hα hβ hαβ
-      change a₀ + (α * t₁ + β * t₂) • v ∈ K
-      have hcomb : a₀ + (α * t₁ + β * t₂) • v = α • (a₀ + t₁ • v) + β • (a₀ + t₂ • v) := by
-        have ha₀ : a₀ = α • a₀ + β • a₀ := by rw [← add_smul, hαβ, one_smul]
-        rw [add_smul, mul_smul, mul_smul, smul_add, smul_add]
-        nth_rw 1 [ha₀]; abel
-      rw [hcomb]
-      exact hKconv ht₁ ht₂ hα hβ hαβ
-    have hν_T : ν Tᶜ = 0 := by
-      rw [Measure.map_apply hproj_cont.measurable hT_closed.measurableSet.compl]
-      have hsub : proj ⁻¹' Tᶜ ⊆ Kᶜ ∪ (Set.range γ)ᶜ := by
-        intro x hx
-        by_cases hr : x ∈ Set.range γ
-        · left
-          intro hxK
-          apply hx
-          change γ (proj x) ∈ K
-          rwa [hγ_proj x hr]
-        · exact Or.inr hr
-      have hrange0 : (μs : Measure E) (Set.range γ)ᶜ = 0 := by rwa [← hline_eq]
-      exact measure_mono_null hsub
-        (le_antisymm ((measure_union_le _ _).trans (by rw [hμs_supp, hrange0, add_zero])) zero_le)
-    have hT_ne : T.Nonempty := by
-      by_contra hempty
-      rw [not_nonempty_iff_eq_empty] at hempty
-      rw [hempty, compl_empty, measure_univ] at hν_T
-      exact one_ne_zero hν_T
-    obtain ⟨a, haT, ha_min⟩ := hT_comp.exists_isMinOn hT_ne continuousOn_id
-    obtain ⟨b, hbT, hb_max⟩ := hT_comp.exists_isMaxOn hT_ne continuousOn_id
-    have hab : a ≤ b := ha_min hbT
-    have hT_eq : T = Icc a b := by
-      refine Subset.antisymm (fun t ht => ⟨ha_min ht, hb_max ht⟩) ?_
-      exact hT_conv.ordConnected.out haT hbT
-    have hmap_int : ∀ {φ : E → ℝ}, Continuous φ →
-        ∫ t, φ (γ t) ∂ν = ∫ x, φ x ∂(μs : Measure E) := fun {φ} hφ => by
-      dsimp only [ν]
-      rw [integral_map (f := fun t => φ (γ t)) hproj_cont.measurable.aemeasurable
-        (hφ.comp hγ_cont).aestronglyMeasurable]
-      refine integral_congr_ae ?_
-      have hae_r : ∀ᵐ x ∂(μs : Measure E), x ∈ Set.range γ := by
-        rw [ae_iff]
-        change (μs : Measure E) (Set.range γ)ᶜ = 0
-        rwa [← hline_eq]
-      filter_upwards [hae_r] with x hx
-      rw [hγ_proj x hx]
-    refine ⟨a₀, v, ν, hν_prob, a, b, hab, hν_lc, ?_, ?_, ?_, ?_⟩
-    · rwa [← hT_eq]
-    · intro t ht; rw [← hT_eq] at ht; exact ht
-    · rwa [hmap_int hg]
-    · rwa [hmap_int hf]
+  obtain ⟨x₀, v, ν, hprob, a, b, hab, hlc, hsupp, hmem, hg_eq, hf_eq⟩ :=
+    exists_needle_of_supported_on_affineSpan_pair hKc hKconv hf hg hμs_lc hμs_supp hline
+  exact ⟨x₀, v, ν, hprob, a, b, hab, hlc, hsupp, hmem, hg_eq.symm ▸ hμs_g, hf_eq.symm ▸ hμs_f⟩
 
 /-- Needle-reduction corollary of the localization theorem: if every 1-dimensional log-concave
 probability measure supported on a compact segment in `K` with `∫ g ≥ 0` satisfies `∫ f ≤ 0`,

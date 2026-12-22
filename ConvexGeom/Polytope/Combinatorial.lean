@@ -566,125 +566,105 @@ section Jung
 variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] [FiniteDimensional ℝ E]
 
 omit [FiniteDimensional ℝ E] in
-/-- **Jung's Theorem for `≤ d + 1` points:**
-Any nonempty finite set `T` of at most `finrank ℝ E + 1` points of diameter `≤ D` is contained
-in a closed ball of radius `√(d / (2 * (d + 1))) * D` centered in `convexHull ℝ T`. -/
-theorem jung_circumradius_finset {T : Finset E} (hTne : T.Nonempty)
-    (hTcard : T.card ≤ Module.finrank ℝ E + 1) {D : ℝ} (hD : 0 ≤ D)
-    (hdiam : ∀ x ∈ T, ∀ y ∈ T, ‖x - y‖ ≤ D) :
-    ∃ c ∈ convexHull ℝ (T : Set E),
-      ∀ x ∈ T,
-        ‖x - c‖ ≤ Real.sqrt ((Module.finrank ℝ E : ℝ) / (2 * (Module.finrank ℝ E + 1))) * D := by
+private lemma jung_center_mem_convexHull_active {T : Finset E} (hTne : T.Nonempty)
+    {c : E} (hc_conv : c ∈ convexHull ℝ (T : Set E))
+    (hc_min : IsMinOn (fun z : E => T.sup' hTne fun x => ‖x - z‖)
+      (convexHull ℝ (T : Set E)) c) :
+    c ∈ convexHull ℝ ((T.filter fun x =>
+      ‖x - c‖ = T.sup' hTne fun y => ‖y - c‖ : Finset E) : Set E) := by
   classical
-  set d : ℕ := Module.finrank ℝ E
-  set R_bound : ℝ := Real.sqrt ((d : ℝ) / (2 * (d + 1))) * D
-  -- Minimize `f(c) = max_{x ∈ T} ‖x - c‖` over the compact set `conv(T)`.
-  let f : E → ℝ := fun c => T.sup' hTne fun x => ‖x - c‖
-  have hf_cont : Continuous f := by
-    change Continuous (fun c => T.sup' hTne fun x => ‖x - c‖)
-    clear hTcard hdiam
-    induction hTne using Finset.Nonempty.cons_induction with
-    | singleton a => simpa using (continuous_const.sub continuous_id).norm
-    | cons a s has hs ih =>
-      simp only [Finset.sup'_cons hs]
-      exact ((continuous_const.sub continuous_id).norm).max ih
-  have hconv_comp : IsCompact (convexHull ℝ (T : Set E)) := T.finite_toSet.isCompact_convexHull ℝ
-  obtain ⟨c, hc_conv, hc_min⟩ :=
-    hconv_comp.exists_isMinOn hTne.to_set.convexHull hf_cont.continuousOn
+  let f : E → ℝ := fun z => T.sup' hTne fun x => ‖x - z‖
   set r : ℝ := f c
   have hr_nonneg : 0 ≤ r := by
     obtain ⟨x₀, hx₀⟩ := hTne
     exact (norm_nonneg (x₀ - c)).trans (Finset.le_sup' (f := fun x => ‖x - c‖) hx₀)
-  refine ⟨c, hc_conv, fun x hx => (Finset.le_sup' (f := fun y => ‖y - c‖) hx).trans ?_⟩
-  change r ≤ R_bound
-  by_cases hr0 : r = 0
-  · rw [hr0]; positivity
-  have hr_pos : 0 < r := lt_of_le_of_ne hr_nonneg (Ne.symm hr0)
-  -- Active vertices `T₀ = {x ∈ T | ‖x - c‖ = r}`.
   let T₀ : Finset E := T.filter fun x => ‖x - c‖ = r
   have hT₀_ne : T₀.Nonempty := by
     obtain ⟨x₀, hx₀, hx₀_eq⟩ := Finset.exists_mem_eq_sup' hTne fun x => ‖x - c‖
     exact ⟨x₀, Finset.mem_filter.mpr ⟨hx₀, hx₀_eq.symm⟩⟩
-  -- Key step: `c ∈ convexHull ℝ T₀` (otherwise moving toward `metricProj (conv T₀) c` lowers `f`).
-  have hc_in_T₀ : c ∈ convexHull ℝ (T₀ : Set E) := by
-    by_contra hc_not
-    let P₀ : ConvexBody E := bodyConvexHull T₀ hT₀_ne
-    let p : E := metricProj P₀ c
-    have hp_mem : p ∈ convexHull ℝ (T₀ : Set E) := by
-      have h : p ∈ (P₀ : Set E) := metricProj_mem P₀ c
-      rwa [coe_bodyConvexHull] at h
-    let u : E := p - c
-    have hu_ne : u ≠ 0 := fun h0 => hc_not (sub_eq_zero.mp h0 ▸ hp_mem)
-    have hu_sq_pos : 0 < ‖u‖ ^ 2 := pow_pos (norm_pos_iff.mpr hu_ne) 2
-    have hinner_ge : ∀ x ∈ T₀, ‖u‖ ^ 2 ≤ ⟪x - c, u⟫ := by
-      intro x hx
-      have hxP₀ : x ∈ (P₀ : Set E) := by
-        rw [coe_bodyConvexHull]; exact subset_convexHull ℝ _ hx
-      have h1 : ⟪c - p, x - p⟫ ≤ 0 := inner_sub_metricProj_le_zero P₀ c hxP₀
-      have h2 : ⟪x - c, u⟫ = ‖u‖ ^ 2 - ⟪c - p, x - p⟫ := by
-        have hcp : c - p = -u := by simp [u]
-        have hxp : x - p = (x - c) - u := by simp [u]
-        rw [hcp, hxp, inner_neg_left, inner_sub_right u, real_inner_self_eq_norm_sq,
-          real_inner_comm u (x - c)]
-        ring
+  change c ∈ convexHull ℝ (T₀ : Set E)
+  by_contra hc_not
+  let P₀ : ConvexBody E := bodyConvexHull T₀ hT₀_ne
+  let p : E := metricProj P₀ c
+  have hp_mem : p ∈ convexHull ℝ (T₀ : Set E) := by
+    have h : p ∈ (P₀ : Set E) := metricProj_mem P₀ c
+    rwa [coe_bodyConvexHull] at h
+  let u : E := p - c
+  have hu_ne : u ≠ 0 := fun h0 => hc_not (sub_eq_zero.mp h0 ▸ hp_mem)
+  have hu_sq_pos : 0 < ‖u‖ ^ 2 := pow_pos (norm_pos_iff.mpr hu_ne) 2
+  have hinner_ge : ∀ x ∈ T₀, ‖u‖ ^ 2 ≤ ⟪x - c, u⟫ := by
+    intro x hx
+    have hxP₀ : x ∈ (P₀ : Set E) := by
+      rw [coe_bodyConvexHull]; exact subset_convexHull ℝ _ hx
+    have h1 : ⟪c - p, x - p⟫ ≤ 0 := inner_sub_metricProj_le_zero P₀ c hxP₀
+    have h2 : ⟪x - c, u⟫ = ‖u‖ ^ 2 - ⟪c - p, x - p⟫ := by
+      have hcp : c - p = -u := by simp [u]
+      have hxp : x - p = (x - c) - u := by simp [u]
+      rw [hcp, hxp, inner_neg_left, inner_sub_right u, real_inner_self_eq_norm_sq,
+        real_inner_comm u (x - c)]
+      ring
+    linarith
+  let T₁ : Finset E := T.filter fun x => ‖x - c‖ ≠ r
+  have hδ_ex : ∃ δ : ℝ, 0 < δ ∧ ∀ x ∈ T₁, ‖x - c‖ + δ < r := by
+    by_cases hT₁ : T₁.Nonempty
+    · set M₁ : ℝ := T₁.sup' hT₁ fun x => ‖x - c‖
+      obtain ⟨x₁, hx₁, hx₁_eq⟩ := Finset.exists_mem_eq_sup' hT₁ fun x => ‖x - c‖
+      have hlt : M₁ < r := by
+        dsimp only [M₁]; rw [hx₁_eq]
+        exact lt_of_le_of_ne (Finset.le_sup' (f := fun x => ‖x - c‖) (Finset.mem_filter.mp hx₁).1)
+          (Finset.mem_filter.mp hx₁).2
+      refine ⟨(r - M₁) / 2, by linarith, fun x hx => ?_⟩
+      have hle : ‖x - c‖ ≤ M₁ := Finset.le_sup' (f := fun y => ‖y - c‖) hx
       linarith
-    -- Non-active vertices stay strictly below `r` on a uniform margin `δ > 0`.
-    let T₁ : Finset E := T.filter fun x => ‖x - c‖ ≠ r
-    have hδ_ex : ∃ δ : ℝ, 0 < δ ∧ ∀ x ∈ T₁, ‖x - c‖ + δ < r := by
-      by_cases hT₁ : T₁.Nonempty
-      · set M₁ : ℝ := T₁.sup' hT₁ fun x => ‖x - c‖
-        obtain ⟨x₁, hx₁, hx₁_eq⟩ := Finset.exists_mem_eq_sup' hT₁ fun x => ‖x - c‖
-        have hlt : M₁ < r := by
-          dsimp only [M₁]; rw [hx₁_eq]
-          exact lt_of_le_of_ne (Finset.le_sup' (f := fun x => ‖x - c‖) (Finset.mem_filter.mp hx₁).1)
-            (Finset.mem_filter.mp hx₁).2
-        refine ⟨(r - M₁) / 2, by linarith, fun x hx => ?_⟩
-        have hle : ‖x - c‖ ≤ M₁ := Finset.le_sup' (f := fun y => ‖y - c‖) hx
+    · rw [Finset.not_nonempty_iff_eq_empty] at hT₁
+      exact ⟨1, zero_lt_one, fun x hx => (by simp [hT₁] at hx)⟩
+  obtain ⟨δ, hδ_pos, hδ_lt⟩ := hδ_ex
+  set t : ℝ := min (1 / 2) (δ / ‖u‖)
+  have ht_pos : 0 < t := lt_min (by norm_num) (div_pos hδ_pos (norm_pos_iff.mpr hu_ne))
+  have ht_le_half : t ≤ 1 / 2 := min_le_left _ _
+  let c' : E := (1 - t) • c + t • p
+  have hc'_conv : c' ∈ convexHull ℝ (T : Set E) := by
+    have hpT : p ∈ convexHull ℝ (T : Set E) :=
+      convexHull_mono (Finset.coe_subset.mpr (Finset.filter_subset _ T)) hp_mem
+    exact (convex_convexHull ℝ _) hc_conv hpT (by linarith) ht_pos.le (by ring)
+  have hc'_lt : f c' < r := by
+    rw [Finset.sup'_lt_iff]
+    intro x hx
+    have hdiff : x - c' = (x - c) - t • u := by
+      dsimp only [c', u]; rw [sub_smul, one_smul, smul_sub]; abel
+    by_cases hx₀ : x ∈ T₀
+    · have hnorm_eq : ‖x - c‖ = r := (Finset.mem_filter.mp hx₀).2
+      have hsq_lt : ‖x - c'‖ ^ 2 < r ^ 2 := by
+        rw [hdiff, norm_sub_sq_real, inner_smul_right, hnorm_eq, norm_smul, Real.norm_eq_abs,
+          abs_of_pos ht_pos]
+        have hge := hinner_ge x hx₀
+        have hmul : t * ‖u‖ ^ 2 ≤ t * ⟪x - c, u⟫ := mul_le_mul_of_nonneg_left hge ht_pos.le
+        have hsq : (t * ‖u‖) ^ 2 = t ^ 2 * ‖u‖ ^ 2 := mul_pow t ‖u‖ 2
+        have hstrict : t ^ 2 * ‖u‖ ^ 2 < 2 * (t * ‖u‖ ^ 2) := by nlinarith
         linarith
-      · rw [Finset.not_nonempty_iff_eq_empty] at hT₁
-        exact ⟨1, zero_lt_one, fun x hx => (by simp [hT₁] at hx)⟩
-    obtain ⟨δ, hδ_pos, hδ_lt⟩ := hδ_ex
-    set t : ℝ := min (1 / 2) (δ / ‖u‖)
-    have ht_pos : 0 < t := lt_min (by norm_num) (div_pos hδ_pos (norm_pos_iff.mpr hu_ne))
-    have ht_le_half : t ≤ 1 / 2 := min_le_left _ _
-    let c' : E := (1 - t) • c + t • p
-    have hc'_conv : c' ∈ convexHull ℝ (T : Set E) := by
-      have hpT : p ∈ convexHull ℝ (T : Set E) :=
-        convexHull_mono (Finset.coe_subset.mpr (Finset.filter_subset _ T)) hp_mem
-      exact (convex_convexHull ℝ _) hc_conv hpT (by linarith) ht_pos.le (by ring)
-    have hc'_lt : f c' < r := by
-      rw [Finset.sup'_lt_iff]
-      intro x hx
-      have hdiff : x - c' = (x - c) - t • u := by
-        dsimp only [c', u]; rw [sub_smul, one_smul, smul_sub]; abel
-      by_cases hx₀ : x ∈ T₀
-      · have hnorm_eq : ‖x - c‖ = r := (Finset.mem_filter.mp hx₀).2
-        have hsq_lt : ‖x - c'‖ ^ 2 < r ^ 2 := by
-          rw [hdiff, norm_sub_sq_real, inner_smul_right, hnorm_eq, norm_smul, Real.norm_eq_abs,
-            abs_of_pos ht_pos]
-          have hge := hinner_ge x hx₀
-          have hmul : t * ‖u‖ ^ 2 ≤ t * ⟪x - c, u⟫ := mul_le_mul_of_nonneg_left hge ht_pos.le
-          have hsq : (t * ‖u‖) ^ 2 = t ^ 2 * ‖u‖ ^ 2 := mul_pow t ‖u‖ 2
-          have hstrict : t ^ 2 * ‖u‖ ^ 2 < 2 * (t * ‖u‖ ^ 2) := by nlinarith
-          linarith
-        nlinarith [norm_nonneg (x - c')]
-      · have hx₁ : x ∈ T₁ :=
-          Finset.mem_filter.mpr ⟨hx, fun heq => hx₀ (Finset.mem_filter.mpr ⟨hx, heq⟩)⟩
-        have hle : ‖x - c'‖ ≤ ‖x - c‖ + t * ‖u‖ := by
-          rw [hdiff]
-          calc
-            ‖(x - c) - t • u‖ ≤ ‖x - c‖ + ‖t • u‖ := norm_sub_le _ _
-            _ = ‖x - c‖ + t * ‖u‖ := by rw [norm_smul, Real.norm_eq_abs, abs_of_pos ht_pos]
-        have htu : t * ‖u‖ ≤ δ := by
-          calc
-            t * ‖u‖ ≤ (δ / ‖u‖) * ‖u‖ :=
-              mul_le_mul_of_nonneg_right (min_le_right _ _) (norm_nonneg u)
-            _ = δ := div_mul_cancel₀ δ (norm_ne_zero_iff.mpr hu_ne)
-        linarith [hδ_lt x hx₁]
-    exact hc'_lt.not_ge (hc_min hc'_conv)
-  -- Express `c = ∑ x ∈ T₀, w x • x` and evaluate the weighted pairwise squared-distance sum.
-  rw [T₀.convexHull_eq] at hc_in_T₀
-  obtain ⟨w, hw0, hw1, hcm⟩ := hc_in_T₀
+      nlinarith [norm_nonneg (x - c'), hr_nonneg]
+    · have hx₁ : x ∈ T₁ :=
+        Finset.mem_filter.mpr ⟨hx, fun heq => hx₀ (Finset.mem_filter.mpr ⟨hx, heq⟩)⟩
+      have hle : ‖x - c'‖ ≤ ‖x - c‖ + t * ‖u‖ := by
+        rw [hdiff]
+        calc
+          ‖(x - c) - t • u‖ ≤ ‖x - c‖ + ‖t • u‖ := norm_sub_le _ _
+          _ = ‖x - c‖ + t * ‖u‖ := by rw [norm_smul, Real.norm_eq_abs, abs_of_pos ht_pos]
+      have htu : t * ‖u‖ ≤ δ := by
+        calc
+          t * ‖u‖ ≤ (δ / ‖u‖) * ‖u‖ :=
+            mul_le_mul_of_nonneg_right (min_le_right _ _) (norm_nonneg u)
+          _ = δ := div_mul_cancel₀ δ (norm_ne_zero_iff.mpr hu_ne)
+      linarith [hδ_lt x hx₁]
+  exact hc'_lt.not_ge (hc_min hc'_conv)
+
+omit [FiniteDimensional ℝ E] in
+private lemma jung_weighted_dist_sq_bound {T₀ : Finset E} {d : ℕ} {c : E} {r D : ℝ}
+    {w : E → ℝ} (hw0 : ∀ x ∈ T₀, 0 ≤ w x) (hw1 : ∑ x ∈ T₀, w x = 1)
+    (hcm : T₀.centerMass w id = c) (hr : ∀ x ∈ T₀, ‖x - c‖ = r)
+    (hdiam : ∀ x ∈ T₀, ∀ y ∈ T₀, ‖x - y‖ ≤ D) (hcard : T₀.card ≤ d + 1) :
+    r ^ 2 ≤ ((d : ℝ) / (2 * ((d : ℝ) + 1))) * D ^ 2 := by
+  classical
   have hc_sum : ∑ x ∈ T₀, w x • (x - c) = 0 := by
     have h1 : ∑ x ∈ T₀, w x • x = c := by
       rwa [T₀.centerMass_eq_of_sum_1 id hw1] at hcm
@@ -694,10 +674,8 @@ theorem jung_circumradius_finset {T : Finset E} (hTne : T.Nonempty)
         (w x * w y) * ‖x - y‖ ^ 2 =
           (w x * w y) * r ^ 2 + (w x * w y) * r ^ 2 - 2 * ⟪w x • (x - c), w y • (y - c)⟫ := by
       intro x hx y hy
-      have hnx : ‖x - c‖ = r := (Finset.mem_filter.mp hx).2
-      have hny : ‖y - c‖ = r := (Finset.mem_filter.mp hy).2
       have hxy : x - y = (x - c) - (y - c) := by abel
-      rw [hxy, norm_sub_sq_real, hnx, hny, inner_smul_left, inner_smul_right]
+      rw [hxy, norm_sub_sq_real, hr x hx, hr y hy, inner_smul_left, inner_smul_right]
       simp only [RCLike.conj_to_real]
       ring
     have hcross : ∑ x ∈ T₀, ∑ y ∈ T₀, ⟪w x • (x - c), w y • (y - c)⟫ = 0 := by
@@ -727,8 +705,7 @@ theorem jung_circumradius_finset {T : Finset E} (hTne : T.Nonempty)
       split_ifs with hxy
       · subst hxy; simp
       · refine mul_le_mul_of_nonneg_left ?_ (mul_nonneg (hw0 x hx) (hw0 y hy))
-        exact pow_le_pow_left₀ (norm_nonneg _)
-          (hdiam x (Finset.mem_filter.mp hx).1 y (Finset.mem_filter.mp hy).1) 2
+        exact pow_le_pow_left₀ (norm_nonneg _) (hdiam x hx y hy) 2
     calc
       ∑ x ∈ T₀, ∑ y ∈ T₀, (w x * w y) * ‖x - y‖ ^ 2
         ≤ ∑ x ∈ T₀, ∑ y ∈ T₀, (if x = y then 0 else (w x * w y) * D ^ 2) :=
@@ -754,8 +731,7 @@ theorem jung_circumradius_finset {T : Finset E} (hTne : T.Nonempty)
             rw [h1, h2]; ring
   -- Cauchy–Schwarz: `1 = (∑ w x)² ≤ T₀.card * ∑ w x² ≤ (d + 1) * ∑ w x²`.
   have hcs : (1 : ℝ) / ((d : ℝ) + 1) ≤ ∑ x ∈ T₀, w x ^ 2 := by
-    have hcard_T₀ : (T₀.card : ℝ) ≤ (d : ℝ) + 1 := by
-      exact_mod_cast (Finset.card_le_card (Finset.filter_subset _ T)).trans hTcard
+    have hcard_T₀ : (T₀.card : ℝ) ≤ (d : ℝ) + 1 := by exact_mod_cast hcard
     have hsq_le : (∑ x ∈ T₀, w x) ^ 2 ≤ (T₀.card : ℝ) * ∑ x ∈ T₀, w x ^ 2 := by
       have h0 : 0 ≤ ∑ x ∈ T₀, ∑ y ∈ T₀, (w x - w y) ^ 2 :=
         Finset.sum_nonneg fun x _ => Finset.sum_nonneg fun y _ => sq_nonneg _
@@ -773,16 +749,56 @@ theorem jung_circumradius_finset {T : Finset E} (hTne : T.Nonempty)
     have hle2 : 1 ≤ ((d : ℝ) + 1) * ∑ x ∈ T₀, w x ^ 2 :=
       hsq_le.trans (mul_le_mul_of_nonneg_right hcard_T₀ (Finset.sum_nonneg fun x _ => sq_nonneg _))
     exact (div_le_iff₀ (by positivity : (0 : ℝ) < (d : ℝ) + 1)).mpr (by linarith)
-  have hr_sq_le : r ^ 2 ≤ ((d : ℝ) / (2 * ((d : ℝ) + 1))) * D ^ 2 := by
-    have h1 : 1 - ∑ x ∈ T₀, w x ^ 2 ≤ (d : ℝ) / ((d : ℝ) + 1) := by
-      have : (1 : ℝ) - 1 / ((d : ℝ) + 1) = (d : ℝ) / ((d : ℝ) + 1) := by
-        field_simp [show ((d : ℝ) + 1) ≠ 0 by positivity]; ring
-      linarith
-    have h2 : 2 * r ^ 2 ≤ D ^ 2 * ((d : ℝ) / ((d : ℝ) + 1)) :=
-      (hdouble ▸ hdouble_le).trans (mul_le_mul_of_nonneg_left h1 (sq_nonneg D))
-    have h3 : (d : ℝ) / (2 * ((d : ℝ) + 1)) * D ^ 2 = (D ^ 2 * ((d : ℝ) / ((d : ℝ) + 1))) / 2 := by
-      field_simp [show ((d : ℝ) + 1) ≠ 0 by positivity]
+  have h1 : 1 - ∑ x ∈ T₀, w x ^ 2 ≤ (d : ℝ) / ((d : ℝ) + 1) := by
+    have : (1 : ℝ) - 1 / ((d : ℝ) + 1) = (d : ℝ) / ((d : ℝ) + 1) := by
+      field_simp [show ((d : ℝ) + 1) ≠ 0 by positivity]; ring
     linarith
+  have h2 : 2 * r ^ 2 ≤ D ^ 2 * ((d : ℝ) / ((d : ℝ) + 1)) :=
+    (hdouble ▸ hdouble_le).trans (mul_le_mul_of_nonneg_left h1 (sq_nonneg D))
+  have h3 : (d : ℝ) / (2 * ((d : ℝ) + 1)) * D ^ 2 = (D ^ 2 * ((d : ℝ) / ((d : ℝ) + 1))) / 2 := by
+    field_simp [show ((d : ℝ) + 1) ≠ 0 by positivity]
+  linarith
+
+omit [FiniteDimensional ℝ E] in
+/-- **Jung's Theorem for `≤ d + 1` points:**
+Any nonempty finite set `T` of at most `finrank ℝ E + 1` points of diameter `≤ D` is contained
+in a closed ball of radius `√(d / (2 * (d + 1))) * D` centered in `convexHull ℝ T`. -/
+theorem jung_circumradius_finset {T : Finset E} (hTne : T.Nonempty)
+    (hTcard : T.card ≤ Module.finrank ℝ E + 1) {D : ℝ} (hD : 0 ≤ D)
+    (hdiam : ∀ x ∈ T, ∀ y ∈ T, ‖x - y‖ ≤ D) :
+    ∃ c ∈ convexHull ℝ (T : Set E),
+      ∀ x ∈ T,
+        ‖x - c‖ ≤ Real.sqrt ((Module.finrank ℝ E : ℝ) / (2 * (Module.finrank ℝ E + 1))) * D := by
+  classical
+  set d : ℕ := Module.finrank ℝ E
+  set R_bound : ℝ := Real.sqrt ((d : ℝ) / (2 * (d + 1))) * D
+  let f : E → ℝ := fun c => T.sup' hTne fun x => ‖x - c‖
+  have hf_cont : Continuous f := by
+    change Continuous (fun c => T.sup' hTne fun x => ‖x - c‖)
+    clear hTcard hdiam
+    induction hTne using Finset.Nonempty.cons_induction with
+    | singleton a => simpa using (continuous_const.sub continuous_id).norm
+    | cons a s has hs ih =>
+      simp only [Finset.sup'_cons hs]
+      exact ((continuous_const.sub continuous_id).norm).max ih
+  have hconv_comp : IsCompact (convexHull ℝ (T : Set E)) := T.finite_toSet.isCompact_convexHull ℝ
+  obtain ⟨c, hc_conv, hc_min⟩ :=
+    hconv_comp.exists_isMinOn hTne.to_set.convexHull hf_cont.continuousOn
+  set r : ℝ := f c
+  have hr_nonneg : 0 ≤ r := by
+    obtain ⟨x₀, hx₀⟩ := hTne
+    exact (norm_nonneg (x₀ - c)).trans (Finset.le_sup' (f := fun x => ‖x - c‖) hx₀)
+  refine ⟨c, hc_conv, fun x hx => (Finset.le_sup' (f := fun y => ‖y - c‖) hx).trans ?_⟩
+  change r ≤ R_bound
+  let T₀ : Finset E := T.filter fun x => ‖x - c‖ = r
+  have hc_in_T₀ : c ∈ convexHull ℝ (T₀ : Set E) :=
+    jung_center_mem_convexHull_active hTne hc_conv hc_min
+  rw [T₀.convexHull_eq] at hc_in_T₀
+  obtain ⟨w, hw0, hw1, hcm⟩ := hc_in_T₀
+  have hr_sq_le : r ^ 2 ≤ ((d : ℝ) / (2 * ((d : ℝ) + 1))) * D ^ 2 :=
+    jung_weighted_dist_sq_bound hw0 hw1 hcm (fun x hx => (Finset.mem_filter.mp hx).2)
+      (fun x hx y hy => hdiam x (Finset.mem_filter.mp hx).1 y (Finset.mem_filter.mp hy).1)
+      ((Finset.card_le_card (Finset.filter_subset _ T)).trans hTcard)
   have hR_sq : R_bound ^ 2 = ((d : ℝ) / (2 * ((d : ℝ) + 1))) * D ^ 2 := by
     dsimp only [R_bound]
     rw [mul_pow, Real.sq_sqrt (by positivity)]

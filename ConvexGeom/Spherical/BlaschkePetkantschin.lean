@@ -295,6 +295,120 @@ private lemma differentiableAt_bpCoordMap {n : ℕ} (X : Fin (n + 1) → Fin (n 
     hterm2_inv.congr_of_eventuallyEq (Filter.Eventually.of_forall fun W => by simp [div_eq_mul_inv])
   exact hterm1.add hterm2
 
+/-- Linear equivalence splitting a matrix `Fin (n + 1) → Fin (n + 1) → ℝ` into column `0`
+and columns `1..n`. -/
+private def bpColSplitEquiv (n : ℕ) :
+    (Fin (n + 1) → Fin (n + 1) → ℝ) ≃ₗ[ℝ] (Fin (n + 1) ⊕ (Fin (n + 1) × Fin n) → ℝ) where
+  toFun Z s := Sum.casesOn s (fun i => Z i 0) (fun q => Z q.1 q.2.succ)
+  invFun v i a := Fin.cases (v (Sum.inl i)) (fun j => v (Sum.inr (i, j))) a
+  left_inv Z := by ext i a; refine Fin.cases rfl (fun _ => rfl) a
+  right_inv v := by ext s; cases s <;> rfl
+  map_add' _ _ := by ext s; cases s <;> rfl
+  map_smul' _ _ := by ext s; cases s <;> rfl
+
+/-- First-column entry of `Q_u ∘ d(bpCoordMap)_X` along a `t`-coordinate basis perturbation. -/
+private lemma householder_fderiv_bpCoordMap_t {n : ℕ} (X : Fin (n + 1) → Fin (n + 1) → ℝ)
+    (i : Fin (n + 1)) (j : Fin n) :
+    let t : Fin n → ℝ := fun k => X k.succ 0
+    householderVec (gnomonicUnit t)
+        ((fderiv ℝ (bpCoordMap (n := n)) X
+          ((bpColSplitEquiv n).symm (Pi.single (Sum.inl j.succ) 1))) i) 0 =
+      ∑ k : Fin n, X i k.succ * gnomonicFrameMat t k j := by
+  intro t
+  let M := Fin (n + 1) → Fin (n + 1) → ℝ
+  let p : ℝ := X 0 0
+  let y : Fin (n + 1) → Fin n → ℝ := fun a k => X a k.succ
+  let u : Fin (n + 1) → ℝ := gnomonicUnit t
+  have hu : vecDot u u = 1 := by simpa [u, vecDot, dotProduct, sq] using gnomonicUnit_norm_sq t
+  have hu0 : 1 + u 0 ≠ 0 := by linarith [gnomonicUnit_zero_pos t]
+  let e0 : Fin (n + 1) → ℝ := Pi.single (0 : Fin (n + 1)) (1 : ℝ)
+  let ι := Fin (n + 1) ⊕ (Fin (n + 1) × Fin n)
+  let δX : M := (bpColSplitEquiv n).symm (Pi.single (Sum.inl j.succ) 1)
+  let δt : Fin n → ℝ := Pi.single j 1
+  have hdir : HasDerivAt (fun s : ℝ => bpCoordMap (X + s • δX))
+      ((fderiv ℝ (bpCoordMap (n := n)) X) δX) 0 := by
+    have hγ : HasDerivAt (fun s : ℝ => X + s • δX) δX 0 := by
+      simpa using ((hasDerivAt_id (0 : ℝ)).smul_const δX).const_add X
+    have hX0 : X + (0 : ℝ) • δX = X := by simp
+    have hfd : HasFDerivAt (bpCoordMap (n := n)) (fderiv ℝ (bpCoordMap (n := n)) X)
+        (X + (0 : ℝ) • δX) := hX0.symm ▸ (differentiableAt_bpCoordMap X).hasFDerivAt
+    exact hfd.comp_hasDerivAt 0 hγ
+  have hconst : ∀ s : ℝ, vecDot (bpCoordMap (X + s • δX) i) (gnomonicUnit (t + s • δt)) = p := by
+    intro s
+    have ht_eq : (fun k : Fin n => (X + s • δX) k.succ 0) = t + s • δt := by
+      ext k; change X k.succ 0 + s * δX k.succ 0 = t k + s * δt k
+      by_cases hk : k = j
+      · subst hk; simp [δX, δt, bpColSplitEquiv, t]
+      · have hne : (Sum.inl k.succ : ι) ≠ Sum.inl j.succ := by
+          intro h; exact hk (Fin.succ_inj.mp (Sum.inl.inj h))
+        simp [δX, δt, bpColSplitEquiv, t, Pi.single_eq_of_ne hk, Pi.single_eq_of_ne hne]
+    have hp_eq : (X + s • δX) 0 0 = p := by
+      change X 0 0 + s * δX 0 0 = p
+      simp [δX, bpColSplitEquiv, p]
+    set us := gnomonicUnit (t + s • δt)
+    have hus : us ⬝ᵥ us = 1 := by simpa [us, dotProduct, sq] using gnomonicUnit_norm_sq _
+    have hus0 : 1 + us 0 ≠ 0 := by linarith [gnomonicUnit_zero_pos (t + s • δt)]
+    have hbp : bpCoordMap (X + s • δX) i =
+        p • us + householderVec us (Fin.cons 0 (fun k => (X + s • δX) i k.succ)) := by
+      ext a; simp only [bpCoordMap, ht_eq, hp_eq, us, Pi.add_apply, Pi.smul_apply, smul_eq_mul]
+    rw [hbp]
+    change (p • us + householderVec us (Fin.cons 0 (fun k => (X + s • δX) i k.succ))) ⬝ᵥ us = p
+    rw [add_dotProduct, smul_dotProduct, smul_eq_mul, hus,
+      show householderVec us (Fin.cons 0 (fun k => (X + s • δX) i k.succ)) ⬝ᵥ us = 0 from
+        dot_householderVec_cons_zero hus hus0 _, mul_one, add_zero]
+  have hd_bp : ∀ a : Fin (n + 1), HasDerivAt (fun s : ℝ => bpCoordMap (X + s • δX) i a)
+      ((fderiv ℝ (bpCoordMap (n := n)) X δX) i a) 0 := fun a =>
+    hasDerivAt_pi.mp ((hasDerivAt_pi.mp hdir) i) a
+  have hd_u : ∀ a : Fin (n + 1), HasDerivAt (fun s : ℝ => gnomonicUnit (t + s • δt) a)
+      (gnomonicDeriv t δt a) 0 := fun a => by
+    have hγ : HasDerivAt (fun s : ℝ => t + s • δt) δt 0 := by
+      simpa using ((hasDerivAt_id (0 : ℝ)).smul_const δt).const_add t
+    have ht0 : t + (0 : ℝ) • δt = t := by simp
+    have hfull := (show HasFDerivAt (gnomonicUnit (n := n)) (gnomonicDeriv t)
+      (t + (0 : ℝ) • δt) from ht0.symm ▸ hasFDerivAt_gnomonicUnit t).comp_hasDerivAt 0 hγ
+    exact hasDerivAt_pi.mp hfull a
+  have hd_dot : HasDerivAt (fun s : ℝ => vecDot (bpCoordMap (X + s • δX) i)
+      (gnomonicUnit (t + s • δt)))
+      (vecDot ((fderiv ℝ (bpCoordMap (n := n)) X δX) i) u +
+        vecDot (bpCoordMap X i) (gnomonicDeriv t δt)) 0 := by
+    have hsum : HasDerivAt (fun s : ℝ => ∑ a : Fin (n + 1),
+        bpCoordMap (X + s • δX) i a * gnomonicUnit (t + s • δt) a)
+        (∑ a : Fin (n + 1), ((fderiv ℝ (bpCoordMap (n := n)) X δX) i a *
+          gnomonicUnit (t + (0 : ℝ) • δt) a +
+          bpCoordMap (X + (0 : ℝ) • δX) i a * gnomonicDeriv t δt a)) 0 :=
+      HasDerivAt.fun_sum fun a _ => (hd_bp a).mul (hd_u a)
+    have heq_deriv : (∑ a : Fin (n + 1), ((fderiv ℝ (bpCoordMap (n := n)) X δX) i a *
+          gnomonicUnit (t + (0 : ℝ) • δt) a +
+          bpCoordMap (X + (0 : ℝ) • δX) i a * gnomonicDeriv t δt a)) =
+        vecDot ((fderiv ℝ (bpCoordMap (n := n)) X δX) i) u +
+          vecDot (bpCoordMap X i) (gnomonicDeriv t δt) := by
+      dsimp only [vecDot, dotProduct, u]
+      rw [← Finset.sum_add_distrib]
+      refine Finset.sum_congr rfl fun a _ => by simp
+    rw [heq_deriv] at hsum; exact hsum
+  have hd_zero : HasDerivAt (fun s : ℝ => vecDot (bpCoordMap (X + s • δX) i)
+      (gnomonicUnit (t + s • δt))) 0 0 := by
+    simp_rw [hconst]; exact hasDerivAt_const 0 p
+  have hdot0 : vecDot ((fderiv ℝ (bpCoordMap (n := n)) X δX) i) u +
+      vecDot (bpCoordMap X i) (gnomonicDeriv t δt) = 0 := hd_dot.unique hd_zero
+  have hT0 : householderVec u ((fderiv ℝ (bpCoordMap (n := n)) X δX) i) 0 =
+      -vecDot ((fderiv ℝ (bpCoordMap (n := n)) X δX) i) u := by
+    have h0 : householderVec u ((fderiv ℝ (bpCoordMap (n := n)) X δX) i) 0 =
+        vecDot (householderVec u ((fderiv ℝ (bpCoordMap (n := n)) X δX) i)) e0 := by
+      simp [vecDot, e0, dotProduct_single]
+    rw [h0, householderVec_symm_dot, householderVec_e0 hu hu0]
+    exact dotProduct_neg _ _
+  have hbp_dot : vecDot (bpCoordMap X i) (gnomonicDeriv t δt) =
+      ∑ k : Fin n, y i k * gnomonicFrameMat t k j := by
+    change (p • u + householderVec u (Fin.cons 0 (y i))) ⬝ᵥ gnomonicDeriv t δt = _
+    rw [add_dotProduct, smul_dotProduct, smul_eq_mul, dotProduct_comm u,
+      show gnomonicDeriv t δt ⬝ᵥ u = 0 from vecDot_gnomonicDeriv_unit t δt,
+      mul_zero, zero_add, show householderVec u (Fin.cons 0 (y i)) ⬝ᵥ gnomonicDeriv t δt =
+        Fin.cons 0 (y i) ⬝ᵥ householderVec u (gnomonicDeriv t δt) from
+        householderVec_symm_dot _ _ _]
+    simp [dotProduct, Fin.sum_univ_succ, gnomonicFrameMat, u, δt]
+  linarith [hT0, hdot0, hbp_dot]
+
 /-- Exact Jacobian determinant of `bpCoordMap` via Householder row-conjugation and block
 triangularity (without explicitly differentiating `householderVec`). -/
 private lemma abs_det_fderiv_bpCoordMap {n : ℕ} (X : Fin (n + 1) → Fin (n + 1) → ℝ) :
@@ -310,7 +424,6 @@ private lemma abs_det_fderiv_bpCoordMap {n : ℕ} (X : Fin (n + 1) → Fin (n + 
   have hu0 : 1 + u 0 ≠ 0 := by linarith [gnomonicUnit_zero_pos t]
   have hdiff : DifferentiableAt ℝ (bpCoordMap (n := n)) X := differentiableAt_bpCoordMap X
   -- Row-wise Householder involution `Qrow : M →ₗ[ℝ] M`, satisfying `Qrow ∘ Qrow = id`.
-  let e0 : Fin (n + 1) → ℝ := Pi.single (0 : Fin (n + 1)) (1 : ℝ)
   let Qlin : (Fin (n + 1) → ℝ) →ₗ[ℝ] (Fin (n + 1) → ℝ) := householderLinearMap u
   let Qrow : M →ₗ[ℝ] M :=
     { toFun := fun Z i => Qlin (Z i)
@@ -328,16 +441,8 @@ private lemma abs_det_fderiv_bpCoordMap {n : ℕ} (X : Fin (n + 1) → Fin (n + 
     change |LinearMap.det (fderiv ℝ (bpCoordMap (n := n)) X : M →ₗ[ℝ] M)| = |T.det|
     rw [show T.det = Qrow.det * LinearMap.det (fderiv ℝ (bpCoordMap (n := n)) X : M →ₗ[ℝ] M)
       from LinearMap.det_comp _ _, abs_mul, hQdet, one_mul]
-  -- Split `M` into `(col 0) ⊕ (cols 1..n)`.
   let ι := Fin (n + 1) ⊕ (Fin (n + 1) × Fin n)
-  let eSplit : M ≃ₗ[ℝ] (ι → ℝ) :=
-    { toFun := fun Z s => Sum.casesOn s (fun i => Z i 0) (fun q => Z q.1 q.2.succ)
-      invFun := fun v i a => Fin.cases (v (Sum.inl i)) (fun j => v (Sum.inr (i, j))) a
-      left_inv := fun Z => by ext i a; refine Fin.cases rfl (fun j => rfl) a
-      right_inv := fun v => by ext s; cases s <;> rfl
-      map_add' := fun Z₁ Z₂ => by ext s; cases s <;> rfl
-      map_smul' := fun c Z => by ext s; cases s <;> rfl }
-  -- Helper: directional derivative of `bpCoordMap` along `δX`.
+  let eSplit : M ≃ₗ[ℝ] (ι → ℝ) := bpColSplitEquiv n
   have hdir : ∀ δX : M, HasDerivAt (fun s : ℝ => bpCoordMap (X + s • δX))
       ((fderiv ℝ (bpCoordMap (n := n)) X) δX) 0 := fun δX => by
     have hγ : HasDerivAt (fun s : ℝ => X + s • δX) δX 0 := by
@@ -346,12 +451,11 @@ private lemma abs_det_fderiv_bpCoordMap {n : ℕ} (X : Fin (n + 1) → Fin (n + 
     have hfd : HasFDerivAt (bpCoordMap (n := n)) (fderiv ℝ (bpCoordMap (n := n)) X)
         (X + (0 : ℝ) • δX) := hX0.symm ▸ hdiff.hasFDerivAt
     exact hfd.comp_hasDerivAt 0 hγ
-  -- Compute `T` on the three basis types.
   have hT_y : ∀ (i₀ : Fin (n + 1)) (k₀ : Fin n),
       let δX := eSplit.symm (Pi.single (Sum.inr (i₀, k₀)) 1)
       T δX = δX := fun i₀ k₀ => by
     intro δX
-    have hδ0 : ∀ i : Fin (n + 1), δX i 0 = 0 := fun i => by simp [δX, eSplit]
+    have hδ0 : ∀ i : Fin (n + 1), δX i 0 = 0 := fun i => by simp [δX, eSplit, bpColSplitEquiv]
     have hline : ∀ s : ℝ, bpCoordMap (X + s • δX) =
         bpCoordMap X + s • (fun i => householderVec u (Fin.cons 0 (fun j => δX i j.succ))) := by
       intro s; ext i a
@@ -398,13 +502,13 @@ private lemma abs_det_fderiv_bpCoordMap {n : ℕ} (X : Fin (n + 1) → Fin (n + 
       have ht_eq : (fun j : Fin n => (X + s • δX) j.succ 0) = t := by
         ext j; change X j.succ 0 + s * δX j.succ 0 = t j
         have h0 : δX j.succ 0 = 0 := by
-          simp [δX, eSplit, Pi.single_eq_of_ne (show (Sum.inl j.succ : ι) ≠ Sum.inl 0 by
-            simp [Fin.succ_ne_zero])]
+          simp [δX, eSplit, bpColSplitEquiv,
+            Pi.single_eq_of_ne (show (Sum.inl j.succ : ι) ≠ Sum.inl 0 by simp [Fin.succ_ne_zero])]
         simp [h0, t]
       have hy_eq : (fun j : Fin n => (X + s • δX) b j.succ) = y b := by
-        ext j; change X b j.succ + s * δX b j.succ = y b j; simp [δX, eSplit, y]
+        ext j; change X b j.succ + s * δX b j.succ = y b j; simp [δX, eSplit, bpColSplitEquiv, y]
       have hp_eq : (X + s • δX) 0 0 = p + s := by
-        change X 0 0 + s * δX 0 0 = p + s; simp [δX, eSplit, p]
+        change X 0 0 + s * δX 0 0 = p + s; simp [δX, eSplit, bpColSplitEquiv, p]
       change (X + s • δX) 0 0 * gnomonicUnit (fun j => (X + s • δX) j.succ 0) a +
           householderVec (gnomonicUnit (fun j => (X + s • δX) j.succ 0))
             (Fin.cons 0 (fun j => (X + s • δX) b j.succ)) a =
@@ -422,87 +526,8 @@ private lemma abs_det_fderiv_bpCoordMap {n : ℕ} (X : Fin (n + 1) → Fin (n + 
     simp
   have hT_t : ∀ (i : Fin (n + 1)) (j : Fin n),
       T (eSplit.symm (Pi.single (Sum.inl j.succ) 1)) i 0 =
-        ∑ k : Fin n, y i k * gnomonicFrameMat t k j := by
-    intro i j
-    let δX := eSplit.symm (Pi.single (Sum.inl j.succ) 1)
-    let δt : Fin n → ℝ := Pi.single j 1
-    have hconst : ∀ s : ℝ, vecDot (bpCoordMap (X + s • δX) i) (gnomonicUnit (t + s • δt)) = p := by
-      intro s
-      have ht_eq : (fun k : Fin n => (X + s • δX) k.succ 0) = t + s • δt := by
-        ext k; change X k.succ 0 + s * δX k.succ 0 = t k + s * δt k
-        by_cases hk : k = j
-        · subst hk; simp [δX, δt, eSplit, t]
-        · have hne : (Sum.inl k.succ : ι) ≠ Sum.inl j.succ := by
-            intro h; exact hk (Fin.succ_inj.mp (Sum.inl.inj h))
-          simp [δX, δt, eSplit, t, Pi.single_eq_of_ne hk, Pi.single_eq_of_ne hne]
-      have hp_eq : (X + s • δX) 0 0 = p := by
-        change X 0 0 + s * δX 0 0 = p
-        have hne : (Sum.inl 0 : ι) ≠ Sum.inl j.succ := by
-          intro h; exact Fin.succ_ne_zero j (Sum.inl.inj h).symm
-        simp [δX, eSplit, p, Pi.single_eq_of_ne hne]
-      set us := gnomonicUnit (t + s • δt)
-      have hus : us ⬝ᵥ us = 1 := by simpa [us, dotProduct, sq] using gnomonicUnit_norm_sq _
-      have hus0 : 1 + us 0 ≠ 0 := by linarith [gnomonicUnit_zero_pos (t + s • δt)]
-      have hbp : bpCoordMap (X + s • δX) i =
-          p • us + householderVec us (Fin.cons 0 (fun k => (X + s • δX) i k.succ)) := by
-        ext a; simp only [bpCoordMap, ht_eq, hp_eq, us, Pi.add_apply, Pi.smul_apply, smul_eq_mul]
-      rw [hbp]
-      change (p • us + householderVec us (Fin.cons 0 (fun k => (X + s • δX) i k.succ))) ⬝ᵥ us = p
-      rw [add_dotProduct, smul_dotProduct, smul_eq_mul, hus,
-        show householderVec us (Fin.cons 0 (fun k => (X + s • δX) i k.succ)) ⬝ᵥ us = 0 from
-          dot_householderVec_cons_zero hus hus0 _, mul_one, add_zero]
-    have hd_bp : ∀ a : Fin (n + 1), HasDerivAt (fun s : ℝ => bpCoordMap (X + s • δX) i a)
-        ((fderiv ℝ (bpCoordMap (n := n)) X δX) i a) 0 := fun a =>
-      hasDerivAt_pi.mp ((hasDerivAt_pi.mp (hdir δX)) i) a
-    have hd_u : ∀ a : Fin (n + 1), HasDerivAt (fun s : ℝ => gnomonicUnit (t + s • δt) a)
-        (gnomonicDeriv t δt a) 0 := fun a => by
-      have hγ : HasDerivAt (fun s : ℝ => t + s • δt) δt 0 := by
-        simpa using ((hasDerivAt_id (0 : ℝ)).smul_const δt).const_add t
-      have ht0 : t + (0 : ℝ) • δt = t := by simp
-      have hfull := (show HasFDerivAt (gnomonicUnit (n := n)) (gnomonicDeriv t)
-        (t + (0 : ℝ) • δt) from ht0.symm ▸ hasFDerivAt_gnomonicUnit t).comp_hasDerivAt 0 hγ
-      exact hasDerivAt_pi.mp hfull a
-    have hd_dot : HasDerivAt (fun s : ℝ => vecDot (bpCoordMap (X + s • δX) i)
-        (gnomonicUnit (t + s • δt)))
-        (vecDot ((fderiv ℝ (bpCoordMap (n := n)) X δX) i) u +
-          vecDot (bpCoordMap X i) (gnomonicDeriv t δt)) 0 := by
-      have hsum : HasDerivAt (fun s : ℝ => ∑ a : Fin (n + 1),
-          bpCoordMap (X + s • δX) i a * gnomonicUnit (t + s • δt) a)
-          (∑ a : Fin (n + 1), ((fderiv ℝ (bpCoordMap (n := n)) X δX) i a *
-            gnomonicUnit (t + (0 : ℝ) • δt) a +
-            bpCoordMap (X + (0 : ℝ) • δX) i a * gnomonicDeriv t δt a)) 0 :=
-        HasDerivAt.fun_sum fun a _ => (hd_bp a).mul (hd_u a)
-      have heq_deriv : (∑ a : Fin (n + 1), ((fderiv ℝ (bpCoordMap (n := n)) X δX) i a *
-            gnomonicUnit (t + (0 : ℝ) • δt) a +
-            bpCoordMap (X + (0 : ℝ) • δX) i a * gnomonicDeriv t δt a)) =
-          vecDot ((fderiv ℝ (bpCoordMap (n := n)) X δX) i) u +
-            vecDot (bpCoordMap X i) (gnomonicDeriv t δt) := by
-        dsimp only [vecDot, dotProduct, u]
-        rw [← Finset.sum_add_distrib]
-        refine Finset.sum_congr rfl fun a _ => by simp
-      rw [heq_deriv] at hsum
-      exact hsum
-    have hd_zero : HasDerivAt (fun s : ℝ => vecDot (bpCoordMap (X + s • δX) i)
-        (gnomonicUnit (t + s • δt))) 0 0 := by
-      simp_rw [hconst]; exact hasDerivAt_const 0 p
-    have hdot0 : vecDot ((fderiv ℝ (bpCoordMap (n := n)) X δX) i) u +
-        vecDot (bpCoordMap X i) (gnomonicDeriv t δt) = 0 := hd_dot.unique hd_zero
-    have hT0 : T δX i 0 = -vecDot ((fderiv ℝ (bpCoordMap (n := n)) X δX) i) u := by
-      have h0 : T δX i 0 =
-          vecDot (householderVec u ((fderiv ℝ (bpCoordMap (n := n)) X δX) i)) e0 := by
-        simp [T, Qrow, Qlin, householderLinearMap, vecDot, e0, dotProduct_single]
-      rw [h0, householderVec_symm_dot, householderVec_e0 hu hu0]
-      exact dotProduct_neg _ _
-    have hbp_dot : vecDot (bpCoordMap X i) (gnomonicDeriv t δt) =
-        ∑ k : Fin n, y i k * gnomonicFrameMat t k j := by
-      change (p • u + householderVec u (Fin.cons 0 (y i))) ⬝ᵥ gnomonicDeriv t δt = _
-      rw [add_dotProduct, smul_dotProduct, smul_eq_mul, dotProduct_comm u,
-        show gnomonicDeriv t δt ⬝ᵥ u = 0 from vecDot_gnomonicDeriv_unit t δt,
-        mul_zero, zero_add, show householderVec u (Fin.cons 0 (y i)) ⬝ᵥ gnomonicDeriv t δt =
-          Fin.cons 0 (y i) ⬝ᵥ householderVec u (gnomonicDeriv t δt) from
-          householderVec_symm_dot _ _ _]
-      simp [dotProduct, Fin.sum_univ_succ, gnomonicFrameMat, u, δt]
-    linarith [hT0, hdot0, hbp_dot]
+        ∑ k : Fin n, y i k * gnomonicFrameMat t k j := fun i j =>
+    householder_fderiv_bpCoordMap_t X i j
   -- Assemble the block matrix of `eSplit.conj T`.
   let L : Matrix ι ι ℝ := LinearMap.toMatrix' (eSplit.conj T)
   let Dmat : Matrix (Fin (n + 1)) (Fin (n + 1)) ℝ :=
@@ -525,7 +550,7 @@ private lemma abs_det_fderiv_bpCoordMap {n : ℕ} (X : Fin (n + 1) → Fin (n + 
     · simp only [Matrix.fromBlocks_apply₁₂, Matrix.zero_apply, L, LinearMap.toMatrix'_apply,
         LinearEquiv.conj_apply]
       change T (eSplit.symm (Pi.single (Sum.inr (i₀, k₀)) 1)) i 0 = 0
-      rw [hT_y i₀ k₀]; simp [eSplit]
+      rw [hT_y i₀ k₀]; simp [eSplit, bpColSplitEquiv]
     · rfl
     · simp only [Matrix.fromBlocks_apply₂₂, Matrix.one_apply, L, LinearMap.toMatrix'_apply,
         LinearEquiv.conj_apply]
@@ -534,10 +559,10 @@ private lemma abs_det_fderiv_bpCoordMap {n : ℕ} (X : Fin (n + 1) → Fin (n + 
       rw [hT_y i₀ k₀]
       by_cases h : (i, k) = (i₀, k₀)
       · obtain ⟨rfl, rfl⟩ := Prod.mk.inj h
-        simp [eSplit]
+        simp [eSplit, bpColSplitEquiv]
       · have hne : Sum.inr (α := Fin (n + 1)) (i, k) ≠ Sum.inr (i₀, k₀) := fun heq =>
           h (Sum.inr.inj heq)
-        simp [eSplit, h, Pi.single_eq_of_ne hne]
+        simp [eSplit, bpColSplitEquiv, h, Pi.single_eq_of_ne hne]
   have hDmat_det : Dmat.det = -(gnomonicFrameMat t).det := by
     rw [Matrix.det_succ_column_zero, Fin.sum_univ_succ]
     have hzero : ∑ k : Fin n, (-1 : ℝ) ^ (k.succ : ℕ) * Dmat k.succ 0 *
@@ -556,6 +581,153 @@ private lemma abs_det_fderiv_bpCoordMap {n : ℕ} (X : Fin (n + 1) → Fin (n + 
     ring
   rw [hdetT, hT_det, neg_mul, abs_neg, abs_mul, abs_det_gnomonicFrameMat, mul_comm]
 
+/-- `bpCoordMap` maps non-degenerate `X` into the non-degenerate image set `T_img`. -/
+private lemma bpCoordMap_mapsTo (n : ℕ) :
+    Set.MapsTo (bpCoordMap (n := n))
+      {X | (simplexEdgeMatrix (fun i j => X i j.succ)).det ≠ 0}
+      {Z | (Matrix.of fun j k : Fin n => Z j.succ k.succ - Z 0 k.succ).det ≠ 0} := by
+  intro X hX
+  let t : Fin n → ℝ := fun j => X j.succ 0
+  let y : Fin (n + 1) → Fin n → ℝ := fun i j => X i j.succ
+  let u := gnomonicUnit t
+  have hu : vecDot u u = 1 := by simpa [u, vecDot, dotProduct, sq] using gnomonicUnit_norm_sq t
+  have hu0 : 1 + u 0 ≠ 0 := by linarith [gnomonicUnit_zero_pos t]
+  let B : Matrix (Fin n) (Fin n) ℝ :=
+    Matrix.of fun j k => bpCoordMap X j.succ k.succ - bpCoordMap X 0 k.succ
+  change B.det ≠ 0
+  intro hdet0
+  obtain ⟨v, hv_ne, hv_mul⟩ := Matrix.exists_mulVec_eq_zero_iff.mpr hdet0
+  have horth : ∀ j : Fin n,
+      vecDot (householderVec u (Fin.cons 0 (y j.succ - y 0))) (Fin.cons 0 v) = 0 := fun j => by
+    have hdiff : bpCoordMap X j.succ - bpCoordMap X 0 =
+        householderVec u (Fin.cons 0 (y j.succ - y 0)) := by
+      have hcons : (Fin.cons (0 : ℝ) (y j.succ - y 0) : Fin (n + 1) → ℝ) =
+          (Fin.cons (0 : ℝ) (y j.succ) : Fin (n + 1) → ℝ) -
+            (Fin.cons (0 : ℝ) (y 0) : Fin (n + 1) → ℝ) := by
+        ext a; refine Fin.cases (by simp) (fun m => by simp) a
+      rw [hcons, show householderVec u ((Fin.cons (0 : ℝ) (y j.succ) : Fin (n + 1) → ℝ) -
+            (Fin.cons (0 : ℝ) (y 0) : Fin (n + 1) → ℝ)) =
+          householderVec u (Fin.cons (0 : ℝ) (y j.succ)) -
+            householderVec u (Fin.cons (0 : ℝ) (y 0)) from
+          (householderLinearMap u).map_sub _ _]
+      ext a; simp only [bpCoordMap, Pi.sub_apply, Pi.add_apply, Pi.smul_apply, u, t, y]; ring
+    rw [← hdiff]
+    have hBv := congrFun hv_mul j
+    simpa [vecDot, B, Matrix.mulVec, dotProduct, Fin.sum_univ_succ] using hBv
+  let w : Fin (n + 1) → ℝ := householderVec u (Fin.cons 0 v)
+  have hwtail : (simplexEdgeMatrix y)ᵀ.mulVec (fun k => w k.succ) = 0 := by
+    ext j
+    have h0 := horth j
+    rw [householderVec_symm_dot] at h0
+    simpa [w, vecDot, Fin.sum_univ_succ, Matrix.mulVec, dotProduct, simplexEdgeMatrix_apply]
+      using h0
+  have hdetT : (simplexEdgeMatrix y)ᵀ.det ≠ 0 := by rw [Matrix.det_transpose]; exact hX
+  have hwt0 : (fun k : Fin n => w k.succ) = 0 := by
+    have h1 := congrArg ((simplexEdgeMatrix y)ᵀ⁻¹).mulVec hwtail
+    rw [Matrix.mulVec_mulVec, Matrix.nonsing_inv_mul _ (isUnit_iff_ne_zero.mpr hdetT),
+      Matrix.one_mulVec, Matrix.mulVec_zero] at h1
+    exact h1
+  have hw_eq : w = w 0 • Pi.single (0 : Fin (n + 1)) (1 : ℝ) := by
+    ext a; refine Fin.cases (by simp) (fun k => ?_) a
+    have hk := congrFun hwt0 k
+    simp [hk]
+  have hv_eq : Fin.cons (0 : ℝ) v = (-w 0) • u := by
+    let e0 : Fin (n + 1) → ℝ := Pi.single (0 : Fin (n + 1)) (1 : ℝ)
+    have h1 : Fin.cons (0 : ℝ) v = householderVec u (w 0 • e0) := by
+      rw [← hw_eq]; exact (householderVec_involutive hu hu0 _).symm
+    have hsmul : householderVec u (w 0 • e0) = w 0 • householderVec u e0 :=
+      (householderLinearMap u).map_smul (w 0) e0
+    rw [h1, hsmul, householderVec_e0 hu hu0, smul_neg, neg_smul]
+  have hw0 : w 0 = 0 := by
+    have h0 := congrFun hv_eq 0
+    simp only [Fin.cons_zero, Pi.smul_apply, smul_eq_mul, neg_mul] at h0
+    have hu_pos : 0 < u 0 := gnomonicUnit_zero_pos t
+    nlinarith
+  apply hv_ne
+  ext k
+  have hk := congrFun hv_eq k.succ
+  simpa [hw0] using hk
+
+/-- `bpCoordMap` is surjective from the non-degenerate domain `S_dom` onto `T_img`. -/
+private lemma bpCoordMap_surjOn (n : ℕ) :
+    Set.SurjOn (bpCoordMap (n := n))
+      {X | (simplexEdgeMatrix (fun i j => X i j.succ)).det ≠ 0}
+      {Z | (Matrix.of fun j k : Fin n => Z j.succ k.succ - Z 0 k.succ).det ≠ 0} := by
+  intro Z hZ
+  let B : Matrix (Fin n) (Fin n) ℝ := Matrix.of fun j k => Z j.succ k.succ - Z 0 k.succ
+  let c : Fin n → ℝ := fun j => Z j.succ 0 - Z 0 0
+  have hB_unit : IsUnit B.det := isUnit_iff_ne_zero.mpr hZ
+  let t : Fin n → ℝ := -(B⁻¹.mulVec c)
+  let u := gnomonicUnit t
+  have hu : u ⬝ᵥ u = 1 := by simpa [u, dotProduct, sq] using gnomonicUnit_norm_sq t
+  have hu0 : 1 + u 0 ≠ 0 := by linarith [gnomonicUnit_zero_pos t]
+  let p : ℝ := vecDot (Z 0) u
+  have hBt : B.mulVec t = -c := by
+    dsimp only [t]
+    rw [Matrix.mulVec_neg, Matrix.mulVec_mulVec, Matrix.mul_nonsing_inv _ hB_unit,
+      Matrix.one_mulVec]
+  have hdot_eq : ∀ i : Fin (n + 1), vecDot (Z i) u = p := fun i => by
+    refine Fin.cases rfl (fun j => ?_) i
+    have hdiff : vecDot (Z j.succ) u - vecDot (Z 0) u =
+        (Real.sqrt (gnomonicDenom t))⁻¹ * (c j + (B.mulVec t) j) := by
+      dsimp only [vecDot, u, gnomonicUnit, c, B, Matrix.mulVec, dotProduct]
+      rw [← Finset.sum_sub_distrib, Fin.sum_univ_succ]
+      simp only [Pi.smul_apply, Fin.cons_zero, Fin.cons_succ, smul_eq_mul, mul_one]
+      rw [mul_add, Finset.mul_sum]
+      congr 1
+      · ring
+      · refine Finset.sum_congr rfl fun k _ => by simp only [Matrix.of_apply]; ring
+    rw [hBt, Pi.neg_apply, add_neg_cancel, mul_zero] at hdiff
+    linarith
+  let w : Fin (n + 1) → Fin (n + 1) → ℝ := fun i => householderVec u (Z i - p • u)
+  have hw0 : ∀ i : Fin (n + 1), w i 0 = 0 := fun i => by
+    have h0 : w i 0 = vecDot (householderVec u (Z i - p • u))
+        (Pi.single (0 : Fin (n + 1)) (1 : ℝ)) := by
+      simp [w, vecDot, dotProduct_single]
+    rw [h0, householderVec_symm_dot, householderVec_e0 hu hu0]
+    change (Z i - p • u) ⬝ᵥ (-u) = 0
+    rw [dotProduct_neg, sub_dotProduct, smul_dotProduct, smul_eq_mul, hu,
+      show Z i ⬝ᵥ u = p from hdot_eq i, mul_one, sub_self, neg_zero]
+  let X : Fin (n + 1) → Fin (n + 1) → ℝ := fun i a =>
+    Fin.cases (Fin.cases p t i) (fun j => w i j.succ) a
+  have hbpX : bpCoordMap X = Z := by
+    ext i a
+    have htX : (fun j : Fin n => X j.succ 0) = t := by ext j; simp [X]
+    have hpX : X 0 0 = p := by simp [X]
+    have hconsX : Fin.cons (0 : ℝ) (fun j : Fin n => X i j.succ) = w i := by
+      ext b; refine Fin.cases (by simp [hw0 i]) (fun j => by simp [X]) b
+    change X 0 0 * gnomonicUnit (fun j => X j.succ 0) a +
+        householderVec (gnomonicUnit (fun j => X j.succ 0))
+          (Fin.cons 0 (fun j => X i j.succ)) a = Z i a
+    rw [hpX, htX, hconsX]
+    dsimp only [w]
+    rw [householderVec_involutive hu hu0]
+    simp [u]
+  refine ⟨X, ?_, hbpX⟩
+  change (simplexEdgeMatrix (fun i j => X i j.succ)).det ≠ 0
+  intro hdet0
+  obtain ⟨α, hα_ne, hα_mul⟩ := Matrix.exists_mulVec_eq_zero_iff.mpr hdet0
+  have hB_α : Bᵀ.mulVec α = 0 := by
+    ext k
+    have hsum_w : ∑ j : Fin n, α j • (w j.succ - w 0) = 0 := by
+      ext a; refine Fin.cases (by simp [hw0]) (fun m => ?_) a
+      have hm := congrFun hα_mul m
+      simpa [Matrix.mulVec, dotProduct, simplexEdgeMatrix_apply, X, mul_comm] using hm
+    have hsum_Z : ∑ j : Fin n, α j • (Z j.succ - Z 0) = 0 := by
+      let Qlin := householderLinearMap u
+      have h1 : ∀ j : Fin n, Z j.succ - Z 0 = Qlin (w j.succ - w 0) := fun j => by
+        rw [map_sub]
+        have hwj : Qlin (w j.succ) = Z j.succ - p • u := householderVec_involutive hu hu0 _
+        have hw0' : Qlin (w 0) = Z 0 - p • u := householderVec_involutive hu hu0 _
+        rw [hwj, hw0']; abel
+      simp_rw [h1, ← map_smul, ← map_sum, hsum_w, map_zero]
+    have hk := congrFun hsum_Z k.succ
+    simpa [Matrix.mulVec, dotProduct, B, Matrix.transpose_apply, Finset.sum_apply,
+      mul_comm] using hk
+  have hBT_unit : IsUnit Bᵀ.det := by rw [Matrix.det_transpose]; exact hB_unit
+  have h1 := congrArg (Bᵀ⁻¹).mulVec hB_α
+  exact hα_ne (by simpa [Matrix.mulVec_mulVec, Matrix.nonsing_inv_mul _ hBT_unit] using h1)
+
 /-- Non-degenerate domain `S_dom` and image `T_img` for `bpCoordMap`: `bpCoordMap` maps `S_dom`
 bijectively onto `T_img`. -/
 private lemma bpCoordMap_bijOn (n : ℕ) :
@@ -566,72 +738,10 @@ private lemma bpCoordMap_bijOn (n : ℕ) :
     {X | (simplexEdgeMatrix (fun i j => X i j.succ)).det ≠ 0}
   let Timg : Set (Fin (n + 1) → Fin (n + 1) → ℝ) :=
     {Z | (Matrix.of fun j k : Fin n => Z j.succ k.succ - Z 0 k.succ).det ≠ 0}
-  change Set.BijOn (bpCoordMap (n := n)) Sdom Timg
-  have hmem : ∀ X ∈ Sdom, bpCoordMap X ∈ Timg := fun X hX => by
-    let t : Fin n → ℝ := fun j => X j.succ 0
-    let y : Fin (n + 1) → Fin n → ℝ := fun i j => X i j.succ
-    let u := gnomonicUnit t
-    have hu : vecDot u u = 1 := by simpa [u, vecDot, dotProduct, sq] using gnomonicUnit_norm_sq t
-    have hu0 : 1 + u 0 ≠ 0 := by linarith [gnomonicUnit_zero_pos t]
-    let B : Matrix (Fin n) (Fin n) ℝ :=
-      Matrix.of fun j k => bpCoordMap X j.succ k.succ - bpCoordMap X 0 k.succ
-    change B.det ≠ 0
-    intro hdet0
-    obtain ⟨v, hv_ne, hv_mul⟩ := Matrix.exists_mulVec_eq_zero_iff.mpr hdet0
-    have horth : ∀ j : Fin n,
-        vecDot (householderVec u (Fin.cons 0 (y j.succ - y 0))) (Fin.cons 0 v) = 0 := fun j => by
-      have hdiff : bpCoordMap X j.succ - bpCoordMap X 0 =
-          householderVec u (Fin.cons 0 (y j.succ - y 0)) := by
-        have hcons : (Fin.cons (0 : ℝ) (y j.succ - y 0) : Fin (n + 1) → ℝ) =
-            (Fin.cons (0 : ℝ) (y j.succ) : Fin (n + 1) → ℝ) -
-              (Fin.cons (0 : ℝ) (y 0) : Fin (n + 1) → ℝ) := by
-          ext a; refine Fin.cases (by simp) (fun m => by simp) a
-        rw [hcons, show householderVec u ((Fin.cons (0 : ℝ) (y j.succ) : Fin (n + 1) → ℝ) -
-              (Fin.cons (0 : ℝ) (y 0) : Fin (n + 1) → ℝ)) =
-            householderVec u (Fin.cons (0 : ℝ) (y j.succ)) -
-              householderVec u (Fin.cons (0 : ℝ) (y 0)) from
-            (householderLinearMap u).map_sub _ _]
-        ext a; simp only [bpCoordMap, Pi.sub_apply, Pi.add_apply, Pi.smul_apply, u, t, y]; ring
-      rw [← hdiff]
-      have hBv := congrFun hv_mul j
-      simpa [vecDot, B, Matrix.mulVec, dotProduct, Fin.sum_univ_succ] using hBv
-    -- Apply `Q_u` symmetry: `Q_u (0, v)` has tail orthogonal to all `y j.succ - y 0`, hence 0.
-    let w : Fin (n + 1) → ℝ := householderVec u (Fin.cons 0 v)
-    have hwtail : (simplexEdgeMatrix y)ᵀ.mulVec (fun k => w k.succ) = 0 := by
-      ext j
-      have h0 := horth j
-      rw [householderVec_symm_dot] at h0
-      simpa [w, vecDot, Fin.sum_univ_succ, Matrix.mulVec, dotProduct, simplexEdgeMatrix_apply]
-        using h0
-    have hdetT : (simplexEdgeMatrix y)ᵀ.det ≠ 0 := by rw [Matrix.det_transpose]; exact hX
-    have hwt0 : (fun k : Fin n => w k.succ) = 0 := by
-      have h1 := congrArg ((simplexEdgeMatrix y)ᵀ⁻¹).mulVec hwtail
-      rw [Matrix.mulVec_mulVec, Matrix.nonsing_inv_mul _ (isUnit_iff_ne_zero.mpr hdetT),
-        Matrix.one_mulVec, Matrix.mulVec_zero] at h1
-      exact h1
-    have hw_eq : w = w 0 • Pi.single (0 : Fin (n + 1)) (1 : ℝ) := by
-      ext a; refine Fin.cases (by simp) (fun k => ?_) a
-      have hk := congrFun hwt0 k
-      simp [hk]
-    have hv_eq : Fin.cons (0 : ℝ) v = (-w 0) • u := by
-      let e0 : Fin (n + 1) → ℝ := Pi.single (0 : Fin (n + 1)) (1 : ℝ)
-      have h1 : Fin.cons (0 : ℝ) v = householderVec u (w 0 • e0) := by
-        rw [← hw_eq]; exact (householderVec_involutive hu hu0 _).symm
-      have hsmul : householderVec u (w 0 • e0) = w 0 • householderVec u e0 :=
-        (householderLinearMap u).map_smul (w 0) e0
-      rw [h1, hsmul, householderVec_e0 hu hu0, smul_neg, neg_smul]
-    have hw0 : w 0 = 0 := by
-      have h0 := congrFun hv_eq 0
-      simp only [Fin.cons_zero, Pi.smul_apply, smul_eq_mul, neg_mul] at h0
-      have hu_pos : 0 < u 0 := gnomonicUnit_zero_pos t
-      nlinarith
-    apply hv_ne
-    ext k
-    have hk := congrFun hv_eq k.succ
-    simpa [hw0] using hk
+  have hmem : Set.MapsTo (bpCoordMap (n := n)) Sdom Timg := bpCoordMap_mapsTo n
   have hinj : Set.InjOn (bpCoordMap (n := n)) Sdom := by
     intro X₁ hX₁ X₂ hX₂ hEq
-    have hZ : bpCoordMap X₁ ∈ Timg := hmem X₁ hX₁
+    have hZ : bpCoordMap X₁ ∈ Timg := hmem hX₁
     let Z := bpCoordMap X₁
     let B : Matrix (Fin n) (Fin n) ℝ := Matrix.of fun j k => Z j.succ k.succ - Z 0 k.succ
     let c : Fin n → ℝ := fun j => Z j.succ 0 - Z 0 0
@@ -700,82 +810,7 @@ private lemma bpCoordMap_bijOn (n : ℕ) :
       have hcons := congrArg (householderVec u) hQ
       rw [householderVec_involutive hu hu0, householderVec_involutive hu hu0] at hcons
       simpa using congrFun hcons j.succ
-  have hsurj : Set.SurjOn (bpCoordMap (n := n)) Sdom Timg := by
-    intro Z hZ
-    let B : Matrix (Fin n) (Fin n) ℝ := Matrix.of fun j k => Z j.succ k.succ - Z 0 k.succ
-    let c : Fin n → ℝ := fun j => Z j.succ 0 - Z 0 0
-    have hB_unit : IsUnit B.det := isUnit_iff_ne_zero.mpr hZ
-    let t : Fin n → ℝ := -(B⁻¹.mulVec c)
-    let u := gnomonicUnit t
-    have hu : u ⬝ᵥ u = 1 := by simpa [u, dotProduct, sq] using gnomonicUnit_norm_sq t
-    have hu0 : 1 + u 0 ≠ 0 := by linarith [gnomonicUnit_zero_pos t]
-    let p : ℝ := vecDot (Z 0) u
-    have hBt : B.mulVec t = -c := by
-      dsimp only [t]
-      rw [Matrix.mulVec_neg, Matrix.mulVec_mulVec, Matrix.mul_nonsing_inv _ hB_unit,
-        Matrix.one_mulVec]
-    have hdot_eq : ∀ i : Fin (n + 1), vecDot (Z i) u = p := fun i => by
-      refine Fin.cases rfl (fun j => ?_) i
-      have hdiff : vecDot (Z j.succ) u - vecDot (Z 0) u =
-          (Real.sqrt (gnomonicDenom t))⁻¹ * (c j + (B.mulVec t) j) := by
-        dsimp only [vecDot, u, gnomonicUnit, c, B, Matrix.mulVec, dotProduct]
-        rw [← Finset.sum_sub_distrib, Fin.sum_univ_succ]
-        simp only [Pi.smul_apply, Fin.cons_zero, Fin.cons_succ, smul_eq_mul, mul_one]
-        rw [mul_add, Finset.mul_sum]
-        congr 1
-        · ring
-        · refine Finset.sum_congr rfl fun k _ => by simp only [Matrix.of_apply]; ring
-      rw [hBt, Pi.neg_apply, add_neg_cancel, mul_zero] at hdiff
-      linarith
-    let w : Fin (n + 1) → Fin (n + 1) → ℝ := fun i => householderVec u (Z i - p • u)
-    have hw0 : ∀ i : Fin (n + 1), w i 0 = 0 := fun i => by
-      have h0 : w i 0 = vecDot (householderVec u (Z i - p • u))
-          (Pi.single (0 : Fin (n + 1)) (1 : ℝ)) := by
-        simp [w, vecDot, dotProduct_single]
-      rw [h0, householderVec_symm_dot, householderVec_e0 hu hu0]
-      change (Z i - p • u) ⬝ᵥ (-u) = 0
-      rw [dotProduct_neg, sub_dotProduct, smul_dotProduct, smul_eq_mul, hu,
-        show Z i ⬝ᵥ u = p from hdot_eq i, mul_one, sub_self, neg_zero]
-    let X : Fin (n + 1) → Fin (n + 1) → ℝ := fun i a =>
-      Fin.cases (Fin.cases p t i) (fun j => w i j.succ) a
-    have hbpX : bpCoordMap X = Z := by
-      ext i a
-      have htX : (fun j : Fin n => X j.succ 0) = t := by ext j; simp [X]
-      have hpX : X 0 0 = p := by simp [X]
-      have hconsX : Fin.cons (0 : ℝ) (fun j : Fin n => X i j.succ) = w i := by
-        ext b; refine Fin.cases (by simp [hw0 i]) (fun j => by simp [X]) b
-      change X 0 0 * gnomonicUnit (fun j => X j.succ 0) a +
-          householderVec (gnomonicUnit (fun j => X j.succ 0))
-            (Fin.cons 0 (fun j => X i j.succ)) a = Z i a
-      rw [hpX, htX, hconsX]
-      dsimp only [w]
-      rw [householderVec_involutive hu hu0]
-      simp [u]
-    refine ⟨X, ?_, hbpX⟩
-    change (simplexEdgeMatrix (fun i j => X i j.succ)).det ≠ 0
-    intro hdet0
-    obtain ⟨α, hα_ne, hα_mul⟩ := Matrix.exists_mulVec_eq_zero_iff.mpr hdet0
-    have hB_α : Bᵀ.mulVec α = 0 := by
-      ext k
-      have hsum_w : ∑ j : Fin n, α j • (w j.succ - w 0) = 0 := by
-        ext a; refine Fin.cases (by simp [hw0]) (fun m => ?_) a
-        have hm := congrFun hα_mul m
-        simpa [Matrix.mulVec, dotProduct, simplexEdgeMatrix_apply, X, mul_comm] using hm
-      have hsum_Z : ∑ j : Fin n, α j • (Z j.succ - Z 0) = 0 := by
-        let Qlin := householderLinearMap u
-        have h1 : ∀ j : Fin n, Z j.succ - Z 0 = Qlin (w j.succ - w 0) := fun j => by
-          rw [map_sub]
-          have hwj : Qlin (w j.succ) = Z j.succ - p • u := householderVec_involutive hu hu0 _
-          have hw0' : Qlin (w 0) = Z 0 - p • u := householderVec_involutive hu hu0 _
-          rw [hwj, hw0']; abel
-        simp_rw [h1, ← map_smul, ← map_sum, hsum_w, map_zero]
-      have hk := congrFun hsum_Z k.succ
-      simpa [Matrix.mulVec, dotProduct, B, Matrix.transpose_apply, Finset.sum_apply,
-        mul_comm] using hk
-    have hBT_unit : IsUnit Bᵀ.det := by rw [Matrix.det_transpose]; exact hB_unit
-    have h1 := congrArg (Bᵀ⁻¹).mulVec hB_α
-    exact hα_ne (by simpa [Matrix.mulVec_mulVec, Matrix.nonsing_inv_mul _ hBT_unit] using h1)
-  exact ⟨hmem, hinj, hsurj⟩
+  exact ⟨hmem, hinj, bpCoordMap_surjOn n⟩
 
 /-! ### 3. Affine Blaschke–Petkantschin Formula for Hyperplanes -/
 

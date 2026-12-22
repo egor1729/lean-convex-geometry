@@ -356,6 +356,179 @@ private lemma integrableOn_one_sub_sq_rpow {d : ℕ} (hd : 2 ≤ d) :
   rw [lintegral_Ioo_one_sub_sq_rpow hd] at hle
   exact lt_of_le_of_lt hle ENNReal.ofReal_lt_top
 
+/-- Two-step scaling reduction `t = ρ * s`, `ρ = (1 + s²)^{-1/2} * u` for the cylindrical
+Gaussian integral. -/
+private lemma lintegral_Ioi_cylindrical_scale (k : ℕ) {f : ℝ → ℝ≥0∞} (hf : Measurable f) :
+    ∫⁻ ρ in Ioi (0 : ℝ), ∫⁻ t : ℝ,
+        ENNReal.ofReal (ρ ^ k) *
+          (ENNReal.ofReal (Real.exp (-(t ^ 2 + ρ ^ 2) / 2)) *
+            f (t / Real.sqrt (t ^ 2 + ρ ^ 2))) =
+      (∫⁻ u in Ioi (0 : ℝ), ENNReal.ofReal (u ^ (k + 1) * Real.exp (-(u ^ 2) / 2))) *
+        ∫⁻ s : ℝ, f (s / Real.sqrt (1 + s ^ 2)) *
+          ENNReal.ofReal ((1 + s ^ 2) ^ (-((k + 2 : ℕ) : ℝ) / 2)) := by
+  let I0 : ℝ≥0∞ := ∫⁻ u in Ioi (0 : ℝ), ENNReal.ofReal (u ^ (k + 1) * Real.exp (-(u ^ 2) / 2))
+  have hscale_t : ∀ ρ ∈ Ioi (0 : ℝ),
+      ∫⁻ t : ℝ,
+          ENNReal.ofReal (ρ ^ k) *
+            (ENNReal.ofReal (Real.exp (-(t ^ 2 + ρ ^ 2) / 2)) *
+              f (t / Real.sqrt (t ^ 2 + ρ ^ 2))) =
+        ∫⁻ s : ℝ,
+          ENNReal.ofReal (ρ ^ (k + 1) * Real.exp (-(ρ ^ 2 * (1 + s ^ 2)) / 2)) *
+            f (s / Real.sqrt (1 + s ^ 2)) := by
+    intro ρ hρ
+    have hρ0 : 0 < ρ := hρ
+    have himg : (fun s : ℝ => ρ * s) '' (univ : Set ℝ) = univ := by
+      ext t; simp only [mem_image, mem_univ, true_and, iff_true]
+      exact ⟨t / ρ, mul_div_cancel₀ t hρ0.ne'⟩
+    have hchg := lintegral_image_eq_lintegral_abs_deriv_mul MeasurableSet.univ
+      (fun s _ => by simpa [mul_one] using (hasDerivAt_id s).const_mul ρ)
+      ((mul_right_injective₀ hρ0.ne').injOn)
+      (fun t : ℝ =>
+        ENNReal.ofReal (ρ ^ k) *
+          (ENNReal.ofReal (Real.exp (-(t ^ 2 + ρ ^ 2) / 2)) *
+            f (t / Real.sqrt (t ^ 2 + ρ ^ 2))))
+    rw [himg, Measure.restrict_univ] at hchg; rw [hchg]
+    refine lintegral_congr fun s => ?_
+    have hsq : Real.sqrt ((ρ * s) ^ 2 + ρ ^ 2) = ρ * Real.sqrt (1 + s ^ 2) := by
+      rw [show (ρ * s) ^ 2 + ρ ^ 2 = ρ ^ 2 * (1 + s ^ 2) by ring,
+        Real.sqrt_mul (sq_nonneg ρ), Real.sqrt_sq hρ0.le]
+    have hdiv : ρ * s / Real.sqrt ((ρ * s) ^ 2 + ρ ^ 2) = s / Real.sqrt (1 + s ^ 2) := by
+      rw [hsq, mul_div_mul_left _ _ hρ0.ne']
+    rw [abs_of_pos hρ0, hdiv, ← mul_assoc, ← mul_assoc,
+      ← ENNReal.ofReal_mul hρ0.le, ← ENNReal.ofReal_mul (mul_nonneg hρ0.le (pow_nonneg hρ0.le k))]
+    congr 2
+    rw [show ρ * ρ ^ k = ρ ^ (k + 1) by rw [pow_succ, mul_comm]]
+    congr 1; ring_nf
+  rw [setLIntegral_congr_fun measurableSet_Ioi hscale_t]
+  have hm_pair2 : Measurable (Function.uncurry fun (ρ s : ℝ) =>
+      ENNReal.ofReal (ρ ^ (k + 1) * Real.exp (-(ρ ^ 2 * (1 + s ^ 2)) / 2)) *
+        f (s / Real.sqrt (1 + s ^ 2))) :=
+    (ENNReal.measurable_ofReal.comp (by fun_prop)).mul
+      (hf.comp (measurable_snd.div (by fun_prop)))
+  rw [lintegral_lintegral_swap hm_pair2.aemeasurable]
+  have hscale_ρ : ∀ s : ℝ,
+      ∫⁻ ρ in Ioi (0 : ℝ),
+          ENNReal.ofReal (ρ ^ (k + 1) * Real.exp (-(ρ ^ 2 * (1 + s ^ 2)) / 2)) *
+            f (s / Real.sqrt (1 + s ^ 2)) =
+        I0 * (f (s / Real.sqrt (1 + s ^ 2)) *
+          ENNReal.ofReal ((1 + s ^ 2) ^ (-((k + 2 : ℕ) : ℝ) / 2))) := by
+    intro s
+    have h1s : 0 < 1 + s ^ 2 := by positivity
+    set α : ℝ := (Real.sqrt (1 + s ^ 2))⁻¹
+    have hα : 0 < α := inv_pos.mpr (Real.sqrt_pos.mpr h1s)
+    have himg : (fun u : ℝ => α * u) '' Ioi (0 : ℝ) = Ioi (0 : ℝ) := by
+      ext ρ; simp only [mem_image, mem_Ioi]
+      exact ⟨fun ⟨u, hu, h⟩ => h ▸ mul_pos hα hu,
+        fun hρ => ⟨ρ / α, div_pos hρ hα, mul_div_cancel₀ ρ hα.ne'⟩⟩
+    have hchg := lintegral_image_eq_lintegral_abs_deriv_mul (s := Ioi (0 : ℝ)) measurableSet_Ioi
+      (fun u _ => by simpa [mul_one] using ((hasDerivAt_id u).const_mul α).hasDerivWithinAt)
+      ((mul_right_injective₀ hα.ne').injOn)
+      (fun ρ : ℝ =>
+        ENNReal.ofReal (ρ ^ (k + 1) * Real.exp (-(ρ ^ 2 * (1 + s ^ 2)) / 2)) *
+          f (s / Real.sqrt (1 + s ^ 2)))
+    rw [himg] at hchg; rw [hchg]
+    have hα_pow : α * α ^ (k + 1) = (1 + s ^ 2) ^ (-((k + 2 : ℕ) : ℝ) / 2) := by
+      have h1 : α * α ^ (k + 1) = α ^ (k + 2) := by ring
+      rw [h1]; dsimp only [α]
+      rw [inv_pow, Real.sqrt_eq_rpow, ← Real.rpow_natCast _ (k + 2),
+        ← Real.rpow_mul h1s.le, ← Real.rpow_neg h1s.le]
+      congr 1; ring
+    have hpt : ∀ u ∈ Ioi (0 : ℝ),
+        ENNReal.ofReal |α| *
+            (ENNReal.ofReal ((α * u) ^ (k + 1) * Real.exp (-((α * u) ^ 2 * (1 + s ^ 2)) / 2)) *
+              f (s / Real.sqrt (1 + s ^ 2))) =
+          (f (s / Real.sqrt (1 + s ^ 2)) *
+              ENNReal.ofReal ((1 + s ^ 2) ^ (-((k + 2 : ℕ) : ℝ) / 2))) *
+            ENNReal.ofReal (u ^ (k + 1) * Real.exp (-(u ^ 2) / 2)) := by
+      intro u _
+      have hsq : (α * u) ^ 2 * (1 + s ^ 2) = u ^ 2 := by
+        dsimp only [α]; rw [mul_pow, inv_pow, Real.sq_sqrt h1s.le]; field_simp [h1s.ne']
+      rw [abs_of_pos hα, hsq, mul_pow, ← mul_assoc, ← ENNReal.ofReal_mul hα.le]
+      have hrearr :
+          α * (α ^ (k + 1) * u ^ (k + 1) * Real.exp (-(u ^ 2) / 2)) =
+            (1 + s ^ 2) ^ (-((k + 2 : ℕ) : ℝ) / 2) * (u ^ (k + 1) * Real.exp (-(u ^ 2) / 2)) := by
+        rw [← hα_pow]; ring
+      rw [hrearr, ENNReal.ofReal_mul (Real.rpow_nonneg h1s.le _)]
+      ring
+    have hm_u : Measurable (fun u : ℝ =>
+        ENNReal.ofReal (u ^ (k + 1) * Real.exp (-(u ^ 2) / 2))) :=
+      ENNReal.measurable_ofReal.comp (by fun_prop)
+    rw [setLIntegral_congr_fun measurableSet_Ioi hpt, lintegral_const_mul _ hm_u, mul_comm]
+  simp_rw [hscale_ρ]
+  have hm_s : Measurable (fun s : ℝ =>
+      f (s / Real.sqrt (1 + s ^ 2)) *
+        ENNReal.ofReal ((1 + s ^ 2) ^ (-((k + 2 : ℕ) : ℝ) / 2))) :=
+    (hf.comp (measurable_id.div (by fun_prop))).mul
+      (ENNReal.measurable_ofReal.comp
+        ((continuous_const.add (continuous_pow 2)).measurable.pow_const _))
+  rw [lintegral_const_mul _ hm_s]
+
+/-- Change of variables `s = t / √(1 - t²)` transforming the `ℝ`-integral to `Ioo (-1) 1`. -/
+private lemma lintegral_tan_sub_one_add_sq (k : ℕ) (f : ℝ → ℝ≥0∞) :
+    ∫⁻ s : ℝ, f (s / Real.sqrt (1 + s ^ 2)) *
+        ENNReal.ofReal ((1 + s ^ 2) ^ (-((k + 2 : ℕ) : ℝ) / 2)) =
+      ∫⁻ t in Ioo (-1 : ℝ) 1,
+        f t * ENNReal.ofReal ((1 - t ^ 2) ^ ((((k + 2 : ℕ) : ℝ) - 3) / 2)) := by
+  let ψ : ℝ → ℝ := fun t => t / Real.sqrt (1 - t ^ 2)
+  have hψ_sq : ∀ t ∈ Ioo (-1 : ℝ) 1, 1 + ψ t ^ 2 = (1 - t ^ 2)⁻¹ := fun t ⟨h1, h2⟩ => by
+    have hpos : 0 < 1 - t ^ 2 := by nlinarith
+    dsimp only [ψ]; rw [div_pow, Real.sq_sqrt hpos.le]; field_simp [hpos.ne']; ring
+  have hψ_inv : ∀ t ∈ Ioo (-1 : ℝ) 1, ψ t / Real.sqrt (1 + ψ t ^ 2) = t := fun t ht => by
+    have hpos : 0 < 1 - t ^ 2 := by nlinarith [ht.1, ht.2]
+    rw [hψ_sq t ht, Real.sqrt_inv]
+    dsimp only [ψ]
+    rw [div_inv_eq_mul, div_mul_cancel₀ _ (Real.sqrt_pos.mpr hpos).ne']
+  have hψ_img : ψ '' Ioo (-1 : ℝ) 1 = univ := by
+    ext s; simp only [mem_image, mem_Ioo, mem_univ, iff_true]
+    have h1s : 0 < 1 + s ^ 2 := by positivity
+    let t := s / Real.sqrt (1 + s ^ 2)
+    have ht_sq : t ^ 2 = s ^ 2 / (1 + s ^ 2) := by
+      dsimp only [t]; rw [div_pow, Real.sq_sqrt h1s.le]
+    have ht_lt : t ^ 2 < 1 := by rw [ht_sq, div_lt_one h1s]; linarith
+    refine ⟨t, abs_lt.mp (by nlinarith [sq_abs t]), ?_⟩
+    have h1t : 1 - t ^ 2 = (1 + s ^ 2)⁻¹ := by rw [ht_sq]; field_simp [h1s.ne']; ring
+    dsimp only [ψ, t]
+    rw [h1t, Real.sqrt_inv, div_inv_eq_mul, div_mul_cancel₀ _ (Real.sqrt_pos.mpr h1s).ne']
+  have hψ_inj : InjOn ψ (Ioo (-1 : ℝ) 1) := fun t₁ ht₁ t₂ ht₂ h => by
+    rw [← hψ_inv t₁ ht₁, ← hψ_inv t₂ ht₂, h]
+  have hψ_deriv : ∀ t ∈ Ioo (-1 : ℝ) 1,
+      HasDerivWithinAt ψ ((1 - t ^ 2) ^ (-(3 : ℝ) / 2)) (Ioo (-1 : ℝ) 1) t := by
+    intro t ⟨h1, h2⟩
+    have hpos : 0 < 1 - t ^ 2 := by nlinarith
+    have hd1 : HasDerivAt (fun x : ℝ => 1 - x ^ 2) (-2 * t) t := by
+      convert (hasDerivAt_const t (1 : ℝ)).sub (hasDerivAt_pow 2 t) using 1; ring
+    have hd_div := (hasDerivAt_id t).div (hd1.sqrt hpos.ne') (Real.sqrt_pos.mpr hpos).ne'
+    have hval :
+        (1 * Real.sqrt (1 - t ^ 2) - t * (-2 * t / (2 * Real.sqrt (1 - t ^ 2)))) /
+            Real.sqrt (1 - t ^ 2) ^ 2 = (1 - t ^ 2) ^ (-(3 : ℝ) / 2) := by
+      have hsq_pos : 0 < Real.sqrt (1 - t ^ 2) := Real.sqrt_pos.mpr hpos
+      rw [Real.sq_sqrt hpos.le]
+      have hlhs :
+          (1 * Real.sqrt (1 - t ^ 2) - t * (-2 * t / (2 * Real.sqrt (1 - t ^ 2)))) /
+              (1 - t ^ 2) = 1 / ((1 - t ^ 2) * Real.sqrt (1 - t ^ 2)) := by
+        field_simp [hpos.ne', hsq_pos.ne']; nlinarith [Real.sq_sqrt hpos.le]
+      rw [hlhs, Real.sqrt_eq_rpow,
+        show (1 - t ^ 2) * (1 - t ^ 2) ^ (1 / 2 : ℝ) = (1 - t ^ 2) ^ ((3 : ℝ) / 2) by
+          conv_lhs => arg 1; rw [← Real.rpow_one (1 - t ^ 2)]
+          rw [← Real.rpow_add hpos]; norm_num,
+        one_div, ← Real.rpow_neg hpos.le]
+      congr 1; ring
+    convert hd_div.hasDerivWithinAt using 1
+    · rfl
+    · exact hval.symm
+  have hchg := lintegral_image_eq_lintegral_abs_deriv_mul measurableSet_Ioo hψ_deriv hψ_inj
+    (fun s : ℝ =>
+      f (s / Real.sqrt (1 + s ^ 2)) *
+        ENNReal.ofReal ((1 + s ^ 2) ^ (-((k + 2 : ℕ) : ℝ) / 2)))
+  rw [hψ_img, Measure.restrict_univ] at hchg; rw [hchg]
+  refine setLIntegral_congr_fun measurableSet_Ioo fun t ht => ?_
+  have hpos : 0 < 1 - t ^ 2 := by nlinarith [ht.1, ht.2]
+  rw [abs_of_pos (Real.rpow_pos_of_pos hpos _), hψ_inv t ht, hψ_sq t ht,
+    mul_left_comm, ← ENNReal.ofReal_mul (Real.rpow_nonneg hpos.le _)]
+  congr 2
+  rw [Real.inv_rpow hpos.le, ← Real.rpow_neg hpos.le, ← Real.rpow_add hpos]
+  congr 1; push_cast; ring
+
 /-- **Spherical Slice Formula (`ℝ≥0∞` form) on `EuclideanSpace ℝ (Fin (k + 2))`:**
 for every measurable `g : ℝ → ℝ≥0∞`, the uniform spherical integral of `g (u 0)` equals
 `((k + 1) / A_{k + 2}) ∫⁻_{(-1, 1)} g(t) (1 - t²)^((k - 1)/2) dt`. -/
@@ -380,8 +553,7 @@ private lemma lintegral_comp_coord_sphereProb_euclidean (k : ℕ)
     congr 1
     change ‖x‖⁻¹ * x.ofLp 0 = x.ofLp 0 / ‖x‖
     rw [div_eq_inv_mul]
-  -- Step 2: cylindrical coordinates `(t, x') ∈ ℝ × E1` + polar on `E1` + two 1D scalings
-  -- + `s = t / √(1 - t²)`.
+  -- Step 2: cylindrical coords `(t, x') ∈ ℝ × E1`, polar on `E1`, scaling, and `s = t / √(1 - t²)`.
   let I0 : ℝ≥0∞ := ∫⁻ u in Ioi (0 : ℝ), ENNReal.ofReal (u ^ (k + 1) * Real.exp (-(u ^ 2) / 2))
   let C : ℝ≥0∞ :=
     ENNReal.ofReal ((2 * Real.pi) ^ (-((k + 2 : ℕ) : ℝ) / 2)) *
@@ -478,162 +650,8 @@ private lemma lintegral_comp_coord_sphereProb_euclidean (k : ℕ)
       (ENNReal.measurable_ofReal.comp (by fun_prop)).mul
         ((ENNReal.measurable_ofReal.comp (by fun_prop)).mul
           (hf.comp (measurable_fst.div (by fun_prop))))
-    rw [lintegral_lintegral_swap hm_pair.aemeasurable]
-    have hscale_t : ∀ ρ ∈ Ioi (0 : ℝ),
-        ∫⁻ t : ℝ,
-            ENNReal.ofReal (ρ ^ k) *
-              (ENNReal.ofReal (Real.exp (-(t ^ 2 + ρ ^ 2) / 2)) *
-                f (t / Real.sqrt (t ^ 2 + ρ ^ 2))) =
-          ∫⁻ s : ℝ,
-            ENNReal.ofReal (ρ ^ (k + 1) * Real.exp (-(ρ ^ 2 * (1 + s ^ 2)) / 2)) *
-              f (s / Real.sqrt (1 + s ^ 2)) := by
-      intro ρ hρ
-      have hρ0 : 0 < ρ := hρ
-      have himg : (fun s : ℝ => ρ * s) '' (univ : Set ℝ) = univ := by
-        ext t; simp only [mem_image, mem_univ, true_and, iff_true]
-        exact ⟨t / ρ, mul_div_cancel₀ t hρ0.ne'⟩
-      have hchg := lintegral_image_eq_lintegral_abs_deriv_mul MeasurableSet.univ
-        (fun s _ => by simpa [mul_one] using (hasDerivAt_id s).const_mul ρ)
-        ((mul_right_injective₀ hρ0.ne').injOn)
-        (fun t : ℝ =>
-          ENNReal.ofReal (ρ ^ k) *
-            (ENNReal.ofReal (Real.exp (-(t ^ 2 + ρ ^ 2) / 2)) *
-              f (t / Real.sqrt (t ^ 2 + ρ ^ 2))))
-      rw [himg, Measure.restrict_univ] at hchg; rw [hchg]
-      refine lintegral_congr fun s => ?_
-      have hsq : Real.sqrt ((ρ * s) ^ 2 + ρ ^ 2) = ρ * Real.sqrt (1 + s ^ 2) := by
-        rw [show (ρ * s) ^ 2 + ρ ^ 2 = ρ ^ 2 * (1 + s ^ 2) by ring,
-          Real.sqrt_mul (sq_nonneg ρ), Real.sqrt_sq hρ0.le]
-      have hdiv : ρ * s / Real.sqrt ((ρ * s) ^ 2 + ρ ^ 2) = s / Real.sqrt (1 + s ^ 2) := by
-        rw [hsq, mul_div_mul_left _ _ hρ0.ne']
-      rw [abs_of_pos hρ0, hdiv, ← mul_assoc, ← mul_assoc,
-        ← ENNReal.ofReal_mul hρ0.le, ← ENNReal.ofReal_mul (mul_nonneg hρ0.le (pow_nonneg hρ0.le k))]
-      congr 2
-      rw [show ρ * ρ ^ k = ρ ^ (k + 1) by rw [pow_succ, mul_comm]]
-      congr 1; ring_nf
-    rw [setLIntegral_congr_fun measurableSet_Ioi hscale_t]
-    have hm_pair2 : Measurable (Function.uncurry fun (ρ s : ℝ) =>
-        ENNReal.ofReal (ρ ^ (k + 1) * Real.exp (-(ρ ^ 2 * (1 + s ^ 2)) / 2)) *
-          f (s / Real.sqrt (1 + s ^ 2))) :=
-      (ENNReal.measurable_ofReal.comp (by fun_prop)).mul
-        (hf.comp (measurable_snd.div (by fun_prop)))
-    rw [lintegral_lintegral_swap hm_pair2.aemeasurable]
-    have hscale_ρ : ∀ s : ℝ,
-        ∫⁻ ρ in Ioi (0 : ℝ),
-            ENNReal.ofReal (ρ ^ (k + 1) * Real.exp (-(ρ ^ 2 * (1 + s ^ 2)) / 2)) *
-              f (s / Real.sqrt (1 + s ^ 2)) =
-          I0 * (f (s / Real.sqrt (1 + s ^ 2)) *
-            ENNReal.ofReal ((1 + s ^ 2) ^ (-((k + 2 : ℕ) : ℝ) / 2))) := by
-      intro s
-      have h1s : 0 < 1 + s ^ 2 := by positivity
-      set α : ℝ := (Real.sqrt (1 + s ^ 2))⁻¹
-      have hα : 0 < α := inv_pos.mpr (Real.sqrt_pos.mpr h1s)
-      have himg : (fun u : ℝ => α * u) '' Ioi (0 : ℝ) = Ioi (0 : ℝ) := by
-        ext ρ; simp only [mem_image, mem_Ioi]
-        exact ⟨fun ⟨u, hu, h⟩ => h ▸ mul_pos hα hu,
-          fun hρ => ⟨ρ / α, div_pos hρ hα, mul_div_cancel₀ ρ hα.ne'⟩⟩
-      have hchg := lintegral_image_eq_lintegral_abs_deriv_mul (s := Ioi (0 : ℝ)) measurableSet_Ioi
-        (fun u _ => by simpa [mul_one] using ((hasDerivAt_id u).const_mul α).hasDerivWithinAt)
-        ((mul_right_injective₀ hα.ne').injOn)
-        (fun ρ : ℝ =>
-          ENNReal.ofReal (ρ ^ (k + 1) * Real.exp (-(ρ ^ 2 * (1 + s ^ 2)) / 2)) *
-            f (s / Real.sqrt (1 + s ^ 2)))
-      rw [himg] at hchg; rw [hchg]
-      have hα_pow : α * α ^ (k + 1) = (1 + s ^ 2) ^ (-((k + 2 : ℕ) : ℝ) / 2) := by
-        have h1 : α * α ^ (k + 1) = α ^ (k + 2) := by ring
-        rw [h1]; dsimp only [α]
-        rw [inv_pow, Real.sqrt_eq_rpow, ← Real.rpow_natCast _ (k + 2),
-          ← Real.rpow_mul h1s.le, ← Real.rpow_neg h1s.le]
-        congr 1; ring
-      have hpt : ∀ u ∈ Ioi (0 : ℝ),
-          ENNReal.ofReal |α| *
-              (ENNReal.ofReal ((α * u) ^ (k + 1) * Real.exp (-((α * u) ^ 2 * (1 + s ^ 2)) / 2)) *
-                f (s / Real.sqrt (1 + s ^ 2))) =
-            (f (s / Real.sqrt (1 + s ^ 2)) *
-                ENNReal.ofReal ((1 + s ^ 2) ^ (-((k + 2 : ℕ) : ℝ) / 2))) *
-              ENNReal.ofReal (u ^ (k + 1) * Real.exp (-(u ^ 2) / 2)) := by
-        intro u _
-        have hsq : (α * u) ^ 2 * (1 + s ^ 2) = u ^ 2 := by
-          dsimp only [α]; rw [mul_pow, inv_pow, Real.sq_sqrt h1s.le]; field_simp [h1s.ne']
-        rw [abs_of_pos hα, hsq, mul_pow, ← mul_assoc, ← ENNReal.ofReal_mul hα.le]
-        have hrearr :
-            α * (α ^ (k + 1) * u ^ (k + 1) * Real.exp (-(u ^ 2) / 2)) =
-              (1 + s ^ 2) ^ (-((k + 2 : ℕ) : ℝ) / 2) * (u ^ (k + 1) * Real.exp (-(u ^ 2) / 2)) := by
-          rw [← hα_pow]; ring
-        rw [hrearr, ENNReal.ofReal_mul (Real.rpow_nonneg h1s.le _)]
-        ring
-      have hm_u : Measurable (fun u : ℝ =>
-          ENNReal.ofReal (u ^ (k + 1) * Real.exp (-(u ^ 2) / 2))) :=
-        ENNReal.measurable_ofReal.comp (by fun_prop)
-      rw [setLIntegral_congr_fun measurableSet_Ioi hpt, lintegral_const_mul _ hm_u, mul_comm]
-    simp_rw [hscale_ρ]
-    have hm_s : Measurable (fun s : ℝ =>
-        f (s / Real.sqrt (1 + s ^ 2)) *
-          ENNReal.ofReal ((1 + s ^ 2) ^ (-((k + 2 : ℕ) : ℝ) / 2))) :=
-      (hf.comp (measurable_id.div (by fun_prop))).mul
-        (ENNReal.measurable_ofReal.comp
-          ((continuous_const.add (continuous_pow 2)).measurable.pow_const _))
-    rw [lintegral_const_mul _ hm_s, ← mul_assoc]
-    congr 1
-    let ψ : ℝ → ℝ := fun t => t / Real.sqrt (1 - t ^ 2)
-    have hψ_sq : ∀ t ∈ Ioo (-1 : ℝ) 1, 1 + ψ t ^ 2 = (1 - t ^ 2)⁻¹ := fun t ⟨h1, h2⟩ => by
-      have hpos : 0 < 1 - t ^ 2 := by nlinarith
-      dsimp only [ψ]; rw [div_pow, Real.sq_sqrt hpos.le]; field_simp [hpos.ne']; ring
-    have hψ_inv : ∀ t ∈ Ioo (-1 : ℝ) 1, ψ t / Real.sqrt (1 + ψ t ^ 2) = t := fun t ht => by
-      have hpos : 0 < 1 - t ^ 2 := by nlinarith [ht.1, ht.2]
-      rw [hψ_sq t ht, Real.sqrt_inv]
-      dsimp only [ψ]
-      rw [div_inv_eq_mul, div_mul_cancel₀ _ (Real.sqrt_pos.mpr hpos).ne']
-    have hψ_img : ψ '' Ioo (-1 : ℝ) 1 = univ := by
-      ext s; simp only [mem_image, mem_Ioo, mem_univ, iff_true]
-      have h1s : 0 < 1 + s ^ 2 := by positivity
-      let t := s / Real.sqrt (1 + s ^ 2)
-      have ht_sq : t ^ 2 = s ^ 2 / (1 + s ^ 2) := by
-        dsimp only [t]; rw [div_pow, Real.sq_sqrt h1s.le]
-      have ht_lt : t ^ 2 < 1 := by rw [ht_sq, div_lt_one h1s]; linarith
-      refine ⟨t, abs_lt.mp (by nlinarith [sq_abs t]), ?_⟩
-      have h1t : 1 - t ^ 2 = (1 + s ^ 2)⁻¹ := by rw [ht_sq]; field_simp [h1s.ne']; ring
-      dsimp only [ψ, t]
-      rw [h1t, Real.sqrt_inv, div_inv_eq_mul, div_mul_cancel₀ _ (Real.sqrt_pos.mpr h1s).ne']
-    have hψ_inj : InjOn ψ (Ioo (-1 : ℝ) 1) := fun t₁ ht₁ t₂ ht₂ h => by
-      rw [← hψ_inv t₁ ht₁, ← hψ_inv t₂ ht₂, h]
-    have hψ_deriv : ∀ t ∈ Ioo (-1 : ℝ) 1,
-        HasDerivWithinAt ψ ((1 - t ^ 2) ^ (-(3 : ℝ) / 2)) (Ioo (-1 : ℝ) 1) t := by
-      intro t ⟨h1, h2⟩
-      have hpos : 0 < 1 - t ^ 2 := by nlinarith
-      have hd1 : HasDerivAt (fun x : ℝ => 1 - x ^ 2) (-2 * t) t := by
-        convert (hasDerivAt_const t (1 : ℝ)).sub (hasDerivAt_pow 2 t) using 1; ring
-      have hd_div := (hasDerivAt_id t).div (hd1.sqrt hpos.ne') (Real.sqrt_pos.mpr hpos).ne'
-      have hval :
-          (1 * Real.sqrt (1 - t ^ 2) - t * (-2 * t / (2 * Real.sqrt (1 - t ^ 2)))) /
-              Real.sqrt (1 - t ^ 2) ^ 2 = (1 - t ^ 2) ^ (-(3 : ℝ) / 2) := by
-        have hsq_pos : 0 < Real.sqrt (1 - t ^ 2) := Real.sqrt_pos.mpr hpos
-        rw [Real.sq_sqrt hpos.le]
-        have hlhs :
-            (1 * Real.sqrt (1 - t ^ 2) - t * (-2 * t / (2 * Real.sqrt (1 - t ^ 2)))) /
-                (1 - t ^ 2) = 1 / ((1 - t ^ 2) * Real.sqrt (1 - t ^ 2)) := by
-          field_simp [hpos.ne', hsq_pos.ne']; nlinarith [Real.sq_sqrt hpos.le]
-        rw [hlhs, Real.sqrt_eq_rpow,
-          show (1 - t ^ 2) * (1 - t ^ 2) ^ (1 / 2 : ℝ) = (1 - t ^ 2) ^ ((3 : ℝ) / 2) by
-            conv_lhs => arg 1; rw [← Real.rpow_one (1 - t ^ 2)]
-            rw [← Real.rpow_add hpos]; norm_num,
-          one_div, ← Real.rpow_neg hpos.le]
-        congr 1; ring
-      convert hd_div.hasDerivWithinAt using 1
-      · rfl
-      · exact hval.symm
-    have hchg := lintegral_image_eq_lintegral_abs_deriv_mul measurableSet_Ioo hψ_deriv hψ_inj
-      (fun s : ℝ =>
-        f (s / Real.sqrt (1 + s ^ 2)) *
-          ENNReal.ofReal ((1 + s ^ 2) ^ (-((k + 2 : ℕ) : ℝ) / 2)))
-    rw [hψ_img, Measure.restrict_univ] at hchg; rw [hchg]
-    refine setLIntegral_congr_fun measurableSet_Ioo fun t ht => ?_
-    have hpos : 0 < 1 - t ^ 2 := by nlinarith [ht.1, ht.2]
-    rw [abs_of_pos (Real.rpow_pos_of_pos hpos _), hψ_inv t ht, hψ_sq t ht,
-      mul_left_comm, ← ENNReal.ofReal_mul (Real.rpow_nonneg hpos.le _)]
-    congr 2
-    rw [Real.inv_rpow hpos.le, ← Real.rpow_neg hpos.le, ← Real.rpow_add hpos]
-    congr 1; push_cast; ring
+    rw [lintegral_lintegral_swap hm_pair.aemeasurable, lintegral_Ioi_cylindrical_scale k hf,
+      ← mul_assoc, lintegral_tan_sub_one_add_sq k f]
   have hC : C = ENNReal.ofReal ((((k + 2 : ℕ) : ℝ) - 1) / ballVolumeRatio (k + 2)) := by
     have h1 := hgauss_eq (fun _ => 1) measurable_const
     rw [hcyl (fun _ => 1) measurable_const, lintegral_const, measure_univ, one_mul] at h1

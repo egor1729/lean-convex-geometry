@@ -419,6 +419,78 @@ private lemma withDensity_radial_eq_polar [Nontrivial E] {ψ : ℝ → ℝ}
     (measurableSet_Ioi.inter (hS.preimage (continuous_id.smul continuous_const).measurable))
     fun t ht => (ENNReal.ofReal_mul (pow_nonneg ht.1.le _)).symm
 
+/-- Polar fiber formula for a radial-density measure on `symmDiff K (closedBall 0 R)`. -/
+private lemma withDensity_radial_symmDiff_closedBall_eq_polar [Nontrivial E]
+    (K : ConvexBody E) (h0 : (0 : E) ∈ interior (K : Set E)) {R : ℝ} (hR : 0 < R)
+    {ψ : ℝ → ℝ} (hψ_meas : Measurable ψ) :
+    (volume.withDensity (fun x : E => ENNReal.ofReal (ψ ‖x‖)))
+        (symmDiff (K : Set E) (closedBall (0 : E) R)) =
+      ∫⁻ u : sphere (0 : E) 1,
+        (∫⁻ t in Ioo (min (gauge (K : Set E) u.val)⁻¹ R) (max (gauge (K : Set E) u.val)⁻¹ R),
+          ENNReal.ofReal (t ^ (Module.finrank ℝ E - 1) * ψ t))
+        ∂((volume : Measure E).toSphere) := by
+  have hSm : MeasurableSet (symmDiff (K : Set E) (closedBall (0 : E) R)) :=
+    (K.isClosed.measurableSet.diff isClosed_closedBall.measurableSet).union
+      (isClosed_closedBall.measurableSet.diff K.isClosed.measurableSet)
+  rw [withDensity_radial_eq_polar hψ_meas hSm]
+  refine lintegral_congr fun u => ?_
+  have hgu : 0 < gauge (K : Set E) u.val := gauge_pos_of_mem_sphere K h0 u.property
+  set ρ : ℝ := (gauge (K : Set E) u.val)⁻¹
+  have hnhds : (K : Set E) ∈ nhds (0 : E) := mem_interior_iff_mem_nhds.mp h0
+  have hmem_K_lt : ∀ {t : ℝ}, 0 < t → t < ρ → t • u.val ∈ (K : Set E) := fun {t} ht0 hlt => by
+    refine interior_subset ((gauge_lt_one_iff_mem_interior K.convex hnhds).mp ?_)
+    rw [gauge_smul_of_nonneg ht0.le, smul_eq_mul]
+    dsimp only [ρ] at hlt
+    rw [← one_div] at hlt
+    exact (lt_div_iff₀ hgu).mp hlt
+  have hmem_K_gt : ∀ {t : ℝ}, ρ < t → t • u.val ∉ (K : Set E) := fun {t} hgt hmem => by
+    have ht0 : 0 < t := lt_trans (inv_pos.mpr hgu) hgt
+    have hgle := gauge_le_one_of_mem hmem
+    rw [gauge_smul_of_nonneg ht0.le, smul_eq_mul] at hgle
+    have : t ≤ ρ := by
+      dsimp only [ρ]; rw [← one_div]
+      exact (le_div_iff₀ hgu).mpr (by simpa [mul_comm] using hgle)
+    linarith
+  have hae : ({t : ℝ | 0 < t ∧ t • u.val ∈ symmDiff (K : Set E) (closedBall (0 : E) R)} : Set ℝ)
+      =ᵐ[volume] Ioo (min ρ R) (max ρ R) := by
+    have hsub : Ioo (min ρ R) (max ρ R) ⊆
+        {t : ℝ | 0 < t ∧ t • u.val ∈ symmDiff (K : Set E) (closedBall (0 : E) R)} := by
+      intro t ⟨h1, h2⟩
+      have ht0 : 0 < t := lt_of_le_of_lt (le_min (inv_pos.mpr hgu).le hR.le) h1
+      refine ⟨ht0, ?_⟩
+      rcases le_total ρ R with hle | hle
+      · rw [min_eq_left hle] at h1; rw [max_eq_right hle] at h2
+        exact Or.inr ⟨by
+          rw [mem_closedBall_zero_iff, norm_smul, Real.norm_eq_abs, abs_of_pos ht0,
+            mem_sphere_zero_iff_norm.mp u.property, mul_one]; exact h2.le, hmem_K_gt h1⟩
+      · rw [min_eq_right hle] at h1; rw [max_eq_left hle] at h2
+        exact Or.inl ⟨hmem_K_lt ht0 h2, by
+          rw [mem_closedBall_zero_iff, norm_smul, Real.norm_eq_abs, abs_of_pos ht0,
+            mem_sphere_zero_iff_norm.mp u.property, mul_one]; linarith⟩
+    have hdiff : {t : ℝ | 0 < t ∧ t • u.val ∈ symmDiff (K : Set E) (closedBall (0 : E) R)} \
+        Ioo (min ρ R) (max ρ R) ⊆ {ρ, R} := by
+      rintro t ⟨⟨ht0, hsym⟩, hnot⟩
+      simp only [mem_Ioo, not_and, not_lt] at hnot
+      simp only [mem_insert_iff, mem_singleton_iff]
+      by_contra hne
+      push Not at hne
+      have hnorm : ‖t • u.val‖ = t := by
+        rw [norm_smul, Real.norm_eq_abs, abs_of_pos ht0,
+          mem_sphere_zero_iff_norm.mp u.property, mul_one]
+      rcases hsym with ⟨hK, hB⟩ | ⟨hB, hK⟩
+      · rw [mem_closedBall_zero_iff, hnorm, not_le] at hB
+        have htρ : t < ρ := lt_of_le_of_ne (not_lt.mp fun h => hmem_K_gt h hK) hne.1
+        exact not_le_of_gt (lt_max_of_lt_left htρ) (hnot (lt_of_le_of_lt (min_le_right _ _) hB))
+      · rw [mem_closedBall_zero_iff, hnorm] at hB
+        have htR : t < R := lt_of_le_of_ne hB hne.2
+        have hρt : ρ < t := lt_of_le_of_ne (not_lt.mp fun h => hK (hmem_K_lt ht0 h))
+          (Ne.symm hne.1)
+        exact not_le_of_gt (lt_max_of_lt_right htR) (hnot (lt_of_le_of_lt (min_le_left _ _) hρt))
+    exact MeasureTheory.ae_eq_set.mpr
+      ⟨measure_mono_null hdiff (Set.Finite.measure_zero (Set.toFinite _) volume),
+        by rw [Set.sdiff_eq_empty.mpr hsub, measure_empty]⟩
+  exact setLIntegral_congr hae
+
 /-- **Radial Measure Comparison:**
 For any `K : ConvexBody E` with `0 ∈ interior K`, radius `R > 0`, and any radial measure
 `μ = volume.withDensity (fun x => ENNReal.ofReal (ψ ‖x‖))` with measurable, nonnegative,
@@ -476,68 +548,8 @@ theorem radialMeasure_symmDiff_closedBall_le [Nontrivial E]
       ∫⁻ u : sphere (0 : E) 1,
         (∫⁻ t in Ioo (min (gauge (K : Set E) u.val)⁻¹ R) (max (gauge (K : Set E) u.val)⁻¹ R),
           ENNReal.ofReal (t ^ (d - 1) * ψ t))
-        ∂((volume : Measure E).toSphere) := by
-    have hSm : MeasurableSet (symmDiff (K : Set E) (closedBall (0 : E) R)) :=
-      (K.isClosed.measurableSet.diff isClosed_closedBall.measurableSet).union
-        (isClosed_closedBall.measurableSet.diff K.isClosed.measurableSet)
-    rw [withDensity_radial_eq_polar hψ_meas hSm]
-    refine lintegral_congr fun u => ?_
-    have hgu : 0 < gauge (K : Set E) u.val := gauge_pos_of_mem_sphere K h0 u.property
-    set ρ : ℝ := (gauge (K : Set E) u.val)⁻¹
-    have hnhds : (K : Set E) ∈ nhds (0 : E) := mem_interior_iff_mem_nhds.mp h0
-    have hmem_K_lt : ∀ {t : ℝ}, 0 < t → t < ρ → t • u.val ∈ (K : Set E) := fun {t} ht0 hlt => by
-      refine interior_subset ((gauge_lt_one_iff_mem_interior K.convex hnhds).mp ?_)
-      rw [gauge_smul_of_nonneg ht0.le, smul_eq_mul]
-      dsimp only [ρ] at hlt
-      rw [← one_div] at hlt
-      exact (lt_div_iff₀ hgu).mp hlt
-    have hmem_K_gt : ∀ {t : ℝ}, ρ < t → t • u.val ∉ (K : Set E) := fun {t} hgt hmem => by
-      have ht0 : 0 < t := lt_trans (inv_pos.mpr hgu) hgt
-      have hgle := gauge_le_one_of_mem hmem
-      rw [gauge_smul_of_nonneg ht0.le, smul_eq_mul] at hgle
-      have : t ≤ ρ := by
-        dsimp only [ρ]; rw [← one_div]
-        exact (le_div_iff₀ hgu).mpr (by simpa [mul_comm] using hgle)
-      linarith
-    have hae : ({t : ℝ | 0 < t ∧ t • u.val ∈ symmDiff (K : Set E) (closedBall (0 : E) R)} : Set ℝ)
-        =ᵐ[volume] Ioo (min ρ R) (max ρ R) := by
-      have hsub : Ioo (min ρ R) (max ρ R) ⊆
-          {t : ℝ | 0 < t ∧ t • u.val ∈ symmDiff (K : Set E) (closedBall (0 : E) R)} := by
-        intro t ⟨h1, h2⟩
-        have ht0 : 0 < t := lt_of_le_of_lt (le_min (inv_pos.mpr hgu).le hR.le) h1
-        refine ⟨ht0, ?_⟩
-        rcases le_total ρ R with hle | hle
-        · rw [min_eq_left hle] at h1; rw [max_eq_right hle] at h2
-          exact Or.inr ⟨by
-            rw [mem_closedBall_zero_iff, norm_smul, Real.norm_eq_abs, abs_of_pos ht0,
-              mem_sphere_zero_iff_norm.mp u.property, mul_one]; exact h2.le, hmem_K_gt h1⟩
-        · rw [min_eq_right hle] at h1; rw [max_eq_left hle] at h2
-          exact Or.inl ⟨hmem_K_lt ht0 h2, by
-            rw [mem_closedBall_zero_iff, norm_smul, Real.norm_eq_abs, abs_of_pos ht0,
-              mem_sphere_zero_iff_norm.mp u.property, mul_one]; linarith⟩
-      have hdiff : {t : ℝ | 0 < t ∧ t • u.val ∈ symmDiff (K : Set E) (closedBall (0 : E) R)} \
-          Ioo (min ρ R) (max ρ R) ⊆ {ρ, R} := by
-        rintro t ⟨⟨ht0, hsym⟩, hnot⟩
-        simp only [mem_Ioo, not_and, not_lt] at hnot
-        simp only [mem_insert_iff, mem_singleton_iff]
-        by_contra hne
-        push Not at hne
-        have hnorm : ‖t • u.val‖ = t := by
-          rw [norm_smul, Real.norm_eq_abs, abs_of_pos ht0,
-            mem_sphere_zero_iff_norm.mp u.property, mul_one]
-        rcases hsym with ⟨hK, hB⟩ | ⟨hB, hK⟩
-        · rw [mem_closedBall_zero_iff, hnorm, not_le] at hB
-          have htρ : t < ρ := lt_of_le_of_ne (not_lt.mp fun h => hmem_K_gt h hK) hne.1
-          exact not_le_of_gt (lt_max_of_lt_left htρ) (hnot (lt_of_le_of_lt (min_le_right _ _) hB))
-        · rw [mem_closedBall_zero_iff, hnorm] at hB
-          have htR : t < R := lt_of_le_of_ne hB hne.2
-          have hρt : ρ < t := lt_of_le_of_ne (not_lt.mp fun h => hK (hmem_K_lt ht0 h))
-            (Ne.symm hne.1)
-          exact not_le_of_gt (lt_max_of_lt_right htR) (hnot (lt_of_le_of_lt (min_le_left _ _) hρt))
-      exact (MeasureTheory.ae_eq_set.mpr
-        ⟨measure_mono_null hdiff (Set.Finite.measure_zero (Set.toFinite _) volume),
-          by rw [Set.sdiff_eq_empty.mpr hsub, measure_empty]⟩)
-    exact setLIntegral_congr hae
+        ∂((volume : Measure E).toSphere) :=
+    withDensity_radial_symmDiff_closedBall_eq_polar K h0 hR hψ_meas
   -- Pointwise ray bound: `∫_{min ρ R}^{max ρ R} t^{d-1} ψ(t) ≤ (F R / R^d) * |ρ^d - R^d|`.
   have hray : ∀ u : sphere (0 : E) 1,
       ENNReal.ofReal (R ^ d) *

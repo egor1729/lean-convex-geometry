@@ -813,6 +813,188 @@ lemma harmonicTransport_deriv_ge_inv_geomMean
         mul_le_mul_of_nonneg_left hgm (by norm_num)
     _ = 2 * (lam ^ 2 * a⁻¹ + (1 - lam) ^ 2 * b⁻¹) := by ring
 
+/-- Halfspace volumes of `P = Φ '' polarBody K₀` and its reflection `swapH '' P` match the
+positive and negative halfspace volumes of `polarBody K₀` across `u⊥`. -/
+private lemma volume_real_orthoSplitProd_halfspaces
+    {u : E} (hu : ‖u‖ = 1) {K₀ : Set E} (h0K₀ : (0 : E) ∈ interior K₀) :
+    let H := orthoHyperplane u
+    let Φ := orthoSplitProd hu
+    let P : Set (ℝ × H) := Φ '' polarBody K₀
+    let swapH : ℝ × H ≃ₜ ℝ × H := (Homeomorph.neg ℝ).prodCongr (Homeomorph.refl H)
+    volume.real (P ∩ {p : ℝ × H | 0 < p.1}) =
+        volume.real (polarBody K₀ ∩ {y : E | 0 < ⟪y, u⟫}) ∧
+      volume.real ((swapH '' P) ∩ {p : ℝ × H | 0 < p.1}) =
+        volume.real (polarBody K₀ ∩ {y : E | ⟪y, u⟫ < 0}) := by
+  intro H Φ P swapH
+  have hmp : MeasurePreserving Φ (volume : Measure E) (volume : Measure (ℝ × H)) :=
+    measurePreserving_orthoSplitProd hu
+  have hPc : IsCompact P :=
+    (isCompact_polarBody_of_zero_mem_interior h0K₀).image (continuous_orthoSplitProd hu)
+  have hPneg_c : IsCompact (swapH '' P) := hPc.image swapH.continuous
+  have hmp_swap : MeasurePreserving (swapH : ℝ × H → ℝ × H)
+      (volume : Measure (ℝ × H)) (volume : Measure (ℝ × H)) := by
+    rw [Measure.volume_eq_prod]
+    exact (Measure.measurePreserving_neg (volume : Measure ℝ)).prod
+      (MeasurePreserving.id (volume : Measure H))
+  constructor
+  · have hset_eq : polarBody K₀ ∩ {y : E | 0 < ⟪y, u⟫} = Φ ⁻¹' (P ∩ {p : ℝ × H | 0 < p.1}) := by
+      ext y; simp only [mem_inter_iff, mem_preimage, mem_ofPred_eq, P, mem_image]
+      constructor
+      · rintro ⟨hy, hyu⟩
+        exact ⟨⟨y, hy, rfl⟩, by dsimp only [Φ]; rw [orthoSplitProd_apply]; exact hyu⟩
+      · rintro ⟨⟨z, hz, hzy⟩, hyu⟩
+        refine ⟨Φ.injective hzy ▸ hz, ?_⟩
+        dsimp only [Φ] at hyu; rw [orthoSplitProd_apply] at hyu; exact hyu
+    have hm_set : MeasurableSet (P ∩ {p : ℝ × H | 0 < p.1}) :=
+      hPc.isClosed.measurableSet.inter (isOpen_lt continuous_const continuous_fst).measurableSet
+    rw [Measure.real, Measure.real, hset_eq, hmp.measure_preimage hm_set.nullMeasurableSet]
+  · have hswap_app : ∀ p : ℝ × H, swapH p = (-p.1, p.2) := fun _ => rfl
+    have hpre1 : swapH ⁻¹' ((swapH '' P) ∩ {p : ℝ × H | 0 < p.1}) =
+        P ∩ {p : ℝ × H | p.1 < 0} := by
+      ext ⟨s, y⟩
+      simp only [mem_preimage, mem_inter_iff, mem_image, mem_ofPred_eq, hswap_app,
+        Left.neg_pos_iff]
+      exact ⟨fun ⟨⟨p, hp, hpeq⟩, hs⟩ => ⟨by
+          have h1 := Prod.mk.inj hpeq
+          have : p = (s, y) := Prod.ext (by linarith [h1.1]) h1.2
+          rwa [← this], hs⟩,
+        fun ⟨hp, hs⟩ => ⟨⟨(s, y), hp, rfl⟩, hs⟩⟩
+    have hset_eq : polarBody K₀ ∩ {y : E | ⟪y, u⟫ < 0} = Φ ⁻¹' (P ∩ {p : ℝ × H | p.1 < 0}) := by
+      ext y; simp only [mem_inter_iff, mem_preimage, mem_ofPred_eq, P, mem_image]
+      constructor
+      · rintro ⟨hy, hyu⟩
+        exact ⟨⟨y, hy, rfl⟩, by dsimp only [Φ]; rw [orthoSplitProd_apply]; exact hyu⟩
+      · rintro ⟨⟨z, hz, hzy⟩, hyu⟩
+        refine ⟨Φ.injective hzy ▸ hz, ?_⟩
+        dsimp only [Φ] at hyu; rw [orthoSplitProd_apply] at hyu; exact hyu
+    have hm_pneg : MeasurableSet ((swapH '' P) ∩ {p : ℝ × H | 0 < p.1}) :=
+      hPneg_c.isClosed.measurableSet.inter (isOpen_lt continuous_const continuous_fst).measurableSet
+    have hm_neg : MeasurableSet (P ∩ {p : ℝ × H | p.1 < 0}) :=
+      hPc.isClosed.measurableSet.inter (isOpen_lt continuous_fst continuous_const).measurableSet
+    rw [Measure.real, Measure.real, ← hmp_swap.measure_preimage hm_pneg.nullMeasurableSet, hpre1,
+      hset_eq, hmp.measure_preimage hm_neg.nullMeasurableSet]
+
+/-- If `polarBody K₀` has equal positive and negative halfspace volumes across `u⊥`, then its
+total volume is twice the positive halfspace volume. -/
+private lemma volume_polarBody_eq_two_mul_pos_halfspace
+    {u : E} (hu : ‖u‖ = 1) {K₀ : Set E} (h0K₀ : (0 : E) ∈ interior K₀)
+    (hbal : volume.real (polarBody K₀ ∩ {y : E | 0 < ⟪y, u⟫}) =
+      volume.real (polarBody K₀ ∩ {y : E | ⟪y, u⟫ < 0})) :
+    volume (polarBody K₀) =
+      ENNReal.ofReal (2 * volume.real (polarBody K₀ ∩ {y : E | 0 < ⟪y, u⟫})) := by
+  have hhyper_zero : volume ({y : E | ⟪y, u⟫ = 0}) = 0 := by
+    have heq : {y : E | ⟪y, u⟫ = 0} = (orthoHyperplane u : Set E) := by
+      ext y; exact mem_orthoHyperplane_iff.symm
+    have hne_top : orthoHyperplane u ≠ ⊤ := by
+      intro htop
+      have := mem_orthoHyperplane_iff.mp (htop.symm ▸ Submodule.mem_top : u ∈ orthoHyperplane u)
+      rw [real_inner_self_eq_norm_sq, hu, one_pow] at this
+      exact one_ne_zero this
+    rw [heq]; exact Measure.addHaar_submodule volume _ hne_top
+  have hpart : polarBody K₀ =
+      (polarBody K₀ ∩ {y : E | 0 < ⟪y, u⟫}) ∪ (polarBody K₀ ∩ {y : E | ⟪y, u⟫ < 0}) ∪
+        (polarBody K₀ ∩ {y : E | ⟪y, u⟫ = 0}) := by
+    ext y; simp only [mem_union, mem_inter_iff, mem_ofPred_eq]
+    constructor
+    · intro hy
+      rcases lt_trichotomy ⟪y, u⟫ 0 with hlt | heq | hgt
+      · exact Or.inl (Or.inr ⟨hy, hlt⟩)
+      · exact Or.inr ⟨hy, heq⟩
+      · exact Or.inl (Or.inl ⟨hy, hgt⟩)
+    · rintro ((⟨hy, _⟩ | ⟨hy, _⟩) | ⟨hy, _⟩) <;> exact hy
+  have hm_neg : MeasurableSet (polarBody K₀ ∩ {y : E | ⟪y, u⟫ < 0}) :=
+    (isClosed_polarBody K₀).measurableSet.inter
+      (isOpen_lt (continuous_id.inner continuous_const) continuous_const).measurableSet
+  have hm_eq0 : MeasurableSet (polarBody K₀ ∩ {y : E | ⟪y, u⟫ = 0}) :=
+    (isClosed_polarBody K₀).measurableSet.inter
+      (isClosed_eq (continuous_id.inner continuous_const) continuous_const).measurableSet
+  have hdisj1 : Disjoint (polarBody K₀ ∩ {y : E | 0 < ⟪y, u⟫})
+      (polarBody K₀ ∩ {y : E | ⟪y, u⟫ < 0}) := by
+    rw [Set.disjoint_left]; rintro y ⟨_, h1⟩ ⟨_, h2⟩; simp only [mem_ofPred_eq] at h1 h2; linarith
+  have hdisj2 : Disjoint ((polarBody K₀ ∩ {y : E | 0 < ⟪y, u⟫}) ∪
+      (polarBody K₀ ∩ {y : E | ⟪y, u⟫ < 0})) (polarBody K₀ ∩ {y : E | ⟪y, u⟫ = 0}) := by
+    rw [Set.disjoint_left]; rintro y (⟨_, h1⟩ | ⟨_, h1⟩) ⟨_, h2⟩ <;>
+      (simp only [mem_ofPred_eq] at h1 h2; linarith)
+  conv_lhs => rw [hpart]
+  rw [measure_union hdisj2 hm_eq0, measure_mono_null inter_subset_right hhyper_zero,
+    add_zero, measure_union hdisj1 hm_neg]
+  have hfinP : volume (polarBody K₀) ≠ ⊤ :=
+    (isCompact_polarBody_of_zero_mem_interior h0K₀).measure_lt_top.ne
+  have hfin1 : volume (polarBody K₀ ∩ {y : E | 0 < ⟪y, u⟫}) ≠ ⊤ :=
+    ((measure_mono inter_subset_left).trans_lt (lt_top_iff_ne_top.mpr hfinP)).ne
+  have hfin2 : volume (polarBody K₀ ∩ {y : E | ⟪y, u⟫ < 0}) ≠ ⊤ :=
+    ((measure_mono inter_subset_left).trans_lt (lt_top_iff_ne_top.mpr hfinP)).ne
+  rw [← ENNReal.ofReal_toReal hfin1, ← ENNReal.ofReal_toReal hfin2]
+  change ENNReal.ofReal (volume.real (polarBody K₀ ∩ {y : E | 0 < ⟪y, u⟫})) +
+    ENNReal.ofReal (volume.real (polarBody K₀ ∩ {y : E | ⟪y, u⟫ < 0})) =
+    ENNReal.ofReal (2 * volume.real (polarBody K₀ ∩ {y : E | 0 < ⟪y, u⟫}))
+  rw [← hbal, ← ENNReal.ofReal_add measureReal_nonneg measureReal_nonneg, two_mul]
+
+/-- By reflection symmetry of the Steiner symmetral `S_u K₁`, twice the positive halfspace
+volume of `(S_u K₁)°` is at most its total volume. -/
+private lemma two_mul_pos_halfspace_le_volume_polarBody_steinerSymmDir
+    {u : E} (hu : ‖u‖ = 1) (K₁ : ConvexBody E)
+    (h0S₁ : (0 : E) ∈ interior (bodySteinerSymmDir hu K₁ : Set E)) :
+    let H := orthoHyperplane u
+    let Q : Set (ℝ × H) := orthoSplitProd hu '' polarBody (bodySteinerSymmDir hu K₁ : Set E)
+    2 * volume (Q ∩ {p : ℝ × H | 0 < p.1}) ≤
+      volume (polarBody (bodySteinerSymmDir hu K₁ : Set E)) := by
+  intro H Q
+  let KS₁ : ConvexBody E := bodySteinerSymmDir hu K₁
+  let Φ := orthoSplitProd hu
+  have hmp : MeasurePreserving Φ (volume : Measure E) (volume : Measure (ℝ × H)) :=
+    measurePreserving_orthoSplitProd hu
+  have hQc : IsCompact Q :=
+    (isCompact_polarBody_of_zero_mem_interior h0S₁).image (continuous_orthoSplitProd hu)
+  let swapH : ℝ × H ≃ₜ ℝ × H := (Homeomorph.neg ℝ).prodCongr (Homeomorph.refl H)
+  have hmp_swap : MeasurePreserving (swapH : ℝ × H → ℝ × H)
+      (volume : Measure (ℝ × H)) (volume : Measure (ℝ × H)) := by
+    rw [Measure.volume_eq_prod]
+    exact (Measure.measurePreserving_neg (volume : Measure ℝ)).prod
+      (MeasurePreserving.id (volume : Measure H))
+  have hQ_sym : ∀ s : ℝ, ∀ y : H, (-s, y) ∈ Q ↔ (s, y) ∈ Q := fun s y => by
+    have hKS₁_refl : (reflectBody hu KS₁ : Set E) = (KS₁ : Set E) :=
+      congrArg SetLike.coe (reflectBody_bodySteinerSymmDir hu K₁)
+    have hpol_refl' : ∀ z : E, z ∈ polarBody (KS₁ : Set E) ↔
+        reflectHyperplane hu z ∈ polarBody (KS₁ : Set E) := fun z => by
+      constructor
+      · intro hz x hx
+        have hrx : reflectHyperplane hu x ∈ (KS₁ : Set E) := by
+          rw [← hKS₁_refl, coe_reflectBody]; exact ⟨x, hx, rfl⟩
+        rw [← inner_reflectHyperplane]; exact hz _ hrx
+      · intro hrz x hx
+        have hrx : reflectHyperplane hu x ∈ (KS₁ : Set E) := by
+          rw [← hKS₁_refl, coe_reflectBody]; exact ⟨x, hx, rfl⟩
+        have := hrz (reflectHyperplane hu x) hrx
+        rwa [inner_reflectHyperplane, reflectHyperplane_involutive] at this
+    constructor
+    · rintro ⟨z, hz, hzp⟩
+      refine ⟨reflectHyperplane hu z, (hpol_refl' z).mp hz, ?_⟩
+      rw [orthoSplitProd_reflectHyperplane, hzp]; simp
+    · rintro ⟨z, hz, hzp⟩
+      refine ⟨reflectHyperplane hu z, (hpol_refl' z).mp hz, ?_⟩
+      rw [orthoSplitProd_reflectHyperplane, hzp]
+  have hQ_neg_eq : volume (Q ∩ {p : ℝ × H | p.1 < 0}) = volume (Q ∩ {p : ℝ × H | 0 < p.1}) := by
+    have hpre : swapH ⁻¹' (Q ∩ {p : ℝ × H | 0 < p.1}) = Q ∩ {p : ℝ × H | p.1 < 0} := by
+      ext ⟨s, y⟩; simp [swapH, hQ_sym]
+    have hm_pos : MeasurableSet (Q ∩ {p : ℝ × H | 0 < p.1}) :=
+      hQc.isClosed.measurableSet.inter (isOpen_lt continuous_const continuous_fst).measurableSet
+    rw [← hpre, hmp_swap.measure_preimage hm_pos.nullMeasurableSet]
+  have hdisj : Disjoint (Q ∩ {p : ℝ × H | 0 < p.1}) (Q ∩ {p : ℝ × H | p.1 < 0}) := by
+    rw [Set.disjoint_left]; rintro p ⟨_, h1⟩ ⟨_, h2⟩; simp only [mem_ofPred_eq] at h1 h2; linarith
+  have hm_neg : MeasurableSet (Q ∩ {p : ℝ × H | p.1 < 0}) :=
+    hQc.isClosed.measurableSet.inter (isOpen_lt continuous_fst continuous_const).measurableSet
+  have hpreQ : Φ ⁻¹' Q = polarBody (KS₁ : Set E) := Set.preimage_image_eq _ Φ.injective
+  calc
+    2 * volume (Q ∩ {p : ℝ × H | 0 < p.1})
+      = volume (Q ∩ {p : ℝ × H | 0 < p.1}) + volume (Q ∩ {p : ℝ × H | p.1 < 0}) := by
+          rw [hQ_neg_eq, two_mul]
+    _ = volume ((Q ∩ {p : ℝ × H | 0 < p.1}) ∪ (Q ∩ {p : ℝ × H | p.1 < 0})) :=
+          (measure_union hdisj hm_neg).symm
+    _ ≤ volume Q := measure_mono (union_subset inter_subset_left inter_subset_left)
+    _ = volume (polarBody (KS₁ : Set E)) := by
+          rw [← hpreQ, hmp.measure_preimage hQc.isClosed.measurableSet.nullMeasurableSet]
+
 /-- **Meyer–Pajor Polar Volume Inequality (Balanced Shift):** given `t₀ • u ∈ interior K₁` whose
 shifted polar `K₀°` has equal positive and negative half-volumes across `u⊥`, and
 `0 ∈ interior (S_u K₁)`, we have `volume (K₀°) ≤ volume ((S_u K₁)°)`. -/
@@ -839,8 +1021,6 @@ lemma meyer_pajor_polar_volume_le
   let K₀ : Set E := (fun x : E => x - t₀ • u) '' (K₁ : Set E)
   have h0K₀ : (0 : E) ∈ interior K₀ := zero_mem_interior_translate_neg ht₀_int
   let Φ := orthoSplitProd hu
-  have hmp : MeasurePreserving Φ (volume : Measure E) (volume : Measure (ℝ × H)) :=
-    measurePreserving_orthoSplitProd hu
   let P : Set (ℝ × H) := Φ '' polarBody K₀
   let Q : Set (ℝ × H) := Φ '' polarBody (KS₁ : Set E)
   have hPc : IsCompact P :=
@@ -874,11 +1054,6 @@ lemma meyer_pajor_polar_volume_le
   have h0Pneg : ((0 : ℝ), (0 : H)) ∈ interior Pneg := by
     rw [show Pneg = swapH '' P from rfl, ← swapH.image_interior]
     exact ⟨(0, 0), h0P, by simp [swapH]⟩
-  have hmp_swap : MeasurePreserving (swapH : ℝ × H → ℝ × H)
-      (volume : Measure (ℝ × H)) (volume : Measure (ℝ × H)) := by
-    rw [Measure.volume_eq_prod]
-    exact (Measure.measurePreserving_neg (volume : Measure ℝ)).prod
-      (MeasurePreserving.id (volume : Measure H))
   let sliceP : ℝ → Set H := fun s => {y : H | (s, y) ∈ P}
   let sliceQ : ℝ → Set H := fun s => {y : H | (s, y) ∈ Q}
   let f : ℝ → ℝ := fun s => volume.real (sliceP s)
@@ -902,50 +1077,12 @@ lemma meyer_pajor_polar_volume_le
   rw [hg_eq_fn] at hg_bdd' hg_meas' hg_pos' hg_cont' hNeg_int'
   set M_f : ℝ := sSup (Prod.fst '' P)
   set M_g : ℝ := sSup (Prod.fst '' Pneg)
-  have hP_pos_vol : volume.real (P ∩ {p : ℝ × H | 0 < p.1}) =
-      volume.real (polarBody K₀ ∩ {y : E | 0 < ⟪y, u⟫}) := by
-    have hset_eq : polarBody K₀ ∩ {y : E | 0 < ⟪y, u⟫} = Φ ⁻¹' (P ∩ {p : ℝ × H | 0 < p.1}) := by
-      ext y; simp only [mem_inter_iff, mem_preimage, mem_ofPred_eq, P, mem_image]
-      constructor
-      · rintro ⟨hy, hyu⟩;
-        exact ⟨⟨y, hy, rfl⟩, by dsimp only [Φ]; rw [orthoSplitProd_apply]; exact hyu⟩
-      · rintro ⟨⟨z, hz, hzy⟩, hyu⟩
-        refine ⟨Φ.injective hzy ▸ hz, ?_⟩
-        dsimp only [Φ] at hyu; rw [orthoSplitProd_apply] at hyu; exact hyu
-    have hm_set : MeasurableSet (P ∩ {p : ℝ × H | 0 < p.1}) :=
-      hPc.isClosed.measurableSet.inter (isOpen_lt continuous_const continuous_fst).measurableSet
-    rw [Measure.real, Measure.real, hset_eq, hmp.measure_preimage hm_set.nullMeasurableSet]
-  have hPneg_pos_vol : volume.real (Pneg ∩ {p : ℝ × H | 0 < p.1}) =
-      volume.real (polarBody K₀ ∩ {y : E | ⟪y, u⟫ < 0}) := by
-    have hswap_app : ∀ p : ℝ × H, swapH p = (-p.1, p.2) := fun _ => rfl
-    have hpre1 : swapH ⁻¹' (Pneg ∩ {p : ℝ × H | 0 < p.1}) = P ∩ {p : ℝ × H | p.1 < 0} := by
-      ext ⟨s, y⟩
-      simp only [mem_preimage, mem_inter_iff, Pneg, mem_image, mem_ofPred_eq, hswap_app,
-        Left.neg_pos_iff]
-      exact ⟨fun ⟨⟨p, hp, hpeq⟩, hs⟩ => ⟨by
-          have h1 := Prod.mk.inj hpeq
-          have : p = (s, y) := Prod.ext (by linarith [h1.1]) h1.2
-          rwa [← this], hs⟩,
-        fun ⟨hp, hs⟩ => ⟨⟨(s, y), hp, rfl⟩, hs⟩⟩
-    have hset_eq : polarBody K₀ ∩ {y : E | ⟪y, u⟫ < 0} = Φ ⁻¹' (P ∩ {p : ℝ × H | p.1 < 0}) := by
-      ext y; simp only [mem_inter_iff, mem_preimage, mem_ofPred_eq, P, mem_image]
-      constructor
-      · rintro ⟨hy, hyu⟩;
-        exact ⟨⟨y, hy, rfl⟩, by dsimp only [Φ]; rw [orthoSplitProd_apply]; exact hyu⟩
-      · rintro ⟨⟨z, hz, hzy⟩, hyu⟩
-        refine ⟨Φ.injective hzy ▸ hz, ?_⟩
-        dsimp only [Φ] at hyu; rw [orthoSplitProd_apply] at hyu; exact hyu
-    have hm_pneg : MeasurableSet (Pneg ∩ {p : ℝ × H | 0 < p.1}) :=
-      hPneg_c.isClosed.measurableSet.inter (isOpen_lt continuous_const continuous_fst).measurableSet
-    have hm_neg : MeasurableSet (P ∩ {p : ℝ × H | p.1 < 0}) :=
-      hPc.isClosed.measurableSet.inter (isOpen_lt continuous_fst continuous_const).measurableSet
-    rw [Measure.real, Measure.real, ← hmp_swap.measure_preimage hm_pneg.nullMeasurableSet, hpre1,
-      hset_eq, hmp.measure_preimage hm_neg.nullMeasurableSet]
+  obtain ⟨hP_pos_vol, hPneg_pos_vol⟩ := volume_real_orthoSplitProd_halfspaces hu h0K₀
   set V2 : ℝ := ∫ t in Ioo 0 M_f, f t
   have hVg_eq : ∫ t in Ioo 0 M_g, g t = V2 := by
     rw [hNeg_int', hPneg_pos_vol, ← hbal, ← hP_pos_vol, ← hPos_int]
   -- Extract quantile inverses `s₁` (for `f`) and `s₂` (for `g`) on `Ioo 0 V2`.
-  obtain ⟨hV2_pos, s₁, hs₁_mem, _, hs₁_deriv⟩ :=
+  obtain ⟨_, s₁, hs₁_mem, _, hs₁_deriv⟩ :=
     exists_cdf_quantile_inverse hM_f_pos hf_meas hf_bdd hf_cont hf_pos
   obtain ⟨_, s₂, hs₂_mem, _, hs₂_deriv⟩ :=
     exists_cdf_quantile_inverse hM_g_pos hg_meas' hg_bdd' hg_cont' hg_pos'
@@ -1011,94 +1148,9 @@ lemma meyer_pajor_polar_volume_le
       _ ≤ ∫⁻ t in Ioi (0 : ℝ), ENNReal.ofReal (h t) := lintegral_mono_set himg_sub
       _ = volume (Q ∩ {p : ℝ × H | 0 < p.1}) := hhalf_Q
   have hvol_P_eq : volume (polarBody K₀) = ENNReal.ofReal (2 * V2) := by
-    have hhyper_zero : volume ({y : E | ⟪y, u⟫ = 0}) = 0 := by
-      have heq : {y : E | ⟪y, u⟫ = 0} = (orthoHyperplane u : Set E) := by
-        ext y; exact mem_orthoHyperplane_iff.symm
-      have hne_top : orthoHyperplane u ≠ ⊤ := by
-        intro htop
-        have := mem_orthoHyperplane_iff.mp (htop.symm ▸ Submodule.mem_top : u ∈ orthoHyperplane u)
-        rw [real_inner_self_eq_norm_sq, hu, one_pow] at this
-        exact one_ne_zero this
-      rw [heq]; exact Measure.addHaar_submodule volume _ hne_top
-    have hpart : polarBody K₀ =
-        (polarBody K₀ ∩ {y : E | 0 < ⟪y, u⟫}) ∪ (polarBody K₀ ∩ {y : E | ⟪y, u⟫ < 0}) ∪
-          (polarBody K₀ ∩ {y : E | ⟪y, u⟫ = 0}) := by
-      ext y; simp only [mem_union, mem_inter_iff, mem_ofPred_eq]
-      constructor
-      · intro hy
-        rcases lt_trichotomy ⟪y, u⟫ 0 with hlt | heq | hgt
-        · exact Or.inl (Or.inr ⟨hy, hlt⟩)
-        · exact Or.inr ⟨hy, heq⟩
-        · exact Or.inl (Or.inl ⟨hy, hgt⟩)
-      · rintro ((⟨hy, _⟩ | ⟨hy, _⟩) | ⟨hy, _⟩) <;> exact hy
-    have hm_neg : MeasurableSet (polarBody K₀ ∩ {y : E | ⟪y, u⟫ < 0}) :=
-      (isClosed_polarBody K₀).measurableSet.inter
-        (isOpen_lt (continuous_id.inner continuous_const) continuous_const).measurableSet
-    have hm_eq0 : MeasurableSet (polarBody K₀ ∩ {y : E | ⟪y, u⟫ = 0}) :=
-      (isClosed_polarBody K₀).measurableSet.inter
-        (isClosed_eq (continuous_id.inner continuous_const) continuous_const).measurableSet
-    have hdisj1 : Disjoint (polarBody K₀ ∩ {y : E | 0 < ⟪y, u⟫})
-        (polarBody K₀ ∩ {y : E | ⟪y, u⟫ < 0}) := by
-      rw [Set.disjoint_left]; rintro y ⟨_, h1⟩ ⟨_, h2⟩; simp only [mem_ofPred_eq] at h1 h2; linarith
-    have hdisj2 : Disjoint ((polarBody K₀ ∩ {y : E | 0 < ⟪y, u⟫}) ∪
-        (polarBody K₀ ∩ {y : E | ⟪y, u⟫ < 0})) (polarBody K₀ ∩ {y : E | ⟪y, u⟫ = 0}) := by
-      rw [Set.disjoint_left]; rintro y (⟨_, h1⟩ | ⟨_, h1⟩) ⟨_, h2⟩ <;>
-        (simp only [mem_ofPred_eq] at h1 h2; linarith)
-    rw [hpart, measure_union hdisj2 hm_eq0, measure_mono_null inter_subset_right hhyper_zero,
-      add_zero, measure_union hdisj1 hm_neg]
-    have hfinP : volume (polarBody K₀) ≠ ⊤ :=
-      (isCompact_polarBody_of_zero_mem_interior h0K₀).measure_lt_top.ne
-    have hfin1 : volume (polarBody K₀ ∩ {y : E | 0 < ⟪y, u⟫}) ≠ ⊤ :=
-      ((measure_mono inter_subset_left).trans_lt (lt_top_iff_ne_top.mpr hfinP)).ne
-    have hfin2 : volume (polarBody K₀ ∩ {y : E | ⟪y, u⟫ < 0}) ≠ ⊤ :=
-      ((measure_mono inter_subset_left).trans_lt (lt_top_iff_ne_top.mpr hfinP)).ne
-    rw [← ENNReal.ofReal_toReal hfin1, ← ENNReal.ofReal_toReal hfin2]
-    change ENNReal.ofReal (volume.real (polarBody K₀ ∩ {y : E | 0 < ⟪y, u⟫})) +
-      ENNReal.ofReal (volume.real (polarBody K₀ ∩ {y : E | ⟪y, u⟫ < 0})) = ENNReal.ofReal (2 * V2)
-    rw [← hbal, ← hP_pos_vol, ← hPos_int, ← ENNReal.ofReal_add hV2_pos.le hV2_pos.le, two_mul]
-  have hQ_sym : ∀ s : ℝ, ∀ y : H, (-s, y) ∈ Q ↔ (s, y) ∈ Q := fun s y => by
-    have hKS₁_refl : (reflectBody hu KS₁ : Set E) = (KS₁ : Set E) :=
-      congrArg SetLike.coe (reflectBody_bodySteinerSymmDir hu K₁)
-    have hpol_refl' : ∀ z : E, z ∈ polarBody (KS₁ : Set E) ↔
-        reflectHyperplane hu z ∈ polarBody (KS₁ : Set E) := fun z => by
-      constructor
-      · intro hz x hx
-        have hrx : reflectHyperplane hu x ∈ (KS₁ : Set E) := by
-          rw [← hKS₁_refl, coe_reflectBody]; exact ⟨x, hx, rfl⟩
-        rw [← inner_reflectHyperplane]; exact hz _ hrx
-      · intro hrz x hx
-        have hrx : reflectHyperplane hu x ∈ (KS₁ : Set E) := by
-          rw [← hKS₁_refl, coe_reflectBody]; exact ⟨x, hx, rfl⟩
-        have := hrz (reflectHyperplane hu x) hrx
-        rwa [inner_reflectHyperplane, reflectHyperplane_involutive] at this
-    constructor
-    · rintro ⟨z, hz, hzp⟩
-      refine ⟨reflectHyperplane hu z, (hpol_refl' z).mp hz, ?_⟩
-      rw [orthoSplitProd_reflectHyperplane, hzp]; simp
-    · rintro ⟨z, hz, hzp⟩
-      refine ⟨reflectHyperplane hu z, (hpol_refl' z).mp hz, ?_⟩
-      rw [orthoSplitProd_reflectHyperplane, hzp]
-  have hvol_Q_ge : 2 * volume (Q ∩ {p : ℝ × H | 0 < p.1}) ≤ volume (polarBody (KS₁ : Set E)) := by
-    have hQ_neg_eq : volume (Q ∩ {p : ℝ × H | p.1 < 0}) = volume (Q ∩ {p : ℝ × H | 0 < p.1}) := by
-      have hpre : swapH ⁻¹' (Q ∩ {p : ℝ × H | 0 < p.1}) = Q ∩ {p : ℝ × H | p.1 < 0} := by
-        ext ⟨s, y⟩; simp [swapH, hQ_sym]
-      have hm_pos : MeasurableSet (Q ∩ {p : ℝ × H | 0 < p.1}) :=
-        hQc.isClosed.measurableSet.inter (isOpen_lt continuous_const continuous_fst).measurableSet
-      rw [← hpre, hmp_swap.measure_preimage hm_pos.nullMeasurableSet]
-    have hdisj : Disjoint (Q ∩ {p : ℝ × H | 0 < p.1}) (Q ∩ {p : ℝ × H | p.1 < 0}) := by
-      rw [Set.disjoint_left]; rintro p ⟨_, h1⟩ ⟨_, h2⟩; simp only [mem_ofPred_eq] at h1 h2; linarith
-    have hm_neg : MeasurableSet (Q ∩ {p : ℝ × H | p.1 < 0}) :=
-      hQc.isClosed.measurableSet.inter (isOpen_lt continuous_fst continuous_const).measurableSet
-    have hpreQ : Φ ⁻¹' Q = polarBody (KS₁ : Set E) := Set.preimage_image_eq _ Φ.injective
-    calc
-      2 * volume (Q ∩ {p : ℝ × H | 0 < p.1})
-        = volume (Q ∩ {p : ℝ × H | 0 < p.1}) + volume (Q ∩ {p : ℝ × H | p.1 < 0}) := by
-            rw [hQ_neg_eq, two_mul]
-      _ = volume ((Q ∩ {p : ℝ × H | 0 < p.1}) ∪ (Q ∩ {p : ℝ × H | p.1 < 0})) :=
-            (measure_union hdisj hm_neg).symm
-      _ ≤ volume Q := measure_mono (union_subset inter_subset_left inter_subset_left)
-      _ = volume (polarBody (KS₁ : Set E)) := by
-            rw [← hpreQ, hmp.measure_preimage hQc.isClosed.measurableSet.nullMeasurableSet]
+    rw [volume_polarBody_eq_two_mul_pos_halfspace hu h0K₀ hbal, ← hP_pos_vol, ← hPos_int]
+  have hvol_Q_ge : 2 * volume (Q ∩ {p : ℝ × H | 0 < p.1}) ≤ volume (polarBody (KS₁ : Set E)) :=
+    two_mul_pos_halfspace_le_volume_polarBody_steinerSymmDir hu K₁ h0S₁
   calc
     volume (polarBody K₀) = ENNReal.ofReal (2 * V2) := hvol_P_eq
     _ = 2 * ENNReal.ofReal V2 := by

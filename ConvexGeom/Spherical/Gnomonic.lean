@@ -354,6 +354,182 @@ lemma measurable_bpHyperplaneMap {n : ℕ} :
 
 /-! ### 3. Gnomonic Upper-Hemisphere `toSphere` Integration Formula -/
 
+/-- Change-of-variables formula `(s, t) ↦ (s, s • t)` on the upper half-space `{z | 0 < z 0}`. -/
+private lemma lintegral_upperHalfSpace_eq_gnomonicCone {n : ℕ}
+    {g' : (Fin (n + 1) → ℝ) → ℝ≥0∞} (hg' : Measurable g') :
+    ∫⁻ z in {z : Fin (n + 1) → ℝ | 0 < z 0}, g' z =
+      ∫⁻ t : Fin n → ℝ, ∫⁻ s in Ioi (0 : ℝ),
+        ENNReal.ofReal (s ^ n) * g' (s • Fin.cons (1 : ℝ) t) := by
+  let U : Set (Fin (n + 1) → ℝ) := {z | 0 < z 0}
+  have hU_meas : MeasurableSet U := measurableSet_lt measurable_const (measurable_pi_apply 0)
+  let φ : (Fin (n + 1) → ℝ) → (Fin (n + 1) → ℝ) :=
+    fun z => Fin.cons (z 0) (fun j => z 0 * z j.succ)
+  have hφ_cont : Continuous φ :=
+    continuous_pi fun i => Fin.cases (continuous_apply 0)
+      (fun j => (continuous_apply 0).mul (continuous_apply j.succ)) i
+  have hφ_img : φ '' U = U := by
+    ext y; constructor
+    · rintro ⟨z, hz, rfl⟩; simpa [U, φ] using hz
+    · intro hy
+      refine ⟨Fin.cons (y 0) (fun j => (y 0)⁻¹ * y j.succ), by simpa [U] using hy, ?_⟩
+      ext i; refine Fin.cases (by simp [φ]) (fun j => ?_) i
+      have hy0 : y 0 ≠ 0 := ne_of_gt hy
+      simp [φ, ← mul_assoc, mul_inv_cancel₀ hy0]
+  have hφ_inj : Set.InjOn φ U := by
+    intro z₁ hz₁ z₂ hz₂ hEq
+    have h0 : z₁ 0 = z₂ 0 := by simpa [φ] using congrFun hEq 0
+    ext i; refine Fin.cases h0 (fun j => ?_) i
+    have hj : z₁ 0 * z₁ j.succ = z₂ 0 * z₂ j.succ := by simpa [φ] using congrFun hEq j.succ
+    rw [h0] at hj
+    exact mul_left_cancel₀ (ne_of_gt hz₂) hj
+  let P : Fin (n + 1) → (Fin (n + 1) → ℝ) →L[ℝ] ℝ :=
+    fun i => ContinuousLinearMap.proj (R := ℝ) (φ := fun _ : Fin (n + 1) => ℝ) i
+  let φ' : (Fin (n + 1) → ℝ) → (Fin (n + 1) → ℝ) →L[ℝ] (Fin (n + 1) → ℝ) :=
+    fun z => ContinuousLinearMap.pi fun i =>
+      Fin.cases (P 0) (fun j => z j.succ • P 0 + z 0 • P j.succ) i
+  have hφ_deriv : ∀ z ∈ U, HasFDerivWithinAt φ (φ' z) U z := fun z _ => by
+    refine (hasFDerivAt_pi.mpr fun i => ?_).hasFDerivWithinAt
+    refine Fin.cases (P 0).hasFDerivAt (fun j => ?_) i
+    have hmul : HasFDerivAt (fun w : Fin (n + 1) → ℝ => w 0 * w j.succ)
+        (z 0 • P j.succ + z j.succ • P 0) z :=
+      (P 0).hasFDerivAt.mul (P j.succ).hasFDerivAt
+    simpa [φ, φ', add_comm] using hmul
+  have hφ_det : ∀ z ∈ U, |(φ' z).det| = (z 0) ^ n := fun z hz => by
+    change |LinearMap.det (φ' z : (Fin (n + 1) → ℝ) →ₗ[ℝ] (Fin (n + 1) → ℝ))| = (z 0) ^ n
+    rw [← LinearMap.det_toMatrix']
+    let M := LinearMap.toMatrix' (φ' z : (Fin (n + 1) → ℝ) →ₗ[ℝ] (Fin (n + 1) → ℝ))
+    have htri : M.IsLowerTriangular := by
+      intro i k hik
+      change i < k at hik
+      have hk0 : (0 : Fin (n + 1)) ≠ k := by intro h0; subst h0; exact not_lt_zero hik
+      refine Fin.cases (fun _ => ?_) (fun j hik' => ?_) i hik
+      · simp [M, φ', P, LinearMap.toMatrix'_apply, Pi.single_eq_of_ne hk0]
+      · simp [M, φ', P, LinearMap.toMatrix'_apply, Pi.single_eq_of_ne hk0,
+          Pi.single_eq_of_ne (ne_of_lt hik')]
+    have hdet : M.det = (z 0) ^ n := by
+      rw [Matrix.det_of_isLowerTriangular M htri, Fin.prod_univ_succ]
+      have h00 : M 0 0 = 1 := by simp [M, φ', P, LinearMap.toMatrix'_apply]
+      have hjj : ∀ j : Fin n, M j.succ j.succ = z 0 := fun j => by
+        simp [M, φ', P, LinearMap.toMatrix'_apply]
+      simp [h00, hjj]
+    rw [hdet, abs_of_pos (pow_pos hz n)]
+  rw [show {z : Fin (n + 1) → ℝ | 0 < z 0} = U from rfl, ← hφ_img,
+    lintegral_image_eq_lintegral_abs_det_fderiv_mul volume hU_meas hφ_deriv hφ_inj g',
+    setLIntegral_congr_fun hU_meas fun z hz => by rw [hφ_det z hz], ← lintegral_indicator hU_meas]
+  let e := (MeasurableEquiv.piFinSuccAbove (fun _ : Fin (n + 1) => ℝ) 0).symm
+  have he_mp := (volume_preserving_piFinSuccAbove (fun _ : Fin (n + 1) => ℝ) 0).symm
+  rw [← he_mp.lintegral_comp_emb e.measurableEmbedding]
+  have hF_meas : Measurable (fun p : ℝ × (Fin n → ℝ) =>
+      U.indicator (fun z => ENNReal.ofReal ((z 0) ^ n) * g' (φ z)) (e p)) :=
+    (((ENNReal.measurable_ofReal.comp ((measurable_pi_apply 0).pow_const n)).mul
+      (hg'.comp hφ_cont.measurable)).indicator hU_meas).comp e.measurable
+  rw [Measure.volume_eq_prod, lintegral_prod_symm _ hF_meas.aemeasurable]
+  refine lintegral_congr fun t => ?_
+  rw [← lintegral_indicator measurableSet_Ioi]
+  refine lintegral_congr fun s => ?_
+  have he_apply : e (s, t) = Fin.cons s t := by
+    ext i; refine Fin.cases (by simp [e]) (fun j => by simp [e]) i
+  have he0 : e (s, t) 0 = s := by simp [he_apply]
+  have hφ_eq : φ (e (s, t)) = s • Fin.cons (1 : ℝ) t := by
+    ext i; refine Fin.cases (by simp [φ, he_apply]) (fun j => by simp [φ, he_apply]) i
+  by_cases hs : 0 < s
+  · rw [indicator_of_mem (by simpa [U, he0] using hs), indicator_of_mem hs, he0, hφ_eq]
+  · rw [indicator_of_notMem (by simpa [U, he0] using hs), indicator_of_notMem hs]
+
+/-- Radial extension of a function on the upper hemisphere to `{z | 0 < z 0 ∧ ‖z‖ ≤ 1}`. -/
+private noncomputable def upperHalfBallRadialExt {n : ℕ}
+    (h : sphere (0 : EuclideanSpace ℝ (Fin (n + 1))) 1 → ℝ≥0∞)
+    (z : EuclideanSpace ℝ (Fin (n + 1))) : ℝ≥0∞ :=
+  if hz : 0 < z.ofLp 0 ∧ ‖z‖ ≤ 1 then
+    have hne : z ≠ 0 := fun h0 => by rw [h0] at hz; simp at hz
+    h ⟨‖z‖⁻¹ • z, by
+      rw [mem_sphere_zero_iff_norm, norm_smul, Real.norm_eq_abs,
+        abs_of_pos (inv_pos.mpr (norm_pos_iff.mpr hne)),
+        inv_mul_cancel₀ (norm_pos_iff.mpr hne).ne']⟩
+  else 0
+
+/-- Radial slice evaluation along the ray `s ↦ s • (1, t)` for the gnomonic chart. -/
+private lemma lintegral_gnomonicCone_radialSlice {n : ℕ}
+    (h : sphere (0 : EuclideanSpace ℝ (Fin (n + 1))) 1 → ℝ≥0∞) (t : Fin n → ℝ) :
+    ∫⁻ s in Ioi (0 : ℝ), ENNReal.ofReal (s ^ n) *
+        upperHalfBallRadialExt h (WithLp.toLp 2 (s • Fin.cons (1 : ℝ) t)) =
+      ENNReal.ofReal ((n + 1 : ℝ)⁻¹) *
+        (ENNReal.ofReal ((gnomonicDenom t) ^ (-((n + 1 : ℝ) / 2))) * h (gnomonicSphere t)) := by
+  let E := EuclideanSpace ℝ (Fin (n + 1))
+  set D := gnomonicDenom t
+  have hD_pos : 0 < D := gnomonicDenom_pos t
+  set a := (Real.sqrt D)⁻¹
+  have ha_pos : 0 < a := inv_pos.mpr (Real.sqrt_pos.mpr hD_pos)
+  rw [← lintegral_indicator measurableSet_Ioi]
+  have heval : ∀ s : ℝ,
+      (Ioi (0 : ℝ)).indicator (fun s => ENNReal.ofReal (s ^ n) *
+          upperHalfBallRadialExt h (WithLp.toLp 2 (s • Fin.cons (1 : ℝ) t))) s =
+        (Ioc (0 : ℝ) a).indicator
+          (fun s => ENNReal.ofReal (s ^ n) * h (gnomonicSphere t)) s := fun s => by
+    by_cases hs : 0 < s
+    · set z : E := WithLp.toLp 2 (s • Fin.cons (1 : ℝ) t)
+      have hnorm : ‖z‖ = s * Real.sqrt D := by
+        rw [EuclideanSpace.norm_eq]
+        have hsum : ∑ i : Fin (n + 1), ‖z.ofLp i‖ ^ 2 = s ^ 2 * D := by
+          simp only [z, Pi.smul_apply, smul_eq_mul, Fin.sum_univ_succ, Fin.cons_zero,
+            Fin.cons_succ, Real.norm_eq_abs, sq_abs, mul_pow, ← Finset.mul_sum]
+          dsimp only [D, gnomonicDenom]; ring
+        rw [hsum, Real.sqrt_mul (sq_nonneg s), Real.sqrt_sq hs.le]
+      have hle_iff : ‖z‖ ≤ 1 ↔ s ≤ a := by
+        rw [hnorm]
+        constructor
+        · intro h1
+          calc s = s * Real.sqrt D * a := by
+                dsimp only [a]; field_simp [(Real.sqrt_pos.mpr hD_pos).ne']
+            _ ≤ 1 * a := mul_le_mul_of_nonneg_right h1 ha_pos.le
+            _ = a := one_mul a
+        · intro h1
+          calc s * Real.sqrt D ≤ a * Real.sqrt D :=
+                mul_le_mul_of_nonneg_right h1 (Real.sqrt_nonneg D)
+            _ = 1 := inv_mul_cancel₀ (Real.sqrt_pos.mpr hD_pos).ne'
+      have h0pos : 0 < z.ofLp 0 := by simpa [z] using hs
+      by_cases hsa : s ≤ a
+      · have hcond : 0 < z.ofLp 0 ∧ ‖z‖ ≤ 1 := ⟨h0pos, hle_iff.mpr hsa⟩
+        have hunit : (⟨‖z‖⁻¹ • z, by
+            have hne : z ≠ 0 := fun h0 => by rw [h0] at h0pos; simp at h0pos
+            rw [mem_sphere_zero_iff_norm, norm_smul, Real.norm_eq_abs,
+              abs_of_pos (inv_pos.mpr (norm_pos_iff.mpr hne)),
+              inv_mul_cancel₀ (norm_pos_iff.mpr hne).ne']⟩ : sphere (0 : E) 1) =
+            gnomonicSphere t := by
+          apply Subtype.ext; ext i
+          have hs_ne : s ≠ 0 := hs.ne'
+          have hrt_ne : Real.sqrt D ≠ 0 := (Real.sqrt_pos.mpr hD_pos).ne'
+          change (‖z‖⁻¹ • z).ofLp i = gnomonicUnit t i
+          rw [WithLp.ofLp_smul, Pi.smul_apply, smul_eq_mul, hnorm]
+          simp only [z, gnomonicUnit, Pi.smul_apply, smul_eq_mul]
+          dsimp only [D]; field_simp [hs_ne, hrt_ne]
+        rw [indicator_of_mem hs, indicator_of_mem (Set.mem_Ioc.mpr ⟨hs, hsa⟩)]
+        dsimp only [upperHalfBallRadialExt]
+        change ENNReal.ofReal (s ^ n) * (if hz : 0 < z.ofLp 0 ∧ ‖z‖ ≤ 1 then _ else 0) = _
+        rw [dite_eq_left_of_eq_true (eq_true hcond), hunit]
+      · have hnot : ¬ (0 < z.ofLp 0 ∧ ‖z‖ ≤ 1) := fun hc => hsa (hle_iff.mp hc.2)
+        rw [indicator_of_mem hs, indicator_of_notMem (by simp [hsa])]
+        dsimp only [upperHalfBallRadialExt]
+        change ENNReal.ofReal (s ^ n) * (if hz : 0 < z.ofLp 0 ∧ ‖z‖ ≤ 1 then _ else 0) = 0
+        simp [hnot]
+    · rw [indicator_of_notMem hs, indicator_of_notMem (by simp [hs])]
+  simp_rw [heval]
+  rw [lintegral_indicator measurableSet_Ioc, lintegral_mul_const _ (by fun_prop)]
+  have hint_s : ∫⁻ s in Ioc (0 : ℝ) a, ENNReal.ofReal (s ^ n) =
+      ENNReal.ofReal ((n + 1 : ℝ)⁻¹ * D ^ (-((n + 1 : ℝ) / 2))) := by
+    rw [← ofReal_integral_eq_lintegral_ofReal ((continuous_pow n).integrableOn_Ioc)
+      (ae_restrict_of_forall_mem measurableSet_Ioc fun s hs => pow_nonneg hs.1.le n),
+      ← intervalIntegral.integral_of_le ha_pos.le, integral_pow,
+      zero_pow (Nat.succ_ne_zero n), sub_zero]
+    congr 1
+    have hapow : a ^ (n + 1) = D ^ (-((n + 1 : ℝ) / 2)) := by
+      dsimp only [a]
+      rw [Real.sqrt_eq_rpow, ← Real.rpow_neg hD_pos.le, ← Real.rpow_natCast,
+        ← Real.rpow_mul hD_pos.le]
+      congr 1; push_cast; ring
+    rw [hapow, div_eq_inv_mul]
+  rw [hint_s, ENNReal.ofReal_mul (by positivity), mul_assoc]
+
 /-- **Gnomonic Upper-Hemisphere Integration Formula:**
 for any measurable `h : sphere (0 : EuclideanSpace ℝ (Fin (n + 1))) 1 → ℝ≥0∞`,
 $$\int^-_{u \in S^n,\, u_0 > 0} h(u)\,d\sigma(u)
@@ -370,14 +546,7 @@ theorem lintegral_toSphere_upperHemisphere_eq_gnomonic {n : ℕ}
   -- Compare `∫⁻ z in {z | 0 < z 0 ∧ ‖z‖ ≤ 1}, h(z / ‖z‖) dz` via polar coords and `φ(s, t)`.
   let U : Set (Fin (n + 1) → ℝ) := {z | 0 < z 0}
   have hU_meas : MeasurableSet U := measurableSet_lt measurable_const (measurable_pi_apply 0)
-  let g : E → ℝ≥0∞ := fun z =>
-    if hz : 0 < z.ofLp 0 ∧ ‖z‖ ≤ 1 then
-      have hne : z ≠ 0 := fun h0 => by rw [h0] at hz; simp at hz
-      h ⟨‖z‖⁻¹ • z, by
-        rw [mem_sphere_zero_iff_norm, norm_smul, Real.norm_eq_abs,
-          abs_of_pos (inv_pos.mpr (norm_pos_iff.mpr hne)),
-          inv_mul_cancel₀ (norm_pos_iff.mpr hne).ne']⟩
-    else 0
+  let g : E → ℝ≥0∞ := upperHalfBallRadialExt h
   have hmeas_g : Measurable g := by
     let S : Set E := {z : E | 0 < z.ofLp 0 ∧ ‖z‖ ≤ 1}
     have hcond : MeasurableSet S :=
@@ -401,8 +570,8 @@ theorem lintegral_toSphere_upperHemisphere_eq_gnomonic {n : ℕ}
       ext z
       by_cases hz : 0 < z.ofLp 0 ∧ ‖z‖ ≤ 1
       · have hne : z ≠ 0 := fun h0 => by rw [h0] at hz; simp at hz
-        simp [g, S, f0, hz, hne]
-      · simp [g, S, hz]
+        simp [g, upperHalfBallRadialExt, S, f0, hz, hne]
+      · simp [g, upperHalfBallRadialExt, S, hz]
     rw [hge]; exact hnorm_meas.indicator hcond
   -- 1. Evaluate `∫⁻ z : E, g z` via polar coordinates.
   have hpolar : ∫⁻ z : E, g z =
@@ -423,7 +592,7 @@ theorem lintegral_toSphere_upperHemisphere_eq_gnomonic {n : ℕ}
         have h0iff : 0 < (r.val • (u.val : E)).ofLp 0 ↔ 0 < (u.val : E).ofLp 0 := by
           rw [WithLp.ofLp_smul, Pi.smul_apply, smul_eq_mul]
           exact mul_pos_iff_of_pos_left r.property
-        simp only [g, hnorm, h0iff]
+        simp only [g, upperHalfBallRadialExt, hnorm, h0iff]
         split_ifs with hcond
         · congr 1
           apply Subtype.ext
@@ -437,11 +606,9 @@ theorem lintegral_toSphere_upperHemisphere_eq_gnomonic {n : ℕ}
           ext r
           by_cases hr : r.val ≤ 1
           · have hmem : r ∈ Set.Iic (⟨1, zero_lt_one⟩ : Ioi (0 : ℝ)) := hr
-            rw [indicator_of_mem hmem]
-            simp [hu_pos, hr]
+            rw [indicator_of_mem hmem]; simp [hu_pos, hr]
           · have hnot : r ∉ Set.Iic (⟨1, zero_lt_one⟩ : Ioi (0 : ℝ)) := hr
-            rw [indicator_of_notMem hnot]
-            simp [hr]
+            rw [indicator_of_notMem hnot]; simp [hr]
         rw [hset, lintegral_indicator measurableSet_Iic, lintegral_const,
           Measure.restrict_apply_univ]
         have hIic : Measure.volumeIoiPow n (Set.Iic (⟨1, zero_lt_one⟩ : Ioi (0 : ℝ))) =
@@ -459,7 +626,7 @@ theorem lintegral_toSphere_upperHemisphere_eq_gnomonic {n : ℕ}
           (fun u => ENNReal.ofReal ((n + 1 : ℝ)⁻¹) * h u) := by
       ext u; by_cases hu : 0 < (u.val : E).ofLp 0 <;> simp [hu]
     rw [hind, lintegral_indicator hmeas_H, lintegral_const_mul _ hh]
-  -- 2. Evaluate `∫⁻ z : E, g z` via the diffeomorphism `φ(s, t) = (s, s • t)` on `U`.
+  -- 2. Evaluate `∫⁻ z : E, g z` via the gnomonic cone map `(s, t) ↦ (s, s • t)` on `U`.
   have hgnom : ∫⁻ z : E, g z =
       ENNReal.ofReal ((n + 1 : ℝ)⁻¹) *
         ∫⁻ t : Fin n → ℝ,
@@ -471,170 +638,14 @@ theorem lintegral_toSphere_upperHemisphere_eq_gnomonic {n : ℕ}
       have hmp := PiLp.volume_preserving_toLp (Fin (n + 1))
       exact (hmp.lintegral_comp_emb (MeasurableEquiv.toLp 2 (Fin (n + 1) → ℝ)).measurableEmbedding
         g).symm
-    rw [htoLp]
     have hU_supp : ∫⁻ z : Fin (n + 1) → ℝ, g' z = ∫⁻ z in U, g' z := by
       rw [← lintegral_indicator hU_meas]
       congr 1; ext z
       by_cases hz : 0 < z 0
       · simp [U, hz]
-      · simp [U, g', g, hz]
-    rw [hU_supp]
-    let φ : (Fin (n + 1) → ℝ) → (Fin (n + 1) → ℝ) :=
-      fun z => Fin.cons (z 0) (fun j => z 0 * z j.succ)
-    have hφ_cont : Continuous φ := by
-      refine continuous_pi fun i => Fin.cases (continuous_apply 0)
-        (fun j => (continuous_apply 0).mul (continuous_apply j.succ)) i
-    have hφ_img : φ '' U = U := by
-      ext y; constructor
-      · rintro ⟨z, hz, rfl⟩; simpa [U, φ] using hz
-      · intro hy
-        refine ⟨Fin.cons (y 0) (fun j => (y 0)⁻¹ * y j.succ), by simpa [U] using hy, ?_⟩
-        ext i; refine Fin.cases (by simp [φ]) (fun j => ?_) i
-        have hy0 : y 0 ≠ 0 := ne_of_gt hy
-        simp [φ, ← mul_assoc, mul_inv_cancel₀ hy0]
-    have hφ_inj : Set.InjOn φ U := by
-      intro z₁ hz₁ z₂ hz₂ hEq
-      have h0 : z₁ 0 = z₂ 0 := by simpa [φ] using congrFun hEq 0
-      ext i; refine Fin.cases h0 (fun j => ?_) i
-      have hj : z₁ 0 * z₁ j.succ = z₂ 0 * z₂ j.succ := by simpa [φ] using congrFun hEq j.succ
-      rw [h0] at hj
-      exact mul_left_cancel₀ (ne_of_gt hz₂) hj
-    let P : Fin (n + 1) → (Fin (n + 1) → ℝ) →L[ℝ] ℝ :=
-      fun i => ContinuousLinearMap.proj (R := ℝ) (φ := fun _ : Fin (n + 1) => ℝ) i
-    let φ' : (Fin (n + 1) → ℝ) → (Fin (n + 1) → ℝ) →L[ℝ] (Fin (n + 1) → ℝ) :=
-      fun z => ContinuousLinearMap.pi fun i =>
-        Fin.cases (P 0) (fun j => z j.succ • P 0 + z 0 • P j.succ) i
-    have hφ_deriv : ∀ z ∈ U, HasFDerivWithinAt φ (φ' z) U z := fun z _ => by
-      refine (hasFDerivAt_pi.mpr fun i => ?_).hasFDerivWithinAt
-      refine Fin.cases ?_ (fun j => ?_) i
-      · exact (P 0).hasFDerivAt
-      · have hmul : HasFDerivAt (fun w : Fin (n + 1) → ℝ => w 0 * w j.succ)
-            (z 0 • P j.succ + z j.succ • P 0) z :=
-          (P 0).hasFDerivAt.mul (P j.succ).hasFDerivAt
-        simpa [φ, φ', add_comm] using hmul
-    have hφ_det : ∀ z ∈ U, |(φ' z).det| = (z 0) ^ n := fun z hz => by
-      change |LinearMap.det (φ' z : (Fin (n + 1) → ℝ) →ₗ[ℝ] (Fin (n + 1) → ℝ))| = (z 0) ^ n
-      rw [← LinearMap.det_toMatrix']
-      let M := LinearMap.toMatrix' (φ' z : (Fin (n + 1) → ℝ) →ₗ[ℝ] (Fin (n + 1) → ℝ))
-      have htri : M.IsLowerTriangular := by
-        intro i k hik
-        change i < k at hik
-        have hk0 : (0 : Fin (n + 1)) ≠ k := by
-          intro h0; subst h0; exact not_lt_zero hik
-        refine Fin.cases (fun _ => ?_) (fun j hik' => ?_) i hik
-        · simp [M, φ', P, LinearMap.toMatrix'_apply, Pi.single_eq_of_ne hk0]
-        · simp [M, φ', P, LinearMap.toMatrix'_apply, Pi.single_eq_of_ne hk0,
-            Pi.single_eq_of_ne (ne_of_lt hik')]
-      have hdet : M.det = (z 0) ^ n := by
-        rw [Matrix.det_of_isLowerTriangular M htri, Fin.prod_univ_succ]
-        have h00 : M 0 0 = 1 := by simp [M, φ', P, LinearMap.toMatrix'_apply]
-        have hjj : ∀ j : Fin n, M j.succ j.succ = z 0 := fun j => by
-          simp [M, φ', P, LinearMap.toMatrix'_apply]
-        simp [h00, hjj]
-      rw [hdet, abs_of_pos (pow_pos hz n)]
-    rw [← hφ_img, lintegral_image_eq_lintegral_abs_det_fderiv_mul volume hU_meas hφ_deriv hφ_inj g']
-    rw [setLIntegral_congr_fun hU_meas fun z hz => by rw [hφ_det z hz]]
-    rw [← lintegral_indicator hU_meas]
-    let e := (MeasurableEquiv.piFinSuccAbove (fun _ : Fin (n + 1) => ℝ) 0).symm
-    have he_mp := (volume_preserving_piFinSuccAbove (fun _ : Fin (n + 1) => ℝ) 0).symm
-    rw [← he_mp.lintegral_comp_emb e.measurableEmbedding]
-    have hF_meas : Measurable (fun p : ℝ × (Fin n → ℝ) =>
-        U.indicator (fun z => ENNReal.ofReal ((z 0) ^ n) * g' (φ z)) (e p)) := by
-      have h1 : Measurable (fun z : Fin (n + 1) → ℝ => ENNReal.ofReal ((z 0) ^ n) * g' (φ z)) :=
-        (ENNReal.measurable_ofReal.comp ((measurable_pi_apply 0).pow_const n)).mul
-          (hmeas_g'.comp hφ_cont.measurable)
-      exact (h1.indicator hU_meas).comp e.measurable
-    rw [Measure.volume_eq_prod, lintegral_prod_symm _ hF_meas.aemeasurable]
-    have hslice : ∀ t : Fin n → ℝ,
-        ∫⁻ s : ℝ, U.indicator (fun z => ENNReal.ofReal ((z 0) ^ n) * g' (φ z)) (e (s, t)) =
-          ENNReal.ofReal ((n + 1 : ℝ)⁻¹) *
-            (ENNReal.ofReal ((gnomonicDenom t) ^ (-((n + 1 : ℝ) / 2))) *
-              h (gnomonicSphere t)) := by
-      intro t
-      set D := gnomonicDenom t
-      have hD_pos : 0 < D := gnomonicDenom_pos t
-      set a := (Real.sqrt D)⁻¹
-      have ha_pos : 0 < a := inv_pos.mpr (Real.sqrt_pos.mpr hD_pos)
-      have heval : ∀ s : ℝ,
-          U.indicator (fun z => ENNReal.ofReal ((z 0) ^ n) * g' (φ z)) (e (s, t)) =
-            (Ioc (0 : ℝ) a).indicator
-              (fun s => ENNReal.ofReal (s ^ n) * h (gnomonicSphere t)) s := fun s => by
-        have he_apply : e (s, t) = Fin.cons s t := by
-          ext i; refine Fin.cases (by simp [e]) (fun j => by simp [e]) i
-        have he0 : e (s, t) 0 = s := by simp [he_apply]
-        by_cases hs : 0 < s
-        · have hmemU : e (s, t) ∈ U := by simpa [U, he0] using hs
-          have hφ_eq : φ (e (s, t)) = s • Fin.cons (1 : ℝ) t := by
-            ext i; refine Fin.cases (by simp [φ, he_apply]) (fun j => by simp [φ, he_apply]) i
-          have hnorm : ‖WithLp.toLp 2 (φ (e (s, t)))‖ = s * Real.sqrt D := by
-            rw [EuclideanSpace.norm_eq]
-            have hsum : ∑ i : Fin (n + 1), ‖(WithLp.toLp 2 (φ (e (s, t)))).ofLp i‖ ^ 2 =
-                s ^ 2 * D := by
-              simp only [hφ_eq, Pi.smul_apply, smul_eq_mul, Fin.sum_univ_succ, Fin.cons_zero,
-                Fin.cons_succ, Real.norm_eq_abs, sq_abs, mul_pow, ← Finset.mul_sum]
-              dsimp only [D, gnomonicDenom]; ring
-            rw [hsum, Real.sqrt_mul (sq_nonneg s), Real.sqrt_sq hs.le]
-          have hle_iff : ‖WithLp.toLp 2 (φ (e (s, t)))‖ ≤ 1 ↔ s ≤ a := by
-            rw [hnorm]
-            constructor
-            · intro h1
-              calc s = s * Real.sqrt D * a := by
-                    dsimp only [a]; field_simp [(Real.sqrt_pos.mpr hD_pos).ne']
-                _ ≤ 1 * a := mul_le_mul_of_nonneg_right h1 ha_pos.le
-                _ = a := one_mul a
-            · intro h1
-              calc s * Real.sqrt D ≤ a * Real.sqrt D :=
-                    mul_le_mul_of_nonneg_right h1 (Real.sqrt_nonneg D)
-                _ = 1 := inv_mul_cancel₀ (Real.sqrt_pos.mpr hD_pos).ne'
-          have h0pos : 0 < (WithLp.toLp 2 (φ (e (s, t)))).ofLp 0 := by
-            simpa [hφ_eq] using hs
-          by_cases hsa : s ≤ a
-          · have hcond : 0 < (WithLp.toLp 2 (φ (e (s, t)))).ofLp 0 ∧
-                ‖WithLp.toLp 2 (φ (e (s, t)))‖ ≤ 1 := ⟨h0pos, hle_iff.mpr hsa⟩
-            have hunit : (⟨‖WithLp.toLp 2 (φ (e (s, t)))‖⁻¹ • WithLp.toLp 2 (φ (e (s, t))), by
-                have hne : WithLp.toLp 2 (φ (e (s, t))) ≠ 0 := fun h0 => by
-                  rw [h0] at h0pos; simp at h0pos
-                rw [mem_sphere_zero_iff_norm, norm_smul, Real.norm_eq_abs,
-                  abs_of_pos (inv_pos.mpr (norm_pos_iff.mpr hne)),
-                  inv_mul_cancel₀ (norm_pos_iff.mpr hne).ne']⟩ : sphere (0 : E) 1) =
-                gnomonicSphere t := by
-              apply Subtype.ext
-              ext i
-              have hs_ne : s ≠ 0 := hs.ne'
-              have hrt_ne : Real.sqrt D ≠ 0 := (Real.sqrt_pos.mpr hD_pos).ne'
-              change (‖WithLp.toLp 2 (φ (e (s, t)))‖⁻¹ • WithLp.toLp 2 (φ (e (s, t)))).ofLp i =
-                gnomonicUnit t i
-              rw [WithLp.ofLp_smul, Pi.smul_apply, smul_eq_mul, hnorm, hφ_eq]
-              simp only [gnomonicUnit, Pi.smul_apply, smul_eq_mul]
-              dsimp only [D]
-              field_simp [hs_ne, hrt_ne]
-            rw [indicator_of_mem hmemU, indicator_of_mem (Set.mem_Ioc.mpr ⟨hs, hsa⟩), he0]
-            dsimp only [g', g]
-            rw [dite_eq_left_of_eq_true (eq_true hcond), hunit]
-          · have hnot : ¬ (0 < (WithLp.toLp 2 (φ (e (s, t)))).ofLp 0 ∧
-                ‖WithLp.toLp 2 (φ (e (s, t)))‖ ≤ 1) := fun hc => hsa (hle_iff.mp hc.2)
-            rw [indicator_of_mem hmemU, indicator_of_notMem (by simp [hsa])]
-            simp [g', g, hnot]
-        · have hnotU : e (s, t) ∉ U := by simpa [U, he0] using hs
-          rw [indicator_of_notMem hnotU, indicator_of_notMem (by simp [hs])]
-      simp_rw [heval]
-      rw [lintegral_indicator measurableSet_Ioc, lintegral_mul_const _ (by fun_prop)]
-      have hint_s : ∫⁻ s in Ioc (0 : ℝ) a, ENNReal.ofReal (s ^ n) =
-          ENNReal.ofReal ((n + 1 : ℝ)⁻¹ * D ^ (-((n + 1 : ℝ) / 2))) := by
-        rw [← ofReal_integral_eq_lintegral_ofReal
-          ((continuous_pow n).integrableOn_Ioc)
-          (ae_restrict_of_forall_mem measurableSet_Ioc fun s hs => pow_nonneg hs.1.le n)]
-        rw [← intervalIntegral.integral_of_le ha_pos.le, integral_pow,
-          zero_pow (Nat.succ_ne_zero n), sub_zero]
-        congr 1
-        have hapow : a ^ (n + 1) = D ^ (-((n + 1 : ℝ) / 2)) := by
-          dsimp only [a]
-          rw [Real.sqrt_eq_rpow, ← Real.rpow_neg hD_pos.le, ← Real.rpow_natCast,
-            ← Real.rpow_mul hD_pos.le]
-          congr 1; push_cast; ring
-        rw [hapow, div_eq_inv_mul]
-      rw [hint_s, ENNReal.ofReal_mul (by positivity), mul_assoc]
-    simp_rw [hslice]
+      · simp [U, g', g, upperHalfBallRadialExt, hz]
+    rw [htoLp, hU_supp, lintegral_upperHalfSpace_eq_gnomonicCone hmeas_g']
+    simp_rw [g', g, lintegral_gnomonicCone_radialSlice h]
     rw [lintegral_const_mul]
     exact (ENNReal.measurable_ofReal.comp
       ((continuous_const.add (continuous_finsetSum Finset.univ fun j _ =>
@@ -645,8 +656,7 @@ theorem lintegral_toSphere_upperHemisphere_eq_gnomonic {n : ℕ}
   have hfac_ne0 : ENNReal.ofReal ((n + 1 : ℝ)⁻¹) ≠ 0 :=
     (ENNReal.ofReal_pos.mpr (by positivity)).ne'
   have hfac_top : ENNReal.ofReal ((n + 1 : ℝ)⁻¹) ≠ ⊤ := ENNReal.ofReal_ne_top
-  have hcomb := hpolar.symm.trans hgnom
-  exact (ENNReal.mul_right_inj hfac_ne0 hfac_top).mp hcomb
+  exact (ENNReal.mul_right_inj hfac_ne0 hfac_top).mp (hpolar.symm.trans hgnom)
 
 /-! ### 4. Fréchet Derivative and Frame Determinant of the Gnomonic Chart -/
 

@@ -411,6 +411,161 @@ theorem banachMazurDist_attained [FiniteDimensional ℝ E]
         ((ContinuousLinearMap.apply ℝ E y).continuous.continuousAt.tendsto.comp htA)
     exact K.isClosed.mem_of_tendsto ht_inv (Filter.Eventually.of_forall hmem_n)
 
+/-- Helper: if `1 < r` and `(K - x) ⊆ T(L - y) ⊆ r • (K - x)` for compact `K, L`,
+then `x ∈ K` and `y ∈ L`. -/
+private lemma affineBanachMazur_centers_mem
+    {K L : ConvexBody E} {r : ℝ} {T : E ≃ₗ[ℝ] E} {x y : E}
+    (hr1 : 1 < r)
+    (h1 : (fun z => z - x) '' (K : Set E) ⊆ T '' ((fun z => z - y) '' (L : Set E)))
+    (h2 : T '' ((fun z => z - y) '' (L : Set E)) ⊆ r • ((fun z => z - x) '' (K : Set E))) :
+    x ∈ (K : Set E) ∧ y ∈ (L : Set E) := by
+  have hr_pos : 0 < r := lt_trans zero_lt_one hr1
+  have hKsub : (fun z => z - x) '' (K : Set E) ⊆ r • ((fun z => z - x) '' (K : Set E)) :=
+    h1.trans h2
+  have h0_Kx : (0 : E) ∈ (fun z => z - x) '' (K : Set E) := by
+    obtain ⟨k₀, hk₀⟩ := K.nonempty
+    have hpow : ∀ m : ℕ, (r⁻¹) ^ m • (k₀ - x) ∈ (fun z => z - x) '' (K : Set E) := by
+      intro m
+      induction m with
+      | zero =>
+        simp only [pow_zero, one_smul]
+        exact ⟨k₀, hk₀, rfl⟩
+      | succ m ihm =>
+        rcases hKsub ihm with ⟨w, hw, hw_eq⟩
+        have heq : (r⁻¹) ^ (m + 1) • (k₀ - x) = w := by
+          have h1' : r • w = (r⁻¹) ^ m • (k₀ - x) := hw_eq
+          calc
+            (r⁻¹) ^ (m + 1) • (k₀ - x) = r⁻¹ • ((r⁻¹) ^ m • (k₀ - x)) := by
+              rw [pow_succ', mul_smul]
+            _ = r⁻¹ • (r • w) := by rw [← h1']
+            _ = w := by rw [smul_smul, inv_mul_cancel₀ hr_pos.ne', one_smul]
+        rwa [heq]
+    have htend : Tendsto (fun m : ℕ => (r⁻¹) ^ m • (k₀ - x)) atTop (𝓝 (0 : E)) := by
+      have hlt1 : r⁻¹ < 1 := inv_lt_one_of_one_lt₀ hr1
+      have h0 : Tendsto (fun m : ℕ => (r⁻¹) ^ m) atTop (𝓝 (0 : ℝ)) :=
+        tendsto_pow_atTop_nhds_zero_of_lt_one (inv_nonneg.mpr hr_pos.le) hlt1
+      simpa using h0.smul_const (k₀ - x)
+    have hcl : IsClosed ((fun z => z - x) '' (K : Set E)) :=
+      (K.isCompact.image (continuous_id.sub continuous_const)).isClosed
+    exact hcl.mem_of_tendsto htend (Filter.Eventually.of_forall hpow)
+  have hxK : x ∈ (K : Set E) := by
+    rcases h0_Kx with ⟨z, hz, hzx⟩
+    have : z = x := sub_eq_zero.mp hzx
+    rwa [← this]
+  have hyL : y ∈ (L : Set E) := by
+    rcases h1 h0_Kx with ⟨_, ⟨z, hz, rfl⟩, hTz⟩
+    have : z - y = 0 := T.injective (by rw [map_zero]; exact hTz)
+    have hzy : z = y := sub_eq_zero.mp this
+    rwa [← hzy]
+  exact ⟨hxK, hyL⟩
+
+/-- Helper: there exists a sequence `r > 1` in `affineBanachMazurSet K L` approximating
+`affineBanachMazurDist K L` within `1 / (n + 1)`. -/
+private lemma exists_affineBanachMazur_approx_gt_one
+    (K L : ConvexBody E)
+    (hne : (affineBanachMazurSet (K : Set E) (L : Set E)).Nonempty) (n : ℕ) :
+    ∃ r ∈ affineBanachMazurSet (K : Set E) (L : Set E),
+      1 < r ∧ r < affineBanachMazurDist (K : Set E) (L : Set E) + 1 / ((n : ℝ) + 1) := by
+  obtain ⟨r₀, hr₀, hr₀_lt⟩ :=
+    Real.lt_sInf_add_pos hne (show 0 < 1 / (2 * ((n : ℝ) + 1)) by positivity)
+  by_cases h1 : 1 < r₀
+  · refine ⟨r₀, hr₀, h1, hr₀_lt.trans (by
+      have hpos : (0 : ℝ) < (n : ℝ) + 1 := by positivity
+      have : 1 / (2 * ((n : ℝ) + 1)) < 1 / ((n : ℝ) + 1) := by
+        rw [div_lt_div_iff₀ (by positivity) hpos]; linarith
+      change sInf (affineBanachMazurSet (K : Set E) (L : Set E)) + 1 / (2 * ((n : ℝ) + 1)) <
+        sInf (affineBanachMazurSet (K : Set E) (L : Set E)) + 1 / ((n : ℝ) + 1)
+      linarith)⟩
+  · have hr₀1 : r₀ = 1 := le_antisymm (not_lt.mp h1) hr₀.1
+    set ε := 1 / (2 * ((n : ℝ) + 1))
+    have hε : 0 < ε := by positivity
+    rcases hr₀ with ⟨_, T, x, y, hsub1, hsub2⟩
+    obtain ⟨k₀, hk₀⟩ := K.nonempty
+    rcases hsub1 ⟨k₀, hk₀, rfl⟩ with ⟨_, ⟨l₀, hl₀, rfl⟩, hkl⟩
+    dsimp only at hkl
+    have h1ε : (1 + ε) ∈ affineBanachMazurSet (K : Set E) (L : Set E) := by
+      refine ⟨by linarith, T, k₀, l₀, ?_, ?_⟩
+      · rintro _ ⟨k, hk, rfl⟩
+        rcases hsub1 ⟨k, hk, rfl⟩ with ⟨_, ⟨l, hl, rfl⟩, hTkl⟩
+        dsimp only at hTkl
+        refine ⟨l - l₀, ⟨l, hl, rfl⟩, ?_⟩
+        have hsub : l - l₀ = (l - y) - (l₀ - y) := by abel
+        dsimp only
+        rw [hsub, map_sub, hTkl, hkl]; abel
+      · rintro _ ⟨_, ⟨l, hl, rfl⟩, rfl⟩
+        rcases hsub2 ⟨l - y, ⟨l, hl, rfl⟩, rfl⟩ with ⟨_, ⟨k, hk, rfl⟩, hTlk⟩
+        dsimp only at hTlk
+        rw [hr₀1, one_smul] at hTlk
+        have hTll : T (l - l₀) = k - k₀ := by
+          have hsub : l - l₀ = (l - y) - (l₀ - y) := by abel
+          rw [hsub, map_sub, ← hTlk, hkl]; abel
+        have hmem_conv : (1 + ε)⁻¹ • (k - k₀) ∈ (fun z => z - k₀) '' (K : Set E) := by
+          have hconv := K.convex hk hk₀ (a := (1 + ε)⁻¹) (b := 1 - (1 + ε)⁻¹)
+            (inv_nonneg.mpr (by linarith))
+            (sub_nonneg.mpr (inv_le_one_of_one_le₀ (by linarith)))
+            (add_sub_cancel _ _)
+          refine ⟨(1 + ε)⁻¹ • k + (1 - (1 + ε)⁻¹) • k₀, hconv, ?_⟩
+          dsimp only
+          rw [sub_smul, one_smul, smul_sub]; abel
+        refine ⟨(1 + ε)⁻¹ • (k - k₀), hmem_conv, ?_⟩
+        change (1 + ε) • ((1 + ε)⁻¹ • (k - k₀)) = T (l - l₀)
+        rw [hTll, smul_smul, mul_inv_cancel₀ (by linarith), one_smul]
+    refine ⟨1 + ε, h1ε, by linarith, ?_⟩
+    have hlt_eps : ε < 1 / ((n : ℝ) + 1) := by
+      dsimp only [ε]
+      have hpos : (0 : ℝ) < (n : ℝ) + 1 := by positivity
+      rw [div_lt_div_iff₀ (by positivity) hpos]; linarith
+    have hd₀_ge1 : 1 ≤ affineBanachMazurDist (K : Set E) (L : Set E) :=
+      one_le_affineBanachMazurDist hne
+    linarith
+
+/-- Helper: operator norm bound for a linear equivalence mapping a translated convex body with an
+interior ball into a scaled translate of another bounded convex body. -/
+private lemma opNorm_le_of_translate_inclusion [FiniteDimensional ℝ E]
+    {K L : ConvexBody E} {T : E ≃ₗ[ℝ] E} {x y cL : E} {r rL : ℝ}
+    (hr : 0 < r) (hrL : 0 < rL) (hcL : cL ∈ (L : Set E)) (hballL : ball cL rL ⊆ (L : Set E))
+    (hsub : T '' ((fun z => z - y) '' (L : Set E)) ⊆ r • ((fun z => z - x) '' (K : Set E))) :
+    ‖T.toContinuousLinearMap‖ ≤ r * Metric.diam (K : Set E) / (rL / 2) := by
+  set aL := rL / 2
+  have haL : 0 < aL := half_pos hrL
+  refine ContinuousLinearMap.opNorm_le_bound _
+    (div_nonneg (mul_nonneg hr.le Metric.diam_nonneg) haL.le) fun w => ?_
+  by_cases hw : w = 0
+  · simp [hw]
+  · have hwn : 0 < ‖w‖ := norm_pos_iff.mpr hw
+    let u : E := (aL / ‖w‖) • w
+    have hu_norm : ‖u‖ = aL := by
+      dsimp only [u]
+      rw [norm_smul, Real.norm_eq_abs, abs_of_pos (div_pos haL hwn), div_mul_cancel₀ _ hwn.ne']
+    have hcu_mem : cL + u ∈ (L : Set E) := hballL (by
+      rw [mem_ball, dist_eq_norm, add_sub_cancel_left, hu_norm]; exact half_lt_self hrL)
+    rcases hsub ⟨cL - y, ⟨cL, hcL, rfl⟩, rfl⟩ with ⟨_, ⟨k₁, hk₁, rfl⟩, h1⟩
+    rcases hsub ⟨(cL + u) - y, ⟨cL + u, hcu_mem, rfl⟩, rfl⟩ with ⟨_, ⟨k₂, hk₂, rfl⟩, h2⟩
+    have hTu : T u = r • (k₂ - k₁) := by
+      have hdiff : u = ((cL + u) - y) - (cL - y) := by abel
+      rw [hdiff, map_sub]
+      change r • (k₁ - x) = T (cL - y) at h1
+      change r • (k₂ - x) = T (cL + u - y) at h2
+      rw [← h1, ← h2, ← smul_sub]
+      congr 1; abel
+    have hk_dist : ‖k₂ - k₁‖ ≤ Metric.diam (K : Set E) := by
+      simpa [dist_eq_norm] using Metric.dist_le_diam_of_mem K.isBounded hk₂ hk₁
+    have hTu_norm : ‖T u‖ ≤ r * Metric.diam (K : Set E) := by
+      rw [hTu, norm_smul, Real.norm_eq_abs, abs_of_pos hr]
+      exact mul_le_mul_of_nonneg_left hk_dist hr.le
+    have hscale : ‖T u‖ = (aL / ‖w‖) * ‖T w‖ := by
+      dsimp only [u]; rw [map_smul, norm_smul, Real.norm_eq_abs, abs_of_pos (div_pos haL hwn)]
+    rw [hscale] at hTu_norm
+    have hmul : aL * ‖T w‖ ≤ r * Metric.diam (K : Set E) * ‖w‖ := by
+      have := mul_le_mul_of_nonneg_right hTu_norm hwn.le
+      rw [mul_comm (aL / ‖w‖), mul_assoc, div_mul_cancel₀ _ hwn.ne', mul_comm] at this
+      linarith
+    calc
+      ‖T.toContinuousLinearMap w‖ = (aL * ‖T w‖) / aL := by
+        change ‖T w‖ = _; field_simp [haL.ne']
+      _ ≤ (r * Metric.diam (K : Set E) * ‖w‖) / aL := div_le_div_of_nonneg_right hmul haL.le
+      _ = r * Metric.diam (K : Set E) / aL * ‖w‖ := by ring
+
 /-- **Attainment of Affine Banach–Mazur Distance:**
 if `K, L : ConvexBody E` have nonempty interiors, then `affineBanachMazurDist K L` is attained
 by an actual linear equivalence `T : E ≃ₗ[ℝ] E` and centers `x, y ∈ E`. -/
@@ -425,202 +580,39 @@ theorem affineBanachMazurDist_attained [FiniteDimensional ℝ E]
   set d₀ := affineBanachMazurDist (K : Set E) (L : Set E)
   have hd₀_ge1 : 1 ≤ d₀ := one_le_affineBanachMazurDist hne
   have hd₀_pos : 0 < d₀ := lt_of_lt_of_le zero_lt_one hd₀_ge1
-  have hcenter_mem : ∀ {r : ℝ} {T : E ≃ₗ[ℝ] E} {x y : E},
-      1 < r →
-      (fun z => z - x) '' (K : Set E) ⊆ T '' ((fun z => z - y) '' (L : Set E)) →
-      T '' ((fun z => z - y) '' (L : Set E)) ⊆ r • ((fun z => z - x) '' (K : Set E)) →
-      x ∈ (K : Set E) ∧ y ∈ (L : Set E) := by
-    intro r T x y hr1 h1 h2
-    have hr_pos : 0 < r := lt_trans zero_lt_one hr1
-    have hKsub : (fun z => z - x) '' (K : Set E) ⊆ r • ((fun z => z - x) '' (K : Set E)) :=
-      h1.trans h2
-    have h0_Kx : (0 : E) ∈ (fun z => z - x) '' (K : Set E) := by
-      obtain ⟨k₀, hk₀⟩ := K.nonempty
-      have hpow : ∀ m : ℕ, (r⁻¹) ^ m • (k₀ - x) ∈ (fun z => z - x) '' (K : Set E) := by
-        intro m
-        induction m with
-        | zero =>
-          simp only [pow_zero, one_smul]
-          exact ⟨k₀, hk₀, rfl⟩
-        | succ m ihm =>
-          rcases hKsub ihm with ⟨w, hw, hw_eq⟩
-          have heq : (r⁻¹) ^ (m + 1) • (k₀ - x) = w := by
-            have h1' : r • w = (r⁻¹) ^ m • (k₀ - x) := hw_eq
-            calc
-              (r⁻¹) ^ (m + 1) • (k₀ - x) = r⁻¹ • ((r⁻¹) ^ m • (k₀ - x)) := by
-                rw [pow_succ', mul_smul]
-              _ = r⁻¹ • (r • w) := by rw [← h1']
-              _ = w := by rw [smul_smul, inv_mul_cancel₀ hr_pos.ne', one_smul]
-          rwa [heq]
-      have htend : Tendsto (fun m : ℕ => (r⁻¹) ^ m • (k₀ - x)) atTop (𝓝 (0 : E)) := by
-        have hlt1 : r⁻¹ < 1 := inv_lt_one_of_one_lt₀ hr1
-        have h0 : Tendsto (fun m : ℕ => (r⁻¹) ^ m) atTop (𝓝 (0 : ℝ)) :=
-          tendsto_pow_atTop_nhds_zero_of_lt_one (inv_nonneg.mpr hr_pos.le) hlt1
-        simpa using h0.smul_const (k₀ - x)
-      have hcl : IsClosed ((fun z => z - x) '' (K : Set E)) :=
-        (K.isCompact.image (continuous_id.sub continuous_const)).isClosed
-      exact hcl.mem_of_tendsto htend (Filter.Eventually.of_forall hpow)
-    have hxK : x ∈ (K : Set E) := by
-      rcases h0_Kx with ⟨z, hz, hzx⟩
-      have : z = x := sub_eq_zero.mp hzx
-      rwa [← this]
-    have hyL : y ∈ (L : Set E) := by
-      rcases h1 h0_Kx with ⟨_, ⟨z, hz, rfl⟩, hTz⟩
-      have : z - y = 0 := T.injective (by rw [map_zero]; exact hTz)
-      have hzy : z = y := sub_eq_zero.mp this
-      rwa [← hzy]
-    exact ⟨hxK, hyL⟩
-  have hex_seq : ∀ n : ℕ, ∃ r ∈ affineBanachMazurSet (K : Set E) (L : Set E),
-      1 < r ∧ r < d₀ + 1 / ((n : ℝ) + 1) := fun n => by
-    obtain ⟨r₀, hr₀, hr₀_lt⟩ :=
-      Real.lt_sInf_add_pos hne (show 0 < 1 / (2 * ((n : ℝ) + 1)) by positivity)
-    by_cases h1 : 1 < r₀
-    · refine ⟨r₀, hr₀, h1, hr₀_lt.trans (by
-        have hpos : (0 : ℝ) < (n : ℝ) + 1 := by positivity
-        have : 1 / (2 * ((n : ℝ) + 1)) < 1 / ((n : ℝ) + 1) := by
-          rw [div_lt_div_iff₀ (by positivity) hpos]; linarith
-        change sInf (affineBanachMazurSet (K : Set E) (L : Set E)) + 1 / (2 * ((n : ℝ) + 1)) <
-          sInf (affineBanachMazurSet (K : Set E) (L : Set E)) + 1 / ((n : ℝ) + 1)
-        linarith)⟩
-    · have hr₀1 : r₀ = 1 := le_antisymm (not_lt.mp h1) hr₀.1
-      set ε := 1 / (2 * ((n : ℝ) + 1))
-      have hε : 0 < ε := by positivity
-      rcases hr₀ with ⟨_, T, x, y, hsub1, hsub2⟩
-      obtain ⟨k₀, hk₀⟩ := K.nonempty
-      rcases hsub1 ⟨k₀, hk₀, rfl⟩ with ⟨_, ⟨l₀, hl₀, rfl⟩, hkl⟩
-      dsimp only at hkl
-      have h1ε : (1 + ε) ∈ affineBanachMazurSet (K : Set E) (L : Set E) := by
-        refine ⟨by linarith, T, k₀, l₀, ?_, ?_⟩
-        · rintro _ ⟨k, hk, rfl⟩
-          rcases hsub1 ⟨k, hk, rfl⟩ with ⟨_, ⟨l, hl, rfl⟩, hTkl⟩
-          dsimp only at hTkl
-          refine ⟨l - l₀, ⟨l, hl, rfl⟩, ?_⟩
-          have hsub : l - l₀ = (l - y) - (l₀ - y) := by abel
-          dsimp only
-          rw [hsub, map_sub, hTkl, hkl]; abel
-        · rintro _ ⟨_, ⟨l, hl, rfl⟩, rfl⟩
-          rcases hsub2 ⟨l - y, ⟨l, hl, rfl⟩, rfl⟩ with ⟨_, ⟨k, hk, rfl⟩, hTlk⟩
-          dsimp only at hTlk
-          rw [hr₀1, one_smul] at hTlk
-          have hTll : T (l - l₀) = k - k₀ := by
-            have hsub : l - l₀ = (l - y) - (l₀ - y) := by abel
-            rw [hsub, map_sub, ← hTlk, hkl]; abel
-          have hmem_conv : (1 + ε)⁻¹ • (k - k₀) ∈ (fun z => z - k₀) '' (K : Set E) := by
-            have hconv := K.convex hk hk₀ (a := (1 + ε)⁻¹) (b := 1 - (1 + ε)⁻¹)
-              (inv_nonneg.mpr (by linarith))
-              (sub_nonneg.mpr (inv_le_one_of_one_le₀ (by linarith)))
-              (add_sub_cancel _ _)
-            refine ⟨(1 + ε)⁻¹ • k + (1 - (1 + ε)⁻¹) • k₀, hconv, ?_⟩
-            dsimp only
-            rw [sub_smul, one_smul, smul_sub]; abel
-          refine ⟨(1 + ε)⁻¹ • (k - k₀), hmem_conv, ?_⟩
-          change (1 + ε) • ((1 + ε)⁻¹ • (k - k₀)) = T (l - l₀)
-          rw [hTll, smul_smul, mul_inv_cancel₀ (by linarith), one_smul]
-      refine ⟨1 + ε, h1ε, by linarith, ?_⟩
-      have hlt_eps : ε < 1 / ((n : ℝ) + 1) := by
-        dsimp only [ε]
-        have hpos : (0 : ℝ) < (n : ℝ) + 1 := by positivity
-        rw [div_lt_div_iff₀ (by positivity) hpos]; linarith
-      linarith
-  choose r hr_mem hr_gt1 hr_lt using hex_seq
+  choose r hr_mem hr_gt1 hr_lt using exists_affineBanachMazur_approx_gt_one K L hne
   have hex_data : ∀ n : ℕ, ∃ (T : E ≃ₗ[ℝ] E) (x y : E),
       (fun z => z - x) '' (K : Set E) ⊆ T '' ((fun z => z - y) '' (L : Set E)) ∧
       T '' ((fun z => z - y) '' (L : Set E)) ⊆ r n • ((fun z => z - x) '' (K : Set E)) :=
     fun n => (hr_mem n).2
   choose T x y hsub1 hsub2 using hex_data
   have hxy_mem : ∀ n, x n ∈ (K : Set E) ∧ y n ∈ (L : Set E) :=
-    fun n => hcenter_mem (hr_gt1 n) (hsub1 n) (hsub2 n)
+    fun n => affineBanachMazur_centers_mem (hr_gt1 n) (hsub1 n) (hsub2 n)
   obtain ⟨cK, hcK⟩ := hKint
   obtain ⟨cL, hcL⟩ := hLint
   obtain ⟨rK, hrK, hballK⟩ := Metric.mem_nhds_iff.mp (mem_interior_iff_mem_nhds.mp hcK)
   obtain ⟨rL, hrL, hballL⟩ := Metric.mem_nhds_iff.mp (mem_interior_iff_mem_nhds.mp hcL)
-  set DK : ℝ := Metric.diam (K : Set E)
-  set DL : ℝ := Metric.diam (L : Set E)
-  set aK := rK / 2
-  set aL := rL / 2
-  have haK : 0 < aK := half_pos hrK
-  have haL : 0 < aL := half_pos hrL
   have hr_bdd : ∀ n, r n ≤ d₀ + 1 := fun n => by
     have h1 : 1 / ((n : ℝ) + 1) ≤ 1 :=
       div_le_one_of_le₀ (by linarith [Nat.cast_nonneg (α := ℝ) n]) (by positivity)
     linarith [hr_lt n]
-  set C₁ := (d₀ + 1) * DK / aL
-  set C₂ := DL / aK
+  set C₁ := (d₀ + 1) * Metric.diam (K : Set E) / (rL / 2)
+  set C₂ := Metric.diam (L : Set E) / (rK / 2)
   have hT_bdd : ∀ n, ‖(T n).toContinuousLinearMap‖ ≤ C₁ := fun n => by
-    refine ContinuousLinearMap.opNorm_le_bound _
-      (div_nonneg (mul_nonneg (by linarith) Metric.diam_nonneg) haL.le) fun w => ?_
-    by_cases hw : w = 0
-    · simp [hw]
-    · have hwn : 0 < ‖w‖ := norm_pos_iff.mpr hw
-      let u : E := (aL / ‖w‖) • w
-      have hu_norm : ‖u‖ = aL := by
-        dsimp only [u];
-        rw [norm_smul, Real.norm_eq_abs, abs_of_pos (div_pos haL hwn), div_mul_cancel₀ _ hwn.ne']
-      have hcL_mem : cL ∈ (L : Set E) := interior_subset hcL
-      have hcu_mem : cL + u ∈ (L : Set E) := hballL (by
-        rw [mem_ball, dist_eq_norm, add_sub_cancel_left, hu_norm]; exact half_lt_self hrL)
-      rcases hsub2 n ⟨cL - y n, ⟨cL, hcL_mem, rfl⟩, rfl⟩ with ⟨_, ⟨k₁, hk₁, rfl⟩, h1⟩
-      rcases hsub2 n ⟨(cL + u) - y n, ⟨cL + u, hcu_mem, rfl⟩, rfl⟩ with ⟨_, ⟨k₂, hk₂, rfl⟩, h2⟩
-      have hTu : T n u = r n • (k₂ - k₁) := by
-        have hdiff : u = ((cL + u) - y n) - (cL - y n) := by abel
-        rw [hdiff, map_sub]
-        change r n • (k₁ - x n) = T n (cL - y n) at h1
-        change r n • (k₂ - x n) = T n (cL + u - y n) at h2
-        rw [← h1, ← h2, ← smul_sub]
-        congr 1; abel
-      have hk_dist : ‖k₂ - k₁‖ ≤ DK := by
-        simpa [dist_eq_norm] using Metric.dist_le_diam_of_mem K.isBounded hk₂ hk₁
-      have hTu_norm : ‖T n u‖ ≤ (d₀ + 1) * DK := by
-        rw [hTu, norm_smul, Real.norm_eq_abs, abs_of_pos (lt_trans zero_lt_one (hr_gt1 n))]
-        exact mul_le_mul (hr_bdd n) hk_dist (norm_nonneg _) (by linarith)
-      have hscale : ‖T n u‖ = (aL / ‖w‖) * ‖T n w‖ := by
-        dsimp only [u]; rw [map_smul, norm_smul, Real.norm_eq_abs, abs_of_pos (div_pos haL hwn)]
-      rw [hscale] at hTu_norm
-      have hmul : aL * ‖T n w‖ ≤ (d₀ + 1) * DK * ‖w‖ := by
-        have := mul_le_mul_of_nonneg_right hTu_norm hwn.le
-        rw [mul_comm (aL / ‖w‖), mul_assoc, div_mul_cancel₀ _ hwn.ne', mul_comm] at this
-        linarith
-      calc
-        ‖(T n).toContinuousLinearMap w‖ = (aL * ‖T n w‖) / aL := by
-          change ‖T n w‖ = _; field_simp [haL.ne']
-        _ ≤ ((d₀ + 1) * DK * ‖w‖) / aL := div_le_div_of_nonneg_right hmul haL.le
-        _ = C₁ * ‖w‖ := by dsimp only [C₁]; ring
+    have h1 := opNorm_le_of_translate_inclusion (lt_trans zero_lt_one (hr_gt1 n)) hrL
+      (interior_subset hcL) hballL (hsub2 n)
+    refine h1.trans (div_le_div_of_nonneg_right ?_ (half_pos hrL).le)
+    exact mul_le_mul_of_nonneg_right (hr_bdd n) Metric.diam_nonneg
   have hTinv_bdd : ∀ n, ‖(T n).symm.toContinuousLinearMap‖ ≤ C₂ := fun n => by
-    refine ContinuousLinearMap.opNorm_le_bound _ (div_nonneg Metric.diam_nonneg haK.le) fun w => ?_
-    by_cases hw : w = 0
-    · simp [hw]
-    · have hwn : 0 < ‖w‖ := norm_pos_iff.mpr hw
-      let u : E := (aK / ‖w‖) • w
-      have hu_norm : ‖u‖ = aK := by
-        dsimp only [u];
-        rw [norm_smul, Real.norm_eq_abs, abs_of_pos (div_pos haK hwn), div_mul_cancel₀ _ hwn.ne']
-      have hcK_mem : cK ∈ (K : Set E) := interior_subset hcK
-      have hcu_mem : cK + u ∈ (K : Set E) := hballK (by
-        rw [mem_ball, dist_eq_norm, add_sub_cancel_left, hu_norm]; exact half_lt_self hrK)
-      rcases hsub1 n ⟨cK, hcK_mem, rfl⟩ with ⟨_, ⟨l₁, hl₁, rfl⟩, h1⟩
-      rcases hsub1 n ⟨cK + u, hcu_mem, rfl⟩ with ⟨_, ⟨l₂, hl₂, rfl⟩, h2⟩
-      dsimp only at h1 h2
-      have hSu : (T n).symm u = l₂ - l₁ := by
-        have hdiff : u = ((cK + u) - x n) - (cK - x n) := by abel
-        rw [hdiff, map_sub]
-        have h1' : (T n).symm (cK - x n) = l₁ - y n := by rw [← h1, (T n).symm_apply_apply]
-        have h2' : (T n).symm ((cK + u) - x n) = l₂ - y n := by rw [← h2, (T n).symm_apply_apply]
-        rw [h1', h2']; abel
-      have hl_dist : ‖l₂ - l₁‖ ≤ DL := by
-        simpa [dist_eq_norm] using Metric.dist_le_diam_of_mem L.isBounded hl₂ hl₁
-      have hSu_norm : ‖(T n).symm u‖ ≤ DL := by rwa [hSu]
-      have hscale : ‖(T n).symm u‖ = (aK / ‖w‖) * ‖(T n).symm w‖ := by
-        dsimp only [u]; rw [map_smul, norm_smul, Real.norm_eq_abs, abs_of_pos (div_pos haK hwn)]
-      rw [hscale] at hSu_norm
-      have hmul : aK * ‖(T n).symm w‖ ≤ DL * ‖w‖ := by
-        have := mul_le_mul_of_nonneg_right hSu_norm hwn.le
-        rw [mul_comm (aK / ‖w‖), mul_assoc, div_mul_cancel₀ _ hwn.ne', mul_comm] at this
-        linarith
-      calc
-        ‖(T n).symm.toContinuousLinearMap w‖ = (aK * ‖(T n).symm w‖) / aK := by
-          change ‖(T n).symm w‖ = _; field_simp [haK.ne']
-        _ ≤ (DL * ‖w‖) / aK := div_le_div_of_nonneg_right hmul haK.le
-        _ = C₂ * ‖w‖ := by dsimp only [C₂]; ring
+    have hsub_inv : (T n).symm '' ((fun z => z - x n) '' (K : Set E)) ⊆
+        (1 : ℝ) • ((fun z => z - y n) '' (L : Set E)) := by
+      rintro _ ⟨w, hw, rfl⟩
+      rcases hsub1 n hw with ⟨u, hu, hTu⟩
+      rw [one_smul, ← hTu, (T n).symm_apply_apply]
+      exact hu
+    have h1 := opNorm_le_of_translate_inclusion zero_lt_one hrK
+      (interior_subset hcK) hballK hsub_inv
+    simpa only [one_mul, C₂] using h1
   let seq : ℕ → ((E →L[ℝ] E) × (E →L[ℝ] E)) × (E × E) :=
     fun n => (((T n).toContinuousLinearMap, (T n).symm.toContinuousLinearMap), (x n, y n))
   have hcomp : IsCompact ((closedBall (0 : E →L[ℝ] E) C₁ ×ˢ closedBall (0 : E →L[ℝ] E) C₂) ×ˢ
