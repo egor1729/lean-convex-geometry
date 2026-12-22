@@ -190,7 +190,7 @@ private lemma mul_le_integral_gaussian_gauge_of_interval_bound [Nontrivial E]
       hI_le.trans (by linarith [Real.add_one_le_exp (-p)])
     calc
       _ ≤ Real.exp (-p) ^ d := pow_le_pow_left₀ hI_nn hexp d
-      _ = Real.exp (-((d : ℝ) * p)) := by rw [← Real.exp_nat_mul, mul_neg]
+      _ = Real.exp (-((d : ℝ) * p)) := by rw [← Real.exp_natCast_mul, mul_neg]
       _ ≤ _ := hq
   set S : Set E := {x : E | r ≤ gauge (K : Set E) x}
   have hSm : MeasurableSet S := (isClosed_le continuous_const hlip.continuous).measurableSet
@@ -274,7 +274,7 @@ theorem john_position_gaussian_gauge_lower_bound
         _ ≤ (Real.exp 1) ^ 2 * Real.exp (1 / 10) := by
           gcongr
           exact Real.add_one_le_exp _
-        _ = Real.exp (21 / 10) := by rw [← Real.exp_nat_mul, ← Real.exp_add]; norm_num
+        _ = Real.exp (21 / 10) := by rw [← Real.exp_natCast_mul, ← Real.exp_add]; norm_num
     have hq : Real.exp (-((d : ℝ) * p)) ≤ 1 - 7 / 8 := by
       calc
         _ ≤ Real.exp (-(21 / 10)) := Real.exp_le_exp.mpr (neg_le_neg hdp_ge)
@@ -380,7 +380,7 @@ theorem john_position_gaussian_gauge_lower_bound_of_log_finrank
     calc
       _ ≤ (27 / 10 : ℝ) ^ 2 * (53 / 25) := by norm_num
       _ ≤ (Real.exp 1) ^ 2 * Real.exp (4 / 5) := by gcongr
-      _ = _ := by rw [← Real.exp_nat_mul, ← Real.exp_add]; norm_num
+      _ = _ := by rw [← Real.exp_natCast_mul, ← Real.exp_add]; norm_num
   have hp : (5 : ℝ) ≤ (d : ℝ) * p := by
     calc
       _ = (1 / 3 : ℝ) * 15 := by norm_num
@@ -397,7 +397,7 @@ theorem john_position_gaussian_gauge_lower_bound_of_log_finrank
     calc
       _ ≤ (27 / 10 : ℝ) ^ (5 : ℕ) := by norm_num
       _ ≤ (Real.exp 1) ^ (5 : ℕ) := by gcongr
-      _ = _ := by rw [← Real.exp_nat_mul]; norm_num
+      _ = _ := by rw [← Real.exp_natCast_mul]; norm_num
   have hq : Real.exp (-((d : ℝ) * p)) ≤ 1 - 99 / 100 := by
     calc
       _ ≤ Real.exp (-5) := Real.exp_le_exp.mpr (neg_le_neg hp)
@@ -574,7 +574,7 @@ theorem dvoretzky_theorem {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
     have h1ε_pos : 0 < 1 + ε := by linarith
     constructor
     · rintro x ⟨_, ⟨w, hw, rfl⟩, rfl⟩
-      have hTwF : (1 + ε)⁻¹ • ((T w : F) : E) ∈ (F : Set E) := F.smul_mem _ (T w).2
+      have hTwF : (1 + ε)⁻¹ • ((T w : F) : E) ∈ (F : Set E) := F.smul_mem _ (T w).property
       refine ⟨?_, hTwF⟩
       have hg_le : gauge (K : Set E) ((1 + ε)⁻¹ • ((T w : F) : E)) ≤ 1 := by
         rw [gauge_smul_of_nonneg (inv_nonneg.mpr h1ε_pos.le), smul_eq_mul]

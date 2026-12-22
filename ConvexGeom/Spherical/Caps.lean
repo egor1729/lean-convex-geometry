@@ -248,23 +248,23 @@ variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
 `{u ∈ S^{d-1} | h ≤ ⟪u, e⟫}`. -/
 @[expose]
 def sphereCap (e : E) (h : ℝ) : Set (sphere (0 : E) 1) :=
-  {u | h ≤ ⟪u.1, e⟫}
+  {u | h ≤ ⟪u.val, e⟫}
 
 /-- The spherical slab orthogonal to `e` with half-width `h`:
 `{u ∈ S^{d-1} | |⟪u, e⟫| ≤ h}`. -/
 @[expose]
 def sphereSlab (e : E) (h : ℝ) : Set (sphere (0 : E) 1) :=
-  {u | |⟪u.1, e⟫| ≤ h}
+  {u | |⟪u.val, e⟫| ≤ h}
 
 lemma isClosed_sphereCap (e : E) (h : ℝ) : IsClosed (sphereCap e h) :=
-  isClosed_le continuous_const (continuous_subtype_val.inner continuous_const)
+  isClosed_le continuous_const (continuous_subtypeVal.inner continuous_const)
 
 lemma measurableSet_sphereCap [MeasurableSpace E] [BorelSpace E] (e : E) (h : ℝ) :
     MeasurableSet (sphereCap e h) :=
   (isClosed_sphereCap e h).measurableSet
 
 lemma isClosed_sphereSlab (e : E) (h : ℝ) : IsClosed (sphereSlab e h) :=
-  isClosed_le (continuous_subtype_val.inner continuous_const).abs continuous_const
+  isClosed_le (continuous_subtypeVal.inner continuous_const).abs continuous_const
 
 lemma measurableSet_sphereSlab [MeasurableSpace E] [BorelSpace E] (e : E) (h : ℝ) :
     MeasurableSet (sphereSlab e h) :=
@@ -356,12 +356,185 @@ private lemma integrableOn_one_sub_sq_rpow {d : ℕ} (hd : 2 ≤ d) :
   rw [lintegral_Ioo_one_sub_sq_rpow hd] at hle
   exact lt_of_le_of_lt hle ENNReal.ofReal_lt_top
 
+/-- Two-step scaling reduction `t = ρ * s`, `ρ = (1 + s²)^{-1/2} * u` for the cylindrical
+Gaussian integral. -/
+private lemma lintegral_Ioi_cylindrical_scale (k : ℕ) {f : ℝ → ℝ≥0∞} (hf : Measurable f) :
+    ∫⁻ ρ in Ioi (0 : ℝ), ∫⁻ t : ℝ,
+        ENNReal.ofReal (ρ ^ k) *
+          (ENNReal.ofReal (Real.exp (-(t ^ 2 + ρ ^ 2) / 2)) *
+            f (t / Real.sqrt (t ^ 2 + ρ ^ 2))) =
+      (∫⁻ u in Ioi (0 : ℝ), ENNReal.ofReal (u ^ (k + 1) * Real.exp (-(u ^ 2) / 2))) *
+        ∫⁻ s : ℝ, f (s / Real.sqrt (1 + s ^ 2)) *
+          ENNReal.ofReal ((1 + s ^ 2) ^ (-((k + 2 : ℕ) : ℝ) / 2)) := by
+  let I0 : ℝ≥0∞ := ∫⁻ u in Ioi (0 : ℝ), ENNReal.ofReal (u ^ (k + 1) * Real.exp (-(u ^ 2) / 2))
+  have hscale_t : ∀ ρ ∈ Ioi (0 : ℝ),
+      ∫⁻ t : ℝ,
+          ENNReal.ofReal (ρ ^ k) *
+            (ENNReal.ofReal (Real.exp (-(t ^ 2 + ρ ^ 2) / 2)) *
+              f (t / Real.sqrt (t ^ 2 + ρ ^ 2))) =
+        ∫⁻ s : ℝ,
+          ENNReal.ofReal (ρ ^ (k + 1) * Real.exp (-(ρ ^ 2 * (1 + s ^ 2)) / 2)) *
+            f (s / Real.sqrt (1 + s ^ 2)) := by
+    intro ρ hρ
+    have hρ0 : 0 < ρ := hρ
+    have himg : (fun s : ℝ => ρ * s) '' (univ : Set ℝ) = univ := by
+      ext t; simp only [mem_image, mem_univ, true_and, iff_true]
+      exact ⟨t / ρ, mul_div_cancel₀ t hρ0.ne'⟩
+    have hchg := lintegral_image_eq_lintegral_abs_deriv_mul MeasurableSet.univ
+      (fun s _ => by simpa [mul_one] using (hasDerivAt_id s).const_mul ρ)
+      ((mul_right_injective₀ hρ0.ne').injOn)
+      (fun t : ℝ =>
+        ENNReal.ofReal (ρ ^ k) *
+          (ENNReal.ofReal (Real.exp (-(t ^ 2 + ρ ^ 2) / 2)) *
+            f (t / Real.sqrt (t ^ 2 + ρ ^ 2))))
+    rw [himg, Measure.restrict_univ] at hchg; rw [hchg]
+    refine lintegral_congr fun s => ?_
+    have hsq : Real.sqrt ((ρ * s) ^ 2 + ρ ^ 2) = ρ * Real.sqrt (1 + s ^ 2) := by
+      rw [show (ρ * s) ^ 2 + ρ ^ 2 = ρ ^ 2 * (1 + s ^ 2) by ring,
+        Real.sqrt_mul (sq_nonneg ρ), Real.sqrt_sq hρ0.le]
+    have hdiv : ρ * s / Real.sqrt ((ρ * s) ^ 2 + ρ ^ 2) = s / Real.sqrt (1 + s ^ 2) := by
+      rw [hsq, mul_div_mul_left _ _ hρ0.ne']
+    rw [abs_of_pos hρ0, hdiv, ← mul_assoc, ← mul_assoc,
+      ← ENNReal.ofReal_mul hρ0.le, ← ENNReal.ofReal_mul (mul_nonneg hρ0.le (pow_nonneg hρ0.le k))]
+    congr 2
+    rw [show ρ * ρ ^ k = ρ ^ (k + 1) by rw [pow_succ, mul_comm]]
+    congr 1; ring_nf
+  rw [setLIntegral_congr_fun measurableSet_Ioi hscale_t]
+  have hm_pair2 : Measurable (Function.uncurry fun (ρ s : ℝ) =>
+      ENNReal.ofReal (ρ ^ (k + 1) * Real.exp (-(ρ ^ 2 * (1 + s ^ 2)) / 2)) *
+        f (s / Real.sqrt (1 + s ^ 2))) :=
+    (ENNReal.measurable_ofReal.comp (by fun_prop)).mul
+      (hf.comp (measurable_snd.div (by fun_prop)))
+  rw [lintegral_lintegral_swap hm_pair2.aemeasurable]
+  have hscale_ρ : ∀ s : ℝ,
+      ∫⁻ ρ in Ioi (0 : ℝ),
+          ENNReal.ofReal (ρ ^ (k + 1) * Real.exp (-(ρ ^ 2 * (1 + s ^ 2)) / 2)) *
+            f (s / Real.sqrt (1 + s ^ 2)) =
+        I0 * (f (s / Real.sqrt (1 + s ^ 2)) *
+          ENNReal.ofReal ((1 + s ^ 2) ^ (-((k + 2 : ℕ) : ℝ) / 2))) := by
+    intro s
+    have h1s : 0 < 1 + s ^ 2 := by positivity
+    set α : ℝ := (Real.sqrt (1 + s ^ 2))⁻¹
+    have hα : 0 < α := inv_pos.mpr (Real.sqrt_pos.mpr h1s)
+    have himg : (fun u : ℝ => α * u) '' Ioi (0 : ℝ) = Ioi (0 : ℝ) := by
+      ext ρ; simp only [mem_image, mem_Ioi]
+      exact ⟨fun ⟨u, hu, h⟩ => h ▸ mul_pos hα hu,
+        fun hρ => ⟨ρ / α, div_pos hρ hα, mul_div_cancel₀ ρ hα.ne'⟩⟩
+    have hchg := lintegral_image_eq_lintegral_abs_deriv_mul (s := Ioi (0 : ℝ)) measurableSet_Ioi
+      (fun u _ => by simpa [mul_one] using ((hasDerivAt_id u).const_mul α).hasDerivWithinAt)
+      ((mul_right_injective₀ hα.ne').injOn)
+      (fun ρ : ℝ =>
+        ENNReal.ofReal (ρ ^ (k + 1) * Real.exp (-(ρ ^ 2 * (1 + s ^ 2)) / 2)) *
+          f (s / Real.sqrt (1 + s ^ 2)))
+    rw [himg] at hchg; rw [hchg]
+    have hα_pow : α * α ^ (k + 1) = (1 + s ^ 2) ^ (-((k + 2 : ℕ) : ℝ) / 2) := by
+      have h1 : α * α ^ (k + 1) = α ^ (k + 2) := by ring
+      rw [h1]; dsimp only [α]
+      rw [inv_pow, Real.sqrt_eq_rpow, ← Real.rpow_natCast _ (k + 2),
+        ← Real.rpow_mul h1s.le, ← Real.rpow_neg h1s.le]
+      congr 1; ring
+    have hpt : ∀ u ∈ Ioi (0 : ℝ),
+        ENNReal.ofReal |α| *
+            (ENNReal.ofReal ((α * u) ^ (k + 1) * Real.exp (-((α * u) ^ 2 * (1 + s ^ 2)) / 2)) *
+              f (s / Real.sqrt (1 + s ^ 2))) =
+          (f (s / Real.sqrt (1 + s ^ 2)) *
+              ENNReal.ofReal ((1 + s ^ 2) ^ (-((k + 2 : ℕ) : ℝ) / 2))) *
+            ENNReal.ofReal (u ^ (k + 1) * Real.exp (-(u ^ 2) / 2)) := by
+      intro u _
+      have hsq : (α * u) ^ 2 * (1 + s ^ 2) = u ^ 2 := by
+        dsimp only [α]; rw [mul_pow, inv_pow, Real.sq_sqrt h1s.le]; field_simp [h1s.ne']
+      rw [abs_of_pos hα, hsq, mul_pow, ← mul_assoc, ← ENNReal.ofReal_mul hα.le]
+      have hrearr :
+          α * (α ^ (k + 1) * u ^ (k + 1) * Real.exp (-(u ^ 2) / 2)) =
+            (1 + s ^ 2) ^ (-((k + 2 : ℕ) : ℝ) / 2) * (u ^ (k + 1) * Real.exp (-(u ^ 2) / 2)) := by
+        rw [← hα_pow]; ring
+      rw [hrearr, ENNReal.ofReal_mul (Real.rpow_nonneg h1s.le _)]
+      ring
+    have hm_u : Measurable (fun u : ℝ =>
+        ENNReal.ofReal (u ^ (k + 1) * Real.exp (-(u ^ 2) / 2))) :=
+      ENNReal.measurable_ofReal.comp (by fun_prop)
+    rw [setLIntegral_congr_fun measurableSet_Ioi hpt, lintegral_const_mul _ hm_u, mul_comm]
+  simp_rw [hscale_ρ]
+  have hm_s : Measurable (fun s : ℝ =>
+      f (s / Real.sqrt (1 + s ^ 2)) *
+        ENNReal.ofReal ((1 + s ^ 2) ^ (-((k + 2 : ℕ) : ℝ) / 2))) :=
+    (hf.comp (measurable_id.div (by fun_prop))).mul
+      (ENNReal.measurable_ofReal.comp
+        ((continuous_const.add (continuous_pow 2)).measurable.pow_const _))
+  rw [lintegral_const_mul _ hm_s]
+
+/-- Change of variables `s = t / √(1 - t²)` transforming the `ℝ`-integral to `Ioo (-1) 1`. -/
+private lemma lintegral_tan_sub_one_add_sq (k : ℕ) (f : ℝ → ℝ≥0∞) :
+    ∫⁻ s : ℝ, f (s / Real.sqrt (1 + s ^ 2)) *
+        ENNReal.ofReal ((1 + s ^ 2) ^ (-((k + 2 : ℕ) : ℝ) / 2)) =
+      ∫⁻ t in Ioo (-1 : ℝ) 1,
+        f t * ENNReal.ofReal ((1 - t ^ 2) ^ ((((k + 2 : ℕ) : ℝ) - 3) / 2)) := by
+  let ψ : ℝ → ℝ := fun t => t / Real.sqrt (1 - t ^ 2)
+  have hψ_sq : ∀ t ∈ Ioo (-1 : ℝ) 1, 1 + ψ t ^ 2 = (1 - t ^ 2)⁻¹ := fun t ⟨h1, h2⟩ => by
+    have hpos : 0 < 1 - t ^ 2 := by nlinarith
+    dsimp only [ψ]; rw [div_pow, Real.sq_sqrt hpos.le]; field_simp [hpos.ne']; ring
+  have hψ_inv : ∀ t ∈ Ioo (-1 : ℝ) 1, ψ t / Real.sqrt (1 + ψ t ^ 2) = t := fun t ht => by
+    have hpos : 0 < 1 - t ^ 2 := by nlinarith [ht.1, ht.2]
+    rw [hψ_sq t ht, Real.sqrt_inv]
+    dsimp only [ψ]
+    rw [div_inv_eq_mul, div_mul_cancel₀ _ (Real.sqrt_pos.mpr hpos).ne']
+  have hψ_img : ψ '' Ioo (-1 : ℝ) 1 = univ := by
+    ext s; simp only [mem_image, mem_Ioo, mem_univ, iff_true]
+    have h1s : 0 < 1 + s ^ 2 := by positivity
+    let t := s / Real.sqrt (1 + s ^ 2)
+    have ht_sq : t ^ 2 = s ^ 2 / (1 + s ^ 2) := by
+      dsimp only [t]; rw [div_pow, Real.sq_sqrt h1s.le]
+    have ht_lt : t ^ 2 < 1 := by rw [ht_sq, div_lt_one h1s]; linarith
+    refine ⟨t, abs_lt.mp (by nlinarith [sq_abs t]), ?_⟩
+    have h1t : 1 - t ^ 2 = (1 + s ^ 2)⁻¹ := by rw [ht_sq]; field_simp [h1s.ne']; ring
+    dsimp only [ψ, t]
+    rw [h1t, Real.sqrt_inv, div_inv_eq_mul, div_mul_cancel₀ _ (Real.sqrt_pos.mpr h1s).ne']
+  have hψ_inj : InjOn ψ (Ioo (-1 : ℝ) 1) := fun t₁ ht₁ t₂ ht₂ h => by
+    rw [← hψ_inv t₁ ht₁, ← hψ_inv t₂ ht₂, h]
+  have hψ_deriv : ∀ t ∈ Ioo (-1 : ℝ) 1,
+      HasDerivWithinAt ψ ((1 - t ^ 2) ^ (-(3 : ℝ) / 2)) (Ioo (-1 : ℝ) 1) t := by
+    intro t ⟨h1, h2⟩
+    have hpos : 0 < 1 - t ^ 2 := by nlinarith
+    have hd1 : HasDerivAt (fun x : ℝ => 1 - x ^ 2) (-2 * t) t := by
+      convert (hasDerivAt_const t (1 : ℝ)).sub (hasDerivAt_pow 2 t) using 1; ring
+    have hd_div := (hasDerivAt_id t).div (hd1.sqrt hpos.ne') (Real.sqrt_pos.mpr hpos).ne'
+    have hval :
+        (1 * Real.sqrt (1 - t ^ 2) - t * (-2 * t / (2 * Real.sqrt (1 - t ^ 2)))) /
+            Real.sqrt (1 - t ^ 2) ^ 2 = (1 - t ^ 2) ^ (-(3 : ℝ) / 2) := by
+      have hsq_pos : 0 < Real.sqrt (1 - t ^ 2) := Real.sqrt_pos.mpr hpos
+      rw [Real.sq_sqrt hpos.le]
+      have hlhs :
+          (1 * Real.sqrt (1 - t ^ 2) - t * (-2 * t / (2 * Real.sqrt (1 - t ^ 2)))) /
+              (1 - t ^ 2) = 1 / ((1 - t ^ 2) * Real.sqrt (1 - t ^ 2)) := by
+        field_simp [hpos.ne', hsq_pos.ne']; nlinarith [Real.sq_sqrt hpos.le]
+      rw [hlhs, Real.sqrt_eq_rpow,
+        show (1 - t ^ 2) * (1 - t ^ 2) ^ (1 / 2 : ℝ) = (1 - t ^ 2) ^ ((3 : ℝ) / 2) by
+          conv_lhs => arg 1; rw [← Real.rpow_one (1 - t ^ 2)]
+          rw [← Real.rpow_add hpos]; norm_num,
+        one_div, ← Real.rpow_neg hpos.le]
+      congr 1; ring
+    convert hd_div.hasDerivWithinAt using 1
+    · rfl
+    · exact hval.symm
+  have hchg := lintegral_image_eq_lintegral_abs_deriv_mul measurableSet_Ioo hψ_deriv hψ_inj
+    (fun s : ℝ =>
+      f (s / Real.sqrt (1 + s ^ 2)) *
+        ENNReal.ofReal ((1 + s ^ 2) ^ (-((k + 2 : ℕ) : ℝ) / 2)))
+  rw [hψ_img, Measure.restrict_univ] at hchg; rw [hchg]
+  refine setLIntegral_congr_fun measurableSet_Ioo fun t ht => ?_
+  have hpos : 0 < 1 - t ^ 2 := by nlinarith [ht.1, ht.2]
+  rw [abs_of_pos (Real.rpow_pos_of_pos hpos _), hψ_inv t ht, hψ_sq t ht,
+    mul_left_comm, ← ENNReal.ofReal_mul (Real.rpow_nonneg hpos.le _)]
+  congr 2
+  rw [Real.inv_rpow hpos.le, ← Real.rpow_neg hpos.le, ← Real.rpow_add hpos]
+  congr 1; push_cast; ring
+
 /-- **Spherical Slice Formula (`ℝ≥0∞` form) on `EuclideanSpace ℝ (Fin (k + 2))`:**
 for every measurable `g : ℝ → ℝ≥0∞`, the uniform spherical integral of `g (u 0)` equals
 `((k + 1) / A_{k + 2}) ∫⁻_{(-1, 1)} g(t) (1 - t²)^((k - 1)/2) dt`. -/
 private lemma lintegral_comp_coord_sphereProb_euclidean (k : ℕ)
     {g : ℝ → ℝ≥0∞} (hg : Measurable g) :
-    ∫⁻ u : sphere (0 : EuclideanSpace ℝ (Fin (k + 2))) 1, g (u.1.ofLp 0)
+    ∫⁻ u : sphere (0 : EuclideanSpace ℝ (Fin (k + 2))) 1, g (u.val.ofLp 0)
         ∂(sphereProb (volume : Measure (EuclideanSpace ℝ (Fin (k + 2))))) =
       ENNReal.ofReal ((((k + 2 : ℕ) : ℝ) - 1) / ballVolumeRatio (k + 2)) *
         ∫⁻ t in Ioo (-1 : ℝ) 1,
@@ -370,7 +543,7 @@ private lemma lintegral_comp_coord_sphereProb_euclidean (k : ℕ)
   let E1 := EuclideanSpace ℝ (Fin (k + 1))
   -- Step 1: express the spherical integral as a `stdGaussian E2` integral via polar factorization.
   have hgauss_eq : ∀ f : ℝ → ℝ≥0∞, Measurable f →
-      ∫⁻ u : sphere (0 : E2) 1, f (u.1.ofLp 0) ∂(sphereProb (volume : Measure E2)) =
+      ∫⁻ u : sphere (0 : E2) 1, f (u.val.ofLp 0) ∂(sphereProb (volume : Measure E2)) =
         ∫⁻ x : E2, f (x.ofLp 0 / ‖x‖) ∂(stdGaussian E2) := by
     intro f hf
     have hgm : Measurable (fun x : E2 => f (x.ofLp 0)) :=
@@ -380,8 +553,7 @@ private lemma lintegral_comp_coord_sphereProb_euclidean (k : ℕ)
     congr 1
     change ‖x‖⁻¹ * x.ofLp 0 = x.ofLp 0 / ‖x‖
     rw [div_eq_inv_mul]
-  -- Step 2: cylindrical coordinates `(t, x') ∈ ℝ × E1` + polar on `E1` + two 1D scalings
-  -- + `s = t / √(1 - t²)`.
+  -- Step 2: cylindrical coords `(t, x') ∈ ℝ × E1`, polar on `E1`, scaling, and `s = t / √(1 - t²)`.
   let I0 : ℝ≥0∞ := ∫⁻ u in Ioi (0 : ℝ), ENNReal.ofReal (u ^ (k + 1) * Real.exp (-(u ^ 2) / 2))
   let C : ℝ≥0∞ :=
     ENNReal.ofReal ((2 * Real.pi) ^ (-((k + 2 : ℕ) : ℝ) / 2)) *
@@ -478,162 +650,8 @@ private lemma lintegral_comp_coord_sphereProb_euclidean (k : ℕ)
       (ENNReal.measurable_ofReal.comp (by fun_prop)).mul
         ((ENNReal.measurable_ofReal.comp (by fun_prop)).mul
           (hf.comp (measurable_fst.div (by fun_prop))))
-    rw [lintegral_lintegral_swap hm_pair.aemeasurable]
-    have hscale_t : ∀ ρ ∈ Ioi (0 : ℝ),
-        ∫⁻ t : ℝ,
-            ENNReal.ofReal (ρ ^ k) *
-              (ENNReal.ofReal (Real.exp (-(t ^ 2 + ρ ^ 2) / 2)) *
-                f (t / Real.sqrt (t ^ 2 + ρ ^ 2))) =
-          ∫⁻ s : ℝ,
-            ENNReal.ofReal (ρ ^ (k + 1) * Real.exp (-(ρ ^ 2 * (1 + s ^ 2)) / 2)) *
-              f (s / Real.sqrt (1 + s ^ 2)) := by
-      intro ρ hρ
-      have hρ0 : 0 < ρ := hρ
-      have himg : (fun s : ℝ => ρ * s) '' (univ : Set ℝ) = univ := by
-        ext t; simp only [mem_image, mem_univ, true_and, iff_true]
-        exact ⟨t / ρ, mul_div_cancel₀ t hρ0.ne'⟩
-      have hchg := lintegral_image_eq_lintegral_abs_deriv_mul MeasurableSet.univ
-        (fun s _ => by simpa [mul_one] using (hasDerivAt_id s).const_mul ρ)
-        ((mul_right_injective₀ hρ0.ne').injOn)
-        (fun t : ℝ =>
-          ENNReal.ofReal (ρ ^ k) *
-            (ENNReal.ofReal (Real.exp (-(t ^ 2 + ρ ^ 2) / 2)) *
-              f (t / Real.sqrt (t ^ 2 + ρ ^ 2))))
-      rw [himg, Measure.restrict_univ] at hchg; rw [hchg]
-      refine lintegral_congr fun s => ?_
-      have hsq : Real.sqrt ((ρ * s) ^ 2 + ρ ^ 2) = ρ * Real.sqrt (1 + s ^ 2) := by
-        rw [show (ρ * s) ^ 2 + ρ ^ 2 = ρ ^ 2 * (1 + s ^ 2) by ring,
-          Real.sqrt_mul (sq_nonneg ρ), Real.sqrt_sq hρ0.le]
-      have hdiv : ρ * s / Real.sqrt ((ρ * s) ^ 2 + ρ ^ 2) = s / Real.sqrt (1 + s ^ 2) := by
-        rw [hsq, mul_div_mul_left _ _ hρ0.ne']
-      rw [abs_of_pos hρ0, hdiv, ← mul_assoc, ← mul_assoc,
-        ← ENNReal.ofReal_mul hρ0.le, ← ENNReal.ofReal_mul (mul_nonneg hρ0.le (pow_nonneg hρ0.le k))]
-      congr 2
-      rw [show ρ * ρ ^ k = ρ ^ (k + 1) by rw [pow_succ, mul_comm]]
-      congr 1; ring_nf
-    rw [setLIntegral_congr_fun measurableSet_Ioi hscale_t]
-    have hm_pair2 : Measurable (Function.uncurry fun (ρ s : ℝ) =>
-        ENNReal.ofReal (ρ ^ (k + 1) * Real.exp (-(ρ ^ 2 * (1 + s ^ 2)) / 2)) *
-          f (s / Real.sqrt (1 + s ^ 2))) :=
-      (ENNReal.measurable_ofReal.comp (by fun_prop)).mul
-        (hf.comp (measurable_snd.div (by fun_prop)))
-    rw [lintegral_lintegral_swap hm_pair2.aemeasurable]
-    have hscale_ρ : ∀ s : ℝ,
-        ∫⁻ ρ in Ioi (0 : ℝ),
-            ENNReal.ofReal (ρ ^ (k + 1) * Real.exp (-(ρ ^ 2 * (1 + s ^ 2)) / 2)) *
-              f (s / Real.sqrt (1 + s ^ 2)) =
-          I0 * (f (s / Real.sqrt (1 + s ^ 2)) *
-            ENNReal.ofReal ((1 + s ^ 2) ^ (-((k + 2 : ℕ) : ℝ) / 2))) := by
-      intro s
-      have h1s : 0 < 1 + s ^ 2 := by positivity
-      set α : ℝ := (Real.sqrt (1 + s ^ 2))⁻¹
-      have hα : 0 < α := inv_pos.mpr (Real.sqrt_pos.mpr h1s)
-      have himg : (fun u : ℝ => α * u) '' Ioi (0 : ℝ) = Ioi (0 : ℝ) := by
-        ext ρ; simp only [mem_image, mem_Ioi]
-        exact ⟨fun ⟨u, hu, h⟩ => h ▸ mul_pos hα hu,
-          fun hρ => ⟨ρ / α, div_pos hρ hα, mul_div_cancel₀ ρ hα.ne'⟩⟩
-      have hchg := lintegral_image_eq_lintegral_abs_deriv_mul (s := Ioi (0 : ℝ)) measurableSet_Ioi
-        (fun u _ => by simpa [mul_one] using ((hasDerivAt_id u).const_mul α).hasDerivWithinAt)
-        ((mul_right_injective₀ hα.ne').injOn)
-        (fun ρ : ℝ =>
-          ENNReal.ofReal (ρ ^ (k + 1) * Real.exp (-(ρ ^ 2 * (1 + s ^ 2)) / 2)) *
-            f (s / Real.sqrt (1 + s ^ 2)))
-      rw [himg] at hchg; rw [hchg]
-      have hα_pow : α * α ^ (k + 1) = (1 + s ^ 2) ^ (-((k + 2 : ℕ) : ℝ) / 2) := by
-        have h1 : α * α ^ (k + 1) = α ^ (k + 2) := by ring
-        rw [h1]; dsimp only [α]
-        rw [inv_pow, Real.sqrt_eq_rpow, ← Real.rpow_natCast _ (k + 2),
-          ← Real.rpow_mul h1s.le, ← Real.rpow_neg h1s.le]
-        congr 1; ring
-      have hpt : ∀ u ∈ Ioi (0 : ℝ),
-          ENNReal.ofReal |α| *
-              (ENNReal.ofReal ((α * u) ^ (k + 1) * Real.exp (-((α * u) ^ 2 * (1 + s ^ 2)) / 2)) *
-                f (s / Real.sqrt (1 + s ^ 2))) =
-            (f (s / Real.sqrt (1 + s ^ 2)) *
-                ENNReal.ofReal ((1 + s ^ 2) ^ (-((k + 2 : ℕ) : ℝ) / 2))) *
-              ENNReal.ofReal (u ^ (k + 1) * Real.exp (-(u ^ 2) / 2)) := by
-        intro u _
-        have hsq : (α * u) ^ 2 * (1 + s ^ 2) = u ^ 2 := by
-          dsimp only [α]; rw [mul_pow, inv_pow, Real.sq_sqrt h1s.le]; field_simp [h1s.ne']
-        rw [abs_of_pos hα, hsq, mul_pow, ← mul_assoc, ← ENNReal.ofReal_mul hα.le]
-        have hrearr :
-            α * (α ^ (k + 1) * u ^ (k + 1) * Real.exp (-(u ^ 2) / 2)) =
-              (1 + s ^ 2) ^ (-((k + 2 : ℕ) : ℝ) / 2) * (u ^ (k + 1) * Real.exp (-(u ^ 2) / 2)) := by
-          rw [← hα_pow]; ring
-        rw [hrearr, ENNReal.ofReal_mul (Real.rpow_nonneg h1s.le _)]
-        ring
-      have hm_u : Measurable (fun u : ℝ =>
-          ENNReal.ofReal (u ^ (k + 1) * Real.exp (-(u ^ 2) / 2))) :=
-        ENNReal.measurable_ofReal.comp (by fun_prop)
-      rw [setLIntegral_congr_fun measurableSet_Ioi hpt, lintegral_const_mul _ hm_u, mul_comm]
-    simp_rw [hscale_ρ]
-    have hm_s : Measurable (fun s : ℝ =>
-        f (s / Real.sqrt (1 + s ^ 2)) *
-          ENNReal.ofReal ((1 + s ^ 2) ^ (-((k + 2 : ℕ) : ℝ) / 2))) :=
-      (hf.comp (measurable_id.div (by fun_prop))).mul
-        (ENNReal.measurable_ofReal.comp
-          ((continuous_const.add (continuous_pow 2)).measurable.pow_const _))
-    rw [lintegral_const_mul _ hm_s, ← mul_assoc]
-    congr 1
-    let ψ : ℝ → ℝ := fun t => t / Real.sqrt (1 - t ^ 2)
-    have hψ_sq : ∀ t ∈ Ioo (-1 : ℝ) 1, 1 + ψ t ^ 2 = (1 - t ^ 2)⁻¹ := fun t ⟨h1, h2⟩ => by
-      have hpos : 0 < 1 - t ^ 2 := by nlinarith
-      dsimp only [ψ]; rw [div_pow, Real.sq_sqrt hpos.le]; field_simp [hpos.ne']; ring
-    have hψ_inv : ∀ t ∈ Ioo (-1 : ℝ) 1, ψ t / Real.sqrt (1 + ψ t ^ 2) = t := fun t ht => by
-      have hpos : 0 < 1 - t ^ 2 := by nlinarith [ht.1, ht.2]
-      rw [hψ_sq t ht, Real.sqrt_inv]
-      dsimp only [ψ]
-      rw [div_inv_eq_mul, div_mul_cancel₀ _ (Real.sqrt_pos.mpr hpos).ne']
-    have hψ_img : ψ '' Ioo (-1 : ℝ) 1 = univ := by
-      ext s; simp only [mem_image, mem_Ioo, mem_univ, iff_true]
-      have h1s : 0 < 1 + s ^ 2 := by positivity
-      let t := s / Real.sqrt (1 + s ^ 2)
-      have ht_sq : t ^ 2 = s ^ 2 / (1 + s ^ 2) := by
-        dsimp only [t]; rw [div_pow, Real.sq_sqrt h1s.le]
-      have ht_lt : t ^ 2 < 1 := by rw [ht_sq, div_lt_one h1s]; linarith
-      refine ⟨t, abs_lt.mp (by nlinarith [sq_abs t]), ?_⟩
-      have h1t : 1 - t ^ 2 = (1 + s ^ 2)⁻¹ := by rw [ht_sq]; field_simp [h1s.ne']; ring
-      dsimp only [ψ, t]
-      rw [h1t, Real.sqrt_inv, div_inv_eq_mul, div_mul_cancel₀ _ (Real.sqrt_pos.mpr h1s).ne']
-    have hψ_inj : InjOn ψ (Ioo (-1 : ℝ) 1) := fun t₁ ht₁ t₂ ht₂ h => by
-      rw [← hψ_inv t₁ ht₁, ← hψ_inv t₂ ht₂, h]
-    have hψ_deriv : ∀ t ∈ Ioo (-1 : ℝ) 1,
-        HasDerivWithinAt ψ ((1 - t ^ 2) ^ (-(3 : ℝ) / 2)) (Ioo (-1 : ℝ) 1) t := by
-      intro t ⟨h1, h2⟩
-      have hpos : 0 < 1 - t ^ 2 := by nlinarith
-      have hd1 : HasDerivAt (fun x : ℝ => 1 - x ^ 2) (-2 * t) t := by
-        convert (hasDerivAt_const t (1 : ℝ)).sub (hasDerivAt_pow 2 t) using 1; ring
-      have hd_div := (hasDerivAt_id t).div (hd1.sqrt hpos.ne') (Real.sqrt_pos.mpr hpos).ne'
-      have hval :
-          (1 * Real.sqrt (1 - t ^ 2) - t * (-2 * t / (2 * Real.sqrt (1 - t ^ 2)))) /
-              Real.sqrt (1 - t ^ 2) ^ 2 = (1 - t ^ 2) ^ (-(3 : ℝ) / 2) := by
-        have hsq_pos : 0 < Real.sqrt (1 - t ^ 2) := Real.sqrt_pos.mpr hpos
-        rw [Real.sq_sqrt hpos.le]
-        have hlhs :
-            (1 * Real.sqrt (1 - t ^ 2) - t * (-2 * t / (2 * Real.sqrt (1 - t ^ 2)))) /
-                (1 - t ^ 2) = 1 / ((1 - t ^ 2) * Real.sqrt (1 - t ^ 2)) := by
-          field_simp [hpos.ne', hsq_pos.ne']; nlinarith [Real.sq_sqrt hpos.le]
-        rw [hlhs, Real.sqrt_eq_rpow,
-          show (1 - t ^ 2) * (1 - t ^ 2) ^ (1 / 2 : ℝ) = (1 - t ^ 2) ^ ((3 : ℝ) / 2) by
-            conv_lhs => arg 1; rw [← Real.rpow_one (1 - t ^ 2)]
-            rw [← Real.rpow_add hpos]; norm_num,
-          one_div, ← Real.rpow_neg hpos.le]
-        congr 1; ring
-      convert hd_div.hasDerivWithinAt using 1
-      · rfl
-      · exact hval.symm
-    have hchg := lintegral_image_eq_lintegral_abs_deriv_mul measurableSet_Ioo hψ_deriv hψ_inj
-      (fun s : ℝ =>
-        f (s / Real.sqrt (1 + s ^ 2)) *
-          ENNReal.ofReal ((1 + s ^ 2) ^ (-((k + 2 : ℕ) : ℝ) / 2)))
-    rw [hψ_img, Measure.restrict_univ] at hchg; rw [hchg]
-    refine setLIntegral_congr_fun measurableSet_Ioo fun t ht => ?_
-    have hpos : 0 < 1 - t ^ 2 := by nlinarith [ht.1, ht.2]
-    rw [abs_of_pos (Real.rpow_pos_of_pos hpos _), hψ_inv t ht, hψ_sq t ht,
-      mul_left_comm, ← ENNReal.ofReal_mul (Real.rpow_nonneg hpos.le _)]
-    congr 2
-    rw [Real.inv_rpow hpos.le, ← Real.rpow_neg hpos.le, ← Real.rpow_add hpos]
-    congr 1; push_cast; ring
+    rw [lintegral_lintegral_swap hm_pair.aemeasurable, lintegral_Ioi_cylindrical_scale k hf,
+      ← mul_assoc, lintegral_tan_sub_one_add_sq k f]
   have hC : C = ENNReal.ofReal ((((k + 2 : ℕ) : ℝ) - 1) / ballVolumeRatio (k + 2)) := by
     have h1 := hgauss_eq (fun _ => 1) measurable_const
     rw [hcyl (fun _ => 1) measurable_const, lintegral_const, measure_univ, one_mul] at h1
@@ -660,7 +678,7 @@ $$\int_{S^{d-1}} g(\langle u, e\rangle)\,d\sigma_d(u)
 theorem lintegral_comp_inner_sphereProb
     (hd : 2 ≤ Module.finrank ℝ E) {e : E} (he : ‖e‖ = 1)
     {g : ℝ → ℝ≥0∞} (hg : Measurable g) :
-    ∫⁻ u : sphere (0 : E) 1, g ⟪u.1, e⟫ ∂(sphereProb (volume : Measure E)) =
+    ∫⁻ u : sphere (0 : E) 1, g ⟪u.val, e⟫ ∂(sphereProb (volume : Measure E)) =
       ENNReal.ofReal (((Module.finrank ℝ E : ℝ) - 1) / ballVolumeRatio (Module.finrank ℝ E)) *
         ∫⁻ t in Ioo (-1 : ℝ) 1,
           g t * ENNReal.ofReal ((1 - t ^ 2) ^ (((Module.finrank ℝ E : ℝ) - 3) / 2)) := by
@@ -682,8 +700,8 @@ theorem lintegral_comp_inner_sphereProb
     · dsimp only [f]; split_ifs with hi hj
       · exact absurd (Fin.ext (hi.trans hj.symm)) hij
       · rw [real_inner_comm]
-        exact Submodule.mem_orthogonal_singleton_iff_inner_left.mp (b_orth _).2
-      · exact Submodule.mem_orthogonal_singleton_iff_inner_left.mp (b_orth _).2
+        exact Submodule.mem_orthogonal_singleton_iff_inner_left.mp (b_orth _).property
+      · exact Submodule.mem_orthogonal_singleton_iff_inner_left.mp (b_orth _).property
       · have hne : (⟨i.val - 1, by omega⟩ : Fin (Module.finrank ℝ (ℝ ∙ e)ᗮ)) ≠
             ⟨j.val - 1, by omega⟩ := fun h => hij (Fin.ext (by
               have := congrArg Fin.val h; dsimp at this; omega))
@@ -696,18 +714,19 @@ theorem lintegral_comp_inner_sphereProb
     rw [Module.Basis.coe_toOrthonormalBasis, coe_basisOfOrthonormalOfCardEqFinrank]
     simp [f]
   let U : E ≃ₗᵢ[ℝ] EuclideanSpace ℝ (Fin (k + 2)) := b.repr
-  have hU_mem : ∀ u : sphere (0 : E) 1, U u.1 ∈ sphere (0 : EuclideanSpace ℝ (Fin (k + 2))) 1 :=
-    fun u => by rw [mem_sphere_zero_iff_norm, U.norm_map]; exact mem_sphere_zero_iff_norm.mp u.2
+  have hU_mem : ∀ u : sphere (0 : E) 1, U u.val ∈ sphere (0 : EuclideanSpace ℝ (Fin (k + 2))) 1 :=
+    fun u => by rw [mem_sphere_zero_iff_norm,
+      U.norm_map]; exact mem_sphere_zero_iff_norm.mp u.property
   have hU_symm_mem : ∀ u : sphere (0 : EuclideanSpace ℝ (Fin (k + 2))) 1,
-      U.symm u.1 ∈ sphere (0 : E) 1 := fun u => by
-    rw [mem_sphere_zero_iff_norm, U.symm.norm_map]; exact mem_sphere_zero_iff_norm.mp u.2
+      U.symm u.val ∈ sphere (0 : E) 1 := fun u => by
+    rw [mem_sphere_zero_iff_norm, U.symm.norm_map]; exact mem_sphere_zero_iff_norm.mp u.property
   let sU : sphere (0 : E) 1 ≃ₜ sphere (0 : EuclideanSpace ℝ (Fin (k + 2))) 1 :=
-    { toFun := fun u => ⟨U u.1, hU_mem u⟩
-      invFun := fun u => ⟨U.symm u.1, hU_symm_mem u⟩
-      left_inv := fun u => Subtype.ext (U.symm_apply_apply u.1)
-      right_inv := fun u => Subtype.ext (U.apply_symm_apply u.1)
-      continuous_toFun := (U.continuous.comp continuous_subtype_val).subtype_mk hU_mem
-      continuous_invFun := (U.symm.continuous.comp continuous_subtype_val).subtype_mk hU_symm_mem }
+    { toFun := fun u => ⟨U u.val, hU_mem u⟩
+      invFun := fun u => ⟨U.symm u.val, hU_symm_mem u⟩
+      left_inv := fun u => Subtype.ext (U.symm_apply_apply u.val)
+      right_inv := fun u => Subtype.ext (U.apply_symm_apply u.val)
+      continuous_toFun := (U.continuous.comp continuous_subtypeVal).subtype_mk hU_mem
+      continuous_invFun := (U.symm.continuous.comp continuous_subtypeVal).subtype_mk hU_symm_mem }
   have hsU_mp : MeasurePreserving sU (sphereProb (volume : Measure E))
       (sphereProb (volume : Measure (EuclideanSpace ℝ (Fin (k + 2))))) := by
     have hU_mp : MeasurePreserving U volume volume := b.measurePreserving_repr
@@ -744,9 +763,9 @@ theorem lintegral_comp_inner_sphereProb
     rw [sphereProb, sphereProb, huniv, Measure.map_smul, htoS.map_eq]
     exact htoS.measurable.aemeasurable
   have hcomp := hsU_mp.lintegral_comp_emb sU.measurableEmbedding
-    (fun u : sphere (0 : EuclideanSpace ℝ (Fin (k + 2))) 1 => g (u.1.ofLp 0))
-  have hpt : ∀ u : sphere (0 : E) 1, g ((sU u).1.ofLp 0) = g ⟪u.1, e⟫ := fun u => by
-    congr 1; change (b.repr u.1).ofLp 0 = ⟪u.1, e⟫
+    (fun u : sphere (0 : EuclideanSpace ℝ (Fin (k + 2))) 1 => g (u.val.ofLp 0))
+  have hpt : ∀ u : sphere (0 : E) 1, g ((sU u).val.ofLp 0) = g ⟪u.val, e⟫ := fun u => by
+    congr 1; change (b.repr u.val).ofLp 0 = ⟪u.val, e⟫
     rw [b.repr_apply_apply, hb0, real_inner_comm]
   simp_rw [hpt] at hcomp
   rw [hcomp, lintegral_comp_coord_sphereProb_euclidean k hg]
@@ -760,7 +779,7 @@ $$\int_{S^{d-1}} g(\langle u, e\rangle)\,d\sigma_d(u)
 theorem integral_comp_inner_sphereProb [Nontrivial E]
     (hd : 2 ≤ Module.finrank ℝ E) {e : E} (he : ‖e‖ = 1)
     {g : ℝ → ℝ} (hg : Continuous g) :
-    ∫ u : sphere (0 : E) 1, g ⟪u.1, e⟫ ∂(sphereProb (volume : Measure E)) =
+    ∫ u : sphere (0 : E) 1, g ⟪u.val, e⟫ ∂(sphereProb (volume : Measure E)) =
       (((Module.finrank ℝ E : ℝ) - 1) / ballVolumeRatio (Module.finrank ℝ E)) *
         ∫ t in Ioo (-1 : ℝ) 1, g t * (1 - t ^ 2) ^ (((Module.finrank ℝ E : ℝ) - 3) / 2) := by
   set d := Module.finrank ℝ E
@@ -782,19 +801,19 @@ theorem integral_comp_inner_sphereProb [Nontrivial E]
     rw [Real.norm_eq_abs, abs_mul, abs_of_nonneg hnn]
     exact mul_le_mul_of_nonneg_right (hM t ⟨ht.1.le, ht.2.le⟩) hnn
   have hnonneg : ∀ f : ℝ → ℝ, Continuous f → (∀ t, 0 ≤ f t) →
-      ∫ u : sphere (0 : E) 1, f ⟪u.1, e⟫ ∂(sphereProb (volume : Measure E)) =
+      ∫ u : sphere (0 : E) 1, f ⟪u.val, e⟫ ∂(sphereProb (volume : Measure E)) =
         (((d : ℝ) - 1) / ballVolumeRatio d) *
           ∫ t in Ioo (-1 : ℝ) 1, f t * (1 - t ^ 2) ^ (((d : ℝ) - 3) / 2) := by
     intro f hf hf0
     have hlin := lintegral_comp_inner_sphereProb hd he
       (g := fun t => ENNReal.ofReal (f t)) (ENNReal.measurable_ofReal.comp hf.measurable)
-    have hint_S : Integrable (fun u : sphere (0 : E) 1 => f ⟪u.1, e⟫)
+    have hint_S : Integrable (fun u : sphere (0 : E) 1 => f ⟪u.val, e⟫)
         (sphereProb (volume : Measure E)) :=
-      (hf.comp (continuous_subtype_val.inner continuous_const)).integrable_of_hasCompactSupport
+      (hf.comp (continuous_subtypeVal.inner continuous_const)).integrable_of_hasCompactSupport
         (HasCompactSupport.of_compactSpace _)
-    have hlin_lhs : ∫⁻ u : sphere (0 : E) 1, ENNReal.ofReal (f ⟪u.1, e⟫)
+    have hlin_lhs : ∫⁻ u : sphere (0 : E) 1, ENNReal.ofReal (f ⟪u.val, e⟫)
         ∂(sphereProb (volume : Measure E)) =
-        ENNReal.ofReal (∫ u : sphere (0 : E) 1, f ⟪u.1, e⟫ ∂(sphereProb (volume : Measure E))) :=
+        ENNReal.ofReal (∫ u : sphere (0 : E) 1, f ⟪u.val, e⟫ ∂(sphereProb (volume : Measure E))) :=
       (ofReal_integral_eq_lintegral_ofReal hint_S (ae_of_all _ fun u => hf0 _)).symm
     have hpt_rhs : ∀ t ∈ Ioo (-1 : ℝ) 1,
         ENNReal.ofReal (f t) * ENNReal.ofReal ((1 - t ^ 2) ^ (((d : ℝ) - 3) / 2)) =
@@ -823,12 +842,12 @@ theorem integral_comp_inner_sphereProb [Nontrivial E]
     · rw [max_eq_left h, max_eq_right (by linarith), sub_zero]
     · rw [max_eq_right h, max_eq_left (by linarith), zero_sub, neg_neg]
   have hint_S : ∀ f : ℝ → ℝ, Continuous f →
-      Integrable (fun u : sphere (0 : E) 1 => f ⟪u.1, e⟫) (sphereProb (volume : Measure E)) :=
+      Integrable (fun u : sphere (0 : E) 1 => f ⟪u.val, e⟫) (sphereProb (volume : Measure E)) :=
     fun f hf =>
-      (hf.comp (continuous_subtype_val.inner continuous_const)).integrable_of_hasCompactSupport
+      (hf.comp (continuous_subtypeVal.inner continuous_const)).integrable_of_hasCompactSupport
         (HasCompactSupport.of_compactSpace _)
-  have h1 : (fun u : sphere (0 : E) 1 => g ⟪u.1, e⟫) =
-      fun u => gp ⟪u.1, e⟫ - gm ⟪u.1, e⟫ := funext fun u => hsub _
+  have h1 : (fun u : sphere (0 : E) 1 => g ⟪u.val, e⟫) =
+      fun u => gp ⟪u.val, e⟫ - gm ⟪u.val, e⟫ := funext fun u => hsub _
   have h2 : (fun t : ℝ => g t * (1 - t ^ 2) ^ (((d : ℝ) - 3) / 2)) =
       fun t => gp t * (1 - t ^ 2) ^ (((d : ℝ) - 3) / 2) -
         gm t * (1 - t ^ 2) ^ (((d : ℝ) - 3) / 2) := funext fun t => by rw [hsub t, sub_mul]
@@ -855,11 +874,11 @@ theorem sphereProb_sphereCap_eq_integral
     div_pos hd1 (ballVolumeRatio_pos (by omega))
   have hlin := lintegral_comp_inner_sphereProb hd he
     (g := (Ici h).indicator (1 : ℝ → ℝ≥0∞)) (measurable_const.indicator measurableSet_Ici)
-  have hlhs : ∫⁻ u : sphere (0 : E) 1, (Ici h).indicator (1 : ℝ → ℝ≥0∞) ⟪u.1, e⟫
+  have hlhs : ∫⁻ u : sphere (0 : E) 1, (Ici h).indicator (1 : ℝ → ℝ≥0∞) ⟪u.val, e⟫
       ∂(sphereProb (volume : Measure E)) = sphereProb (volume : Measure E) (sphereCap e h) := by
-    have hind : (fun u : sphere (0 : E) 1 => (Ici h).indicator (1 : ℝ → ℝ≥0∞) ⟪u.1, e⟫) =
+    have hind : (fun u : sphere (0 : E) 1 => (Ici h).indicator (1 : ℝ → ℝ≥0∞) ⟪u.val, e⟫) =
         (sphereCap e h).indicator 1 := by
-      ext u; by_cases hu : h ≤ ⟪u.1, e⟫ <;> simp [sphereCap, hu]
+      ext u; by_cases hu : h ≤ ⟪u.val, e⟫ <;> simp [sphereCap, hu]
     rw [hind, lintegral_indicator_one (measurableSet_sphereCap e h)]
   have hrhs :
       ∫⁻ t in Ioo (-1 : ℝ) 1,
@@ -971,14 +990,14 @@ theorem sphereProb_sphereSlab_eq_integral
     div_pos hd1 (ballVolumeRatio_pos (by omega))
   have hlin := lintegral_comp_inner_sphereProb hd he
     (g := (Icc (-h) h).indicator (1 : ℝ → ℝ≥0∞)) (measurable_const.indicator measurableSet_Icc)
-  have hlhs : ∫⁻ u : sphere (0 : E) 1, (Icc (-h) h).indicator (1 : ℝ → ℝ≥0∞) ⟪u.1, e⟫
+  have hlhs : ∫⁻ u : sphere (0 : E) 1, (Icc (-h) h).indicator (1 : ℝ → ℝ≥0∞) ⟪u.val, e⟫
       ∂(sphereProb (volume : Measure E)) = sphereProb (volume : Measure E) (sphereSlab e h) := by
-    have hind : (fun u : sphere (0 : E) 1 => (Icc (-h) h).indicator (1 : ℝ → ℝ≥0∞) ⟪u.1, e⟫) =
+    have hind : (fun u : sphere (0 : E) 1 => (Icc (-h) h).indicator (1 : ℝ → ℝ≥0∞) ⟪u.val, e⟫) =
         (sphereSlab e h).indicator 1 := by
-      ext u; by_cases hu : |⟪u.1, e⟫| ≤ h
+      ext u; by_cases hu : |⟪u.val, e⟫| ≤ h
       · simp [sphereSlab, hu, abs_le.mp hu]
       · simp [sphereSlab, hu,
-          show ¬(-h ≤ ⟪u.1, e⟫ ∧ ⟪u.1, e⟫ ≤ h) from fun c => hu (abs_le.mpr c)]
+          show ¬(-h ≤ ⟪u.val, e⟫ ∧ ⟪u.val, e⟫ ≤ h) from fun c => hu (abs_le.mpr c)]
     rw [hind, lintegral_indicator_one (measurableSet_sphereSlab e h)]
   have hrhs :
       ∫⁻ t in Ioo (-1 : ℝ) 1,
@@ -1034,7 +1053,7 @@ theorem hasDerivAt_sphereProb_inner_sq_le
     (hd : 2 ≤ Module.finrank ℝ E) {e : E} (he : ‖e‖ = 1)
     {t : ℝ} (ht : t ∈ Ioo (0 : ℝ) 1) :
     HasDerivAt
-      (fun x => (sphereProb (volume : Measure E)).real {u : sphere (0 : E) 1 | ⟪u.1, e⟫ ^ 2 ≤ x})
+      (fun x => (sphereProb (volume : Measure E)).real {u : sphere (0 : E) 1 | ⟪u.val, e⟫ ^ 2 ≤ x})
       (t ^ (-(1 / 2 : ℝ)) * (1 - t) ^ (((Module.finrank ℝ E : ℝ) - 3) / 2) /
         ProbabilityTheory.beta (1 / 2) (((Module.finrank ℝ E : ℝ) - 1) / 2)) t := by
   set d := Module.finrank ℝ E
@@ -1044,10 +1063,10 @@ theorem hasDerivAt_sphereProb_inner_sq_le
     (((continuous_const.sub (continuous_pow 2)).continuousAt).rpow_const
       (Or.inl (by nlinarith [hs.1, hs.2] : (1 - s ^ 2) ≠ 0))).continuousWithinAt
   have heq_nhds : ∀ x ∈ Ioo (0 : ℝ) 1,
-      (sphereProb (volume : Measure E)).real {u : sphere (0 : E) 1 | ⟪u.1, e⟫ ^ 2 ≤ x} =
+      (sphereProb (volume : Measure E)).real {u : sphere (0 : E) 1 | ⟪u.val, e⟫ ^ 2 ≤ x} =
         c * ∫ s in (0 : ℝ)..Real.sqrt x, g s := by
     intro x hx
-    have hset : {u : sphere (0 : E) 1 | ⟪u.1, e⟫ ^ 2 ≤ x} = sphereSlab e (Real.sqrt x) := by
+    have hset : {u : sphere (0 : E) 1 | ⟪u.val, e⟫ ^ 2 ≤ x} = sphereSlab e (Real.sqrt x) := by
       ext u; simp only [mem_ofPred_eq, sphereSlab]
       rw [← Real.sqrt_sq_eq_abs, Real.sqrt_le_sqrt_iff hx.1.le]
     have hsq1 : Real.sqrt x ≤ 1 := by
@@ -1206,7 +1225,7 @@ theorem sphereProb_sphereCap_le_rpow
 
 private lemma exp_half_lt_two : Real.exp (1 / 2 : ℝ) < 2 := by
   have hsq : Real.exp (1 / 2 : ℝ) ^ 2 < (2 : ℝ) ^ 2 := by
-    rw [← Real.exp_nat_mul, show (2 : ℕ) * (1 / 2 : ℝ) = 1 by norm_num]
+    rw [← Real.exp_natCast_mul, show (2 : ℕ) * (1 / 2 : ℝ) = 1 by norm_num]
     linarith [Real.exp_one_lt_d9]
   nlinarith [Real.exp_pos (1 / 2 : ℝ)]
 
@@ -1227,10 +1246,10 @@ theorem sphereProb_sphereCap_le_exp [Nontrivial E]
       have hdisj : Disjoint (sphereCap e h)
           (sphereMap (LinearIsometryEquiv.neg ℝ) ⁻¹' sphereCap e h) :=
         Set.disjoint_left.mpr fun u hu1 hu2 => by
-          have h1 : h ≤ ⟪u.1, e⟫ := hu1
-          have h2 : h ≤ ⟪(sphereMap (LinearIsometryEquiv.neg ℝ) u).1, e⟫ := hu2
+          have h1 : h ≤ ⟪u.val, e⟫ := hu1
+          have h2 : h ≤ ⟪(sphereMap (LinearIsometryEquiv.neg ℝ) u).val, e⟫ := hu2
           rw [sphereMap_coe] at h2
-          change h ≤ ⟪-u.1, e⟫ at h2
+          change h ≤ ⟪-u.val, e⟫ at h2
           rw [inner_neg_left] at h2; linarith
       have hm1 := measurableSet_sphereCap e h
       have hpre : (sphereProb (volume : Measure E)).real

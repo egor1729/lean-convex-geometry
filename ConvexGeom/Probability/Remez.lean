@@ -35,10 +35,10 @@ open MeasureTheory Metric Set Polynomial
 
 private lemma prod_nat_dist_eq_factorial (k : ℕ) (j : Fin (k + 1)) :
     ∏ i ∈ Finset.univ.erase j, |(j : ℝ) - (i : ℝ)| =
-      (j.1.factorial : ℝ) * ((k - j.1).factorial : ℝ) := by
+      (j.val.factorial : ℝ) * ((k - j.val).factorial : ℝ) := by
   have hsplit : Finset.univ.erase j =
-      (Finset.univ.filter fun i : Fin (k + 1) => i.1 < j.1) ∪
-        (Finset.univ.filter fun i : Fin (k + 1) => j.1 < i.1) := by
+      (Finset.univ.filter fun i : Fin (k + 1) => i.val < j.val) ∪
+        (Finset.univ.filter fun i : Fin (k + 1) => j.val < i.val) := by
     ext i
     simp only [Finset.mem_erase, Finset.mem_univ, and_true, Finset.mem_union, Finset.mem_filter,
       true_and]
@@ -50,17 +50,17 @@ private lemma prod_nat_dist_eq_factorial (k : ℕ) (j : Fin (k + 1)) :
     · rintro (hlt | hgt)
       · exact Fin.ne_of_lt hlt
       · exact (Fin.ne_of_lt hgt).symm
-  have hdisj : Disjoint (Finset.univ.filter fun i : Fin (k + 1) => i.1 < j.1)
-      (Finset.univ.filter fun i : Fin (k + 1) => j.1 < i.1) := by
+  have hdisj : Disjoint (Finset.univ.filter fun i : Fin (k + 1) => i.val < j.val)
+      (Finset.univ.filter fun i : Fin (k + 1) => j.val < i.val) := by
     rw [Finset.disjoint_filter]
     intro i _ h1 h2
     exact lt_asymm h1 h2
   rw [hsplit, Finset.prod_union hdisj]
   have hleft :
-      ∏ i ∈ Finset.univ.filter (fun i : Fin (k + 1) => i.1 < j.1), |(j : ℝ) - (i : ℝ)| =
-        (j.1.factorial : ℝ) := by
-    rw [← Finset.prod_range_add_one_eq_factorial j.1, Nat.cast_prod]
-    refine Finset.prod_bij (fun i _ => j.1 - 1 - i.1) ?_ ?_ ?_ ?_
+      ∏ i ∈ Finset.univ.filter (fun i : Fin (k + 1) => i.val < j.val), |(j : ℝ) - (i : ℝ)| =
+        (j.val.factorial : ℝ) := by
+    rw [← Finset.prod_range_add_one_eq_factorial j.val, Nat.cast_prod]
+    refine Finset.prod_bij (fun i _ => j.val - 1 - i.val) ?_ ?_ ?_ ?_
     · intro i hi
       simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hi
       simp only [Finset.mem_range]; omega
@@ -69,19 +69,19 @@ private lemma prod_nat_dist_eq_factorial (k : ℕ) (j : Fin (k + 1)) :
       exact Fin.ext (by omega)
     · intro r hr
       simp only [Finset.mem_range] at hr
-      refine ⟨⟨j.1 - 1 - r, by omega⟩, ?_, by simp; omega⟩
+      refine ⟨⟨j.val - 1 - r, by omega⟩, ?_, by simp; omega⟩
       simp only [Finset.mem_filter, Finset.mem_univ, true_and]; omega
     · intro i hi
       simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hi
       rw [abs_of_nonneg (sub_nonneg.mpr (Nat.cast_le.mpr hi.le))]
-      have hreal : ((j.1 - 1 - i.1 + 1 : ℕ) : ℝ) + (i.1 : ℝ) = (j.1 : ℝ) := by
-        exact_mod_cast (show j.1 - 1 - i.1 + 1 + i.1 = j.1 by omega)
+      have hreal : ((j.val - 1 - i.val + 1 : ℕ) : ℝ) + (i.val : ℝ) = (j.val : ℝ) := by
+        exact_mod_cast (show j.val - 1 - i.val + 1 + i.val = j.val by omega)
       linarith
   have hright :
-      ∏ i ∈ Finset.univ.filter (fun i : Fin (k + 1) => j.1 < i.1), |(j : ℝ) - (i : ℝ)| =
-        ((k - j.1).factorial : ℝ) := by
-    rw [← Finset.prod_range_add_one_eq_factorial (k - j.1), Nat.cast_prod]
-    refine Finset.prod_bij (fun i _ => i.1 - j.1 - 1) ?_ ?_ ?_ ?_
+      ∏ i ∈ Finset.univ.filter (fun i : Fin (k + 1) => j.val < i.val), |(j : ℝ) - (i : ℝ)| =
+        ((k - j.val).factorial : ℝ) := by
+    rw [← Finset.prod_range_add_one_eq_factorial (k - j.val), Nat.cast_prod]
+    refine Finset.prod_bij (fun i _ => i.val - j.val - 1) ?_ ?_ ?_ ?_
     · intro i hi
       simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hi
       simp only [Finset.mem_range]; omega
@@ -90,32 +90,32 @@ private lemma prod_nat_dist_eq_factorial (k : ℕ) (j : Fin (k + 1)) :
       exact Fin.ext (by omega)
     · intro r hr
       simp only [Finset.mem_range] at hr
-      refine ⟨⟨j.1 + 1 + r, by omega⟩, ?_, by simp; omega⟩
+      refine ⟨⟨j.val + 1 + r, by omega⟩, ?_, by simp; omega⟩
       simp only [Finset.mem_filter, Finset.mem_univ, true_and]; omega
     · intro i hi
       simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hi
       rw [abs_of_nonpos (sub_nonpos.mpr (Nat.cast_le.mpr hi.le))]
-      have hreal : ((i.1 - j.1 - 1 + 1 : ℕ) : ℝ) + (j.1 : ℝ) = (i.1 : ℝ) := by
-        exact_mod_cast (show i.1 - j.1 - 1 + 1 + j.1 = i.1 by omega)
+      have hreal : ((i.val - j.val - 1 + 1 : ℕ) : ℝ) + (j.val : ℝ) = (i.val : ℝ) := by
+        exact_mod_cast (show i.val - j.val - 1 + 1 + j.val = i.val by omega)
       linarith
   rw [hleft, hright]
 
 private lemma sum_inv_factorial_mul_factorial (k : ℕ) :
-    ∑ j : Fin (k + 1), ((j.1.factorial : ℝ) * ((k - j.1).factorial : ℝ))⁻¹ =
+    ∑ j : Fin (k + 1), ((j.val.factorial : ℝ) * ((k - j.val).factorial : ℝ))⁻¹ =
       (2 : ℝ) ^ k / (k.factorial : ℝ) := by
   have hk_ne : (k.factorial : ℝ) ≠ 0 := Nat.cast_ne_zero.mpr (Nat.factorial_ne_zero k)
   rw [eq_div_iff hk_ne, Finset.sum_mul]
   have hterm : ∀ j : Fin (k + 1),
-      ((j.1.factorial : ℝ) * ((k - j.1).factorial : ℝ))⁻¹ * (k.factorial : ℝ) =
-        (Nat.choose k j.1 : ℝ) := fun j => by
-    have hmul : (Nat.choose k j.1 : ℝ) * ((j.1.factorial : ℝ) * ((k - j.1).factorial : ℝ)) =
+      ((j.val.factorial : ℝ) * ((k - j.val).factorial : ℝ))⁻¹ * (k.factorial : ℝ) =
+        (Nat.choose k j.val : ℝ) := fun j => by
+    have hmul : (Nat.choose k j.val : ℝ) * ((j.val.factorial : ℝ) * ((k - j.val).factorial : ℝ)) =
         (k.factorial : ℝ) := by
       rw [← mul_assoc]
-      exact_mod_cast Nat.choose_mul_factorial_mul_factorial (Nat.lt_succ_iff.mp j.2)
-    have hd_ne : (j.1.factorial : ℝ) * ((k - j.1).factorial : ℝ) ≠ 0 :=
+      exact_mod_cast Nat.choose_mul_factorial_mul_factorial (Nat.lt_succ_iff.mp j.isLt)
+    have hd_ne : (j.val.factorial : ℝ) * ((k - j.val).factorial : ℝ) ≠ 0 :=
       mul_ne_zero (Nat.cast_ne_zero.mpr (Nat.factorial_ne_zero _))
         (Nat.cast_ne_zero.mpr (Nat.factorial_ne_zero _))
-    rw [← hmul, mul_comm (Nat.choose k j.1 : ℝ), inv_mul_cancel_left₀ hd_ne]
+    rw [← hmul, mul_comm (Nat.choose k j.val : ℝ), inv_mul_cancel_left₀ hd_ne]
   simp_rw [hterm]
   rw [Fin.sum_univ_eq_sum_range (fun j => (Nat.choose k j : ℝ)) (k + 1)]
   exact_mod_cast Nat.sum_range_choose k
@@ -157,7 +157,7 @@ private lemma eval_abs_le_of_separated_nodes {k : ℕ} (P : Polynomial ℝ) (hde
           ∏ i ∈ Finset.univ.erase j, ((x - t i) * (t j - t i)⁻¹)| :=
         Finset.abs_sum_le_sum_abs _ _
     _ ≤ ∑ j : Fin (k + 1), M * ((R / c) ^ k *
-          ((j.1.factorial : ℝ) * ((k - j.1).factorial : ℝ))⁻¹) := by
+          ((j.val.factorial : ℝ) * ((k - j.val).factorial : ℝ))⁻¹) := by
         refine Finset.sum_le_sum fun j _ => ?_
         rw [abs_mul, Finset.abs_prod]
         refine mul_le_mul (hM j) ?_ (Finset.prod_nonneg fun _ _ => abs_nonneg _) hM0
@@ -245,19 +245,19 @@ theorem remez_inequality_1d {k : ℕ} (hk : 1 ≤ k) (P : Polynomial ℝ) (hdeg 
     rw [measure_mono_null hsub Real.volume_singleton, ENNReal.toReal_zero]
   have hFb : F b = L := by dsimp only [F, L]; rw [inter_eq_left.mpr hSsub]
   have hex_node : ∀ j : Fin (k + 1), ∃ t ∈ S,
-      (2 * (j.1 : ℝ)) / (2 * (k : ℝ) + 1) * L ≤ F t ∧
-        F t ≤ (2 * (j.1 : ℝ) + 1) / (2 * (k : ℝ) + 1) * L := by
+      (2 * (j.val : ℝ)) / (2 * (k : ℝ) + 1) * L ≤ F t ∧
+        F t ≤ (2 * (j.val : ℝ) + 1) / (2 * (k : ℝ) + 1) * L := by
     intro j
     have hden : (0 : ℝ) < 2 * (k : ℝ) + 1 := by positivity
-    set y : ℝ := (2 * (j.1 : ℝ)) / (2 * (k : ℝ) + 1) * L
-    set z : ℝ := (2 * (j.1 : ℝ) + 1) / (2 * (k : ℝ) + 1) * L
-    have hj_le : (j.1 : ℝ) ≤ (k : ℝ) := Nat.cast_le.mpr (Nat.lt_succ_iff.mp j.2)
+    set y : ℝ := (2 * (j.val : ℝ)) / (2 * (k : ℝ) + 1) * L
+    set z : ℝ := (2 * (j.val : ℝ) + 1) / (2 * (k : ℝ) + 1) * L
+    have hj_le : (j.val : ℝ) ≤ (k : ℝ) := Nat.cast_le.mpr (Nat.lt_succ_iff.mp j.isLt)
     have hy0 : 0 ≤ y := by positivity
     have hyz : y < z :=
       mul_lt_mul_of_pos_right (div_lt_div_of_pos_right (by linarith) hden) hSpos
     have hzL : z ≤ L := by
       dsimp only [z]
-      calc (2 * (j.1 : ℝ) + 1) / (2 * (k : ℝ) + 1) * L ≤ 1 * L :=
+      calc (2 * (j.val : ℝ) + 1) / (2 * (k : ℝ) + 1) * L ≤ 1 * L :=
             mul_le_mul_of_nonneg_right ((div_le_one hden).mpr (by linarith)) hSpos.le
         _ = L := one_mul L
     obtain ⟨u, huI, hFu⟩ := intermediate_value_Icc hab.le hF_cont
@@ -280,23 +280,25 @@ theorem remez_inequality_1d {k : ℕ} (hk : 1 ≤ k) (P : Polynomial ℝ) (hdeg 
   have hsep : ∀ i j : Fin (k + 1),
       (L / (2 * (k : ℝ) + 1)) * |(j : ℝ) - (i : ℝ)| ≤ |t j - t i| := by
     intro i j
-    have haux : ∀ p q : Fin (k + 1), p.1 < q.1 →
-        (L / (2 * (k : ℝ) + 1)) * ((q.1 : ℝ) - (p.1 : ℝ)) ≤ t q - t p := by
+    have haux : ∀ p q : Fin (k + 1), p.val < q.val →
+        (L / (2 * (k : ℝ) + 1)) * ((q.val : ℝ) - (p.val : ℝ)) ≤ t q - t p := by
       intro p q hpq
       have hden : (0 : ℝ) < 2 * (k : ℝ) + 1 := by positivity
-      have hgap : (L / (2 * (k : ℝ) + 1)) * ((q.1 : ℝ) - (p.1 : ℝ)) ≤ F (t q) - F (t p) := by
-        have h1 : (1 : ℝ) ≤ (q.1 : ℝ) - (p.1 : ℝ) := by
-          have : (p.1 : ℝ) + 1 ≤ (q.1 : ℝ) := by exact_mod_cast (show p.1 + 1 ≤ q.1 from hpq)
+      have hgap : (L / (2 * (k : ℝ) + 1)) * ((q.val : ℝ) - (p.val : ℝ)) ≤ F (t q) - F (t p) := by
+        have h1 : (1 : ℝ) ≤ (q.val : ℝ) - (p.val : ℝ) := by
+          have : (p.val : ℝ) + 1 ≤ (q.val : ℝ) := by
+            exact_mod_cast (show p.val + 1 ≤ q.val from hpq)
           linarith
-        have hnum : (q.1 : ℝ) - (p.1 : ℝ) ≤ 2 * (q.1 : ℝ) - (2 * (p.1 : ℝ) + 1) := by linarith
+        have hnum : (q.val : ℝ) - (p.val : ℝ) ≤ 2 * (q.val : ℝ) - (2 * (p.val : ℝ) + 1) := by
+          linarith
         have hdiv := mul_le_mul_of_nonneg_right (div_le_div_of_nonneg_right hnum hden.le) hSpos.le
-        have hring : (2 * (q.1 : ℝ) - (2 * (p.1 : ℝ) + 1)) / (2 * (k : ℝ) + 1) * L =
-            2 * (q.1 : ℝ) / (2 * (k : ℝ) + 1) * L -
-              (2 * (p.1 : ℝ) + 1) / (2 * (k : ℝ) + 1) * L := by ring
-        have hsub : (2 * (q.1 : ℝ) - (2 * (p.1 : ℝ) + 1)) / (2 * (k : ℝ) + 1) * L ≤
+        have hring : (2 * (q.val : ℝ) - (2 * (p.val : ℝ) + 1)) / (2 * (k : ℝ) + 1) * L =
+            2 * (q.val : ℝ) / (2 * (k : ℝ) + 1) * L -
+              (2 * (p.val : ℝ) + 1) / (2 * (k : ℝ) + 1) * L := by ring
+        have hsub : (2 * (q.val : ℝ) - (2 * (p.val : ℝ) + 1)) / (2 * (k : ℝ) + 1) * L ≤
             F (t q) - F (t p) := by linarith [ht_lo q, ht_hi p]
-        calc L / (2 * (k : ℝ) + 1) * ((q.1 : ℝ) - (p.1 : ℝ)) =
-              ((q.1 : ℝ) - (p.1 : ℝ)) / (2 * (k : ℝ) + 1) * L := by ring
+        calc L / (2 * (k : ℝ) + 1) * ((q.val : ℝ) - (p.val : ℝ)) =
+              ((q.val : ℝ) - (p.val : ℝ)) / (2 * (k : ℝ) + 1) * L := by ring
           _ ≤ F (t q) - F (t p) := hdiv.trans hsub
       have hlt_t : t p ≤ t q := by
         by_contra hgt; push Not at hgt
@@ -304,7 +306,7 @@ theorem remez_inequality_1d {k : ℕ} (hk : 1 ≤ k) (P : Polynomial ℝ) (hdeg 
           lt_of_lt_of_le (mul_pos hc_pos (sub_pos.mpr (Nat.cast_lt.mpr hpq))) hgap
         linarith [(hF_mono_lip (hSsub (htS q)).1 hgt.le).1]
       exact hgap.trans (hF_mono_lip (hSsub (htS p)).1 hlt_t).2
-    rcases lt_trichotomy i.1 j.1 with hlt | heq | hgt
+    rcases lt_trichotomy i.val j.val with hlt | heq | hgt
     · rw [abs_of_nonneg (sub_nonneg.mpr (Nat.cast_le.mpr hlt.le))]
       exact (haux i j hlt).trans (le_abs_self _)
     · rw [heq, sub_self, abs_zero, mul_zero]; exact abs_nonneg _
@@ -336,7 +338,7 @@ theorem remez_inequality_1d {k : ℕ} (hk : 1 ≤ k) (P : Polynomial ℝ) (hdeg 
         mul_le_mul_of_nonneg_right
           (Real.pow_div_factorial_le_exp (k : ℝ) (Nat.cast_nonneg k) k) (by positivity)
     _ = (6 * Real.exp 1 * (b - a) / L) ^ k := by
-        rw [show Real.exp (k : ℝ) = (Real.exp 1) ^ k by rw [← Real.exp_nat_mul, mul_one],
+        rw [show Real.exp (k : ℝ) = (Real.exp 1) ^ k by rw [← Real.exp_natCast_mul, mul_one],
           ← mul_pow]; congr 1; ring
 
 /-- **Exterior polynomial growth:** for a degree-`≤ k` polynomial `P` (`1 ≤ k`) bounded by `M`
@@ -350,12 +352,12 @@ theorem polynomial_exterior_growth_1d {k : ℕ} (hk : 1 ≤ k) (P : Polynomial �
   have hk_pos : (0 : ℝ) < (k : ℝ) := Nat.cast_pos.mpr (Nat.pos_of_ne_zero (by omega))
   have hba : 0 < b - a := sub_pos.mpr hab
   have hM0 : 0 ≤ M := (abs_nonneg _).trans (hM a ⟨le_rfl, hab.le⟩)
-  let t : Fin (k + 1) → ℝ := fun j => a + (j.1 : ℝ) / (k : ℝ) * (b - a)
+  let t : Fin (k + 1) → ℝ := fun j => a + (j.val : ℝ) / (k : ℝ) * (b - a)
   have ht_mem : ∀ j : Fin (k + 1), t j ∈ Icc a b := fun j => by
-    have hj : (j.1 : ℝ) ≤ (k : ℝ) := Nat.cast_le.mpr (Nat.lt_succ_iff.mp j.2)
-    have hfrac : (j.1 : ℝ) / (k : ℝ) ≤ 1 := (div_le_one hk_pos).mpr hj
+    have hj : (j.val : ℝ) ≤ (k : ℝ) := Nat.cast_le.mpr (Nat.lt_succ_iff.mp j.isLt)
+    have hfrac : (j.val : ℝ) / (k : ℝ) ≤ 1 := (div_le_one hk_pos).mpr hj
     constructor <;> dsimp only [t]
-    · nlinarith [div_nonneg (Nat.cast_nonneg j.1) hk_pos.le]
+    · nlinarith [div_nonneg (Nat.cast_nonneg j.val) hk_pos.le]
     · nlinarith
   have hc_pos : 0 < (b - a) / (k : ℝ) := div_pos hba hk_pos
   have hsep : ∀ i j : Fin (k + 1),
@@ -382,7 +384,7 @@ theorem polynomial_exterior_growth_1d {k : ℕ} (hk : 1 ≤ k) (P : Polynomial �
         mul_le_mul_of_nonneg_left
           (Real.pow_div_factorial_le_exp (k : ℝ) (Nat.cast_nonneg k) k) (by positivity)
     _ = (2 * Real.exp 1) ^ k * (1 + d / (b - a)) ^ k := by
-        rw [show Real.exp (k : ℝ) = (Real.exp 1) ^ k by rw [← Real.exp_nat_mul, mul_one],
+        rw [show Real.exp (k : ℝ) = (Real.exp 1) ^ k by rw [← Real.exp_natCast_mul, mul_one],
           mul_pow]; ring
 
 end ConvexGeom

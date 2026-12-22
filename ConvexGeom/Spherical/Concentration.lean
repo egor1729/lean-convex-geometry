@@ -61,7 +61,7 @@ by chordal distance at least `ε ≥ 0`, then
 $$\sigma(A)\,\sigma(B) \le e^{-d \varepsilon^2 / 4}.$$ -/
 theorem spherical_enlargement_two_sets [Nontrivial E]
     {A B : Set (sphere (0 : E) 1)} (hAm : MeasurableSet A) (hBm : MeasurableSet B)
-    {ε : ℝ} (hε : 0 ≤ ε) (hdist : ∀ u ∈ A, ∀ v ∈ B, ε ≤ ‖u.1 - v.1‖) :
+    {ε : ℝ} (hε : 0 ≤ ε) (hdist : ∀ u ∈ A, ∀ v ∈ B, ε ≤ ‖u.val - v.val‖) :
     sphereProb (volume : Measure E) A * sphereProb (volume : Measure E) B ≤
       ENNReal.ofReal (Real.exp (-(Module.finrank ℝ E : ℝ) * ε ^ 2 / 4)) := by
   let d := Module.finrank ℝ E
@@ -72,24 +72,24 @@ theorem spherical_enlargement_two_sets [Nontrivial E]
   have hsub : (1 / 2 : ℝ) • CA + (1 / 2 : ℝ) • CB ⊆ ball (0 : E) R := by
     rintro _ ⟨_, ⟨_, ⟨r, hr, _, ⟨u, hu, rfl⟩, rfl⟩, rfl⟩,
       _, ⟨_, ⟨s, hs, _, ⟨v, hv, rfl⟩, rfl⟩, rfl⟩, rfl⟩
-    have hu1 : ‖u.1‖ = 1 := mem_sphere_zero_iff_norm.mp u.2
-    have hv1 : ‖v.1‖ = 1 := mem_sphere_zero_iff_norm.mp v.2
+    have hu1 : ‖u.val‖ = 1 := mem_sphere_zero_iff_norm.mp u.property
+    have hv1 : ‖v.val‖ = 1 := mem_sphere_zero_iff_norm.mp v.property
     have hsep := hdist u hu v hv
     have hε₂ : ε ≤ 2 := hsep.trans (by
       calc
-        _ ≤ ‖u.1‖ + ‖v.1‖ := norm_sub_le _ _
+        _ ≤ ‖u.val‖ + ‖v.val‖ := norm_sub_le _ _
         _ = 2 := by rw [hu1, hv1]; norm_num)
     have hRhalf : (1 / 2 : ℝ) ≤ R := by
       dsimp only [R]
       linarith [Real.add_one_le_exp (-(ε ^ 2) / 8), pow_le_pow_left₀ hε hε₂ 2]
-    have hm : ‖(1 / 2 : ℝ) • (u.1 + v.1)‖ ≤ R := by
+    have hm : ‖(1 / 2 : ℝ) • (u.val + v.val)‖ ≤ R := by
       apply le_of_sq_le_sq _ hR.le
-      have hpara := parallelogram_law_with_norm ℝ u.1 v.1
+      have hpara := parallelogram_law_with_norm ℝ u.val v.val
       rw [hu1, hv1] at hpara
       rw [norm_smul, Real.norm_of_nonneg (by norm_num : 0 ≤ (1 / 2 : ℝ)), mul_pow]
       have hsq : R ^ 2 = Real.exp (-(ε ^ 2) / 4) := by
         dsimp only [R]
-        rw [← Real.exp_nat_mul]
+        rw [← Real.exp_natCast_mul]
         congr 1
         norm_num
         ring
@@ -123,7 +123,7 @@ theorem spherical_enlargement_two_sets [Nontrivial E]
   rw [← ENNReal.ofReal_pow (pow_nonneg hR.le _), ← pow_mul] at hp
   have hpow : R ^ (d * 2) = Real.exp (-(d : ℝ) * ε ^ 2 / 4) := by
     dsimp only [R]
-    rw [← Real.exp_nat_mul, Nat.cast_mul, Nat.cast_ofNat]
+    rw [← Real.exp_natCast_mul, Nat.cast_mul, Nat.cast_ofNat]
     congr 1
     ring
   rwa [hpow] at hp
@@ -162,9 +162,9 @@ theorem spherical_lipschitz_upper_tail_of_median [Nontrivial E]
     (isOpen_lt continuous_const hf.continuous).measurableSet
   have henl := spherical_enlargement_two_sets hAm hBm (div_nonneg ht hL_pos.le) (by
     intro u hu v hv
-    have hlip : |f v - f u| ≤ (L : ℝ) * ‖u.1 - v.1‖ := by
+    have hlip : |f v - f u| ≤ (L : ℝ) * ‖u.val - v.val‖ := by
       have h := hf.dist_le_mul v u
-      rwa [Real.dist_eq, Subtype.dist_eq, dist_eq_norm, norm_sub_rev v.1 u.1] at h
+      rwa [Real.dist_eq, Subtype.dist_eq, dist_eq_norm, norm_sub_rev v.val u.val] at h
     have hgt : t < f v - f u := by linarith [mem_ofPred_eq.mp hu, mem_ofPred_eq.mp hv]
     exact (div_le_iff₀ hL_pos).mpr (by linarith [(le_abs_self (f v - f u)).trans hlip]))
   have hmul := (mul_le_mul_left hm (σ {u | m + t < f u})).trans henl

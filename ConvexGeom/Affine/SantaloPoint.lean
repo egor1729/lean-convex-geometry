@@ -95,7 +95,7 @@ theorem polarVolAt_eq_integral [Nontrivial E] (K : ConvexBody E) {z : E}
     (hz : z ∈ interior (K : Set E)) :
     polarVolAt K z = volume.real (closedBall (0 : E) 1) *
       ∫ u : sphere (0 : E) 1,
-        (supportFn K u.1 - ⟪z, u.1⟫)⁻¹ ^ Module.finrank ℝ E
+        (supportFn K u.val - ⟪z, u.val⟫)⁻¹ ^ Module.finrank ℝ E
         ∂(sphereProb (volume : Measure E)) := by
   let Kz : ConvexBody E := K + bodySingleton (-z)
   have hKz_coe : (Kz : Set E) = (fun x : E => x - z) '' (K : Set E) := coe_translate_neg K z
@@ -104,7 +104,7 @@ theorem polarVolAt_eq_integral [Nontrivial E] (K : ConvexBody E) {z : E}
   rw [polarVolAt, ← hKz_coe, hpol]
   congr 1
   refine integral_congr_ae (ae_of_all _ fun u => ?_)
-  have hsup : supportFn Kz u.1 = supportFn K u.1 - ⟪z, u.1⟫ := by
+  have hsup : supportFn Kz u.val = supportFn K u.val - ⟪z, u.val⟫ := by
     rw [show Kz = K + bodySingleton (-z) from rfl, supportFn_minkowski_add, supportFn_bodySingleton,
       inner_neg_left, sub_eq_add_neg]
   dsimp only
@@ -131,24 +131,25 @@ theorem convexOn_polarVolAt [Nontrivial E] (K : ConvexBody E) :
   have hmid : a • z₁ + b • z₂ ∈ interior (K : Set E) := K.convex.interior hz₁ hz₂ ha hb hab
   rw [polarVolAt_eq_integral K hz₁, polarVolAt_eq_integral K hz₂, polarVolAt_eq_integral K hmid]
   have hint : ∀ z ∈ interior (K : Set E),
-      Integrable (fun u : sphere (0 : E) 1 => (supportFn K u.1 - ⟪z, u.1⟫)⁻¹ ^ Module.finrank ℝ E)
+      Integrable (fun u : sphere (0 : E) 1 => (supportFn K u.val - ⟪z,
+        u.val⟫)⁻¹ ^ Module.finrank ℝ E)
         (sphereProb (volume : Measure E)) := fun z hz => by
     have hcont : Continuous (fun u : sphere (0 : E) 1 =>
-        (supportFn K u.1 - ⟪z, u.1⟫)⁻¹ ^ Module.finrank ℝ E) :=
-      ((((continuous_supportFn K).comp continuous_subtype_val).sub
-        (continuous_const.inner continuous_subtype_val)).inv₀ fun u =>
-          (supportFn_sub_inner_pos K hz (mem_sphere_zero_iff_norm.mp u.2)).ne').pow _
+        (supportFn K u.val - ⟪z, u.val⟫)⁻¹ ^ Module.finrank ℝ E) :=
+      ((((continuous_supportFn K).comp continuous_subtypeVal).sub
+        (continuous_const.inner continuous_subtypeVal)).inv₀ fun u =>
+          (supportFn_sub_inner_pos K hz (mem_sphere_zero_iff_norm.mp u.property)).ne').pow _
     exact hcont.integrable_of_hasCompactSupport (HasCompactSupport.of_compactSpace _)
   have hpt : ∀ u : sphere (0 : E) 1,
-      (supportFn K u.1 - ⟪a • z₁ + b • z₂, u.1⟫)⁻¹ ^ Module.finrank ℝ E ≤
-        a * ((supportFn K u.1 - ⟪z₁, u.1⟫)⁻¹ ^ Module.finrank ℝ E) +
-        b * ((supportFn K u.1 - ⟪z₂, u.1⟫)⁻¹ ^ Module.finrank ℝ E) := fun u => by
-    have hu1 : ‖u.1‖ = 1 := mem_sphere_zero_iff_norm.mp u.2
-    have hcomb : supportFn K u.1 - ⟪a • z₁ + b • z₂, u.1⟫ =
-        a * (supportFn K u.1 - ⟪z₁, u.1⟫) + b * (supportFn K u.1 - ⟪z₂, u.1⟫) := by
+      (supportFn K u.val - ⟪a • z₁ + b • z₂, u.val⟫)⁻¹ ^ Module.finrank ℝ E ≤
+        a * ((supportFn K u.val - ⟪z₁, u.val⟫)⁻¹ ^ Module.finrank ℝ E) +
+        b * ((supportFn K u.val - ⟪z₂, u.val⟫)⁻¹ ^ Module.finrank ℝ E) := fun u => by
+    have hu1 : ‖u.val‖ = 1 := mem_sphere_zero_iff_norm.mp u.property
+    have hcomb : supportFn K u.val - ⟪a • z₁ + b • z₂, u.val⟫ =
+        a * (supportFn K u.val - ⟪z₁, u.val⟫) + b * (supportFn K u.val - ⟪z₂, u.val⟫) := by
       rw [inner_add_left, inner_smul_left, inner_smul_left, RCLike.conj_to_real,
         RCLike.conj_to_real]
-      have h1 : (a + b) * supportFn K u.1 = supportFn K u.1 := by rw [hab, one_mul]
+      have h1 : (a + b) * supportFn K u.val = supportFn K u.val := by rw [hab, one_mul]
       linarith
     rw [hcomb]
     have hconv : ConvexOn ℝ (Ioi (0 : ℝ)) (fun x : ℝ => x⁻¹ ^ Module.finrank ℝ E) := by
@@ -164,18 +165,19 @@ theorem convexOn_polarVolAt [Nontrivial E] (K : ConvexBody E) :
   have hB_nn : 0 ≤ volume.real (closedBall (0 : E) 1) := measureReal_nonneg
   calc
     volume.real (closedBall (0 : E) 1) *
-        ∫ u : sphere (0 : E) 1, (supportFn K u.1 - ⟪a • z₁ + b • z₂, u.1⟫)⁻¹ ^ Module.finrank ℝ E
+        ∫ u : sphere (0 : E) 1, (supportFn K u.val - ⟪a • z₁ + b • z₂,
+          u.val⟫)⁻¹ ^ Module.finrank ℝ E
           ∂(sphereProb (volume : Measure E))
       ≤ volume.real (closedBall (0 : E) 1) *
-          (a * (∫ u : sphere (0 : E) 1, (supportFn K u.1 - ⟪z₁, u.1⟫)⁻¹ ^ Module.finrank ℝ E
+          (a * (∫ u : sphere (0 : E) 1, (supportFn K u.val - ⟪z₁, u.val⟫)⁻¹ ^ Module.finrank ℝ E
               ∂(sphereProb (volume : Measure E))) +
-            b * (∫ u : sphere (0 : E) 1, (supportFn K u.1 - ⟪z₂, u.1⟫)⁻¹ ^ Module.finrank ℝ E
+            b * (∫ u : sphere (0 : E) 1, (supportFn K u.val - ⟪z₂, u.val⟫)⁻¹ ^ Module.finrank ℝ E
               ∂(sphereProb (volume : Measure E)))) := mul_le_mul_of_nonneg_left hI_le hB_nn
     _ = a • (volume.real (closedBall (0 : E) 1) *
-          ∫ u : sphere (0 : E) 1, (supportFn K u.1 - ⟪z₁, u.1⟫)⁻¹ ^ Module.finrank ℝ E
+          ∫ u : sphere (0 : E) 1, (supportFn K u.val - ⟪z₁, u.val⟫)⁻¹ ^ Module.finrank ℝ E
             ∂(sphereProb (volume : Measure E))) +
         b • (volume.real (closedBall (0 : E) 1) *
-          ∫ u : sphere (0 : E) 1, (supportFn K u.1 - ⟪z₂, u.1⟫)⁻¹ ^ Module.finrank ℝ E
+          ∫ u : sphere (0 : E) 1, (supportFn K u.val - ⟪z₂, u.val⟫)⁻¹ ^ Module.finrank ℝ E
             ∂(sphereProb (volume : Measure E))) := by simp only [smul_eq_mul]; ring
 
 /-- Continuity of `polarVolAt K` on `interior K` (follows immediately from convexity on an open
@@ -330,18 +332,19 @@ theorem exists_santaloPoint [Nontrivial E] (K : ConvexBody E)
     have hQv : Q e₀ = v := Submodule.reflection_sub (he₀.trans hv.symm)
     -- `Q` restricts to a linear isometry `orthoHyperplane e₀ ≃ₗᵢ[ℝ] orthoHyperplane v`.
     let Q_H : orthoHyperplane e₀ ≃ₗᵢ[ℝ] orthoHyperplane v :=
-      { toFun := fun x => ⟨Q x.1, by
-          rw [mem_orthoHyperplane_iff, ← hQv, Q.inner_map_map, mem_orthoHyperplane_iff.mp x.2]⟩
-        invFun := fun y => ⟨Q.symm y.1, by
+      { toFun := fun x => ⟨Q x.val, by
+          rw [mem_orthoHyperplane_iff, ← hQv, Q.inner_map_map,
+            mem_orthoHyperplane_iff.mp x.property]⟩
+        invFun := fun y => ⟨Q.symm y.val, by
           rw [mem_orthoHyperplane_iff]
-          have h1 := Q.inner_map_map (Q.symm y.1) e₀
-          rw [Q.apply_symm_apply, hQv, mem_orthoHyperplane_iff.mp y.2] at h1
+          have h1 := Q.inner_map_map (Q.symm y.val) e₀
+          rw [Q.apply_symm_apply, hQv, mem_orthoHyperplane_iff.mp y.property] at h1
           exact h1.symm⟩
-        left_inv := fun x => Subtype.ext (Q.symm_apply_apply x.1)
-        right_inv := fun y => Subtype.ext (Q.apply_symm_apply y.1)
-        map_add' := fun x y => Subtype.ext (map_add Q x.1 y.1)
-        map_smul' := fun c x => Subtype.ext (map_smul Q c x.1)
-        norm_map' := fun x => Q.norm_map x.1 }
+        left_inv := fun x => Subtype.ext (Q.symm_apply_apply x.val)
+        right_inv := fun y => Subtype.ext (Q.apply_symm_apply y.val)
+        map_add' := fun x y => Subtype.ext (map_add Q x.val y.val)
+        map_smul' := fun c x => Subtype.ext (map_smul Q c x.val)
+        norm_map' := fun x => Q.norm_map x.val }
     have hpre : Q_H ⁻¹' closedBall (0 : orthoHyperplane v) M⁻¹ =
         closedBall (0 : orthoHyperplane e₀) M⁻¹ := by
       ext x; simp
@@ -529,18 +532,18 @@ theorem upperSemicontinuousOn_santaloMahlerVolume [Nontrivial E] :
   -- For any `L` with `dist L K < r`, `closedBall z r ⊆ L` and `supportFn L u - ⟪z, u⟫ ≥ r`.
   have hL_ball : ∀ L : ConvexBody E, dist L K < r →
       closedBall z r ⊆ (L : Set E) ∧
-        ∀ u : sphere (0 : E) 1, r ≤ supportFn L u.1 - ⟪z, u.1⟫ := fun L hLK => by
-    have hsup_ge : ∀ u : sphere (0 : E) 1, r ≤ supportFn L u.1 - ⟪z, u.1⟫ := fun u => by
-      have hu1 : ‖u.1‖ = 1 := mem_sphere_zero_iff_norm.mp u.2
-      have hK_ge : ⟪z, u.1⟫ + 2 * r ≤ supportFn K u.1 := by
+        ∀ u : sphere (0 : E) 1, r ≤ supportFn L u.val - ⟪z, u.val⟫ := fun L hLK => by
+    have hsup_ge : ∀ u : sphere (0 : E) 1, r ≤ supportFn L u.val - ⟪z, u.val⟫ := fun u => by
+      have hu1 : ‖u.val‖ = 1 := mem_sphere_zero_iff_norm.mp u.property
+      have hK_ge : ⟪z, u.val⟫ + 2 * r ≤ supportFn K u.val := by
         have h1 := supportFn_mono (K := bodyClosedBall z (by positivity : 0 ≤ 2 * r)) (L := K)
-          (by rw [coe_bodyClosedBall]; exact hcb2r) u.1
+          (by rw [coe_bodyClosedBall]; exact hcb2r) u.val
         rw [supportFn_bodyClosedBall, hu1, mul_one] at h1
         exact h1
-      have hdiff : |supportFn L u.1 - supportFn K u.1| ≤ dist L K := by
-        have hmem : u.1 ∈ closedBall (0 : E) 1 := by rw [mem_closedBall_zero_iff, hu1]
+      have hdiff : |supportFn L u.val - supportFn K u.val| ≤ dist L K := by
+        have hmem : u.val ∈ closedBall (0 : E) 1 := by rw [mem_closedBall_zero_iff, hu1]
         have h1 := BoundedContinuousFunction.dist_coe_le_dist
-          (f := supportFnOnBall L) (g := supportFnOnBall K) ⟨u.1, hmem⟩
+          (f := supportFnOnBall L) (g := supportFnOnBall K) ⟨u.val, hmem⟩
         rw [← dist_eq_dist_supportFnOnBall] at h1
         simpa [supportFnOnBall_apply, Real.dist_eq] using h1
       linarith [(abs_le.mp hdiff).1]
@@ -554,27 +557,27 @@ theorem upperSemicontinuousOn_santaloMahlerVolume [Nontrivial E] :
         rw [mem_sphere_zero_iff_norm, norm_smul, Real.norm_eq_abs,
           abs_of_pos (inv_pos.mpr hv_pos), inv_mul_cancel₀ hv_pos.ne']⟩
       have h1 := hsup_ge u
-      have hv_eq : v = ‖v‖ • u.1 := by
+      have hv_eq : v = ‖v‖ • u.val := by
         dsimp only [u]; rw [smul_smul, mul_inv_cancel₀ hv_pos.ne', one_smul]
       rw [supportFn_bodyClosedBall, hv_eq, inner_smul_right,
         supportFn_smul L hv_pos.le, norm_smul, Real.norm_eq_abs, abs_of_pos hv_pos,
-        mem_sphere_zero_iff_norm.mp u.2, mul_one]
+        mem_sphere_zero_iff_norm.mp u.property, mul_one]
       nlinarith
   -- Show `mahlerVolumeAt volume L z → mahlerVolumeAt volume K z` as `L → K`.
   have htend_pol : Tendsto (fun L : ConvexBody E => polarVolAt L z) (𝓝 K) (𝓝 (polarVolAt K z)) := by
     have htend_int : Tendsto
         (fun L : ConvexBody E =>
-          ∫ u : sphere (0 : E) 1, (supportFn L u.1 - ⟪z, u.1⟫)⁻¹ ^ Module.finrank ℝ E
+          ∫ u : sphere (0 : E) 1, (supportFn L u.val - ⟪z, u.val⟫)⁻¹ ^ Module.finrank ℝ E
             ∂(sphereProb (volume : Measure E)))
         (𝓝 K)
-        (𝓝 (∫ u : sphere (0 : E) 1, (supportFn K u.1 - ⟪z, u.1⟫)⁻¹ ^ Module.finrank ℝ E
+        (𝓝 (∫ u : sphere (0 : E) 1, (supportFn K u.val - ⟪z, u.val⟫)⁻¹ ^ Module.finrank ℝ E
             ∂(sphereProb (volume : Measure E)))) := by
       refine tendsto_integral_filter_of_dominated_convergence
         (fun _ : sphere (0 : E) 1 => r⁻¹ ^ Module.finrank ℝ E) ?_ ?_ (integrable_const _) ?_
       · filter_upwards [Metric.ball_mem_nhds K hr_pos] with L hL
         have hsup := (hL_ball L (mem_ball.mp hL)).2
-        exact (((((continuous_supportFn L).comp continuous_subtype_val).sub
-          (continuous_const.inner continuous_subtype_val)).inv₀ fun u =>
+        exact (((((continuous_supportFn L).comp continuous_subtypeVal).sub
+          (continuous_const.inner continuous_subtypeVal)).inv₀ fun u =>
             (lt_of_lt_of_le hr_pos (hsup u)).ne').pow _).aestronglyMeasurable
       · filter_upwards [Metric.ball_mem_nhds K hr_pos] with L hL
         have hsup := (hL_ball L (mem_ball.mp hL)).2
@@ -584,22 +587,22 @@ theorem upperSemicontinuousOn_santaloMahlerVolume [Nontrivial E] :
           exact pow_le_pow_left₀ (inv_nonneg.mpr hpos.le)
             ((inv_le_inv₀ hpos hr_pos).mpr (hsup u)) _
       · exact ae_of_all _ fun u => by
-          have hsup_tend : Tendsto (fun L : ConvexBody E => supportFn L u.1) (𝓝 K)
-              (𝓝 (supportFn K u.1)) := by
-            have hlip : LipschitzWith 1 (fun L : ConvexBody E => supportFn L u.1) :=
+          have hsup_tend : Tendsto (fun L : ConvexBody E => supportFn L u.val) (𝓝 K)
+              (𝓝 (supportFn K u.val)) := by
+            have hlip : LipschitzWith 1 (fun L : ConvexBody E => supportFn L u.val) :=
               LipschitzWith.of_dist_le_mul fun L₁ L₂ => by
-                have hmem : u.1 ∈ closedBall (0 : E) 1 := by
-                  rw [mem_closedBall_zero_iff, mem_sphere_zero_iff_norm.mp u.2]
+                have hmem : u.val ∈ closedBall (0 : E) 1 := by
+                  rw [mem_closedBall_zero_iff, mem_sphere_zero_iff_norm.mp u.property]
                 have h1 := BoundedContinuousFunction.dist_coe_le_dist
-                  (f := supportFnOnBall L₁) (g := supportFnOnBall L₂) ⟨u.1, hmem⟩
+                  (f := supportFnOnBall L₁) (g := supportFnOnBall L₂) ⟨u.val, hmem⟩
                 rw [← dist_eq_dist_supportFnOnBall] at h1
                 simpa [supportFnOnBall_apply] using h1
             exact hlip.continuous.continuousAt.tendsto
           exact ((hsup_tend.sub tendsto_const_nhds).inv₀
-            (supportFn_sub_inner_pos K hz (mem_sphere_zero_iff_norm.mp u.2)).ne').pow _
+            (supportFn_sub_inner_pos K hz (mem_sphere_zero_iff_norm.mp u.property)).ne').pow _
     have hev_eq : (fun L : ConvexBody E => polarVolAt L z) =ᶠ[𝓝 K]
         (fun L : ConvexBody E => volume.real (closedBall (0 : E) 1) *
-          ∫ u : sphere (0 : E) 1, (supportFn L u.1 - ⟪z, u.1⟫)⁻¹ ^ Module.finrank ℝ E
+          ∫ u : sphere (0 : E) 1, (supportFn L u.val - ⟪z, u.val⟫)⁻¹ ^ Module.finrank ℝ E
             ∂(sphereProb (volume : Measure E))) := by
       filter_upwards [Metric.ball_mem_nhds K hr_pos] with L hL
       have hzL : z ∈ interior (L : Set E) :=
@@ -674,9 +677,9 @@ measurable subset `s ⊆ S^{d-1}` when `z ∈ interior K`. -/
 lemma polarBody_cone_volumeReal [Nontrivial E] (K : ConvexBody E) {z : E}
     (hz : z ∈ interior (K : Set E)) {s : Set (sphere (0 : E) 1)} (hs : MeasurableSet s) :
     volume.real (polarBody ((fun x : E => x - z) '' (K : Set E)) ∩
-        {y : E | ∃ (r : ℝ) (w : sphere (0 : E) 1), 0 < r ∧ w ∈ s ∧ y = r • w.1}) =
+        {y : E | ∃ (r : ℝ) (w : sphere (0 : E) 1), 0 < r ∧ w ∈ s ∧ y = r • w.val}) =
       volume.real (closedBall (0 : E) 1) *
-        ∫ w in s, (supportFn K w.1 - ⟪z, w.1⟫)⁻¹ ^ Module.finrank ℝ E
+        ∫ w in s, (supportFn K w.val - ⟪z, w.val⟫)⁻¹ ^ Module.finrank ℝ E
           ∂(sphereProb (volume : Measure E)) := by
   let Kt : ConvexBody E := K + bodySingleton (-z)
   have hKt_coe : (Kt : Set E) = (fun x : E => x - z) '' (K : Set E) := coe_translate_neg K z
@@ -686,41 +689,43 @@ lemma polarBody_cone_volumeReal [Nontrivial E] (K : ConvexBody E) {z : E}
     rw [coe_bodyPolar, hKt_coe]
   have h0Q : (0 : E) ∈ interior (Q : Set E) := by
     rw [coe_bodyPolar]; exact zero_mem_interior_polarBody_of_isBounded Kt.isBounded
-  have hgauge_eq : ∀ w : sphere (0 : E) 1, gauge (Q : Set E) w.1 = supportFn K w.1 - ⟪z, w.1⟫ :=
+  have hgauge_eq : ∀ w : sphere (0 : E) 1, gauge (Q : Set E) w.val = supportFn K w.val - ⟪z,
+    w.val⟫ :=
     fun w => by
       rw [hQ_coe, ← hKt_coe, gauge_polarBody_eq_supportFn Kt (interior_subset h0t)]
-      change supportFn (K + bodySingleton (-z)) w.1 = _
+      change supportFn (K + bodySingleton (-z)) w.val = _
       rw [supportFn_minkowski_add, supportFn_bodySingleton, inner_neg_left, sub_eq_add_neg]
-  let R : sphere (0 : E) 1 → ℝ := fun w => (supportFn K w.1 - ⟪z, w.1⟫)⁻¹
+  let R : sphere (0 : E) 1 → ℝ := fun w => (supportFn K w.val - ⟪z, w.val⟫)⁻¹
   have hR_pos : ∀ w : sphere (0 : E) 1, 0 < R w := fun w =>
-    inv_pos.mpr (supportFn_sub_inner_pos K hz (mem_sphere_zero_iff_norm.mp w.2))
+    inv_pos.mpr (supportFn_sub_inner_pos K hz (mem_sphere_zero_iff_norm.mp w.property))
   have hcont_R : Continuous R :=
-    (((continuous_supportFn K).comp continuous_subtype_val).sub
-      (continuous_const.inner continuous_subtype_val)).inv₀ fun w =>
-        (supportFn_sub_inner_pos K hz (mem_sphere_zero_iff_norm.mp w.2)).ne'
+    (((continuous_supportFn K).comp continuous_subtypeVal).sub
+      (continuous_const.inner continuous_subtypeVal)).inv₀ fun w =>
+        (supportFn_sub_inner_pos K hz (mem_sphere_zero_iff_norm.mp w.property)).ne'
   have hcone_eq :
-      (Q : Set E) ∩ {y : E | ∃ (r : ℝ) (w : sphere (0 : E) 1), 0 < r ∧ w ∈ s ∧ y = r • w.1} =
-        {y : E | ∃ (r : ℝ) (w : sphere (0 : E) 1), 0 < r ∧ w ∈ s ∧ r ≤ R w ∧ y = r • w.1} := by
+      (Q : Set E) ∩ {y : E | ∃ (r : ℝ) (w : sphere (0 : E) 1), 0 < r ∧ w ∈ s ∧ y = r • w.val} =
+        {y : E | ∃ (r : ℝ) (w : sphere (0 : E) 1), 0 < r ∧ w ∈ s ∧ r ≤ R w ∧ y = r • w.val} := by
     ext y
     simp only [mem_inter_iff, mem_ofPred_eq]
     constructor
     · rintro ⟨hyQ, r, w, hr, hws, rfl⟩
       refine ⟨r, w, hr, hws, ?_, rfl⟩
-      have hgle : gauge (Q : Set E) (r • w.1) ≤ 1 := gauge_le_one_of_mem hyQ
+      have hgle : gauge (Q : Set E) (r • w.val) ≤ 1 := gauge_le_one_of_mem hyQ
       rw [gauge_smul_of_nonneg hr.le, smul_eq_mul, hgauge_eq w] at hgle
-      rw [show R w = (supportFn K w.1 - ⟪z, w.1⟫)⁻¹ from rfl, inv_eq_one_div,
-        le_div_iff₀ (supportFn_sub_inner_pos K hz (mem_sphere_zero_iff_norm.mp w.2))]
+      rw [show R w = (supportFn K w.val - ⟪z, w.val⟫)⁻¹ from rfl, inv_eq_one_div,
+        le_div_iff₀ (supportFn_sub_inner_pos K hz (mem_sphere_zero_iff_norm.mp w.property))]
       exact hgle
     · rintro ⟨r, w, hr, hws, hrR, rfl⟩
       refine ⟨?_, r, w, hr, hws, rfl⟩
-      have hgle1 : gauge (Q : Set E) (r • w.1) ≤ 1 := by
+      have hgle1 : gauge (Q : Set E) (r • w.val) ≤ 1 := by
         rw [gauge_smul_of_nonneg hr.le, smul_eq_mul, hgauge_eq w]
-        rw [show R w = (supportFn K w.1 - ⟪z, w.1⟫)⁻¹ from rfl, inv_eq_one_div,
-          le_div_iff₀ (supportFn_sub_inner_pos K hz (mem_sphere_zero_iff_norm.mp w.2))] at hrR
+        rw [show R w = (supportFn K w.val - ⟪z, w.val⟫)⁻¹ from rfl, inv_eq_one_div,
+          le_div_iff₀ (supportFn_sub_inner_pos K hz
+            (mem_sphere_zero_iff_norm.mp w.property))] at hrR
         exact hrR
       have hnhds : (Q : Set E) ∈ 𝓝 (0 : E) := mem_interior_iff_mem_nhds.mp h0Q
-      have htend : Tendsto (fun n : ℕ => ((n : ℝ) / ((n : ℝ) + 1)) • (r • w.1)) atTop
-          (𝓝 (r • w.1)) := by
+      have htend : Tendsto (fun n : ℕ => ((n : ℝ) / ((n : ℝ) + 1)) • (r • w.val)) atTop
+          (𝓝 (r • w.val)) := by
         have h1 : Tendsto (fun n : ℕ => (n : ℝ) / ((n : ℝ) + 1)) atTop (𝓝 (1 : ℝ)) := by
           have hinv : Tendsto (fun n : ℕ => ((n : ℝ) + 1)⁻¹) atTop (𝓝 (0 : ℝ)) :=
             tendsto_inv_atTop_zero.comp (tendsto_natCast_atTop_atTop.atTop_add tendsto_const_nhds)
@@ -728,19 +733,19 @@ lemma polarBody_cone_volumeReal [Nontrivial E] (K : ConvexBody E) {z : E}
               fun n : ℕ => 1 - ((n : ℝ) + 1)⁻¹ := by
             ext n; field_simp [show (n : ℝ) + 1 ≠ 0 by positivity]; ring
           rw [heq]; simpa using tendsto_const_nhds.sub hinv
-        simpa [one_smul] using h1.smul_const (r • w.1)
+        simpa [one_smul] using h1.smul_const (r • w.val)
       refine Q.isClosed.mem_of_tendsto htend (Eventually.of_forall fun n => ?_)
-      have hlt1 : gauge (Q : Set E) (((n : ℝ) / ((n : ℝ) + 1)) • (r • w.1)) < 1 := by
+      have hlt1 : gauge (Q : Set E) (((n : ℝ) / ((n : ℝ) + 1)) • (r • w.val)) < 1 := by
         rw [gauge_smul_of_nonneg (by positivity), smul_eq_mul]
         have hfrac : (n : ℝ) / ((n : ℝ) + 1) < 1 := (div_lt_one (by positivity)).mpr (by linarith)
         calc
-          (n : ℝ) / ((n : ℝ) + 1) * gauge (Q : Set E) (r • w.1)
+          (n : ℝ) / ((n : ℝ) + 1) * gauge (Q : Set E) (r • w.val)
             ≤ (n : ℝ) / ((n : ℝ) + 1) * 1 := mul_le_mul_of_nonneg_left hgle1 (by positivity)
           _ < 1 := by linarith
       exact interior_subset ((gauge_lt_one_iff_mem_interior Q.convex hnhds).mp hlt1)
   set d : ℕ := Module.finrank ℝ E
   have hvol_enn : volume (polarBody ((fun x : E => x - z) '' (K : Set E)) ∩
-        {y : E | ∃ (r : ℝ) (w : sphere (0 : E) 1), 0 < r ∧ w ∈ s ∧ y = r • w.1}) =
+        {y : E | ∃ (r : ℝ) (w : sphere (0 : E) 1), 0 < r ∧ w ∈ s ∧ y = r • w.val}) =
       volume (closedBall (0 : E) 1) *
         ∫⁻ w in s, ENNReal.ofReal (R w ^ d) ∂(sphereProb (volume : Measure E)) := by
     rw [← hQ_coe, hcone_eq]
@@ -765,7 +770,7 @@ lemma continuousOn_polarBody_cone_volumeReal [Nontrivial E]
     {s : Set (sphere (0 : E) 1)} :
     ContinuousOn (fun t : ℝ =>
       volume.real (closedBall (0 : E) 1) *
-        ∫ w in s, (supportFn K w.1 - t * ⟪u, w.1⟫)⁻¹ ^ Module.finrank ℝ E
+        ∫ w in s, (supportFn K w.val - t * ⟪u, w.val⟫)⁻¹ ^ Module.finrank ℝ E
           ∂(sphereProb (volume : Measure E))) (Ioo a₀ b₀) := by
   rw [continuousOn_iff_continuous_domRestrict, continuous_iff_continuousAt]
   rintro ⟨t, ht⟩
@@ -774,62 +779,62 @@ lemma continuousOn_polarBody_cone_volumeReal [Nontrivial E]
   set δ : ℝ := min (r₁ / 4) (min ((t - a₀) / 2) ((b₀ - t) / 2))
   have hδ_pos : 0 < δ := lt_min (by positivity) (lt_min (by linarith [ht.1]) (by linarith [ht.2]))
   have hsup_lb : ∀ t' : ℝ, |t' - t| < δ → ∀ w : sphere (0 : E) 1,
-      r₁ / 4 ≤ supportFn K w.1 - t' * ⟪u, w.1⟫ := fun t' htt' w => by
-    have hw1 : ‖w.1‖ = 1 := mem_sphere_zero_iff_norm.mp w.2
-    have hmem : t • u + (r₁ / 2) • w.1 ∈ (K : Set E) := hball_t (by
+      r₁ / 4 ≤ supportFn K w.val - t' * ⟪u, w.val⟫ := fun t' htt' w => by
+    have hw1 : ‖w.val‖ = 1 := mem_sphere_zero_iff_norm.mp w.property
+    have hmem : t • u + (r₁ / 2) • w.val ∈ (K : Set E) := hball_t (by
       rw [mem_ball, dist_eq_norm, add_sub_cancel_left, norm_smul, Real.norm_eq_abs,
         abs_of_pos (half_pos hr₁_pos), hw1, mul_one]; exact half_lt_self hr₁_pos)
-    have h1 := inner_le_supportFn hmem w.1
+    have h1 := inner_le_supportFn hmem w.val
     rw [inner_add_left, inner_smul_left, inner_smul_left, RCLike.conj_to_real, RCLike.conj_to_real,
       real_inner_self_eq_norm_sq, hw1, one_pow, mul_one] at h1
-    have hdiff : |(t' - t) * ⟪u, w.1⟫| ≤ r₁ / 4 := by
+    have hdiff : |(t' - t) * ⟪u, w.val⟫| ≤ r₁ / 4 := by
       rw [abs_mul]
-      have huw : |⟪u, w.1⟫| ≤ 1 := by
+      have huw : |⟪u, w.val⟫| ≤ 1 := by
         calc
-          |⟪u, w.1⟫| ≤ ‖u‖ * ‖w.1‖ := abs_real_inner_le_norm u w.1
+          |⟪u, w.val⟫| ≤ ‖u‖ * ‖w.val‖ := abs_real_inner_le_norm u w.val
           _ = 1 := by rw [hu, hw1, mul_one]
       calc
-        |t' - t| * |⟪u, w.1⟫| ≤ δ * 1 := mul_le_mul htt'.le huw (abs_nonneg _) hδ_pos.le
+        |t' - t| * |⟪u, w.val⟫| ≤ δ * 1 := mul_le_mul htt'.le huw (abs_nonneg _) hδ_pos.le
         _ = δ := mul_one δ
         _ ≤ r₁ / 4 := min_le_left _ _
     linarith [(abs_le.mp hdiff).2]
   have htend_int : Tendsto
       (fun x : Ioo a₀ b₀ =>
-        ∫ w in s, (supportFn K w.1 - x.1 * ⟪u, w.1⟫)⁻¹ ^ Module.finrank ℝ E
+        ∫ w in s, (supportFn K w.val - x.val * ⟪u, w.val⟫)⁻¹ ^ Module.finrank ℝ E
           ∂(sphereProb (volume : Measure E)))
       (𝓝 ⟨t, ht⟩)
-      (𝓝 (∫ w in s, (supportFn K w.1 - t * ⟪u, w.1⟫)⁻¹ ^ Module.finrank ℝ E
+      (𝓝 (∫ w in s, (supportFn K w.val - t * ⟪u, w.val⟫)⁻¹ ^ Module.finrank ℝ E
           ∂(sphereProb (volume : Measure E)))) := by
     refine tendsto_integral_filter_of_dominated_convergence
       (fun _ : sphere (0 : E) 1 => (r₁ / 4)⁻¹ ^ Module.finrank ℝ E) ?_ ?_ (integrable_const _) ?_
     · refine Eventually.of_forall fun ⟨x, hx⟩ => ?_
       have hcont_w : Continuous (fun w : sphere (0 : E) 1 =>
-          (supportFn K w.1 - x * ⟪u, w.1⟫)⁻¹ ^ Module.finrank ℝ E) :=
-        ((((continuous_supportFn K).comp continuous_subtype_val).sub
-          (continuous_const.mul (continuous_const.inner continuous_subtype_val))).inv₀ fun w => by
-            have := supportFn_sub_inner_pos K (hint_t x hx) (mem_sphere_zero_iff_norm.mp w.2)
+          (supportFn K w.val - x * ⟪u, w.val⟫)⁻¹ ^ Module.finrank ℝ E) :=
+        ((((continuous_supportFn K).comp continuous_subtypeVal).sub
+          (continuous_const.mul (continuous_const.inner continuous_subtypeVal))).inv₀ fun w => by
+            have := supportFn_sub_inner_pos K (hint_t x hx) (mem_sphere_zero_iff_norm.mp w.property)
             rw [inner_smul_left, RCLike.conj_to_real] at this
             exact this.ne').pow _
       exact hcont_w.aestronglyMeasurable
-    · have hev : ∀ᶠ x : Ioo a₀ b₀ in 𝓝 ⟨t, ht⟩, |x.1 - t| < δ := by
-        have h1 : Tendsto (fun x : Ioo a₀ b₀ => |x.1 - t|) (𝓝 ⟨t, ht⟩) (𝓝 0) := by
-          simpa using ((continuous_subtype_val.sub (continuous_const (y := t))).abs).continuousAt
+    · have hev : ∀ᶠ x : Ioo a₀ b₀ in 𝓝 ⟨t, ht⟩, |x.val - t| < δ := by
+        have h1 : Tendsto (fun x : Ioo a₀ b₀ => |x.val - t|) (𝓝 ⟨t, ht⟩) (𝓝 0) := by
+          simpa using ((continuous_subtypeVal.sub (continuous_const (y := t))).abs).continuousAt
             (x := (⟨t, ht⟩ : Ioo a₀ b₀)).tendsto
         exact h1.eventually (Iio_mem_nhds hδ_pos)
       filter_upwards [hev] with x hx
       exact ae_of_all _ fun w => by
-        have hlb := hsup_lb x.1 hx w
-        have hpos : 0 < supportFn K w.1 - x.1 * ⟪u, w.1⟫ := lt_of_lt_of_le (by positivity) hlb
+        have hlb := hsup_lb x.val hx w
+        have hpos : 0 < supportFn K w.val - x.val * ⟪u, w.val⟫ := lt_of_lt_of_le (by positivity) hlb
         rw [Real.norm_eq_abs, abs_of_nonneg (pow_nonneg (inv_nonneg.mpr hpos.le) _)]
         exact pow_le_pow_left₀ (inv_nonneg.mpr hpos.le)
           ((inv_le_inv₀ hpos (by positivity)).mpr hlb) _
     · exact ae_of_all _ fun w => by
-        have hpos : 0 < supportFn K w.1 - t * ⟪u, w.1⟫ := by
-          have := supportFn_sub_inner_pos K (hint_t t ht) (mem_sphere_zero_iff_norm.mp w.2)
+        have hpos : 0 < supportFn K w.val - t * ⟪u, w.val⟫ := by
+          have := supportFn_sub_inner_pos K (hint_t t ht) (mem_sphere_zero_iff_norm.mp w.property)
           rw [inner_smul_left, RCLike.conj_to_real] at this
           exact this
         exact (((tendsto_const_nhds.sub
-          (continuous_subtype_val.continuousAt.tendsto.mul tendsto_const_nhds)).inv₀
+          (continuous_subtypeVal.continuousAt.tendsto.mul tendsto_const_nhds)).inv₀
             hpos.ne').pow _)
   exact htend_int.const_mul _
 

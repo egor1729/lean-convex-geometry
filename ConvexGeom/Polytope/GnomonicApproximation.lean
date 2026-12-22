@@ -71,12 +71,12 @@ lemma gnomonicNorm_le_one_add_half_sq {u₀ : E} (y : (ℝ ∙ u₀)ᗮ) :
   exact ⟨by positivity, by nlinarith [sq_nonneg ‖(y : E)‖]⟩
 
 lemma continuous_gnomonicNorm {u₀ : E} : Continuous (gnomonicNorm (u₀ := u₀)) :=
-  (continuous_const.add (continuous_subtype_val.norm.pow 2)).sqrt
+  (continuous_const.add (continuous_subtypeVal.norm.pow 2)).sqrt
 
 /-- For `‖u₀‖ = 1` and `y ∈ (ℝ ∙ u₀)ᗮ`, `‖u₀ + y‖ = √(1 + ‖y‖²)`. -/
 lemma norm_add_orthogonal_eq_gnomonicNorm {u₀ : E} (hu₀ : ‖u₀‖ = 1) (y : (ℝ ∙ u₀)ᗮ) :
     ‖u₀ + (y : E)‖ = gnomonicNorm y := by
-  have hy : ⟪(y : E), u₀⟫ = 0 := Submodule.mem_orthogonal_singleton_iff_inner_left.mp y.2
+  have hy : ⟪(y : E), u₀⟫ = 0 := Submodule.mem_orthogonal_singleton_iff_inner_left.mp y.property
   have hsq : ‖u₀ + (y : E)‖ ^ 2 = 1 + ‖(y : E)‖ ^ 2 := by
     rw [norm_add_sq_real, hu₀, one_pow, real_inner_comm, hy, mul_zero, add_zero]
   rw [← Real.sqrt_sq (norm_nonneg _), hsq]; rfl
@@ -106,7 +106,7 @@ lemma gnomonicProj_val {u₀ : E} (hu₀ : ‖u₀‖ = 1)
 lemma gnomonicProj_smul_add {u₀ : E} (hu₀ : ‖u₀‖ = 1)
     {t : ℝ} (ht : t ≠ 0) (y : (ℝ ∙ u₀)ᗮ) :
     gnomonicProj u₀ (t • (u₀ + (y : E))) = y := by
-  have hy : ⟪(y : E), u₀⟫ = 0 := Submodule.mem_orthogonal_singleton_iff_inner_left.mp y.2
+  have hy : ⟪(y : E), u₀⟫ = 0 := Submodule.mem_orthogonal_singleton_iff_inner_left.mp y.property
   have hin : ⟪t • (u₀ + (y : E)), u₀⟫ = t := by
     rw [inner_smul_left, inner_add_left, RCLike.conj_to_real, real_inner_self_eq_norm_sq, hu₀,
       one_pow, hy, add_zero, mul_one]
@@ -117,7 +117,7 @@ lemma gnomonicProj_smul_add {u₀ : E} (hu₀ : ‖u₀‖ = 1)
 
 lemma gnomonicProj_hyperplaneRadialPoint {u₀ : E} (hu₀ : ‖u₀‖ = 1)
     (y : (ℝ ∙ u₀)ᗮ) :
-    gnomonicProj u₀ (hyperplaneRadialPoint hu₀ one_pos y).1 = y := by
+    gnomonicProj u₀ (hyperplaneRadialPoint hu₀ one_pos y).val = y := by
   have hne : ‖(1 : ℝ) • u₀ + (y : E)‖⁻¹ ≠ 0 := by
     rw [one_smul, norm_add_orthogonal_eq_gnomonicNorm hu₀]
     exact (inv_pos.mpr (gnomonicNorm_pos y)).ne'
@@ -231,22 +231,22 @@ theorem volume_closedBall_mul_setIntegral_sphere_eq_gnomonic
     {u₀ : E} (hu₀ : ‖u₀‖ = 1) {F₀ : Set (ℝ ∙ u₀)ᗮ} (hF₀ : MeasurableSet F₀) :
     volume.real (closedBall (0 : E) 1) *
         ∫ u in hyperplaneRadialProj u₀ 1 F₀,
-          |(gauge (K : Set E) u.1)⁻¹ ^ Module.finrank ℝ E - 1|
+          |(gauge (K : Set E) u.val)⁻¹ ^ Module.finrank ℝ E - 1|
           ∂sphereProb (volume : Measure E) =
       (1 / (Module.finrank ℝ E : ℝ)) *
         ∫ y in F₀,
           |(gauge (K : Set E) (u₀ + (y : E)))⁻¹ ^ Module.finrank ℝ E -
             (gnomonicNorm y)⁻¹ ^ Module.finrank ℝ E| := by
   set d := Module.finrank ℝ E
-  let g_sph : sphere (0 : E) 1 → ℝ := fun u => |(gauge (K : Set E) u.1)⁻¹ ^ d - 1|
+  let g_sph : sphere (0 : E) 1 → ℝ := fun u => |(gauge (K : Set E) u.val)⁻¹ ^ d - 1|
   let g_hyp : (ℝ ∙ u₀)ᗮ → ℝ := fun y =>
     |(gauge (K : Set E) (u₀ + (y : E)))⁻¹ ^ d - (gnomonicNorm y)⁻¹ ^ d|
   have hg_sph_cont : Continuous g_sph :=
-    ((((continuous_gauge_of_zero_mem_interior K h0).comp continuous_subtype_val).inv₀
-      fun u => (gauge_pos_of_mem_sphere K h0 u.2).ne').pow d |>.sub continuous_const).abs
+    ((((continuous_gauge_of_zero_mem_interior K h0).comp continuous_subtypeVal).inv₀
+      fun u => (gauge_pos_of_mem_sphere K h0 u.property).ne').pow d |>.sub continuous_const).abs
   have hg_hyp_cont : Continuous g_hyp := by
     have hadd : Continuous fun y : (ℝ ∙ u₀)ᗮ => u₀ + (y : E) :=
-      continuous_const.add continuous_subtype_val
+      continuous_const.add continuous_subtypeVal
     have hpos : ∀ y : (ℝ ∙ u₀)ᗮ, gauge (K : Set E) (u₀ + (y : E)) ≠ 0 := fun y => by
       have hn : 0 < ‖u₀ + (y : E)‖ := by
         rw [norm_add_orthogonal_eq_gnomonicNorm hu₀]; exact gnomonicNorm_pos y
@@ -273,13 +273,13 @@ theorem volume_closedBall_mul_setIntegral_sphere_eq_gnomonic
     change ENNReal.ofReal (((1 : ℝ) ^ 2 + ‖(y : E)‖ ^ 2) ^ (-(d : ℝ) / 2)) * _ = _
     rw [hpow_eq, ← ENNReal.ofReal_mul (pow_nonneg (inv_nonneg.mpr hφ_pos.le) d)]
     congr 1
-    have hpt_val : (hyperplaneRadialPoint hu₀ one_pos y).1 =
+    have hpt_val : (hyperplaneRadialPoint hu₀ one_pos y).val =
         (gnomonicNorm y)⁻¹ • (u₀ + (y : E)) := by
       simp only [hyperplaneRadialPoint, one_smul, norm_add_orthogonal_eq_gnomonicNorm hu₀]
     dsimp only [g_sph, g_hyp]
     have hφ_pow_pos : 0 < (gnomonicNorm y)⁻¹ ^ d := pow_pos (inv_pos.mpr hφ_pos) d
     calc (gnomonicNorm y)⁻¹ ^ d *
-          |(gauge (K : Set E) (hyperplaneRadialPoint hu₀ one_pos y).1)⁻¹ ^ d - 1|
+          |(gauge (K : Set E) (hyperplaneRadialPoint hu₀ one_pos y).val)⁻¹ ^ d - 1|
         = |(gnomonicNorm y)⁻¹ ^ d| *
             |(gauge (K : Set E) ((gnomonicNorm y)⁻¹ • (u₀ + (y : E))))⁻¹ ^ d - 1| := by
             rw [abs_of_pos hφ_pow_pos, hpt_val]
@@ -624,8 +624,8 @@ lemma exists_affine_interp_gap_bound {F : Type*} [NormedAddCommGroup F] [InnerPr
   set m := Module.finrank ℝ F
   have hnd : IsNondegSimplex σ := isNondegSimplex_of_card hcard hσ
   set B := hnd.basis
-  let L : F → ℝ := fun y => ∑ v : σ, f v.1 * B.coord v y
-  let a : F := ∑ v : σ, f v.1 •
+  let L : F → ℝ := fun y => ∑ v : σ, f v.val * B.coord v y
+  let a : F := ∑ v : σ, f v.val •
     (InnerProductSpace.toDual ℝ F).symm ((B.coord v).linear.toContinuousLinearMap)
   let b : ℝ := L 0
   have hLab : ∀ y : F, ⟪a, y⟫ + b = L y := fun y => by
@@ -633,16 +633,16 @@ lemma exists_affine_interp_gap_bound {F : Type*} [NormedAddCommGroup F] [InnerPr
     rw [sum_inner, ← Finset.sum_add_distrib]
     refine Finset.sum_congr rfl fun v _ => ?_
     rw [real_inner_smul_left, InnerProductSpace.toDual_symm_apply]
-    change f v.1 * (B.coord v).linear y + f v.1 * B.coord v 0 = f v.1 * B.coord v y
+    change f v.val * (B.coord v).linear y + f v.val * B.coord v 0 = f v.val * B.coord v y
     have hmap := (B.coord v).map_vadd 0 y
     simp only [vadd_eq_add, add_zero] at hmap
     rw [hmap]; ring
-  have hL_val : ∀ v : σ, L v.1 = f v.1 := fun v => by
+  have hL_val : ∀ v : σ, L v.val = f v.val := fun v => by
     dsimp only [L]
-    have hterm : ∀ w : σ, f w.1 * B.coord w v.1 = if w = v then f v.1 else 0 := fun w => by
+    have hterm : ∀ w : σ, f w.val * B.coord w v.val = if w = v then f v.val else 0 := fun w => by
       by_cases hwv : w = v
-      · subst hwv; simp [show w.1 = B w from rfl, B.coord_apply_eq]
-      · simp [hwv, show v.1 = B v from rfl, B.coord_apply_ne hwv]
+      · subst hwv; simp [show w.val = B w from rfl, B.coord_apply_eq]
+      · simp [hwv, show v.val = B v from rfl, B.coord_apply_ne hwv]
     simp_rw [hterm]; simp
   refine ⟨a, b, fun v hv => by rw [hLab, hL_val ⟨v, hv⟩], fun y hy => ?_⟩
   set e := simplexEnum σ hcard
@@ -653,7 +653,7 @@ lemma exists_affine_interp_gap_bound {F : Type*} [NormedAddCommGroup F] [InnerPr
   let w : Fin (m + 1) → ℝ := baryCoords m z
   have hw_nn : ∀ i, 0 ≤ w i := baryCoords_nonneg_of_mem hz
   have hw_sum : ∑ i, w i = 1 := sum_baryCoords m z
-  have hv_mem : ∀ i, v i ∈ convexHull ℝ (σ : Set F) := fun i => subset_convexHull ℝ _ (e i).2
+  have hv_mem : ∀ i, v i ∈ convexHull ℝ (σ : Set F) := fun i => subset_convexHull ℝ _ (e i).property
   have hLy : L (simplexBaryMap v z) = ∑ i, w i * f (v i) := by
     let ws : σ → ℝ := fun s => w (e.symm s)
     have hws_sum : ∑ s : σ, ws s = 1 := by
@@ -666,7 +666,7 @@ lemma exists_affine_interp_gap_bound {F : Type*} [NormedAddCommGroup F] [InnerPr
       change baryCoords m z i • (e i : F) = w (e.symm (e i)) • (e i : F)
       simp [w]
     dsimp only [L]
-    rw [← e.sum_comp (fun s => f s.1 * B.coord s (simplexBaryMap v z))]
+    rw [← e.sum_comp (fun s => f s.val * B.coord s (simplexBaryMap v z))]
     refine Finset.sum_congr rfl fun i _ => ?_
     rw [hx, B.coord_apply_combination_of_mem (Finset.mem_univ (e i)) hws_sum]
     simp [ws, v, mul_comm]
@@ -791,7 +791,7 @@ theorem transfer_gnomonic_to_paraboloid [FiniteDimensional ℝ E] [MeasurableSpa
       IntegrableOn (fun y : (ℝ ∙ u₀)ᗮ => |lowerEnvelope S_par y - ‖(y : E)‖ ^ 2|)
         (convexHull ℝ (σ : Set (ℝ ∙ u₀)ᗮ)) := fun σ hσ =>
     integrableOn_lowerEnvelope_sub_simplex (hT_card σ hσ) (hT_ind σ hσ)
-      (by rw [hfst]; exact_mod_cast subset_triangVertices hσ) (continuous_subtype_val.norm.pow 2)
+      (by rw [hfst]; exact_mod_cast subset_triangVertices hσ) (continuous_subtypeVal.norm.pow 2)
   have hper : ∀ σ ∈ T,
       ∫ y in convexHull ℝ (σ : Set (ℝ ∙ u₀)ᗮ), |lowerEnvelope S_par y - ‖(y : E)‖ ^ 2| ≤
         (2 * c_m / (c_m - (1 - lam))) *
@@ -851,7 +851,7 @@ theorem transfer_gnomonic_to_paraboloid [FiniteDimensional ℝ E] [MeasurableSpa
     have hint_L : IntegrableOn (fun y : (ℝ ∙ u₀)ᗮ => |(⟪aL, y⟫ + bL) - ‖(y : E)‖ ^ 2|)
         (convexHull ℝ (σ : Set (ℝ ∙ u₀)ᗮ)) :=
       (((continuous_const.inner continuous_id).add continuous_const |>.sub
-        (continuous_subtype_val.norm.pow 2)).abs).continuousOn.integrableOn_compact hσ_comp
+        (continuous_subtypeVal.norm.pow 2)).abs).continuousOn.integrableOn_compact hσ_comp
     have hint_rhs := (hint_g.const_mul 2).add (hint_gap.const_mul (1 - lam))
     have hrhs_eq : ∫ y in convexHull ℝ (σ : Set (ℝ ∙ u₀)ᗮ),
           (2 * |g y - gnomonicNorm y| + (1 - lam) * interpGap σ y) =
@@ -880,25 +880,25 @@ theorem transfer_gnomonic_to_paraboloid [FiniteDimensional ℝ E] [MeasurableSpa
             ∫ y in convexHull ℝ (σ : Set (ℝ ∙ u₀)ᗮ), |g y - gnomonicNorm y| := by
             field_simp [hdenom_pos.ne']; ring
   have hcov_eq : (⋃ σ ∈ T, convexHull ℝ (σ : Set (ℝ ∙ u₀)ᗮ)) =
-      ⋃ σ : T, convexHull ℝ (σ.1 : Set (ℝ ∙ u₀)ᗮ) := by ext y; simp
+      ⋃ σ : T, convexHull ℝ (σ.val : Set (ℝ ∙ u₀)ᗮ) := by ext y; simp
   have hsum_eq : ∀ {f : (ℝ ∙ u₀)ᗮ → ℝ},
-      IntegrableOn f (⋃ σ : T, convexHull ℝ (σ.1 : Set (ℝ ∙ u₀)ᗮ)) →
-      ∫ y in ⋃ σ : T, convexHull ℝ (σ.1 : Set (ℝ ∙ u₀)ᗮ), f y =
+      IntegrableOn f (⋃ σ : T, convexHull ℝ (σ.val : Set (ℝ ∙ u₀)ᗮ)) →
+      ∫ y in ⋃ σ : T, convexHull ℝ (σ.val : Set (ℝ ∙ u₀)ᗮ), f y =
         ∑ σ ∈ T, ∫ y in convexHull ℝ (σ : Set (ℝ ∙ u₀)ᗮ), f y := fun {f} hf => by
     rw [integral_iUnion_ae
       (fun σ : T =>
-        (σ.1.finite_toSet.isCompact_convexHull ℝ).isClosed.measurableSet.nullMeasurableSet)
-      (fun (σ₁ σ₂ : T) hne => hT_disj σ₁.2 σ₂.2 (fun h => hne (Subtype.ext h))) hf,
+        (σ.val.finite_toSet.isCompact_convexHull ℝ).isClosed.measurableSet.nullMeasurableSet)
+      (fun (σ₁ σ₂ : T) hne => hT_disj σ₁.property σ₂.property (fun h => hne (Subtype.ext h))) hf,
       tsum_fintype, Finset.univ_eq_attach]
     exact Finset.sum_attach T fun σ => ∫ y in convexHull ℝ (σ : Set (ℝ ∙ u₀)ᗮ), f y
   have hint_h_U : IntegrableOn (fun y : (ℝ ∙ u₀)ᗮ => |lowerEnvelope S_par y - ‖(y : E)‖ ^ 2|)
-      (⋃ σ : T, convexHull ℝ (σ.1 : Set (ℝ ∙ u₀)ᗮ)) :=
-    integrableOn_finite_iUnion.mpr fun σ => hint_h_T σ.1 σ.2
+      (⋃ σ : T, convexHull ℝ (σ.val : Set (ℝ ∙ u₀)ᗮ)) :=
+    integrableOn_finite_iUnion.mpr fun σ => hint_h_T σ.val σ.property
   have hint_g_U : IntegrableOn (fun y : (ℝ ∙ u₀)ᗮ => |g y - gnomonicNorm y|)
-      (⋃ σ : T, convexHull ℝ (σ.1 : Set (ℝ ∙ u₀)ᗮ)) :=
-    integrableOn_finite_iUnion.mpr fun σ => hg_int.mono_set (hT_sub σ.1 σ.2)
+      (⋃ σ : T, convexHull ℝ (σ.val : Set (ℝ ∙ u₀)ᗮ)) :=
+    integrableOn_finite_iUnion.mpr fun σ => hg_int.mono_set (hT_sub σ.val σ.property)
   calc ∫ y in Q, |lowerEnvelope S_par y - ‖(y : E)‖ ^ 2|
-      ≤ ∫ y in ⋃ σ : T, convexHull ℝ (σ.1 : Set (ℝ ∙ u₀)ᗮ),
+      ≤ ∫ y in ⋃ σ : T, convexHull ℝ (σ.val : Set (ℝ ∙ u₀)ᗮ),
           |lowerEnvelope S_par y - ‖(y : E)‖ ^ 2| :=
         setIntegral_mono_set hint_h_U (ae_of_all _ fun _ => abs_nonneg _)
           (ae_of_all _ (hcov_eq ▸ hT_cov))
@@ -908,7 +908,7 @@ theorem transfer_gnomonic_to_paraboloid [FiniteDimensional ℝ E] [MeasurableSpa
           ∫ y in convexHull ℝ (σ : Set (ℝ ∙ u₀)ᗮ), |g y - gnomonicNorm y| :=
         Finset.sum_le_sum hper
     _ = (2 * c_m / (c_m - (1 - lam))) *
-          ∫ y in ⋃ σ : T, convexHull ℝ (σ.1 : Set (ℝ ∙ u₀)ᗮ), |g y - gnomonicNorm y| := by
+          ∫ y in ⋃ σ : T, convexHull ℝ (σ.val : Set (ℝ ∙ u₀)ᗮ), |g y - gnomonicNorm y| := by
         rw [← Finset.mul_sum, ← hsum_eq hint_g_U]
     _ ≤ (2 * c_m / (c_m - (1 - lam))) * ∫ y in C, |g y - gnomonicNorm y| :=
         mul_le_mul_of_nonneg_left
@@ -988,7 +988,7 @@ theorem transfer_paraboloid_to_gnomonic [FiniteDimensional ℝ E] [MeasurableSpa
     have hcont : ContinuousOn (fun y : (ℝ ∙ u₀)ᗮ => |h y - ‖(y : E)‖ ^ 2|)
         (convexHull ℝ (σ : Set (ℝ ∙ u₀)ᗮ)) :=
       (((continuous_const.inner continuous_id).add continuous_const |>.sub
-        (continuous_subtype_val.norm.pow 2)).abs).continuousOn.congr fun y hy => by
+        (continuous_subtypeVal.norm.pow 2)).abs).continuousOn.congr fun y hy => by
           change |h y - ‖(y : E)‖ ^ 2| = |(⟪a, y⟫ + b) - ‖(y : E)‖ ^ 2|
           rw [haff y hy]
     exact hcont.integrableOn_compact (σ.finite_toSet.isCompact_convexHull ℝ)
@@ -1119,9 +1119,9 @@ lemma lifted_supporting_hyperplane {u₀ : E} (hu₀ : ‖u₀‖ = 1)
     (∀ y : (ℝ ∙ u₀)ᗮ, ⟪u₀ + (y : E), w⟫ = ⟪a, y⟫ + c) ∧
     (∀ (y : (ℝ ∙ u₀)ᗮ) {t : ℝ}, 0 < t → ⟪a, y⟫ + c ≤ t →
       ⟪t⁻¹ • (u₀ + (y : E)), w⟫ ≤ 1) := by
-  have ha : ⟪u₀, (a : E)⟫ = 0 := Submodule.mem_orthogonal_singleton_iff_inner_right.mp a.2
+  have ha : ⟪u₀, (a : E)⟫ = 0 := Submodule.mem_orthogonal_singleton_iff_inner_right.mp a.property
   have hval : ∀ y : (ℝ ∙ u₀)ᗮ, ⟪u₀ + (y : E), c • u₀ + (a : E)⟫ = ⟪a, y⟫ + c := fun y => by
-    have hy : ⟪(y : E), u₀⟫ = 0 := Submodule.mem_orthogonal_singleton_iff_inner_left.mp y.2
+    have hy : ⟪(y : E), u₀⟫ = 0 := Submodule.mem_orthogonal_singleton_iff_inner_left.mp y.property
     rw [inner_add_left, inner_add_right, inner_add_right, inner_smul_right, inner_smul_right,
       real_inner_self_eq_norm_sq, hu₀, one_pow, mul_one, hy, mul_zero, ha, add_zero, zero_add]
     change c + ⟪y, a⟫ = ⟪a, y⟫ + c
@@ -1140,9 +1140,10 @@ theorem gnomonic_subgradient_close_to_unit {u₀ : E} (hu₀ : ‖u₀‖ = 1)
     (hball : closedBall y ρ ⊆ closedBall (0 : (ℝ ∙ u₀)ᗮ) (1 / 2))
     {w : E} (hle : ∀ z ∈ closedBall y ρ, ⟪u₀ + (z : E), w⟫ ≤ gnomonicNorm z + η)
     (hge : gnomonicNorm y - η ≤ ⟪u₀ + (y : E), w⟫) :
-    ‖w - (hyperplaneRadialPoint hu₀ one_pos y).1‖ ≤ η + 4 * Real.sqrt (2 * η) := by
-  set u_y : E := (hyperplaneRadialPoint hu₀ one_pos y).1
-  have hu_y_norm : ‖u_y‖ = 1 := mem_sphere_zero_iff_norm.mp (hyperplaneRadialPoint hu₀ one_pos y).2
+    ‖w - (hyperplaneRadialPoint hu₀ one_pos y).val‖ ≤ η + 4 * Real.sqrt (2 * η) := by
+  set u_y : E := (hyperplaneRadialPoint hu₀ one_pos y).val
+  have hu_y_norm : ‖u_y‖ = 1 :=
+    mem_sphere_zero_iff_norm.mp (hyperplaneRadialPoint hu₀ one_pos y).property
   have hu_y_eq : u_y = (gnomonicNorm y)⁻¹ • (u₀ + (y : E)) := by
     simp only [u_y, hyperplaneRadialPoint, one_smul, norm_add_orthogonal_eq_gnomonicNorm hu₀]
   have h_uy_smul : gnomonicNorm y • u_y = u₀ + (y : E) := by
@@ -1161,8 +1162,10 @@ theorem gnomonic_subgradient_close_to_unit {u₀ : E} (hu₀ : ‖u₀‖ = 1)
         rw [hu_y_eq, inner_smul_right]
         refine mul_nonneg (inv_nonneg.mpr (gnomonicNorm_pos y).le) ?_
         have h1 : ⟪u₀ + (z : E), u₀ + (y : E)⟫ = 1 + ⟪(z : E), (y : E)⟫ := by
-          have hz0 : ⟪(z : E), u₀⟫ = 0 := Submodule.mem_orthogonal_singleton_iff_inner_left.mp z.2
-          have hy0 : ⟪u₀, (y : E)⟫ = 0 := Submodule.mem_orthogonal_singleton_iff_inner_right.mp y.2
+          have hz0 : ⟪(z : E),
+            u₀⟫ = 0 := Submodule.mem_orthogonal_singleton_iff_inner_left.mp z.property
+          have hy0 : ⟪u₀,
+            (y : E)⟫ = 0 := Submodule.mem_orthogonal_singleton_iff_inner_right.mp y.property
           rw [inner_add_left, inner_add_right, inner_add_right, real_inner_self_eq_norm_sq, hu₀,
             one_pow, hz0, hy0]; ring
         rw [h1]
@@ -1229,7 +1232,8 @@ theorem gnomonic_subgradient_close_to_unit {u₀ : E} (hu₀ : ‖u₀‖ = 1)
       have hz_half : ‖(z : E)‖ ≤ 1 / 2 := mem_closedBall_zero_iff.mp (hball hz_ball)
       have hdiff_in : ⟪((z - y : (ℝ ∙ u₀)ᗮ) : E), w - u_y⟫ = s * ‖d_H‖ := by
         rw [hdecomp, inner_add_right, inner_smul_right,
-          Submodule.mem_orthogonal_singleton_iff_inner_left.mp (z - y).2, mul_zero, zero_add, hzy]
+          Submodule.mem_orthogonal_singleton_iff_inner_left.mp (z - y).property, mul_zero, zero_add,
+            hzy]
         change ⟪(s / ‖d_H‖) • (d_H : E), (d_H : E)⟫ = s * ‖d_H‖
         rw [inner_smul_left, RCLike.conj_to_real, real_inner_self_eq_norm_sq]
         change (s / ‖d_H‖) * ‖d_H‖ ^ 2 = s * ‖d_H‖
@@ -1264,10 +1268,11 @@ theorem gnomonic_subgradient_close_to_unit {u₀ : E} (hu₀ : ‖u₀‖ = 1)
       rw [inner_sub_right, hφ_y_inner, abs_le]
       exact ⟨by linarith, by linarith [hle y (mem_closedBall_self hρ.le)]⟩
     have h2 : ⟪u₀ + (y : E), w - u_y⟫ = c₀ + ⟪(y : E), (d_H : E)⟫ := by
-      have hd0 : ⟪u₀, (d_H : E)⟫ = 0 := Submodule.mem_orthogonal_singleton_iff_inner_right.mp d_H.2
+      have hd0 : ⟪u₀,
+        (d_H : E)⟫ = 0 := Submodule.mem_orthogonal_singleton_iff_inner_right.mp d_H.property
       rw [hdecomp, inner_add_left, inner_add_right, inner_add_right, inner_smul_right,
         inner_smul_right, real_inner_self_eq_norm_sq, hu₀, one_pow, mul_one,
-        Submodule.mem_orthogonal_singleton_iff_inner_left.mp y.2, mul_zero, hd0]
+        Submodule.mem_orthogonal_singleton_iff_inner_left.mp y.property, mul_zero, hd0]
       ring
     have hcs : |⟪(y : E), (d_H : E)⟫| ≤ ‖(y : E)‖ * ‖d_H‖ :=
       abs_real_inner_le_norm (y : E) (d_H : E)
@@ -1293,9 +1298,9 @@ theorem exists_bernGrid_box_bound {m : ℕ}
     ∃ W : Finset (sphere (0 : E) 1),
       W.card ≤ ∏ i : Fin m, (Nat.ceil ((r i - l i) / h) + 1) ∧
       (∀ w ∈ W, w ∈ hyperplaneRadialProj u₀ 1 (Φ '' B)) ∧
-      (∀ P : Set E, Convex ℝ P → (∀ w ∈ W, w.1 ∈ P) →
+      (∀ P : Set E, Convex ℝ P → (∀ w ∈ W, w.val ∈ P) →
         ∀ u ∈ hyperplaneRadialProj u₀ 1 (Φ '' B),
-          gauge P u.1 ≤ 1 + (m : ℝ) / 8 * h ^ 2) := by
+          gauge P u.val ≤ 1 + (m : ℝ) / 8 * h ^ 2) := by
   classical
   set B : Set (EuclideanSpace ℝ (Fin m)) := {x | ∀ i, x i ∈ Icc (l i) (r i)}
   let n : Fin m → ℕ := fun i => Nat.ceil ((r i - l i) / h)
@@ -1308,7 +1313,7 @@ theorem exists_bernGrid_box_bound {m : ℕ}
     WithLp.toLp 2 fun i => l i + ((k i : ℕ) : ℝ) * ((r i - l i) / (n i : ℝ))
   have hgrid_mem : ∀ k, gridPt k ∈ B := fun k i => by
     have hn_r : (0 : ℝ) < n i := Nat.cast_pos.mpr (hn_pos i)
-    have hk_le : ((k i : ℕ) : ℝ) ≤ (n i : ℝ) := Nat.cast_le.mpr (Nat.le_of_lt_succ (k i).2)
+    have hk_le : ((k i : ℕ) : ℝ) ≤ (n i : ℝ) := Nat.cast_le.mpr (Nat.le_of_lt_succ (k i).isLt)
     have hstep_nn : 0 ≤ (r i - l i) / (n i : ℝ) := div_nonneg (sub_pos.mpr (hlr i)).le hn_r.le
     change l i + ((k i : ℕ) : ℝ) * ((r i - l i) / (n i : ℝ)) ∈ Icc (l i) (r i)
     refine ⟨by nlinarith [Nat.cast_nonneg (α := ℝ) (k i : ℕ)], ?_⟩
@@ -1326,10 +1331,10 @@ theorem exists_bernGrid_box_bound {m : ℕ}
     simp [hyperplaneRadialPoint, norm_add_orthogonal_eq_gnomonicNorm hu₀]
   · intro P hPconv hWP u hu
     rcases hu with ⟨t_u, ht_u, _, ⟨x, hxB, rfl⟩, hu_eq⟩
-    have hu_val : u.1 = (gnomonicNorm (Φ x))⁻¹ • (u₀ + (Φ x : E)) := by
+    have hu_val : u.val = (gnomonicNorm (Φ x))⁻¹ • (u₀ + (Φ x : E)) := by
       have h1 : t_u * gnomonicNorm (Φ x) = 1 := by
         have := congrArg norm hu_eq
-        rw [mem_sphere_zero_iff_norm.mp u.2, one_smul, norm_smul, Real.norm_eq_abs,
+        rw [mem_sphere_zero_iff_norm.mp u.property, one_smul, norm_smul, Real.norm_eq_abs,
           abs_of_pos ht_u, norm_add_orthogonal_eq_gnomonicNorm hu₀] at this
         exact this.symm
       simpa [eq_inv_of_mul_eq_one_left h1] using hu_eq
@@ -1360,8 +1365,8 @@ theorem exists_bernGrid_box_bound {m : ℕ}
       ⟨div_nonneg (by linarith [(hj i).1]) (hs_pos i).le,
        (div_le_one (hs_pos i)).mpr (by linarith [(hj i).2])⟩
     let corner : (Fin m → Bool) → (i : Fin m) → Fin (n i + 1) := fun σ i =>
-      if σ i then ⟨(j i : ℕ) + 1, Nat.succ_lt_succ (j i).2⟩
-      else ⟨(j i : ℕ), Nat.lt_succ_of_lt (j i).2⟩
+      if σ i then ⟨(j i : ℕ) + 1, Nat.succ_lt_succ (j i).isLt⟩
+      else ⟨(j i : ℕ), Nat.lt_succ_of_lt (j i).isLt⟩
     let v : (Fin m → Bool) → EuclideanSpace ℝ (Fin m) := fun σ => gridPt (corner σ)
     have hx_comb : ∑ σ : Fin m → Bool, bernWeight t σ • v σ = x := by
       ext i
@@ -1430,10 +1435,10 @@ theorem exists_bernGrid_box_bound {m : ℕ}
     have hmemP : C⁻¹ • (u₀ + (Φ x : E)) ∈ P := by
       have heq : C⁻¹ • (u₀ + (Φ x : E)) =
           Finset.univ.centerMass (fun σ => c σ / C)
-            (fun σ => (hyperplaneRadialPoint hu₀ one_pos (Φ (v σ))).1) := by
+            (fun σ => (hyperplaneRadialPoint hu₀ one_pos (Φ (v σ))).val) := by
         rw [Finset.centerMass_eq_of_sum_1 _ _ (by rw [← Finset.sum_div, div_self hC_pos.ne'])]
         have hterm : ∀ σ : Fin m → Bool,
-            (c σ / C) • (hyperplaneRadialPoint hu₀ one_pos (Φ (v σ))).1 =
+            (c σ / C) • (hyperplaneRadialPoint hu₀ one_pos (Φ (v σ))).val =
               C⁻¹ • (bernWeight t σ • (u₀ + (Φ (v σ) : E))) := fun σ => by
           simp only [hyperplaneRadialPoint, one_smul, norm_add_orthogonal_eq_gnomonicNorm hu₀,
             smul_smul]; congr 1; dsimp only [c]
@@ -1459,12 +1464,12 @@ theorem exists_bernGrid_box_bound {m : ℕ}
       have hΦx_norm : ‖(Φ x : E)‖ = ‖x‖ := Φ.norm_map x
       rw [hexp] at hpsi_le; dsimp only [gnomonicPsi] at hpsi_le; rw [hΦx_norm] at hpsi_le
       linarith
-    have hgauge_le : gauge P u.1 ≤ C / gnomonicNorm (Φ x) := by
+    have hgauge_le : gauge P u.val ≤ C / gnomonicNorm (Φ x) := by
       refine csInf_le ⟨0, fun _ hr => hr.1.le⟩
         ⟨div_pos hC_pos (gnomonicNorm_pos _), C⁻¹ • (u₀ + (Φ x : E)), hmemP, ?_⟩
       dsimp only; rw [hu_val, smul_smul]; congr 1
       field_simp [hC_pos.ne', (gnomonicNorm_pos (Φ x)).ne']
-    calc gauge P u.1 ≤ C / gnomonicNorm (Φ x) := hgauge_le
+    calc gauge P u.val ≤ C / gnomonicNorm (Φ x) := hgauge_le
       _ = 1 + (C - gnomonicNorm (Φ x)) / gnomonicNorm (Φ x) := by
           field_simp [(gnomonicNorm_pos (Φ x)).ne']; ring
       _ ≤ 1 + (C - gnomonicNorm (Φ x)) :=

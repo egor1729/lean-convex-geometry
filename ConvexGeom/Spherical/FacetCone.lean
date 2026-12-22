@@ -154,21 +154,21 @@ private lemma volume_real_inter_closedBall_eq_integral [Nontrivial E]
     volume.real ((K : Set E) ∩ closedBall (0 : E) R) =
       volume.real (closedBall (0 : E) 1) *
         ∫ u : sphere (0 : E) 1,
-          min ((gauge (K : Set E) u.1)⁻¹ ^ Module.finrank ℝ E) (R ^ Module.finrank ℝ E)
+          min ((gauge (K : Set E) u.val)⁻¹ ^ Module.finrank ℝ E) (R ^ Module.finrank ℝ E)
           ∂(sphereProb (volume : Measure E)) := by
   have h := addHaar_real_eq_integral_gauge_inv_pow (volume : Measure E)
     (bodyInterClosedBall K h0 hR) (zero_mem_interior_bodyInterClosedBall K h0 hR)
   change volume.real ((K : Set E) ∩ closedBall (0 : E) R) =
     volume.real (closedBall (0 : E) 1) *
       ∫ u : sphere (0 : E) 1,
-        (gauge ((K : Set E) ∩ closedBall (0 : E) R) u.1)⁻¹ ^ Module.finrank ℝ E
+        (gauge ((K : Set E) ∩ closedBall (0 : E) R) u.val)⁻¹ ^ Module.finrank ℝ E
         ∂(sphereProb (volume : Measure E)) at h
   rw [h]; congr 1
   refine integral_congr_ae (ae_of_all _ fun u => ?_)
   dsimp only
-  rw [gauge_inter_closedBall_of_mem_sphere K h0 hR u.2]
-  have hgu : 0 < gauge (K : Set E) u.1 := gauge_pos_of_mem_sphere K h0 u.2
-  rcases le_total (gauge (K : Set E) u.1) R⁻¹ with hle | hle
+  rw [gauge_inter_closedBall_of_mem_sphere K h0 hR u.property]
+  have hgu : 0 < gauge (K : Set E) u.val := gauge_pos_of_mem_sphere K h0 u.property
+  rcases le_total (gauge (K : Set E) u.val) R⁻¹ with hle | hle
   · rw [max_eq_right hle, inv_inv, min_eq_right]
     exact pow_le_pow_left₀ hR.le ((le_inv_comm₀ hgu hR).mp hle) _
   · rw [max_eq_left hle, min_eq_left]
@@ -183,7 +183,7 @@ theorem volume_real_sdiff_closedBall_eq_integral [Nontrivial E]
     volume.real ((K : Set E) \ closedBall (0 : E) R) =
       volume.real (closedBall (0 : E) 1) *
         ∫ u : sphere (0 : E) 1,
-          max ((gauge (K : Set E) u.1)⁻¹ ^ Module.finrank ℝ E - R ^ Module.finrank ℝ E) 0
+          max ((gauge (K : Set E) u.val)⁻¹ ^ Module.finrank ℝ E - R ^ Module.finrank ℝ E) 0
           ∂(sphereProb (volume : Measure E)) := by
   have hvol_sdiff : volume.real ((K : Set E) \ closedBall (0 : E) R) =
       volume.real (K : Set E) - volume.real ((K : Set E) ∩ closedBall (0 : E) R) := by
@@ -192,14 +192,14 @@ theorem volume_real_sdiff_closedBall_eq_integral [Nontrivial E]
     rw [heq, measureReal_sdiff (μ := volume) inter_subset_left
       (K.isClosed.inter isClosed_closedBall).measurableSet K.isCompact.measure_lt_top.ne]
   have hcont_g : Continuous (fun u : sphere (0 : E) 1 =>
-      (gauge (K : Set E) u.1)⁻¹ ^ Module.finrank ℝ E) :=
-    (((continuous_gauge_of_zero_mem_interior K h0).comp continuous_subtype_val).inv₀
-      fun u => (gauge_pos_of_mem_sphere K h0 u.2).ne').pow _
+      (gauge (K : Set E) u.val)⁻¹ ^ Module.finrank ℝ E) :=
+    (((continuous_gauge_of_zero_mem_interior K h0).comp continuous_subtypeVal).inv₀
+      fun u => (gauge_pos_of_mem_sphere K h0 u.property).ne').pow _
   have hint_g : Integrable (fun u : sphere (0 : E) 1 =>
-      (gauge (K : Set E) u.1)⁻¹ ^ Module.finrank ℝ E) (sphereProb (volume : Measure E)) :=
+      (gauge (K : Set E) u.val)⁻¹ ^ Module.finrank ℝ E) (sphereProb (volume : Measure E)) :=
     hcont_g.integrable_of_hasCompactSupport (HasCompactSupport.of_compactSpace _)
   have hint_min : Integrable (fun u : sphere (0 : E) 1 =>
-      min ((gauge (K : Set E) u.1)⁻¹ ^ Module.finrank ℝ E) (R ^ Module.finrank ℝ E))
+      min ((gauge (K : Set E) u.val)⁻¹ ^ Module.finrank ℝ E) (R ^ Module.finrank ℝ E))
       (sphereProb (volume : Measure E)) :=
     (hcont_g.min continuous_const).integrable_of_hasCompactSupport
       (HasCompactSupport.of_compactSpace _)
@@ -208,7 +208,7 @@ theorem volume_real_sdiff_closedBall_eq_integral [Nontrivial E]
   congr 1
   refine integral_congr_ae (ae_of_all _ fun u => ?_)
   dsimp only
-  rcases le_total ((gauge (K : Set E) u.1)⁻¹ ^ Module.finrank ℝ E) (R ^ Module.finrank ℝ E) with
+  rcases le_total ((gauge (K : Set E) u.val)⁻¹ ^ Module.finrank ℝ E) (R ^ Module.finrank ℝ E) with
     hle | hle
   · rw [min_eq_left hle, sub_self, max_eq_right (sub_nonpos.mpr hle)]
   · rw [min_eq_right hle, max_eq_left (sub_nonneg.mpr hle)]
@@ -222,7 +222,7 @@ theorem volume_real_closedBall_sdiff_eq_integral [Nontrivial E]
     volume.real (closedBall (0 : E) R \ (K : Set E)) =
       volume.real (closedBall (0 : E) 1) *
         ∫ u : sphere (0 : E) 1,
-          max (R ^ Module.finrank ℝ E - (gauge (K : Set E) u.1)⁻¹ ^ Module.finrank ℝ E) 0
+          max (R ^ Module.finrank ℝ E - (gauge (K : Set E) u.val)⁻¹ ^ Module.finrank ℝ E) 0
           ∂(sphereProb (volume : Measure E)) := by
   have hvol_sdiff : volume.real (closedBall (0 : E) R \ (K : Set E)) =
       volume.real (closedBall (0 : E) R) - volume.real ((K : Set E) ∩ closedBall (0 : E) R) := by
@@ -240,11 +240,11 @@ theorem volume_real_closedBall_sdiff_eq_integral [Nontrivial E]
       Measure.addHaar_closedBall_eq_addHaar_ball volume (0 : E) 1,
       ENNReal.toReal_mul, ENNReal.toReal_ofReal (pow_nonneg hR.le _), mul_comm]
   have hcont_g : Continuous (fun u : sphere (0 : E) 1 =>
-      (gauge (K : Set E) u.1)⁻¹ ^ Module.finrank ℝ E) :=
-    (((continuous_gauge_of_zero_mem_interior K h0).comp continuous_subtype_val).inv₀
-      fun u => (gauge_pos_of_mem_sphere K h0 u.2).ne').pow _
+      (gauge (K : Set E) u.val)⁻¹ ^ Module.finrank ℝ E) :=
+    (((continuous_gauge_of_zero_mem_interior K h0).comp continuous_subtypeVal).inv₀
+      fun u => (gauge_pos_of_mem_sphere K h0 u.property).ne').pow _
   have hint_min : Integrable (fun u : sphere (0 : E) 1 =>
-      min ((gauge (K : Set E) u.1)⁻¹ ^ Module.finrank ℝ E) (R ^ Module.finrank ℝ E))
+      min ((gauge (K : Set E) u.val)⁻¹ ^ Module.finrank ℝ E) (R ^ Module.finrank ℝ E))
       (sphereProb (volume : Measure E)) :=
     (hcont_g.min continuous_const).integrable_of_hasCompactSupport
       (HasCompactSupport.of_compactSpace _)
@@ -253,7 +253,7 @@ theorem volume_real_closedBall_sdiff_eq_integral [Nontrivial E]
   congr 1
   refine integral_congr_ae (ae_of_all _ fun u => ?_)
   dsimp only
-  rcases le_total ((gauge (K : Set E) u.1)⁻¹ ^ Module.finrank ℝ E) (R ^ Module.finrank ℝ E) with
+  rcases le_total ((gauge (K : Set E) u.val)⁻¹ ^ Module.finrank ℝ E) (R ^ Module.finrank ℝ E) with
     hle | hle
   · rw [min_eq_left hle, max_eq_left (sub_nonneg.mpr hle)]
   · rw [min_eq_right hle, sub_self, max_eq_right (sub_nonpos.mpr hle)]
@@ -267,7 +267,7 @@ theorem volume_real_symmDiff_closedBall_eq_integral [Nontrivial E]
     volume.real (symmDiff (K : Set E) (closedBall (0 : E) R)) =
       volume.real (closedBall (0 : E) 1) *
         ∫ u : sphere (0 : E) 1,
-          |(gauge (K : Set E) u.1)⁻¹ ^ Module.finrank ℝ E - R ^ Module.finrank ℝ E|
+          |(gauge (K : Set E) u.val)⁻¹ ^ Module.finrank ℝ E - R ^ Module.finrank ℝ E|
           ∂(sphereProb (volume : Measure E)) := by
   have hdisj : Disjoint ((K : Set E) \ closedBall (0 : E) R)
       (closedBall (0 : E) R \ (K : Set E)) :=
@@ -283,16 +283,16 @@ theorem volume_real_symmDiff_closedBall_eq_integral [Nontrivial E]
     volume_real_sdiff_closedBall_eq_integral K h0 hR,
     volume_real_closedBall_sdiff_eq_integral K h0 hR, ← mul_add]
   have hcont_g : Continuous (fun u : sphere (0 : E) 1 =>
-      (gauge (K : Set E) u.1)⁻¹ ^ Module.finrank ℝ E) :=
-    (((continuous_gauge_of_zero_mem_interior K h0).comp continuous_subtype_val).inv₀
-      fun u => (gauge_pos_of_mem_sphere K h0 u.2).ne').pow _
+      (gauge (K : Set E) u.val)⁻¹ ^ Module.finrank ℝ E) :=
+    (((continuous_gauge_of_zero_mem_interior K h0).comp continuous_subtypeVal).inv₀
+      fun u => (gauge_pos_of_mem_sphere K h0 u.property).ne').pow _
   have hint1 : Integrable (fun u : sphere (0 : E) 1 =>
-      max ((gauge (K : Set E) u.1)⁻¹ ^ Module.finrank ℝ E - R ^ Module.finrank ℝ E) 0)
+      max ((gauge (K : Set E) u.val)⁻¹ ^ Module.finrank ℝ E - R ^ Module.finrank ℝ E) 0)
       (sphereProb (volume : Measure E)) :=
     ((hcont_g.sub continuous_const).max continuous_const).integrable_of_hasCompactSupport
       (HasCompactSupport.of_compactSpace _)
   have hint2 : Integrable (fun u : sphere (0 : E) 1 =>
-      max (R ^ Module.finrank ℝ E - (gauge (K : Set E) u.1)⁻¹ ^ Module.finrank ℝ E) 0)
+      max (R ^ Module.finrank ℝ E - (gauge (K : Set E) u.val)⁻¹ ^ Module.finrank ℝ E) 0)
       (sphereProb (volume : Measure E)) :=
     ((continuous_const.sub hcont_g).max continuous_const).integrable_of_hasCompactSupport
       (HasCompactSupport.of_compactSpace _)
@@ -300,7 +300,7 @@ theorem volume_real_symmDiff_closedBall_eq_integral [Nontrivial E]
   congr 1
   refine integral_congr_ae (ae_of_all _ fun u => ?_)
   dsimp only
-  rcases le_total ((gauge (K : Set E) u.1)⁻¹ ^ Module.finrank ℝ E) (R ^ Module.finrank ℝ E) with
+  rcases le_total ((gauge (K : Set E) u.val)⁻¹ ^ Module.finrank ℝ E) (R ^ Module.finrank ℝ E) with
     hle | hle
   · rw [max_eq_right (sub_nonpos.mpr hle), max_eq_left (sub_nonneg.mpr hle), zero_add,
       abs_of_nonpos (sub_nonpos.mpr hle), neg_sub]
@@ -410,7 +410,7 @@ private lemma withDensity_radial_eq_polar [Nontrivial E] {ψ : ℝ → ℝ}
     (hψ_meas : Measurable ψ) {S : Set E} (hS : MeasurableSet S) :
     (volume.withDensity (fun x : E => ENNReal.ofReal (ψ ‖x‖))) S =
       ∫⁻ u : sphere (0 : E) 1,
-        (∫⁻ t in {t : ℝ | 0 < t ∧ t • u.1 ∈ S},
+        (∫⁻ t in {t : ℝ | 0 < t ∧ t • u.val ∈ S},
           ENNReal.ofReal (t ^ (Module.finrank ℝ E - 1) * ψ t))
         ∂((volume : Measure E).toSphere) := by
   rw [withDensity_radial_apply_polar_toSphere (volume : Measure E)
@@ -418,6 +418,78 @@ private lemma withDensity_radial_eq_polar [Nontrivial E] {ψ : ℝ → ℝ}
   refine lintegral_congr fun u => setLIntegral_congr_fun
     (measurableSet_Ioi.inter (hS.preimage (continuous_id.smul continuous_const).measurable))
     fun t ht => (ENNReal.ofReal_mul (pow_nonneg ht.1.le _)).symm
+
+/-- Polar fiber formula for a radial-density measure on `symmDiff K (closedBall 0 R)`. -/
+private lemma withDensity_radial_symmDiff_closedBall_eq_polar [Nontrivial E]
+    (K : ConvexBody E) (h0 : (0 : E) ∈ interior (K : Set E)) {R : ℝ} (hR : 0 < R)
+    {ψ : ℝ → ℝ} (hψ_meas : Measurable ψ) :
+    (volume.withDensity (fun x : E => ENNReal.ofReal (ψ ‖x‖)))
+        (symmDiff (K : Set E) (closedBall (0 : E) R)) =
+      ∫⁻ u : sphere (0 : E) 1,
+        (∫⁻ t in Ioo (min (gauge (K : Set E) u.val)⁻¹ R) (max (gauge (K : Set E) u.val)⁻¹ R),
+          ENNReal.ofReal (t ^ (Module.finrank ℝ E - 1) * ψ t))
+        ∂((volume : Measure E).toSphere) := by
+  have hSm : MeasurableSet (symmDiff (K : Set E) (closedBall (0 : E) R)) :=
+    (K.isClosed.measurableSet.diff isClosed_closedBall.measurableSet).union
+      (isClosed_closedBall.measurableSet.diff K.isClosed.measurableSet)
+  rw [withDensity_radial_eq_polar hψ_meas hSm]
+  refine lintegral_congr fun u => ?_
+  have hgu : 0 < gauge (K : Set E) u.val := gauge_pos_of_mem_sphere K h0 u.property
+  set ρ : ℝ := (gauge (K : Set E) u.val)⁻¹
+  have hnhds : (K : Set E) ∈ nhds (0 : E) := mem_interior_iff_mem_nhds.mp h0
+  have hmem_K_lt : ∀ {t : ℝ}, 0 < t → t < ρ → t • u.val ∈ (K : Set E) := fun {t} ht0 hlt => by
+    refine interior_subset ((gauge_lt_one_iff_mem_interior K.convex hnhds).mp ?_)
+    rw [gauge_smul_of_nonneg ht0.le, smul_eq_mul]
+    dsimp only [ρ] at hlt
+    rw [← one_div] at hlt
+    exact (lt_div_iff₀ hgu).mp hlt
+  have hmem_K_gt : ∀ {t : ℝ}, ρ < t → t • u.val ∉ (K : Set E) := fun {t} hgt hmem => by
+    have ht0 : 0 < t := lt_trans (inv_pos.mpr hgu) hgt
+    have hgle := gauge_le_one_of_mem hmem
+    rw [gauge_smul_of_nonneg ht0.le, smul_eq_mul] at hgle
+    have : t ≤ ρ := by
+      dsimp only [ρ]; rw [← one_div]
+      exact (le_div_iff₀ hgu).mpr (by simpa [mul_comm] using hgle)
+    linarith
+  have hae : ({t : ℝ | 0 < t ∧ t • u.val ∈ symmDiff (K : Set E) (closedBall (0 : E) R)} : Set ℝ)
+      =ᵐ[volume] Ioo (min ρ R) (max ρ R) := by
+    have hsub : Ioo (min ρ R) (max ρ R) ⊆
+        {t : ℝ | 0 < t ∧ t • u.val ∈ symmDiff (K : Set E) (closedBall (0 : E) R)} := by
+      intro t ⟨h1, h2⟩
+      have ht0 : 0 < t := lt_of_le_of_lt (le_min (inv_pos.mpr hgu).le hR.le) h1
+      refine ⟨ht0, ?_⟩
+      rcases le_total ρ R with hle | hle
+      · rw [min_eq_left hle] at h1; rw [max_eq_right hle] at h2
+        exact Or.inr ⟨by
+          rw [mem_closedBall_zero_iff, norm_smul, Real.norm_eq_abs, abs_of_pos ht0,
+            mem_sphere_zero_iff_norm.mp u.property, mul_one]; exact h2.le, hmem_K_gt h1⟩
+      · rw [min_eq_right hle] at h1; rw [max_eq_left hle] at h2
+        exact Or.inl ⟨hmem_K_lt ht0 h2, by
+          rw [mem_closedBall_zero_iff, norm_smul, Real.norm_eq_abs, abs_of_pos ht0,
+            mem_sphere_zero_iff_norm.mp u.property, mul_one]; linarith⟩
+    have hdiff : {t : ℝ | 0 < t ∧ t • u.val ∈ symmDiff (K : Set E) (closedBall (0 : E) R)} \
+        Ioo (min ρ R) (max ρ R) ⊆ {ρ, R} := by
+      rintro t ⟨⟨ht0, hsym⟩, hnot⟩
+      simp only [mem_Ioo, not_and, not_lt] at hnot
+      simp only [mem_insert_iff, mem_singleton_iff]
+      by_contra hne
+      push Not at hne
+      have hnorm : ‖t • u.val‖ = t := by
+        rw [norm_smul, Real.norm_eq_abs, abs_of_pos ht0,
+          mem_sphere_zero_iff_norm.mp u.property, mul_one]
+      rcases hsym with ⟨hK, hB⟩ | ⟨hB, hK⟩
+      · rw [mem_closedBall_zero_iff, hnorm, not_le] at hB
+        have htρ : t < ρ := lt_of_le_of_ne (not_lt.mp fun h => hmem_K_gt h hK) hne.1
+        exact not_le_of_gt (lt_max_of_lt_left htρ) (hnot (lt_of_le_of_lt (min_le_right _ _) hB))
+      · rw [mem_closedBall_zero_iff, hnorm] at hB
+        have htR : t < R := lt_of_le_of_ne hB hne.2
+        have hρt : ρ < t := lt_of_le_of_ne (not_lt.mp fun h => hK (hmem_K_lt ht0 h))
+          (Ne.symm hne.1)
+        exact not_le_of_gt (lt_max_of_lt_right htR) (hnot (lt_of_le_of_lt (min_le_left _ _) hρt))
+    exact MeasureTheory.ae_eq_set.mpr
+      ⟨measure_mono_null hdiff (Set.Finite.measure_zero (Set.toFinite _) volume),
+        by rw [Set.sdiff_eq_empty.mpr hsub, measure_empty]⟩
+  exact setLIntegral_congr hae
 
 /-- **Radial Measure Comparison:**
 For any `K : ConvexBody E` with `0 ∈ interior K`, radius `R > 0`, and any radial measure
@@ -451,21 +523,22 @@ theorem radialMeasure_symmDiff_closedBall_le [Nontrivial E]
   have hμ_B : μ (closedBall (0 : E) R) = (volume : Measure E).toSphere Set.univ * F R := by
     rw [withDensity_radial_eq_polar hψ_meas isClosed_closedBall.measurableSet]
     have hfib : ∀ u : sphere (0 : E) 1,
-        ∫⁻ t in {t : ℝ | 0 < t ∧ t • u.1 ∈ closedBall (0 : E) R},
+        ∫⁻ t in {t : ℝ | 0 < t ∧ t • u.val ∈ closedBall (0 : E) R},
             ENNReal.ofReal (t ^ (d - 1) * ψ t) = F R := fun u => by
       have hae :
-          ({t : ℝ | 0 < t ∧ t • u.1 ∈ closedBall (0 : E) R} : Set ℝ) =ᵐ[volume] Ioo 0 R := by
-        have hset : {t : ℝ | 0 < t ∧ t • u.1 ∈ closedBall (0 : E) R} = Ioc 0 R := by
+          ({t : ℝ | 0 < t ∧ t • u.val ∈ closedBall (0 : E) R} : Set ℝ) =ᵐ[volume] Ioo 0 R := by
+        have hset : {t : ℝ | 0 < t ∧ t • u.val ∈ closedBall (0 : E) R} = Ioc 0 R := by
           ext t
           simp only [mem_ofPred_eq, mem_closedBall_zero_iff, mem_Ioc]
           constructor
           · rintro ⟨ht0, hle⟩
-            rw [norm_smul, Real.norm_eq_abs, abs_of_pos ht0, mem_sphere_zero_iff_norm.mp u.2,
+            rw [norm_smul, Real.norm_eq_abs, abs_of_pos ht0, mem_sphere_zero_iff_norm.mp u.property,
               mul_one] at hle
             exact ⟨ht0, hle⟩
           · rintro ⟨ht0, hle⟩
             exact ⟨ht0, by
-              rw [norm_smul, Real.norm_eq_abs, abs_of_pos ht0, mem_sphere_zero_iff_norm.mp u.2,
+              rw [norm_smul, Real.norm_eq_abs, abs_of_pos ht0,
+                mem_sphere_zero_iff_norm.mp u.property,
                 mul_one]; exact hle⟩
         rw [hset]; exact Ioo_ae_eq_Ioc.symm
       exact setLIntegral_congr hae
@@ -473,79 +546,19 @@ theorem radialMeasure_symmDiff_closedBall_le [Nontrivial E]
   -- Express `μ (symmDiff K (closedBall 0 R))` via polar fibers `|ρ(u) - R|`.
   have hμ_symm : μ (symmDiff (K : Set E) (closedBall (0 : E) R)) =
       ∫⁻ u : sphere (0 : E) 1,
-        (∫⁻ t in Ioo (min (gauge (K : Set E) u.1)⁻¹ R) (max (gauge (K : Set E) u.1)⁻¹ R),
+        (∫⁻ t in Ioo (min (gauge (K : Set E) u.val)⁻¹ R) (max (gauge (K : Set E) u.val)⁻¹ R),
           ENNReal.ofReal (t ^ (d - 1) * ψ t))
-        ∂((volume : Measure E).toSphere) := by
-    have hSm : MeasurableSet (symmDiff (K : Set E) (closedBall (0 : E) R)) :=
-      (K.isClosed.measurableSet.diff isClosed_closedBall.measurableSet).union
-        (isClosed_closedBall.measurableSet.diff K.isClosed.measurableSet)
-    rw [withDensity_radial_eq_polar hψ_meas hSm]
-    refine lintegral_congr fun u => ?_
-    have hgu : 0 < gauge (K : Set E) u.1 := gauge_pos_of_mem_sphere K h0 u.2
-    set ρ : ℝ := (gauge (K : Set E) u.1)⁻¹
-    have hnhds : (K : Set E) ∈ nhds (0 : E) := mem_interior_iff_mem_nhds.mp h0
-    have hmem_K_lt : ∀ {t : ℝ}, 0 < t → t < ρ → t • u.1 ∈ (K : Set E) := fun {t} ht0 hlt => by
-      refine interior_subset ((gauge_lt_one_iff_mem_interior K.convex hnhds).mp ?_)
-      rw [gauge_smul_of_nonneg ht0.le, smul_eq_mul]
-      dsimp only [ρ] at hlt
-      rw [← one_div] at hlt
-      exact (lt_div_iff₀ hgu).mp hlt
-    have hmem_K_gt : ∀ {t : ℝ}, ρ < t → t • u.1 ∉ (K : Set E) := fun {t} hgt hmem => by
-      have ht0 : 0 < t := lt_trans (inv_pos.mpr hgu) hgt
-      have hgle := gauge_le_one_of_mem hmem
-      rw [gauge_smul_of_nonneg ht0.le, smul_eq_mul] at hgle
-      have : t ≤ ρ := by
-        dsimp only [ρ]; rw [← one_div]
-        exact (le_div_iff₀ hgu).mpr (by simpa [mul_comm] using hgle)
-      linarith
-    have hae : ({t : ℝ | 0 < t ∧ t • u.1 ∈ symmDiff (K : Set E) (closedBall (0 : E) R)} : Set ℝ)
-        =ᵐ[volume] Ioo (min ρ R) (max ρ R) := by
-      have hsub : Ioo (min ρ R) (max ρ R) ⊆
-          {t : ℝ | 0 < t ∧ t • u.1 ∈ symmDiff (K : Set E) (closedBall (0 : E) R)} := by
-        intro t ⟨h1, h2⟩
-        have ht0 : 0 < t := lt_of_le_of_lt (le_min (inv_pos.mpr hgu).le hR.le) h1
-        refine ⟨ht0, ?_⟩
-        rcases le_total ρ R with hle | hle
-        · rw [min_eq_left hle] at h1; rw [max_eq_right hle] at h2
-          exact Or.inr ⟨by
-            rw [mem_closedBall_zero_iff, norm_smul, Real.norm_eq_abs, abs_of_pos ht0,
-              mem_sphere_zero_iff_norm.mp u.2, mul_one]; exact h2.le, hmem_K_gt h1⟩
-        · rw [min_eq_right hle] at h1; rw [max_eq_left hle] at h2
-          exact Or.inl ⟨hmem_K_lt ht0 h2, by
-            rw [mem_closedBall_zero_iff, norm_smul, Real.norm_eq_abs, abs_of_pos ht0,
-              mem_sphere_zero_iff_norm.mp u.2, mul_one]; linarith⟩
-      have hdiff : {t : ℝ | 0 < t ∧ t • u.1 ∈ symmDiff (K : Set E) (closedBall (0 : E) R)} \
-          Ioo (min ρ R) (max ρ R) ⊆ {ρ, R} := by
-        rintro t ⟨⟨ht0, hsym⟩, hnot⟩
-        simp only [mem_Ioo, not_and, not_lt] at hnot
-        simp only [mem_insert_iff, mem_singleton_iff]
-        by_contra hne
-        push Not at hne
-        have hnorm : ‖t • u.1‖ = t := by
-          rw [norm_smul, Real.norm_eq_abs, abs_of_pos ht0,
-            mem_sphere_zero_iff_norm.mp u.2, mul_one]
-        rcases hsym with ⟨hK, hB⟩ | ⟨hB, hK⟩
-        · rw [mem_closedBall_zero_iff, hnorm, not_le] at hB
-          have htρ : t < ρ := lt_of_le_of_ne (not_lt.mp fun h => hmem_K_gt h hK) hne.1
-          exact not_le_of_gt (lt_max_of_lt_left htρ) (hnot (lt_of_le_of_lt (min_le_right _ _) hB))
-        · rw [mem_closedBall_zero_iff, hnorm] at hB
-          have htR : t < R := lt_of_le_of_ne hB hne.2
-          have hρt : ρ < t := lt_of_le_of_ne (not_lt.mp fun h => hK (hmem_K_lt ht0 h))
-            (Ne.symm hne.1)
-          exact not_le_of_gt (lt_max_of_lt_right htR) (hnot (lt_of_le_of_lt (min_le_left _ _) hρt))
-      exact (MeasureTheory.ae_eq_set.mpr
-        ⟨measure_mono_null hdiff (Set.Finite.measure_zero (Set.toFinite _) volume),
-          by rw [Set.sdiff_eq_empty.mpr hsub, measure_empty]⟩)
-    exact setLIntegral_congr hae
+        ∂((volume : Measure E).toSphere) :=
+    withDensity_radial_symmDiff_closedBall_eq_polar K h0 hR hψ_meas
   -- Pointwise ray bound: `∫_{min ρ R}^{max ρ R} t^{d-1} ψ(t) ≤ (F R / R^d) * |ρ^d - R^d|`.
   have hray : ∀ u : sphere (0 : E) 1,
       ENNReal.ofReal (R ^ d) *
-          (∫⁻ t in Ioo (min (gauge (K : Set E) u.1)⁻¹ R) (max (gauge (K : Set E) u.1)⁻¹ R),
+          (∫⁻ t in Ioo (min (gauge (K : Set E) u.val)⁻¹ R) (max (gauge (K : Set E) u.val)⁻¹ R),
             ENNReal.ofReal (t ^ (d - 1) * ψ t)) ≤
-        F R * ENNReal.ofReal |(gauge (K : Set E) u.1)⁻¹ ^ d - R ^ d| := by
+        F R * ENNReal.ofReal |(gauge (K : Set E) u.val)⁻¹ ^ d - R ^ d| := by
     intro u
-    have hgu : 0 < gauge (K : Set E) u.1 := gauge_pos_of_mem_sphere K h0 u.2
-    set ρ : ℝ := (gauge (K : Set E) u.1)⁻¹
+    have hgu : 0 < gauge (K : Set E) u.val := gauge_pos_of_mem_sphere K h0 u.property
+    set ρ : ℝ := (gauge (K : Set E) u.val)⁻¹
     have hρ : 0 < ρ := inv_pos.mpr hgu
     rcases le_total ρ R with hle | hle
     · rw [min_eq_left hle, max_eq_right hle,
@@ -592,7 +605,7 @@ theorem radialMeasure_symmDiff_closedBall_le [Nontrivial E]
   -- Integrate the ray bound over `volume.toSphere` and convert to `ℝ`.
   have hmain_enn : ENNReal.ofReal (R ^ d) * μ (symmDiff (K : Set E) (closedBall (0 : E) R)) ≤
       F R * ∫⁻ u : sphere (0 : E) 1,
-        ENNReal.ofReal |(gauge (K : Set E) u.1)⁻¹ ^ d - R ^ d|
+        ENNReal.ofReal |(gauge (K : Set E) u.val)⁻¹ ^ d - R ^ d|
         ∂((volume : Measure E).toSphere) := by
     rw [hμ_symm, ← lintegral_const_mul' _ _ ENNReal.ofReal_ne_top,
       ← lintegral_const_mul' _ _ (hF_fin hR.le).ne]
@@ -600,27 +613,27 @@ theorem radialMeasure_symmDiff_closedBall_le [Nontrivial E]
   -- Identify the RHS integral with `vol(K Δ B_R) / vol(B_1)` times `volume.toSphere univ`.
   have hvol1_pos : 0 < volume.real (closedBall (0 : E) 1) := volume_real_closedBall_one_pos
   have htoS_eq : ∫⁻ u : sphere (0 : E) 1,
-      ENNReal.ofReal |(gauge (K : Set E) u.1)⁻¹ ^ d - R ^ d|
+      ENNReal.ofReal |(gauge (K : Set E) u.val)⁻¹ ^ d - R ^ d|
       ∂((volume : Measure E).toSphere) =
       (volume : Measure E).toSphere Set.univ *
         ENNReal.ofReal (volume.real (symmDiff (K : Set E) (closedBall (0 : E) R)) /
           volume.real (closedBall (0 : E) 1)) := by
     have hcont_g : Continuous (fun u : sphere (0 : E) 1 =>
-        (gauge (K : Set E) u.1)⁻¹ ^ d) :=
-      (((continuous_gauge_of_zero_mem_interior K h0).comp continuous_subtype_val).inv₀
-        fun u => (gauge_pos_of_mem_sphere K h0 u.2).ne').pow _
+        (gauge (K : Set E) u.val)⁻¹ ^ d) :=
+      (((continuous_gauge_of_zero_mem_interior K h0).comp continuous_subtypeVal).inv₀
+        fun u => (gauge_pos_of_mem_sphere K h0 u.property).ne').pow _
     have hint : Integrable (fun u : sphere (0 : E) 1 =>
-        |(gauge (K : Set E) u.1)⁻¹ ^ d - R ^ d|) (sphereProb (volume : Measure E)) :=
+        |(gauge (K : Set E) u.val)⁻¹ ^ d - R ^ d|) (sphereProb (volume : Measure E)) :=
       (hcont_g.sub continuous_const).abs.integrable_of_hasCompactSupport
         (HasCompactSupport.of_compactSpace _)
     have hsp := volume_real_symmDiff_closedBall_eq_integral K h0 hR
-    have hint_val : ∫ u : sphere (0 : E) 1, |(gauge (K : Set E) u.1)⁻¹ ^ d - R ^ d|
+    have hint_val : ∫ u : sphere (0 : E) 1, |(gauge (K : Set E) u.val)⁻¹ ^ d - R ^ d|
         ∂(sphereProb (volume : Measure E)) =
         volume.real (symmDiff (K : Set E) (closedBall (0 : E) R)) /
           volume.real (closedBall (0 : E) 1) := by
       rw [hsp, mul_div_cancel_left₀ _ hvol1_pos.ne']
     have hlin_sp : ∫⁻ u : sphere (0 : E) 1,
-        ENNReal.ofReal |(gauge (K : Set E) u.1)⁻¹ ^ d - R ^ d|
+        ENNReal.ofReal |(gauge (K : Set E) u.val)⁻¹ ^ d - R ^ d|
         ∂(sphereProb (volume : Measure E)) =
         ENNReal.ofReal (volume.real (symmDiff (K : Set E) (closedBall (0 : E) R)) /
           volume.real (closedBall (0 : E) 1)) := by
@@ -703,7 +716,7 @@ def hyperplaneFullCone (ξ : E) (p : ℝ) (F₀ : Set (ℝ ∙ ξ)ᗮ) : Set E :
 /-- Radial projection of the hyperplane base `p • ξ + F₀` onto the unit sphere `sphere 0 1`. -/
 @[expose]
 def hyperplaneRadialProj (ξ : E) (p : ℝ) (F₀ : Set (ℝ ∙ ξ)ᗮ) : Set (sphere (0 : E) 1) :=
-  {u | ∃ t : ℝ, 0 < t ∧ ∃ y ∈ F₀, u.1 = t • (p • ξ + (y : E))}
+  {u | ∃ t : ℝ, 0 < t ∧ ∃ y ∈ F₀, u.val = t • (p • ξ + (y : E))}
 
 omit [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E] in
 private lemma hyperplane_add_ne_zero {ξ : E} (hξ : ‖ξ‖ = 1) {p : ℝ} (hp : 0 < p)
@@ -711,7 +724,7 @@ private lemma hyperplane_add_ne_zero {ξ : E} (hξ : ‖ξ‖ = 1) {p : ℝ} (hp
   intro h
   have h1 : ⟪p • ξ + (y : E), ξ⟫ = p := by
     rw [inner_add_left, real_inner_smul_left, real_inner_self_eq_norm_sq, hξ,
-      Submodule.mem_orthogonal_singleton_iff_inner_left.mp y.2]
+      Submodule.mem_orthogonal_singleton_iff_inner_left.mp y.property]
     ring
   rw [h, inner_zero_left] at h1
   exact hp.ne' h1.symm
@@ -729,7 +742,7 @@ omit [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E] in
 lemma continuous_hyperplaneRadialPoint {ξ : E} (hξ : ‖ξ‖ = 1) {p : ℝ} (hp : 0 < p) :
     Continuous (hyperplaneRadialPoint hξ hp) := by
   have hc : Continuous fun y : (ℝ ∙ ξ)ᗮ => p • ξ + (y : E) :=
-    continuous_const.add continuous_subtype_val
+    continuous_const.add continuous_subtypeVal
   exact (((hc.norm).inv₀ fun y => norm_ne_zero_iff.mpr (hyperplane_add_ne_zero hξ hp y)).smul
     hc).subtype_mk _
 
@@ -744,7 +757,8 @@ private lemma mem_hyperplaneRadialProj_iff {ξ : E} (hξ : ‖ξ‖ = 1) {p : �
     have hn : ‖p • ξ + (y : E)‖ ≠ 0 := norm_ne_zero_iff.mpr (hyperplane_add_ne_zero hξ hp y)
     have h1 : t * ‖p • ξ + (y : E)‖ = 1 := by
       have := congrArg norm hu
-      rw [mem_sphere_zero_iff_norm.mp u.2, norm_smul, Real.norm_eq_abs, abs_of_pos ht] at this
+      rw [mem_sphere_zero_iff_norm.mp u.property, norm_smul, Real.norm_eq_abs,
+        abs_of_pos ht] at this
       exact this.symm
     have ht' : t = ‖p • ξ + (y : E)‖⁻¹ := eq_inv_of_mul_eq_one_left h1
     simp only [hyperplaneRadialPoint, hu, ht']
@@ -764,8 +778,8 @@ private lemma orthSplit_preimage_hyperplaneRayCone {ξ : E} (hξ : ‖ξ‖ = 1)
     have ht0 : 0 < t := hI htI
     have hs_eq : s = t * p := by
       have h := congrArg (fun z => ⟪z, ξ⟫) hEq
-      have hw : ⟪(w : E), ξ⟫ = 0 := Submodule.mem_orthogonal_singleton_iff_inner_left.mp w.2
-      have hy : ⟪(y : E), ξ⟫ = 0 := Submodule.mem_orthogonal_singleton_iff_inner_left.mp y.2
+      have hw : ⟪(w : E), ξ⟫ = 0 := Submodule.mem_orthogonal_singleton_iff_inner_left.mp w.property
+      have hy : ⟪(y : E), ξ⟫ = 0 := Submodule.mem_orthogonal_singleton_iff_inner_left.mp y.property
       simp only [inner_add_left, inner_smul_left, RCLike.conj_to_real, hξ_sq, mul_one, hw, hy,
         add_zero] at h
       exact h
@@ -837,7 +851,7 @@ theorem lintegral_hyperplaneRayCone {ξ : E} (hξ : ‖ξ‖ = 1) {p : ℝ} (hp 
   have hm_prod : Measurable ({q : ℝ × (ℝ ∙ ξ)ᗮ | q.1 / p ∈ I ∧ (q.1 / p)⁻¹ • q.2 ∈ F₀}.indicator
       (fun q => f (q.1 • ξ + (q.2 : E)))) :=
     (hf.comp ((continuous_fst.smul continuous_const).add
-      (continuous_subtype_val.comp continuous_snd)).measurable).indicator
+      (continuous_subtypeVal.comp continuous_snd)).measurable).indicator
       ((hI.preimage (measurable_fst.div_const p)).inter
         (hF₀.preimage ((measurable_fst.div_const p).inv.smul measurable_snd)))
   rw [lintegral_prod _ hm_prod.aemeasurable]
@@ -896,7 +910,7 @@ theorem lintegral_hyperplaneRayCone {ξ : E} (hξ : ‖ξ‖ = 1) {p : ℝ} (hp 
       have hcomp := lintegral_map (μ := (volume : Measure (ℝ ∙ ξ)ᗮ))
         (f := (t • F₀).indicator (fun w : (ℝ ∙ ξ)ᗮ => f ((p * t) • ξ + (w : E))))
         (g := S_map)
-        ((hf.comp (continuous_const.add continuous_subtype_val).measurable).indicator
+        ((hf.comp (continuous_const.add continuous_subtypeVal).measurable).indicator
           (by
             have : t • F₀ = S_map '' F₀ := by ext x; simp [S_map, Set.mem_smul_set]
             rw [this]; exact S_map.measurableEmbedding.measurableSet_image.mpr hF₀))
@@ -934,7 +948,7 @@ theorem lintegral_hyperplaneRayCone {ξ : E} (hξ : ‖ξ‖ = 1) {p : ℝ} (hp 
       ENNReal.ofReal (t ^ (d - 1)) * f (t • (p • ξ + (y : E)))) :=
     (ENNReal.measurable_ofReal.comp (measurable_fst.pow_const _)).mul
       (hf.comp (measurable_fst.smul (continuous_const.add
-        (continuous_subtype_val.comp continuous_snd)).measurable))
+        (continuous_subtypeVal.comp continuous_snd)).measurable))
   simp_rw [← lintegral_const_mul' _ _ ENNReal.ofReal_ne_top]
   exact lintegral_lintegral_swap hm_swap.aemeasurable
 
@@ -1002,7 +1016,8 @@ theorem volume_symmDiff_hyperplaneCone_closedBall [Nontrivial E] {ξ : E} (hξ :
         ENNReal.ofReal ((d : ℝ)⁻¹) *
           ENNReal.ofReal |1 - R ^ d / (p ^ 2 + ‖(y : E)‖ ^ 2) ^ ((d : ℝ) / 2)| := by
     intro y hyF
-    have hy_orth : ⟪(y : E), ξ⟫ = 0 := Submodule.mem_orthogonal_singleton_iff_inner_left.mp y.2
+    have hy_orth : ⟪(y : E),
+      ξ⟫ = 0 := Submodule.mem_orthogonal_singleton_iff_inner_left.mp y.property
     have hnorm_sq : ‖p • ξ + (y : E)‖ ^ 2 = p ^ 2 + ‖(y : E)‖ ^ 2 := by
       rw [norm_add_sq_real, norm_smul, Real.norm_eq_abs, abs_of_pos hp, hξ, mul_one,
         inner_smul_left, RCLike.conj_to_real, ← real_inner_comm ξ, hy_orth, mul_zero, mul_zero,
@@ -1020,7 +1035,8 @@ theorem volume_symmDiff_hyperplaneCone_closedBall [Nontrivial E] {ξ : E} (hξ :
       constructor
       · rintro ⟨t', ht', y', _, hEq⟩
         have h := congrArg (fun z => ⟪z, ξ⟫) hEq
-        have hy' : ⟪(y' : E), ξ⟫ = 0 := Submodule.mem_orthogonal_singleton_iff_inner_left.mp y'.2
+        have hy' : ⟪(y' : E),
+          ξ⟫ = 0 := Submodule.mem_orthogonal_singleton_iff_inner_left.mp y'.property
         simp only [inner_smul_left, inner_add_left, RCLike.conj_to_real, hξ_sq, mul_one,
           hy_orth, hy', add_zero] at h
         have htt' : t = t' := mul_right_cancel₀ hp.ne' h
@@ -1106,7 +1122,7 @@ theorem volume_closedBall_mul_sphereProb_hyperplaneRadialProj [Nontrivial E]
   have hSm : MeasurableSet S := by
     have heq : S = Subtype.val ⁻¹' Cinf := by
       ext u; simp [S, hyperplaneRadialProj, Cinf, hyperplaneFullCone, hyperplaneRayCone]
-    rw [heq]; exact hCinfm.preimage continuous_subtype_val.measurable
+    rw [heq]; exact hCinfm.preimage continuous_subtypeVal.measurable
   -- Identify `ball 0 1 ∩ Cinf = Ioo 0 1 • (Subtype.val '' S)`.
   have hsector : Ioo (0 : ℝ) 1 • (Subtype.val '' S) = ball (0 : E) 1 ∩ Cinf := by
     ext x; simp only [Set.mem_smul, mem_image, mem_inter_iff, mem_ball_zero_iff, Subtype.exists]
@@ -1143,7 +1159,8 @@ theorem volume_closedBall_mul_sphereProb_hyperplaneRadialProj [Nontrivial E]
         ENNReal.ofReal ((d : ℝ)⁻¹) *
           ENNReal.ofReal ((p ^ 2 + ‖(y : E)‖ ^ 2) ^ (-(d : ℝ) / 2)) := by
     intro y _
-    have hy_orth : ⟪(y : E), ξ⟫ = 0 := Submodule.mem_orthogonal_singleton_iff_inner_left.mp y.2
+    have hy_orth : ⟪(y : E),
+      ξ⟫ = 0 := Submodule.mem_orthogonal_singleton_iff_inner_left.mp y.property
     have hnorm_sq : ‖p • ξ + (y : E)‖ ^ 2 = p ^ 2 + ‖(y : E)‖ ^ 2 := by
       rw [norm_add_sq_real, norm_smul, Real.norm_eq_abs, abs_of_pos hp, hξ, mul_one,
         inner_smul_left, RCLike.conj_to_real, ← real_inner_comm ξ, hy_orth, mul_zero, mul_zero,
@@ -1356,24 +1373,26 @@ theorem volume_symmDiff_convexHull_closedBall_eq_sum [Nontrivial E] {S : Finset 
       exact ht0.ne' h
   -- Rewrite the LHS via partition `{0}ᶜ = ⋃ u, fullFacetCone S u`.
   have hlhs : volume (symmDiff P B) =
-      volume (⋃ u : facetNormals S, symmDiff P B ∩ fullFacetCone S u.1) := by
-    have hcov : (⋃ u : facetNormals S, symmDiff P B ∩ fullFacetCone S u.1) =
+      volume (⋃ u : facetNormals S, symmDiff P B ∩ fullFacetCone S u.val) := by
+    have hcov : (⋃ u : facetNormals S, symmDiff P B ∩ fullFacetCone S u.val) =
         symmDiff P B \ {0} := by
       rw [← inter_iUnion]
-      have hu : (⋃ u : facetNormals S, fullFacetCone S u.1) = {0}ᶜ := by
+      have hu : (⋃ u : facetNormals S, fullFacetCone S u.val) = {0}ᶜ := by
         rw [← iUnion_fullFacetCone_eq h0]; ext x; simp
       rw [hu, Set.sdiff_eq]
     rw [hcov, measure_sdiff_null (measure_singleton (0 : E))]
   rw [hlhs]
   have hpw : Pairwise (Function.onFun (AEDisjoint volume)
-      (fun u : facetNormals S => symmDiff P B ∩ fullFacetCone S u.1)) := fun u₁ u₂ hne =>
+      (fun u : facetNormals S => symmDiff P B ∩ fullFacetCone S u.val)) := fun u₁ u₂ hne =>
     measure_mono_null (inter_subset_inter inter_subset_right inter_subset_right)
-      (pairwise_aedisjoint_fullFacetCone volume u₁.2 u₂.2 (fun h => hne (Subtype.ext h)))
+      (pairwise_aedisjoint_fullFacetCone volume u₁.property u₂.property (fun h =>
+        hne (Subtype.ext h)))
   have hP_meas : MeasurableSet P := (S.finite_toSet.isCompact_convexHull ℝ).isClosed.measurableSet
   have hS_meas : MeasurableSet (symmDiff P B) :=
     (hP_meas.diff isClosed_closedBall.measurableSet).union
       (isClosed_closedBall.measurableSet.diff hP_meas)
-  rw [measure_iUnion₀ hpw (fun u => (hS_meas.inter (hfull_meas u.1 u.2)).nullMeasurableSet),
+  rw [measure_iUnion₀ hpw (fun u =>
+    (hS_meas.inter (hfull_meas u.val u.property)).nullMeasurableSet),
     tsum_fintype, Finset.univ_eq_attach,
     Finset.sum_attach (facetNormals S) (fun u => volume (symmDiff P B ∩ fullFacetCone S u))]
   refine Finset.sum_congr rfl fun u hu => ?_

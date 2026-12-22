@@ -207,7 +207,7 @@ lemma isConformingTriangulation_chart_image {E : Type*} [NormedAddCommGroup E]
     rcases Finset.mem_image.mp hσ' with ⟨σ, hσ, rfl⟩
     let σ' : Finset (ℝ ∙ u₀)ᗮ := σ.image A
     let e : σ ≃ σ' :=
-      Equiv.ofBijective (fun x => ⟨A x.1, Finset.mem_image_of_mem A x.2⟩)
+      Equiv.ofBijective (fun x => ⟨A x.val, Finset.mem_image_of_mem A x.property⟩)
         ⟨fun _ _ h => Subtype.ext (A.injective (congrArg Subtype.val h)),
          fun ⟨y, hy⟩ => by
            rcases Finset.mem_image.mp hy with ⟨x, hx, rfl⟩; exact ⟨⟨x, hx⟩, rfl⟩⟩
@@ -465,7 +465,7 @@ lemma closedBall_subset_of_gauge_halfspace_le {E : Type*} [NormedAddCommGroup E]
     (hP_conv : Convex ℝ P) (hP_closed : IsClosed P) (hP_ne : P.Nonempty)
     {R : ℝ} (hR : 0 < R)
     (hhalf : ∀ (ξ : sphere (0 : E) 1) (t : ℝ), 0 < t → t < R →
-      (∀ p ∈ P, ⟪p, ξ.1⟫ ≤ t) → gauge {z : E | ⟪z, ξ.1⟫ ≤ t} ξ.1 ≤ R⁻¹) :
+      (∀ p ∈ P, ⟪p, ξ.val⟫ ≤ t) → gauge {z : E | ⟪z, ξ.val⟫ ≤ t} ξ.val ≤ R⁻¹) :
     closedBall (0 : E) R ⊆ P := by
   intro x hx
   by_contra hxP
@@ -481,32 +481,32 @@ lemma closedBall_subset_of_gauge_halfspace_le {E : Type*} [NormedAddCommGroup E]
   let ξ : sphere (0 : E) 1 := ⟨‖v‖⁻¹ • v, by
     rw [mem_sphere_zero_iff_norm, norm_smul, Real.norm_eq_abs,
       abs_of_pos (inv_pos.mpr hv_pos), inv_mul_cancel₀ hv_pos.ne']⟩
-  have hξ_norm : ‖ξ.1‖ = 1 := mem_sphere_zero_iff_norm.mp ξ.2
+  have hξ_norm : ‖ξ.val‖ = 1 := mem_sphere_zero_iff_norm.mp ξ.property
   have hs_lt : s / ‖v‖ < R := by
-    have h1 : s / ‖v‖ < ⟪x, ξ.1⟫ := by
+    have h1 : s / ‖v‖ < ⟪x, ξ.val⟫ := by
       dsimp only [ξ]; rw [inner_smul_right, ← div_eq_inv_mul, div_lt_div_iff_of_pos_right hv_pos]
       rwa [← hf_eq x]
-    have h2 : ⟪x, ξ.1⟫ ≤ R :=
-      (real_inner_le_norm x ξ.1).trans
+    have h2 : ⟪x, ξ.val⟫ ≤ R :=
+      (real_inner_le_norm x ξ.val).trans
         (by rw [hξ_norm, mul_one]; exact mem_closedBall_zero_iff.mp hx)
     linarith
   set t : ℝ := max (s / ‖v‖) (R / 2)
   have ht0 : 0 < t := lt_of_lt_of_le (half_pos hR) (le_max_right _ _)
   have htR : t < R := max_lt hs_lt (half_lt_self hR)
-  have hP_le_t : ∀ p ∈ P, ⟪p, ξ.1⟫ ≤ t := fun p hp => by
-    have h1 : ⟪p, ξ.1⟫ < s / ‖v‖ := by
+  have hP_le_t : ∀ p ∈ P, ⟪p, ξ.val⟫ ≤ t := fun p hp => by
+    have h1 : ⟪p, ξ.val⟫ < s / ‖v‖ := by
       dsimp only [ξ]; rw [inner_smul_right, ← div_eq_inv_mul, div_lt_div_iff_of_pos_right hv_pos]
       have := hPs p hp; rwa [hf_eq p] at this
     exact h1.le.trans (le_max_left _ _)
-  have hgauge_ge : t⁻¹ ≤ gauge {z : E | ⟪z, ξ.1⟫ ≤ t} ξ.1 := by
-    refine le_csInf ⟨t⁻¹, inv_pos.mpr ht0, t • ξ.1, ?_, ?_⟩ ?_
-    · change ⟪t • ξ.1, ξ.1⟫ ≤ t
+  have hgauge_ge : t⁻¹ ≤ gauge {z : E | ⟪z, ξ.val⟫ ≤ t} ξ.val := by
+    refine le_csInf ⟨t⁻¹, inv_pos.mpr ht0, t • ξ.val, ?_, ?_⟩ ?_
+    · change ⟪t • ξ.val, ξ.val⟫ ≤ t
       rw [inner_smul_left, RCLike.conj_to_real, real_inner_self_eq_norm_sq, hξ_norm, one_pow,
         mul_one]
     · dsimp only; rw [smul_smul, inv_mul_cancel₀ ht0.ne', one_smul]
     · rintro r ⟨hr_pos, z, hz, hEq⟩
       dsimp only at hEq
-      have h1 : ⟪r • z, ξ.1⟫ ≤ r * t := by
+      have h1 : ⟪r • z, ξ.val⟫ ≤ r * t := by
         rw [inner_smul_left, RCLike.conj_to_real]
         exact mul_le_mul_of_nonneg_left hz hr_pos.le
       rw [hEq, real_inner_self_eq_norm_sq, hξ_norm, one_pow] at h1
@@ -526,7 +526,8 @@ lemma isOpen_hyperplaneFullCone {E : Type*} [NormedAddCommGroup E] [InnerProduct
     · rintro ⟨t, ht, y, hyU, rfl⟩
       have hin : ⟪t • (u₀ + (y : E)), u₀⟫ = t := by
         rw [inner_smul_left, inner_add_left, RCLike.conj_to_real, real_inner_self_eq_norm_sq,
-          hu₀, one_pow, Submodule.mem_orthogonal_singleton_iff_inner_left.mp y.2, add_zero, mul_one]
+          hu₀, one_pow, Submodule.mem_orthogonal_singleton_iff_inner_left.mp y.property, add_zero,
+            mul_one]
       rw [hin, gnomonicProj_smul_add hu₀ ht.ne' y]; exact ⟨ht, hyU⟩
     · rintro ⟨hx_pos, hxU⟩
       exact ⟨⟪x, u₀⟫, hx_pos, gnomonicProj u₀ x, hxU, by
@@ -551,7 +552,8 @@ lemma mem_hyperplaneRadialProj_iff {E : Type*} [NormedAddCommGroup E] [InnerProd
     have hsq : ‖h • u₀ + (y : E)‖ ^ 2 = h ^ 2 + ‖(y : E)‖ ^ 2 := by
       rw [norm_add_sq_real, norm_smul, Real.norm_eq_abs, abs_of_pos hh, hu₀, mul_one,
         inner_smul_left, RCLike.conj_to_real,
-        Submodule.mem_orthogonal_singleton_iff_inner_right.mp y.2, mul_zero, mul_zero, add_zero]
+        Submodule.mem_orthogonal_singleton_iff_inner_right.mp y.property, mul_zero, mul_zero,
+          add_zero]
     exact norm_pos_iff.mpr fun h0 => by
       rw [h0, norm_zero] at hsq; nlinarith [sq_pos_of_pos hh, sq_nonneg ‖(y : E)‖]
   constructor
@@ -559,7 +561,7 @@ lemma mem_hyperplaneRadialProj_iff {E : Type*} [NormedAddCommGroup E] [InnerProd
     refine ⟨y, hy, Subtype.ext ?_⟩
     have ht_eq : t = ‖h • u₀ + (y : E)‖⁻¹ := by
       have h1 := congrArg norm hu_eq
-      rw [mem_sphere_zero_iff_norm.mp u.2, norm_smul, Real.norm_eq_abs, abs_of_pos ht] at h1
+      rw [mem_sphere_zero_iff_norm.mp u.property, norm_smul, Real.norm_eq_abs, abs_of_pos ht] at h1
       exact eq_inv_of_mul_eq_one_left h1.symm
     simp only [hyperplaneRadialPoint, ← ht_eq, hu_eq]
   · rintro ⟨y, hy, rfl⟩
@@ -577,7 +579,7 @@ lemma isCompact_hyperplaneRadialProj {E : Type*} [NormedAddCommGroup E]
 lemma hyperplaneRadialPoint_injective {E : Type*} [NormedAddCommGroup E]
     [InnerProductSpace ℝ E] {u₀ : E} (hu₀ : ‖u₀‖ = 1) :
     Function.Injective (hyperplaneRadialPoint hu₀ one_pos) := fun y₁ y₂ hEq => by
-  have h := congrArg (fun u : sphere (0 : E) 1 => gnomonicProj u₀ u.1) hEq
+  have h := congrArg (fun u : sphere (0 : E) 1 => gnomonicProj u₀ u.val) hEq
   simpa [gnomonicProj_hyperplaneRadialPoint hu₀] using h
 
 /-- Two disjoint compact subsets `A, B ⊆ sphere (0 : E) 1` have strictly positive angular
@@ -585,24 +587,25 @@ separation `θ > 0`: `⟪a, b⟫ ≤ 1 - θ` for all `a ∈ A, b ∈ B`. -/
 theorem exists_angular_sep_of_compact_disjoint {E : Type*} [NormedAddCommGroup E]
     [InnerProductSpace ℝ E] {A B : Set (sphere (0 : E) 1)}
     (hA : IsCompact A) (hB : IsCompact B) (hdisj : Disjoint A B) :
-    ∃ θ : ℝ, 0 < θ ∧ ∀ a ∈ A, ∀ b ∈ B, ⟪a.1, b.1⟫ ≤ 1 - θ := by
+    ∃ θ : ℝ, 0 < θ ∧ ∀ a ∈ A, ∀ b ∈ B, ⟪a.val, b.val⟫ ≤ 1 - θ := by
   rcases A.eq_empty_or_nonempty with rfl | hAne
   · exact ⟨1, one_pos, fun _ h => h.elim⟩
   rcases B.eq_empty_or_nonempty with rfl | hBne
   · exact ⟨1, one_pos, fun _ _ _ h => h.elim⟩
-  let f : sphere (0 : E) 1 × sphere (0 : E) 1 → ℝ := fun p => 1 - ⟪p.1.1, p.2.1⟫
+  let f : sphere (0 : E) 1 × sphere (0 : E) 1 → ℝ := fun p => 1 - ⟪p.1.val, p.2.val⟫
   have hf_cont : Continuous f :=
-    continuous_const.sub ((continuous_subtype_val.comp continuous_fst).inner
-      (continuous_subtype_val.comp continuous_snd))
+    continuous_const.sub ((continuous_subtypeVal.comp continuous_fst).inner
+      (continuous_subtypeVal.comp continuous_snd))
   obtain ⟨⟨a₀, b₀⟩, ⟨ha₀, hb₀⟩, hmin⟩ :=
     (hA.prod hB).exists_isMinOn (hAne.prod hBne) hf_cont.continuousOn
-  have hne : a₀.1 ≠ b₀.1 := fun heq => Set.disjoint_left.mp hdisj ha₀ (Subtype.ext heq ▸ hb₀)
-  have hnorm_pos : 0 < ‖a₀.1 - b₀.1‖ ^ 2 := sq_pos_of_pos (norm_pos_iff.mpr (sub_ne_zero.mpr hne))
-  have ha₀n : ‖a₀.1‖ = 1 := mem_sphere_zero_iff_norm.mp a₀.2
-  have hb₀n : ‖b₀.1‖ = 1 := mem_sphere_zero_iff_norm.mp b₀.2
+  have hne : a₀.val ≠ b₀.val := fun heq => Set.disjoint_left.mp hdisj ha₀ (Subtype.ext heq ▸ hb₀)
+  have hnorm_pos : 0 < ‖a₀.val - b₀.val‖ ^ 2 :=
+    sq_pos_of_pos (norm_pos_iff.mpr (sub_ne_zero.mpr hne))
+  have ha₀n : ‖a₀.val‖ = 1 := mem_sphere_zero_iff_norm.mp a₀.property
+  have hb₀n : ‖b₀.val‖ = 1 := mem_sphere_zero_iff_norm.mp b₀.property
   have hθ_pos : 0 < f (a₀, b₀) := by
     dsimp only [f]
-    have hsq : ‖a₀.1 - b₀.1‖ ^ 2 = 2 * (1 - ⟪a₀.1, b₀.1⟫) := by
+    have hsq : ‖a₀.val - b₀.val‖ ^ 2 = 2 * (1 - ⟪a₀.val, b₀.val⟫) := by
       rw [norm_sub_sq_real, ha₀n, hb₀n]; ring
     linarith
   refine ⟨f (a₀, b₀), hθ_pos, fun a ha b hb => ?_⟩
@@ -614,12 +617,13 @@ separation `ρ > 0`: `ρ ≤ ‖a - b‖` for all `a ∈ A, b ∈ B`. -/
 theorem exists_dist_sep_of_compact_disjoint {E : Type*} [NormedAddCommGroup E]
     [InnerProductSpace ℝ E] {A B : Set (sphere (0 : E) 1)}
     (hA : IsCompact A) (hB : IsCompact B) (hdisj : Disjoint A B) :
-    ∃ ρ : ℝ, 0 < ρ ∧ ∀ a ∈ A, ∀ b ∈ B, ρ ≤ ‖a.1 - b.1‖ := by
+    ∃ ρ : ℝ, 0 < ρ ∧ ∀ a ∈ A, ∀ b ∈ B, ρ ≤ ‖a.val - b.val‖ := by
   obtain ⟨θ, hθ, hsep⟩ := exists_angular_sep_of_compact_disjoint hA hB hdisj
   refine ⟨Real.sqrt (2 * θ), Real.sqrt_pos.mpr (by linarith), fun a ha b hb => ?_⟩
-  have han : ‖a.1‖ = 1 := mem_sphere_zero_iff_norm.mp a.2
-  have hbn : ‖b.1‖ = 1 := mem_sphere_zero_iff_norm.mp b.2
-  have hsq : ‖a.1 - b.1‖ ^ 2 = 2 * (1 - ⟪a.1, b.1⟫) := by rw [norm_sub_sq_real, han, hbn]; ring
+  have han : ‖a.val‖ = 1 := mem_sphere_zero_iff_norm.mp a.property
+  have hbn : ‖b.val‖ = 1 := mem_sphere_zero_iff_norm.mp b.property
+  have hsq : ‖a.val - b.val‖ ^ 2 = 2 * (1 - ⟪a.val, b.val⟫) := by
+    rw [norm_sub_sq_real, han, hbn]; ring
   rw [Real.sqrt_le_left (norm_nonneg _)]
   linarith [hsep a ha b hb]
 

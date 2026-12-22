@@ -139,7 +139,7 @@ private lemma nat_add_one_mul_exp_neg_half_le (n : ℕ) :
         mul_le_mul_of_nonneg_right h4 (Real.exp_pos _).le
     _ = 4 * Real.exp ((n : ℝ) * (-(1 / 4 : ℝ))) := by
         rw [mul_assoc, ← Real.exp_add]; congr 2; ring
-    _ = 4 * (Real.exp (-(1 / 4 : ℝ))) ^ n := by rw [Real.exp_nat_mul]
+    _ = 4 * (Real.exp (-(1 / 4 : ℝ))) ^ n := by rw [Real.exp_natCast_mul]
 
 private lemma summable_nat_add_one_mul_exp_neg_half :
     Summable (fun n : ℕ => ((n : ℝ) + 1) * Real.exp (-((n : ℝ) / 2))) := by
@@ -573,70 +573,22 @@ private lemma logConcave_density_moment_bound {f : ℝ → ℝ}
         mul_le_mul_of_nonneg_right h9e_pow (by positivity)
     _ = (72 * Real.exp 1 ^ 2 * k) ^ k := by rw [← mul_pow]; congr 1; ring
 
-/-- **1D Carbery–Wright Inequality for Bounded Measurable Log-Concave Probability Densities:**
-if `f : ℝ → ℝ` is a bounded, nonnegative, measurable log-concave probability density (`∫ f = 1`),
-then for every polynomial `P` of degree at most `k` (`1 ≤ k`) and every `t ≥ 0`,
-`(∫ x in {|P(x)| ≤ t}, f x) * (∫ x, |P(x)| * f x)^(1/k) ≤ carberyWrightConst * k * t^(1/k)`. -/
-theorem carbery_wright_1d_density {f : ℝ → ℝ}
-    (hf_meas : Measurable f) (hf_nonneg : ∀ x, 0 ≤ f x)
-    (hf_bdd : ∃ B : ℝ, ∀ x, f x ≤ B)
-    (hf_int : Integrable f volume) (hf_one : ∫ x, f x = 1)
-    (hf_lc : ∀ x y t : ℝ, 0 < t → t < 1 →
-      f x ^ (1 - t) * f y ^ t ≤ f ((1 - t) * x + t * y))
-    {k : ℕ} (hk : 1 ≤ k) (P : Polynomial ℝ) (hdeg : P.natDegree ≤ k)
-    {t : ℝ} (ht : 0 ≤ t) :
-    (∫ x in {x : ℝ | |P.eval x| ≤ t}, f x) * (∫ x, |P.eval x| * f x) ^ (1 / (k : ℝ)) ≤
-      carberyWrightConst * k * t ^ (1 / (k : ℝ)) := by
-  have hk_pos : (0 : ℝ) < (k : ℝ) := Nat.cast_pos.mpr (Nat.pos_of_ne_zero (by omega))
-  set E₀ : ℝ := ∫ x, |P.eval x| * f x
-  have hE₀_nonneg : 0 ≤ E₀ := integral_nonneg fun x => mul_nonneg (abs_nonneg _) (hf_nonneg x)
-  by_cases hE₀_zero : E₀ = 0
-  · rw [hE₀_zero, Real.zero_rpow (one_div_pos.mpr hk_pos).ne', mul_zero]
-    have hC := carberyWrightConst_pos; positivity
-  have hE₀_pos : 0 < E₀ := lt_of_le_of_ne hE₀_nonneg (Ne.symm hE₀_zero)
-  obtain ⟨a, b, M, hab, hM_pos, hMw_le, hf_le_M, htail_right, htail_left⟩ :=
-    logConcave_density_core_interval hf_nonneg hf_bdd hf_int hf_one hf_lc
-  set w : ℝ := b - a
-  have hw_pos : 0 < w := sub_pos.mpr hab
-  have hP_cont : Continuous (fun x : ℝ => |P.eval x|) := continuous_abs.comp P.continuous
-  obtain ⟨xm, hxm_I, hxm_max⟩ :=
-    isCompact_Icc.exists_isMaxOn ⟨a, ⟨le_rfl, hab.le⟩⟩ hP_cont.continuousOn
-  set S₀ : ℝ := |P.eval xm|
-  have hP_le_S₀ : ∀ y ∈ Icc a b, |P.eval y| ≤ S₀ := fun y hy => hxm_max hy
-  have hE₀_le : E₀ ≤ (72 * Real.exp 1 ^ 2 * k) ^ k * S₀ :=
-    logConcave_density_moment_bound hf_meas hf_nonneg hk P hdeg hab hMw_le hf_le_M
-      htail_right htail_left hP_le_S₀
-  -- `w`-grid Remez partition over `Ici a` and `Iic a`
-  set Eset : Set ℝ := {x : ℝ | |P.eval x| ≤ t}
-  have hEm : MeasurableSet Eset := (isClosed_le hP_cont continuous_const).measurableSet
-  have hlen_bound : ∀ {L_int c d : ℝ}, c < d → d - c = L_int → Icc a b ⊆ Icc c d →
+private lemma carbery_wright_1d_density_pos_halfline {f : ℝ → ℝ}
+    (hf_nonneg : ∀ x, 0 ≤ f x) (hf_int : Integrable f volume)
+    {a b M : ℝ} (hab : a < b) (hM_pos : 0 < M)
+    (hf_le_M : ∀ x, f x ≤ M)
+    (htail_right : ∀ x, b < x → f x ≤ M * Real.exp (-((x - b) / (2 * (b - a)))))
+    {k : ℕ} {E₀ t : ℝ} (hE₀_pos : 0 < E₀) (ht : 0 ≤ t)
+    {Eset : Set ℝ} (hEm : MeasurableSet Eset)
+    (hlen_bound : ∀ {L_int c d : ℝ}, c < d → d - c = L_int → Icc a b ⊆ Icc c d →
       ∀ (A : Set ℝ), MeasurableSet A → A ⊆ Eset → A ⊆ Icc c d →
       volume.real A * E₀ ^ (1 / (k : ℝ)) ≤
-        432 * Real.exp 1 ^ 3 * k * L_int * t ^ (1 / (k : ℝ)) := by
-    intro L_int c d hcd hlen hsubI A hAm hAE hAI
-    have hL_pos : 0 < L_int := hlen ▸ sub_pos.mpr hcd
-    by_cases hA0 : volume.real A = 0
-    · rw [hA0, zero_mul]; positivity
-    have hA_pos : 0 < volume.real A := lt_of_le_of_ne measureReal_nonneg (Ne.symm hA0)
-    have hrem : S₀ ≤ (6 * Real.exp 1 * L_int / volume.real A) ^ k * t := by
-      have h1 := remez_inequality_1d hk P hdeg hcd hAm hAI hA_pos (fun y hy => hAE hy)
-      simpa [S₀, hlen] using h1 xm (hsubI hxm_I)
-    have hE₀_rem : E₀ ≤ (432 * Real.exp 1 ^ 3 * k * L_int / volume.real A) ^ k * t := by
-      refine hE₀_le.trans ?_
-      calc (72 * Real.exp 1 ^ 2 * k) ^ k * S₀
-          ≤ (72 * Real.exp 1 ^ 2 * k) ^ k *
-              ((6 * Real.exp 1 * L_int / volume.real A) ^ k * t) :=
-            mul_le_mul_of_nonneg_left hrem (by positivity)
-        _ = (432 * Real.exp 1 ^ 3 * k * L_int / volume.real A) ^ k * t := by
-            rw [← mul_assoc, ← mul_pow]; congr 2; ring
-    have hr := Real.rpow_le_rpow hE₀_pos.le hE₀_rem (one_div_pos.mpr hk_pos).le
-    rw [Real.mul_rpow (by positivity) ht, ← Real.rpow_natCast,
-      ← Real.rpow_mul (by positivity), mul_one_div_cancel hk_pos.ne', Real.rpow_one] at hr
-    have hmul := mul_le_mul_of_nonneg_left hr hA_pos.le
-    rw [← mul_assoc, mul_div_cancel₀ _ hA_pos.ne'] at hmul
-    linarith
+        432 * Real.exp 1 ^ 3 * k * L_int * t ^ (1 / (k : ℝ))) :
+    (∫ x in Eset ∩ Ici a, f x) * E₀ ^ (1 / (k : ℝ)) ≤
+      (432 * Real.exp 1 ^ 3 * k * (M * (b - a) * Real.exp (1 / 2)) * t ^ (1 / (k : ℝ))) * 20 := by
+  set w : ℝ := b - a
+  have hw_pos : 0 < w := sub_pos.mpr hab
   let Ipos : ℕ → Set ℝ := fun n => Ico (a + (n : ℝ) * w) (a + ((n : ℝ) + 1) * w)
-  let Ineg : ℕ → Set ℝ := fun n => Ioc (a - ((n : ℝ) + 1) * w) (a - (n : ℝ) * w)
   set C0 : ℝ := 432 * Real.exp 1 ^ 3 * k * (M * w * Real.exp (1 / 2)) * t ^ (1 / (k : ℝ))
   have hC0_nonneg : 0 ≤ C0 := by positivity
   have hpos_piece : ∀ n : ℕ,
@@ -690,6 +642,59 @@ theorem carbery_wright_1d_density {f : ℝ → ℝ}
             (M * Real.exp (1 / 2) * Real.exp (-((n : ℝ) / 2))) :=
           mul_le_mul_of_nonneg_right hvol (by positivity)
       _ = C0 * (((n : ℝ) + 1) * Real.exp (-((n : ℝ) / 2))) := by dsimp only [C0]; ring
+  have hIpos_union : ⋃ n : ℕ, Ipos n = Ici a := by
+    ext x; simp only [mem_iUnion, Ipos, mem_Ico, mem_Ici]
+    constructor
+    · rintro ⟨n, h1, _⟩; linarith [mul_nonneg (Nat.cast_nonneg (α := ℝ) n) hw_pos.le]
+    · intro hax
+      refine ⟨⌊(x - a) / w⌋₊, ?_, ?_⟩
+      · have := Nat.floor_le (div_nonneg (sub_nonneg.mpr hax) hw_pos.le)
+        rw [le_div_iff₀ hw_pos] at this; linarith
+      · have := Nat.lt_floor_add_one ((x - a) / w)
+        rw [div_lt_iff₀ hw_pos] at this; linarith
+  have hIpos_disj : Pairwise (Function.onFun Disjoint Ipos) := fun m n hne => by
+    rw [Function.onFun, Set.disjoint_left]; intro x hxm hxn
+    rcases lt_or_gt_of_ne hne with hlt | hgt
+    · have hmn : ((m : ℝ) + 1) * w ≤ (n : ℝ) * w :=
+        mul_le_mul_of_nonneg_right (by exact_mod_cast hlt) hw_pos.le
+      linarith [hxm.2, hxn.1]
+    · have hnm : ((n : ℝ) + 1) * w ≤ (m : ℝ) * w :=
+        mul_le_mul_of_nonneg_right (by exact_mod_cast hgt) hw_pos.le
+      linarith [hxm.1, hxn.2]
+  have hint_pos_sum : ∫ x in Eset ∩ Ici a, f x = ∑' n : ℕ, ∫ x in Eset ∩ Ipos n, f x := by
+    rw [← hIpos_union, Set.inter_iUnion]
+    exact integral_iUnion (fun n => hEm.inter measurableSet_Ico)
+      (fun m n hmn => (hIpos_disj hmn).mono inter_subset_right inter_subset_right)
+      hf_int.integrableOn
+  rw [hint_pos_sum, ← tsum_mul_right]
+  have hsumm : Summable (fun n : ℕ => (∫ x in Eset ∩ Ipos n, f x) * E₀ ^ (1 / (k : ℝ))) :=
+    Summable.of_nonneg_of_le
+      (fun n => mul_nonneg (setIntegral_nonneg (hEm.inter measurableSet_Ico)
+        fun x _ => hf_nonneg x) (by positivity))
+      hpos_piece (summable_nat_add_one_mul_exp_neg_half.mul_left C0)
+  have hle := hsumm.tsum_le_tsum hpos_piece (summable_nat_add_one_mul_exp_neg_half.mul_left C0)
+  rw [tsum_mul_left] at hle
+  exact hle.trans (mul_le_mul_of_nonneg_left tsum_nat_add_one_mul_exp_neg_half_le hC0_nonneg)
+
+private lemma carbery_wright_1d_density_neg_halfline {f : ℝ → ℝ}
+    (hf_nonneg : ∀ x, 0 ≤ f x) (hf_int : Integrable f volume)
+    {a b M : ℝ} (hab : a < b) (hM_pos : 0 < M)
+    (hf_le_M : ∀ x, f x ≤ M)
+    (htail_left : ∀ x, x < a → f x ≤ M * Real.exp (-((a - x) / (2 * (b - a)))))
+    {k : ℕ} {E₀ t : ℝ} (hE₀_pos : 0 < E₀) (ht : 0 ≤ t)
+    {Eset : Set ℝ} (hEm : MeasurableSet Eset)
+    (hlen_bound : ∀ {L_int c d : ℝ}, c < d → d - c = L_int → Icc a b ⊆ Icc c d →
+      ∀ (A : Set ℝ), MeasurableSet A → A ⊆ Eset → A ⊆ Icc c d →
+      volume.real A * E₀ ^ (1 / (k : ℝ)) ≤
+        432 * Real.exp 1 ^ 3 * k * L_int * t ^ (1 / (k : ℝ))) :
+    (∫ x in Eset ∩ Iic a, f x) * E₀ ^ (1 / (k : ℝ)) ≤
+      2 * ((432 * Real.exp 1 ^ 3 * k * (M * (b - a) * Real.exp (1 / 2)) *
+        t ^ (1 / (k : ℝ))) * 20) := by
+  set w : ℝ := b - a
+  have hw_pos : 0 < w := sub_pos.mpr hab
+  let Ineg : ℕ → Set ℝ := fun n => Ioc (a - ((n : ℝ) + 1) * w) (a - (n : ℝ) * w)
+  set C0 : ℝ := 432 * Real.exp 1 ^ 3 * k * (M * w * Real.exp (1 / 2)) * t ^ (1 / (k : ℝ))
+  have hC0_nonneg : 0 ≤ C0 := by positivity
   have hneg_piece : ∀ n : ℕ,
       (∫ x in Eset ∩ Ineg n, f x) * E₀ ^ (1 / (k : ℝ)) ≤
         (2 * C0) * (((n : ℝ) + 1) * Real.exp (-((n : ℝ) / 2))) := by
@@ -735,16 +740,6 @@ theorem carbery_wright_1d_density {f : ℝ → ℝ}
       _ ≤ (432 * Real.exp 1 ^ 3 * k * (2 * ((n : ℝ) + 1) * w) * t ^ (1 / (k : ℝ))) *
             (M * Real.exp (1 / 2) * Real.exp (-((n : ℝ) / 2))) := by gcongr
       _ = (2 * C0) * (((n : ℝ) + 1) * Real.exp (-((n : ℝ) / 2))) := by dsimp only [C0]; ring
-  have hIpos_union : ⋃ n : ℕ, Ipos n = Ici a := by
-    ext x; simp only [mem_iUnion, Ipos, mem_Ico, mem_Ici]
-    constructor
-    · rintro ⟨n, h1, _⟩; linarith [mul_nonneg (Nat.cast_nonneg (α := ℝ) n) hw_pos.le]
-    · intro hax
-      refine ⟨⌊(x - a) / w⌋₊, ?_, ?_⟩
-      · have := Nat.floor_le (div_nonneg (sub_nonneg.mpr hax) hw_pos.le)
-        rw [le_div_iff₀ hw_pos] at this; linarith
-      · have := Nat.lt_floor_add_one ((x - a) / w)
-        rw [div_lt_iff₀ hw_pos] at this; linarith
   have hIneg_union : ⋃ n : ℕ, Ineg n = Iic a := by
     ext x; simp only [mem_iUnion, Ineg, mem_Ioc, mem_Iic]
     constructor
@@ -755,15 +750,6 @@ theorem carbery_wright_1d_density {f : ℝ → ℝ}
         rw [div_lt_iff₀ hw_pos] at this; linarith
       · have := Nat.floor_le (div_nonneg (sub_nonneg.mpr hxa) hw_pos.le)
         rw [le_div_iff₀ hw_pos] at this; linarith
-  have hIpos_disj : Pairwise (Function.onFun Disjoint Ipos) := fun m n hne => by
-    rw [Function.onFun, Set.disjoint_left]; intro x hxm hxn
-    rcases lt_or_gt_of_ne hne with hlt | hgt
-    · have hmn : ((m : ℝ) + 1) * w ≤ (n : ℝ) * w :=
-        mul_le_mul_of_nonneg_right (by exact_mod_cast hlt) hw_pos.le
-      linarith [hxm.2, hxn.1]
-    · have hnm : ((n : ℝ) + 1) * w ≤ (m : ℝ) * w :=
-        mul_le_mul_of_nonneg_right (by exact_mod_cast hgt) hw_pos.le
-      linarith [hxm.1, hxn.2]
   have hIneg_disj : Pairwise (Function.onFun Disjoint Ineg) := fun m n hne => by
     rw [Function.onFun, Set.disjoint_left]; intro x hxm hxn
     rcases lt_or_gt_of_ne hne with hlt | hgt
@@ -773,16 +759,91 @@ theorem carbery_wright_1d_density {f : ℝ → ℝ}
     · have hnm : ((n : ℝ) + 1) * w ≤ (m : ℝ) * w :=
         mul_le_mul_of_nonneg_right (by exact_mod_cast hgt) hw_pos.le
       linarith [hxm.2, hxn.1]
-  have hint_pos_sum : ∫ x in Eset ∩ Ici a, f x = ∑' n : ℕ, ∫ x in Eset ∩ Ipos n, f x := by
-    rw [← hIpos_union, Set.inter_iUnion]
-    exact integral_iUnion (fun n => hEm.inter measurableSet_Ico)
-      (fun m n hmn => (hIpos_disj hmn).mono inter_subset_right inter_subset_right)
-      hf_int.integrableOn
   have hint_neg_sum : ∫ x in Eset ∩ Iic a, f x = ∑' n : ℕ, ∫ x in Eset ∩ Ineg n, f x := by
     rw [← hIneg_union, Set.inter_iUnion]
     exact integral_iUnion (fun n => hEm.inter measurableSet_Ioc)
       (fun m n hmn => (hIneg_disj hmn).mono inter_subset_right inter_subset_right)
       hf_int.integrableOn
+  rw [hint_neg_sum, ← tsum_mul_right]
+  have hsumm : Summable (fun n : ℕ => (∫ x in Eset ∩ Ineg n, f x) * E₀ ^ (1 / (k : ℝ))) :=
+    Summable.of_nonneg_of_le
+      (fun n => mul_nonneg (setIntegral_nonneg (hEm.inter measurableSet_Ioc)
+        fun x _ => hf_nonneg x) (by positivity))
+      hneg_piece (summable_nat_add_one_mul_exp_neg_half.mul_left (2 * C0))
+  have hle := hsumm.tsum_le_tsum hneg_piece
+    (summable_nat_add_one_mul_exp_neg_half.mul_left (2 * C0))
+  rw [tsum_mul_left] at hle
+  have h2 : 2 * C0 * ∑' n : ℕ, ((n : ℝ) + 1) * Real.exp (-((n : ℝ) / 2)) ≤ 2 * C0 * 20 :=
+    mul_le_mul_of_nonneg_left tsum_nat_add_one_mul_exp_neg_half_le (by positivity)
+  linarith
+
+/-- **1D Carbery–Wright Inequality for Bounded Measurable Log-Concave Probability Densities:**
+if `f : ℝ → ℝ` is a bounded, nonnegative, measurable log-concave probability density (`∫ f = 1`),
+then for every polynomial `P` of degree at most `k` (`1 ≤ k`) and every `t ≥ 0`,
+`(∫ x in {|P(x)| ≤ t}, f x) * (∫ x, |P(x)| * f x)^(1/k) ≤ carberyWrightConst * k * t^(1/k)`. -/
+theorem carbery_wright_1d_density {f : ℝ → ℝ}
+    (hf_meas : Measurable f) (hf_nonneg : ∀ x, 0 ≤ f x)
+    (hf_bdd : ∃ B : ℝ, ∀ x, f x ≤ B)
+    (hf_int : Integrable f volume) (hf_one : ∫ x, f x = 1)
+    (hf_lc : ∀ x y t : ℝ, 0 < t → t < 1 →
+      f x ^ (1 - t) * f y ^ t ≤ f ((1 - t) * x + t * y))
+    {k : ℕ} (hk : 1 ≤ k) (P : Polynomial ℝ) (hdeg : P.natDegree ≤ k)
+    {t : ℝ} (ht : 0 ≤ t) :
+    (∫ x in {x : ℝ | |P.eval x| ≤ t}, f x) * (∫ x, |P.eval x| * f x) ^ (1 / (k : ℝ)) ≤
+      carberyWrightConst * k * t ^ (1 / (k : ℝ)) := by
+  have hk_pos : (0 : ℝ) < (k : ℝ) := Nat.cast_pos.mpr (Nat.pos_of_ne_zero (by omega))
+  set E₀ : ℝ := ∫ x, |P.eval x| * f x
+  have hE₀_nonneg : 0 ≤ E₀ := integral_nonneg fun x => mul_nonneg (abs_nonneg _) (hf_nonneg x)
+  by_cases hE₀_zero : E₀ = 0
+  · rw [hE₀_zero, Real.zero_rpow (one_div_pos.mpr hk_pos).ne', mul_zero]
+    have hC := carberyWrightConst_pos; positivity
+  have hE₀_pos : 0 < E₀ := lt_of_le_of_ne hE₀_nonneg (Ne.symm hE₀_zero)
+  obtain ⟨a, b, M, hab, hM_pos, hMw_le, hf_le_M, htail_right, htail_left⟩ :=
+    logConcave_density_core_interval hf_nonneg hf_bdd hf_int hf_one hf_lc
+  set w : ℝ := b - a
+  have hP_cont : Continuous (fun x : ℝ => |P.eval x|) := continuous_abs.comp P.continuous
+  obtain ⟨xm, hxm_I, hxm_max⟩ :=
+    isCompact_Icc.exists_isMaxOn ⟨a, ⟨le_rfl, hab.le⟩⟩ hP_cont.continuousOn
+  set S₀ : ℝ := |P.eval xm|
+  have hP_le_S₀ : ∀ y ∈ Icc a b, |P.eval y| ≤ S₀ := fun y hy => hxm_max hy
+  have hE₀_le : E₀ ≤ (72 * Real.exp 1 ^ 2 * k) ^ k * S₀ :=
+    logConcave_density_moment_bound hf_meas hf_nonneg hk P hdeg hab hMw_le hf_le_M
+      htail_right htail_left hP_le_S₀
+  set Eset : Set ℝ := {x : ℝ | |P.eval x| ≤ t}
+  have hEm : MeasurableSet Eset := (isClosed_le hP_cont continuous_const).measurableSet
+  have hlen_bound : ∀ {L_int c d : ℝ}, c < d → d - c = L_int → Icc a b ⊆ Icc c d →
+      ∀ (A : Set ℝ), MeasurableSet A → A ⊆ Eset → A ⊆ Icc c d →
+      volume.real A * E₀ ^ (1 / (k : ℝ)) ≤
+        432 * Real.exp 1 ^ 3 * k * L_int * t ^ (1 / (k : ℝ)) := by
+    intro L_int c d hcd hlen hsubI A hAm hAE hAI
+    have hL_pos : 0 < L_int := hlen ▸ sub_pos.mpr hcd
+    by_cases hA0 : volume.real A = 0
+    · rw [hA0, zero_mul]; positivity
+    have hA_pos : 0 < volume.real A := lt_of_le_of_ne measureReal_nonneg (Ne.symm hA0)
+    have hrem : S₀ ≤ (6 * Real.exp 1 * L_int / volume.real A) ^ k * t := by
+      have h1 := remez_inequality_1d hk P hdeg hcd hAm hAI hA_pos (fun y hy => hAE hy)
+      simpa [S₀, hlen] using h1 xm (hsubI hxm_I)
+    have hE₀_rem : E₀ ≤ (432 * Real.exp 1 ^ 3 * k * L_int / volume.real A) ^ k * t := by
+      refine hE₀_le.trans ?_
+      calc (72 * Real.exp 1 ^ 2 * k) ^ k * S₀
+          ≤ (72 * Real.exp 1 ^ 2 * k) ^ k *
+              ((6 * Real.exp 1 * L_int / volume.real A) ^ k * t) :=
+            mul_le_mul_of_nonneg_left hrem (by positivity)
+        _ = (432 * Real.exp 1 ^ 3 * k * L_int / volume.real A) ^ k * t := by
+            rw [← mul_assoc, ← mul_pow]; congr 2; ring
+    have hr := Real.rpow_le_rpow hE₀_pos.le hE₀_rem (one_div_pos.mpr hk_pos).le
+    rw [Real.mul_rpow (by positivity) ht, ← Real.rpow_natCast,
+      ← Real.rpow_mul (by positivity), mul_one_div_cancel hk_pos.ne', Real.rpow_one] at hr
+    have hmul := mul_le_mul_of_nonneg_left hr hA_pos.le
+    rw [← mul_assoc, mul_div_cancel₀ _ hA_pos.ne'] at hmul
+    linarith
+  set C0 : ℝ := 432 * Real.exp 1 ^ 3 * k * (M * w * Real.exp (1 / 2)) * t ^ (1 / (k : ℝ))
+  have hpos_sum_le : (∫ x in Eset ∩ Ici a, f x) * E₀ ^ (1 / (k : ℝ)) ≤ C0 * 20 :=
+    carbery_wright_1d_density_pos_halfline hf_nonneg hf_int hab hM_pos hf_le_M htail_right
+      hE₀_pos ht hEm hlen_bound
+  have hneg_sum_le : (∫ x in Eset ∩ Iic a, f x) * E₀ ^ (1 / (k : ℝ)) ≤ 2 * (C0 * 20) :=
+    carbery_wright_1d_density_neg_halfline hf_nonneg hf_int hab hM_pos hf_le_M htail_left
+      hE₀_pos ht hEm hlen_bound
   have hE_split : ∫ x in Eset, f x ≤ (∫ x in Eset ∩ Ici a, f x) + (∫ x in Eset ∩ Iic a, f x) := by
     have hunion : Eset = (Eset ∩ Iio a) ∪ (Eset ∩ Ici a) := by
       ext x; simp only [mem_union, mem_inter_iff, mem_Iio, mem_Ici]
@@ -797,29 +858,6 @@ theorem carbery_wright_1d_density {f : ℝ → ℝ}
       setIntegral_mono_set hf_int.integrableOn (Eventually.of_forall hf_nonneg)
         (Eventually.of_forall (Set.inter_subset_inter_right Eset Iio_subset_Iic_self))
     linarith
-  have hpos_sum_le : (∫ x in Eset ∩ Ici a, f x) * E₀ ^ (1 / (k : ℝ)) ≤ C0 * 20 := by
-    rw [hint_pos_sum, ← tsum_mul_right]
-    have hsumm : Summable (fun n : ℕ => (∫ x in Eset ∩ Ipos n, f x) * E₀ ^ (1 / (k : ℝ))) :=
-      Summable.of_nonneg_of_le
-        (fun n => mul_nonneg (setIntegral_nonneg (hEm.inter measurableSet_Ico)
-          fun x _ => hf_nonneg x) (by positivity))
-        hpos_piece (summable_nat_add_one_mul_exp_neg_half.mul_left C0)
-    have hle := hsumm.tsum_le_tsum hpos_piece (summable_nat_add_one_mul_exp_neg_half.mul_left C0)
-    rw [tsum_mul_left] at hle
-    exact hle.trans (mul_le_mul_of_nonneg_left tsum_nat_add_one_mul_exp_neg_half_le hC0_nonneg)
-  have hneg_sum_le : (∫ x in Eset ∩ Iic a, f x) * E₀ ^ (1 / (k : ℝ)) ≤ 2 * (C0 * 20) := by
-    rw [hint_neg_sum, ← tsum_mul_right]
-    have hsumm : Summable (fun n : ℕ => (∫ x in Eset ∩ Ineg n, f x) * E₀ ^ (1 / (k : ℝ))) :=
-      Summable.of_nonneg_of_le
-        (fun n => mul_nonneg (setIntegral_nonneg (hEm.inter measurableSet_Ioc)
-          fun x _ => hf_nonneg x) (by positivity))
-        hneg_piece (summable_nat_add_one_mul_exp_neg_half.mul_left (2 * C0))
-    have hle := hsumm.tsum_le_tsum hneg_piece
-      (summable_nat_add_one_mul_exp_neg_half.mul_left (2 * C0))
-    rw [tsum_mul_left] at hle
-    have h2 : 2 * C0 * ∑' n : ℕ, ((n : ℝ) + 1) * Real.exp (-((n : ℝ) / 2)) ≤ 2 * C0 * 20 :=
-      mul_le_mul_of_nonneg_left tsum_nat_add_one_mul_exp_neg_half_le (by positivity)
-    linarith
   have htot : (∫ x in Eset, f x) * E₀ ^ (1 / (k : ℝ)) ≤ 60 * C0 := by
     have h1 := mul_le_mul_of_nonneg_right hE_split (by positivity : 0 ≤ E₀ ^ (1 / (k : ℝ)))
     rw [add_mul] at h1; linarith
@@ -829,7 +867,7 @@ theorem carbery_wright_1d_density {f : ℝ → ℝ}
     calc Real.exp 1 ^ 3 * (M * w * Real.exp (1 / 2))
         ≤ Real.exp 1 ^ 3 * (Real.exp 1 * Real.exp (1 / 2)) := by gcongr
       _ = Real.exp (9 / 2 : ℝ) := by
-          rw [show Real.exp 1 ^ 3 = Real.exp 3 by rw [← Real.exp_nat_mul]; norm_num,
+          rw [show Real.exp 1 ^ 3 = Real.exp 3 by rw [← Real.exp_natCast_mul]; norm_num,
             ← Real.exp_add, ← Real.exp_add]; congr 1; norm_num
       _ ≤ Real.exp 5 := Real.exp_le_exp.mpr (by norm_num)
   calc 60 * (432 * Real.exp 1 ^ 3 * k * (M * w * Real.exp (1 / 2)) * t ^ (1 / (k : ℝ)))
@@ -841,6 +879,228 @@ end CarberyWright1DDensity
 /-! ### 2. 1D Carbery–Wright for Arbitrary Compactly Supported Log-Concave Measures -/
 
 section CarberyWright1D
+
+private lemma map_add_smul_uniform_eq_withDensity {ν : Measure ℝ} [IsProbabilityMeasure ν]
+    {δ : ℝ} (hδ : 0 < δ) :
+    let u1 : Measure ℝ := (ENNReal.ofReal 2)⁻¹ • volume.restrict (Icc (-1 : ℝ) 1)
+    let fδ : ℝ → ℝ := fun x => (2 * δ)⁻¹ * ν.real (Icc (x - δ) (x + δ))
+    Measurable fδ ∧
+      (ν.prod u1).map (fun p : ℝ × ℝ => p.1 + δ * p.2) =
+        volume.withDensity (fun x => ENNReal.ofReal (fδ x)) := by
+  intro u1 fδ
+  let addδ : ℝ × ℝ → ℝ := fun p => p.1 + δ * p.2
+  have haddδ_cont : Continuous addδ := continuous_fst.add (continuous_const.mul continuous_snd)
+  have hfδ_meas : Measurable fδ := by
+    have hm_set : Measurable (fun x : ℝ => ν {y : ℝ | x - δ ≤ y ∧ y ≤ x + δ}) := by
+      have hind : Measurable (fun p : ℝ × ℝ =>
+          ({q : ℝ × ℝ | q.1 - δ ≤ q.2 ∧ q.2 ≤ q.1 + δ}).indicator (fun _ => (1 : ℝ≥0∞)) p) :=
+        measurable_const.indicator
+          ((isClosed_le (continuous_fst.sub continuous_const) continuous_snd).measurableSet.inter
+            (isClosed_le continuous_snd (continuous_fst.add continuous_const)).measurableSet)
+      have hlint := hind.lintegral_prod_right' (ν := ν)
+      have hlint_eq : (fun x : ℝ => ∫⁻ y,
+          ({q : ℝ × ℝ | q.1 - δ ≤ q.2 ∧ q.2 ≤ q.1 + δ}).indicator (fun _ => (1 : ℝ≥0∞)) (x, y)
+            ∂ν) = fun x : ℝ => ν {y : ℝ | x - δ ≤ y ∧ y ≤ x + δ} := by
+        ext x
+        have hmx : MeasurableSet {y : ℝ | x - δ ≤ y ∧ y ≤ x + δ} :=
+          (isClosed_le continuous_const continuous_id).measurableSet.inter
+            (isClosed_le continuous_id continuous_const).measurableSet
+        rw [← lintegral_indicator_one hmx]
+        refine lintegral_congr fun y => ?_
+        by_cases h : x - δ ≤ y ∧ y ≤ x + δ
+        · rw [Set.indicator_of_mem h, Set.indicator_of_mem h]; rfl
+        · rw [Set.indicator_of_notMem h, Set.indicator_of_notMem h]
+      rwa [hlint_eq] at hlint
+    exact measurable_const.mul (ENNReal.measurable_toReal.comp hm_set)
+  have hm_mul : Measurable (fun z : ℝ => δ * z) := measurable_const.mul measurable_id
+  have hmap_mul : (volume : Measure ℝ).map (fun z : ℝ => δ * z) =
+      ENNReal.ofReal δ⁻¹ • (volume : Measure ℝ) := by
+    ext s hs
+    rw [Measure.map_apply hm_mul hs, smul_apply, smul_eq_mul]
+    have hpre : (fun z : ℝ => δ * z) ⁻¹' s = δ⁻¹ • s := by
+      ext z
+      simp only [Set.mem_preimage, Set.mem_smul_set_iff_inv_smul_mem₀ (inv_ne_zero hδ.ne'),
+        inv_inv, smul_eq_mul]
+    rw [hpre, Measure.addHaar_smul, Module.finrank_self, pow_one, abs_of_pos (inv_pos.mpr hδ)]
+  refine ⟨hfδ_meas, ?_⟩
+  ext S hSm
+  rw [Measure.map_apply haddδ_cont.measurable hSm, withDensity_apply _ hSm]
+  have hmeas_ind : Measurable
+      (fun p : ℝ × ℝ => (addδ ⁻¹' S).indicator (fun _ => (1 : ℝ≥0∞)) p) :=
+    measurable_const.indicator (haddδ_cont.measurable hSm)
+  rw [← lintegral_indicator_one (haddδ_cont.measurable hSm)]
+  change ∫⁻ p : ℝ × ℝ, (addδ ⁻¹' S).indicator (fun _ => (1 : ℝ≥0∞)) p ∂(ν.prod u1) = _
+  rw [lintegral_prod _ hmeas_ind.aemeasurable]
+  have hinner : ∀ y : ℝ,
+      ∫⁻ z, (addδ ⁻¹' S).indicator (fun _ => (1 : ℝ≥0∞)) (y, z) ∂u1 =
+        ∫⁻ x in S, ENNReal.ofReal (2 * δ)⁻¹ *
+          (Icc (x - δ) (x + δ)).indicator (fun _ => (1 : ℝ≥0∞)) y := by
+    intro y
+    dsimp only [u1]
+    rw [lintegral_smul_measure]
+    have hvol_e : ∀ g : ℝ → ℝ≥0∞, Measurable g →
+        ∫⁻ z, g (y + δ * z) = ENNReal.ofReal δ⁻¹ * ∫⁻ x, g x := by
+      intro g hg
+      have hgy : Measurable (fun t : ℝ => g (y + t)) :=
+        hg.comp (measurable_const.add measurable_id)
+      have h1 := lintegral_map hgy hm_mul (μ := (volume : Measure ℝ))
+      rw [hmap_mul, lintegral_smul_measure, smul_eq_mul,
+        lintegral_add_left_eq_self g y] at h1
+      exact h1.symm
+    have hmeas_g : Measurable (fun x : ℝ =>
+        (Icc (y - δ) (y + δ)).indicator (fun _ => (1 : ℝ≥0∞)) x *
+          S.indicator (fun _ => (1 : ℝ≥0∞)) x) :=
+      (measurable_const.indicator measurableSet_Icc).mul (measurable_const.indicator hSm)
+    have hlhs_eq :
+        ∫⁻ z in Icc (-1 : ℝ) 1, (addδ ⁻¹' S).indicator (fun _ => (1 : ℝ≥0∞)) (y, z) =
+          ∫⁻ z, (Icc (y - δ) (y + δ)).indicator (fun _ => (1 : ℝ≥0∞)) (y + δ * z) *
+            S.indicator (fun _ => (1 : ℝ≥0∞)) (y + δ * z) := by
+      rw [← lintegral_indicator measurableSet_Icc]
+      refine lintegral_congr fun z => ?_
+      by_cases hz : z ∈ Icc (-1 : ℝ) 1 <;> by_cases hS : y + δ * z ∈ S
+      · have hmem : y + δ * z ∈ Icc (y - δ) (y + δ) :=
+          ⟨by nlinarith [hz.1], by nlinarith [hz.2]⟩
+        simp [hz, hS, hmem, addδ]
+      · have hmem : y + δ * z ∈ Icc (y - δ) (y + δ) :=
+          ⟨by nlinarith [hz.1], by nlinarith [hz.2]⟩
+        simp [hz, hS, hmem, addδ]
+      · have hnot : y + δ * z ∉ Icc (y - δ) (y + δ) := fun h =>
+          hz ⟨by nlinarith [h.1], by nlinarith [h.2]⟩
+        simp [hz, hnot]
+      · have hnot : y + δ * z ∉ Icc (y - δ) (y + δ) := fun h =>
+          hz ⟨by nlinarith [h.1], by nlinarith [h.2]⟩
+        simp [hz, hnot]
+    rw [hlhs_eq, hvol_e _ hmeas_g, smul_eq_mul, ← mul_assoc,
+      ← ENNReal.ofReal_inv_of_pos two_pos, ← ENNReal.ofReal_mul (by positivity),
+      show (2 : ℝ)⁻¹ * δ⁻¹ = (2 * δ)⁻¹ by ring, ← lintegral_const_mul _ hmeas_g,
+      ← lintegral_indicator hSm]
+    refine lintegral_congr fun x => ?_
+    by_cases hxS : x ∈ S
+    · rw [indicator_of_mem hxS, indicator_of_mem hxS, mul_one]
+      by_cases hxy : y ∈ Icc (x - δ) (x + δ)
+      · have hmem : x ∈ Icc (y - δ) (y + δ) := ⟨by linarith [hxy.2], by linarith [hxy.1]⟩
+        simp [hxy, hmem]
+      · have hnot : x ∉ Icc (y - δ) (y + δ) := fun h =>
+          hxy ⟨by linarith [h.2], by linarith [h.1]⟩
+        simp [hxy, hnot]
+    · simp [hxS]
+  simp_rw [hinner]
+  let K : ℝ → ℝ → ℝ≥0∞ := fun y x => ENNReal.ofReal (2 * δ)⁻¹ *
+      (Icc (x - δ) (x + δ)).indicator (fun _ => (1 : ℝ≥0∞)) y
+  have hmeas_K : Measurable (Function.uncurry K) := by
+    have heq : Function.uncurry K = fun p : ℝ × ℝ => ENNReal.ofReal (2 * δ)⁻¹ *
+        ({q : ℝ × ℝ | q.2 - δ ≤ q.1 ∧ q.1 ≤ q.2 + δ}).indicator (fun _ => (1 : ℝ≥0∞)) p := by
+      ext ⟨y, x⟩; rfl
+    rw [heq]
+    exact measurable_const.mul (measurable_const.indicator
+      ((isClosed_le (continuous_snd.sub continuous_const) continuous_fst).measurableSet.inter
+        (isClosed_le continuous_fst (continuous_snd.add continuous_const)).measurableSet))
+  change ∫⁻ y, ∫⁻ x, K y x ∂(volume.restrict S) ∂ν = _
+  rw [lintegral_lintegral_swap hmeas_K.aemeasurable]
+  dsimp only [K]
+  refine setLIntegral_congr_fun hSm fun x _ => ?_
+  rw [lintegral_const_mul _ (measurable_const.indicator measurableSet_Icc)]
+  change ENNReal.ofReal (2 * δ)⁻¹ * ∫⁻ a, (Icc (x - δ) (x + δ)).indicator 1 a ∂ν = _
+  rw [lintegral_indicator_one measurableSet_Icc]
+  dsimp only [fδ, Measure.real]
+  rw [ENNReal.ofReal_mul (by positivity), ENNReal.ofReal_toReal (measure_ne_top _ _)]
+
+private lemma carbery_wright_1d_conv_bound {ν : Measure ℝ} [IsProbabilityMeasure ν]
+    (hν_lc : IsLogConcaveMeasure ν)
+    {k : ℕ} (hk : 1 ≤ k) (P : Polynomial ℝ) (hdeg : P.natDegree ≤ k)
+    {δ : ℝ} (hδ : 0 < δ)
+    {φ : ℝ → ℝ} (hφ_cont : Continuous φ) (hφ_nonneg : ∀ x, 0 ≤ φ x) (hφ_le1 : ∀ x, φ x ≤ 1)
+    {s0 : ℝ} (hs0 : 0 ≤ s0) (hφ_supp : ∀ x, s0 < |P.eval x| → φ x = 0) :
+    let u1 : Measure ℝ := (ENNReal.ofReal 2)⁻¹ • volume.restrict (Icc (-1 : ℝ) 1)
+    (∫ p : ℝ × ℝ, φ (p.1 + δ * p.2) ∂(ν.prod u1)) *
+      (∫ p : ℝ × ℝ, |P.eval (p.1 + δ * p.2)| ∂(ν.prod u1)) ^ (1 / (k : ℝ)) ≤
+      carberyWrightConst * k * s0 ^ (1 / (k : ℝ)) := by
+  intro u1
+  have hu1_prob : IsProbabilityMeasure u1 := ⟨by
+    dsimp only [u1]
+    rw [smul_apply, smul_eq_mul, Measure.restrict_apply_univ, Real.volume_Icc,
+      show (1 : ℝ) - (-1) = 2 by norm_num,
+      ENNReal.inv_mul_cancel (by norm_num) ENNReal.ofReal_ne_top]⟩
+  let fδ : ℝ → ℝ := fun x => (2 * δ)⁻¹ * ν.real (Icc (x - δ) (x + δ))
+  have hfδ_nonneg : ∀ x, 0 ≤ fδ x := fun _ => mul_nonneg (by positivity) measureReal_nonneg
+  have hfδ_le : ∀ x, fδ x ≤ (2 * δ)⁻¹ := fun x => by
+    dsimp only [fδ]
+    have h1 : ν.real (Icc (x - δ) (x + δ)) ≤ 1 :=
+      (ENNReal.toReal_mono ENNReal.one_ne_top prob_le_one).trans_eq ENNReal.toReal_one
+    nlinarith [inv_pos.mpr (show 0 < 2 * δ by linarith)]
+  let addδ : ℝ × ℝ → ℝ := fun p => p.1 + δ * p.2
+  have haddδ_cont : Continuous addδ := continuous_fst.add (continuous_const.mul continuous_snd)
+  obtain ⟨hfδ_meas, hmap_eq_wd⟩ := map_add_smul_uniform_eq_withDensity (ν := ν) hδ
+  have huniv : ∫⁻ x, ENNReal.ofReal (fδ x) = 1 := by
+    have h := congrArg (fun m => m Set.univ) hmap_eq_wd
+    rw [Measure.map_apply haddδ_cont.measurable MeasurableSet.univ, Set.preimage_univ,
+      measure_univ, withDensity_apply _ MeasurableSet.univ, Measure.restrict_univ] at h
+    exact h.symm
+  have hfδ_int : Integrable fδ volume := by
+    refine ⟨hfδ_meas.aestronglyMeasurable, ?_⟩
+    rw [HasFiniteIntegral]
+    have heq : ∫⁻ x, ‖fδ x‖ₑ = ∫⁻ x, ENNReal.ofReal (fδ x) :=
+      lintegral_congr fun x => by rw [Real.eNorm_eq_ofReal (hfδ_nonneg x)]
+    rw [heq, huniv]; exact ENNReal.one_lt_top
+  have hfδ_one : ∫ x, fδ x = 1 := by
+    rw [integral_eq_lintegral_of_nonneg_ae (Eventually.of_forall hfδ_nonneg)
+      hfδ_meas.aestronglyMeasurable, huniv, ENNReal.toReal_one]
+  have hfδ_lc : ∀ x y r : ℝ, 0 < r → r < 1 →
+      fδ x ^ (1 - r) * fδ y ^ r ≤ fδ ((1 - r) * x + r * y) := by
+    intro x y r hr0 hr1
+    have hsub : (1 - r) • Icc (x - δ) (x + δ) + r • Icc (y - δ) (y + δ) ⊆
+        Icc (((1 - r) * x + r * y) - δ) (((1 - r) * x + r * y) + δ) := by
+      rintro _ ⟨_, ⟨u, hu, rfl⟩, _, ⟨v, hv, rfl⟩, rfl⟩
+      simp only [smul_eq_mul, mem_Icc] at hu hv ⊢
+      constructor <;> nlinarith [hu.1, hu.2, hv.1, hv.2]
+    have hlc_enn := (hν_lc measurableSet_Icc measurableSet_Icc hr0 hr1).trans (measure_mono hsub)
+    have hlc_real := ENNReal.toReal_mono (measure_ne_top _ _) hlc_enn
+    rw [ENNReal.toReal_mul, ← ENNReal.toReal_rpow, ← ENNReal.toReal_rpow] at hlc_real
+    dsimp only [fδ, Measure.real]
+    rw [Real.mul_rpow (by positivity) ENNReal.toReal_nonneg,
+      Real.mul_rpow (by positivity) ENNReal.toReal_nonneg]
+    have hinv_split : (2 * δ)⁻¹ ^ (1 - r) * (2 * δ)⁻¹ ^ r = (2 * δ)⁻¹ := by
+      rw [← Real.rpow_add (by positivity), sub_add_cancel, Real.rpow_one]
+    calc (2 * δ)⁻¹ ^ (1 - r) * (ν (Icc (x - δ) (x + δ))).toReal ^ (1 - r) *
+          ((2 * δ)⁻¹ ^ r * (ν (Icc (y - δ) (y + δ))).toReal ^ r)
+        = ((2 * δ)⁻¹ ^ (1 - r) * (2 * δ)⁻¹ ^ r) *
+            ((ν (Icc (x - δ) (x + δ))).toReal ^ (1 - r) *
+              (ν (Icc (y - δ) (y + δ))).toReal ^ r) := by ring
+      _ = (2 * δ)⁻¹ * ((ν (Icc (x - δ) (x + δ))).toReal ^ (1 - r) *
+            (ν (Icc (y - δ) (y + δ))).toReal ^ r) := by rw [hinv_split]
+      _ ≤ (2 * δ)⁻¹ * (ν (Icc (((1 - r) * x + r * y) - δ) (((1 - r) * x + r * y) + δ))).toReal :=
+          mul_le_mul_of_nonneg_left hlc_real (by positivity)
+  have hint_transfer : ∀ {ψ : ℝ → ℝ}, Continuous ψ →
+      ∫ p : ℝ × ℝ, ψ (p.1 + δ * p.2) ∂(ν.prod u1) = ∫ x, ψ x * fδ x := by
+    intro ψ hψ
+    have h1 : ∫ p : ℝ × ℝ, ψ (addδ p) ∂(ν.prod u1) = ∫ x, ψ x ∂((ν.prod u1).map addδ) :=
+      (integral_map haddδ_cont.measurable.aemeasurable hψ.aestronglyMeasurable).symm
+    rw [h1, hmap_eq_wd]
+    change (∫ x, ψ x ∂volume.withDensity (ENNReal.ofReal ∘ fδ)) = _
+    rw [integral_withDensity_eq_integral_toReal_smul
+      (ENNReal.measurable_ofReal.comp hfδ_meas)
+      (Eventually.of_forall fun _ => ENNReal.ofReal_lt_top)]
+    refine integral_congr_ae (Eventually.of_forall fun x => ?_)
+    change (ENNReal.ofReal (fδ x)).toReal • ψ x = ψ x * fδ x
+    rw [ENNReal.toReal_ofReal (hfδ_nonneg x), smul_eq_mul, mul_comm]
+  rw [hint_transfer hφ_cont,
+    hint_transfer (ψ := fun x => |P.eval x|) (continuous_abs.comp P.continuous)]
+  have hφ_le_ind : ∫ x, φ x * fδ x ≤ ∫ x in {x : ℝ | |P.eval x| ≤ s0}, fδ x := by
+    have hmS : MeasurableSet {x : ℝ | |P.eval x| ≤ s0} :=
+      (isClosed_le (continuous_abs.comp P.continuous) continuous_const).measurableSet
+    rw [← integral_indicator hmS]
+    have hφf_int : Integrable (fun x => φ x * fδ x) volume :=
+      hfδ_int.mono' (hφ_cont.measurable.mul hfδ_meas).aestronglyMeasurable
+        (Eventually.of_forall fun x => by
+          rw [Real.norm_of_nonneg (mul_nonneg (hφ_nonneg x) (hfδ_nonneg x))]
+          exact mul_le_of_le_one_left (hfδ_nonneg x) (hφ_le1 x))
+    refine integral_mono hφf_int (hfδ_int.indicator hmS) fun x => ?_
+    by_cases hx : |P.eval x| ≤ s0
+    · rw [indicator_of_mem hx]; exact mul_le_of_le_one_left (hfδ_nonneg x) (hφ_le1 x)
+    · rw [indicator_of_notMem hx, hφ_supp x (lt_of_not_ge hx), zero_mul]
+  have hcw := carbery_wright_1d_density hfδ_meas hfδ_nonneg ⟨(2 * δ)⁻¹, hfδ_le⟩ hfδ_int hfδ_one
+    hfδ_lc hk P hdeg hs0
+  exact (mul_le_mul_of_nonneg_right hφ_le_ind (by positivity)).trans hcw
 
 /-- **1D Carbery–Wright Inequality:** for any compactly supported 1D log-concave probability
 measure `ν`, polynomial `P` of degree at most `k` (`1 ≤ k`), and `t ≥ 0`,
@@ -870,200 +1130,8 @@ theorem carbery_wright_1d {ν : Measure ℝ} [IsProbabilityMeasure ν]
       (∫ p : ℝ × ℝ, φ (p.1 + δ * p.2) ∂(ν.prod u1)) *
         (∫ p : ℝ × ℝ, |P.eval (p.1 + δ * p.2)| ∂(ν.prod u1)) ^ (1 / (k : ℝ)) ≤
         carberyWrightConst * k * s0 ^ (1 / (k : ℝ)) := by
-    intro δ hδ hδ1 φ hφ_cont hφ_nonneg hφ_le1 s0 hs0 hφ_supp
-    let fδ : ℝ → ℝ := fun x => (2 * δ)⁻¹ * ν.real (Icc (x - δ) (x + δ))
-    have hfδ_nonneg : ∀ x, 0 ≤ fδ x := fun _ => mul_nonneg (by positivity) measureReal_nonneg
-    have hfδ_le : ∀ x, fδ x ≤ (2 * δ)⁻¹ := fun x => by
-      dsimp only [fδ]
-      have h1 : ν.real (Icc (x - δ) (x + δ)) ≤ 1 :=
-        (ENNReal.toReal_mono ENNReal.one_ne_top prob_le_one).trans_eq ENNReal.toReal_one
-      nlinarith [inv_pos.mpr (show 0 < 2 * δ by linarith)]
-    let addδ : ℝ × ℝ → ℝ := fun p => p.1 + δ * p.2
-    have haddδ_cont : Continuous addδ := continuous_fst.add (continuous_const.mul continuous_snd)
-    have hfδ_meas : Measurable fδ := by
-      have hm_set : Measurable (fun x : ℝ => ν {y : ℝ | x - δ ≤ y ∧ y ≤ x + δ}) := by
-        have hind : Measurable (fun p : ℝ × ℝ =>
-            ({q : ℝ × ℝ | q.1 - δ ≤ q.2 ∧ q.2 ≤ q.1 + δ}).indicator (fun _ => (1 : ℝ≥0∞)) p) :=
-          measurable_const.indicator
-            ((isClosed_le (continuous_fst.sub continuous_const) continuous_snd).measurableSet.inter
-              (isClosed_le continuous_snd (continuous_fst.add continuous_const)).measurableSet)
-        have hlint := hind.lintegral_prod_right' (ν := ν)
-        have hlint_eq : (fun x : ℝ => ∫⁻ y,
-            ({q : ℝ × ℝ | q.1 - δ ≤ q.2 ∧ q.2 ≤ q.1 + δ}).indicator (fun _ => (1 : ℝ≥0∞)) (x, y)
-              ∂ν) = fun x : ℝ => ν {y : ℝ | x - δ ≤ y ∧ y ≤ x + δ} := by
-          ext x
-          have hmx : MeasurableSet {y : ℝ | x - δ ≤ y ∧ y ≤ x + δ} :=
-            (isClosed_le continuous_const continuous_id).measurableSet.inter
-              (isClosed_le continuous_id continuous_const).measurableSet
-          rw [← lintegral_indicator_one hmx]
-          refine lintegral_congr fun y => ?_
-          by_cases h : x - δ ≤ y ∧ y ≤ x + δ
-          · rw [Set.indicator_of_mem h, Set.indicator_of_mem h]; rfl
-          · rw [Set.indicator_of_notMem h, Set.indicator_of_notMem h]
-        rwa [hlint_eq] at hlint
-      exact measurable_const.mul (ENNReal.measurable_toReal.comp hm_set)
-    have hm_mul : Measurable (fun z : ℝ => δ * z) := measurable_const.mul measurable_id
-    have hmap_mul : (volume : Measure ℝ).map (fun z : ℝ => δ * z) =
-        ENNReal.ofReal δ⁻¹ • (volume : Measure ℝ) := by
-      ext s hs
-      rw [Measure.map_apply hm_mul hs, smul_apply, smul_eq_mul]
-      have hpre : (fun z : ℝ => δ * z) ⁻¹' s = δ⁻¹ • s := by
-        ext z
-        simp only [Set.mem_preimage, Set.mem_smul_set_iff_inv_smul_mem₀ (inv_ne_zero hδ.ne'),
-          inv_inv, smul_eq_mul]
-      rw [hpre, Measure.addHaar_smul, Module.finrank_self, pow_one, abs_of_pos (inv_pos.mpr hδ)]
-    have hmap_eq_wd : (ν.prod u1).map addδ =
-        volume.withDensity (fun x => ENNReal.ofReal (fδ x)) := by
-      ext S hSm
-      rw [Measure.map_apply haddδ_cont.measurable hSm, withDensity_apply _ hSm]
-      have hmeas_ind : Measurable
-          (fun p : ℝ × ℝ => (addδ ⁻¹' S).indicator (fun _ => (1 : ℝ≥0∞)) p) :=
-        measurable_const.indicator (haddδ_cont.measurable hSm)
-      rw [← lintegral_indicator_one (haddδ_cont.measurable hSm)]
-      change ∫⁻ p : ℝ × ℝ, (addδ ⁻¹' S).indicator (fun _ => (1 : ℝ≥0∞)) p ∂(ν.prod u1) = _
-      rw [lintegral_prod _ hmeas_ind.aemeasurable]
-      have hinner : ∀ y : ℝ,
-          ∫⁻ z, (addδ ⁻¹' S).indicator (fun _ => (1 : ℝ≥0∞)) (y, z) ∂u1 =
-            ∫⁻ x in S, ENNReal.ofReal (2 * δ)⁻¹ *
-              (Icc (x - δ) (x + δ)).indicator (fun _ => (1 : ℝ≥0∞)) y := by
-        intro y
-        dsimp only [u1]
-        rw [lintegral_smul_measure]
-        have hvol_e : ∀ g : ℝ → ℝ≥0∞, Measurable g →
-            ∫⁻ z, g (y + δ * z) = ENNReal.ofReal δ⁻¹ * ∫⁻ x, g x := by
-          intro g hg
-          have hgy : Measurable (fun t : ℝ => g (y + t)) :=
-            hg.comp (measurable_const.add measurable_id)
-          have h1 := lintegral_map hgy hm_mul (μ := (volume : Measure ℝ))
-          rw [hmap_mul, lintegral_smul_measure, smul_eq_mul,
-            lintegral_add_left_eq_self g y] at h1
-          exact h1.symm
-        have hmeas_g : Measurable (fun x : ℝ =>
-            (Icc (y - δ) (y + δ)).indicator (fun _ => (1 : ℝ≥0∞)) x *
-              S.indicator (fun _ => (1 : ℝ≥0∞)) x) :=
-          (measurable_const.indicator measurableSet_Icc).mul (measurable_const.indicator hSm)
-        have hlhs_eq :
-            ∫⁻ z in Icc (-1 : ℝ) 1, (addδ ⁻¹' S).indicator (fun _ => (1 : ℝ≥0∞)) (y, z) =
-              ∫⁻ z, (Icc (y - δ) (y + δ)).indicator (fun _ => (1 : ℝ≥0∞)) (y + δ * z) *
-                S.indicator (fun _ => (1 : ℝ≥0∞)) (y + δ * z) := by
-          rw [← lintegral_indicator measurableSet_Icc]
-          refine lintegral_congr fun z => ?_
-          by_cases hz : z ∈ Icc (-1 : ℝ) 1 <;> by_cases hS : y + δ * z ∈ S
-          · have hmem : y + δ * z ∈ Icc (y - δ) (y + δ) :=
-              ⟨by nlinarith [hz.1], by nlinarith [hz.2]⟩
-            simp [hz, hS, hmem, addδ]
-          · have hmem : y + δ * z ∈ Icc (y - δ) (y + δ) :=
-              ⟨by nlinarith [hz.1], by nlinarith [hz.2]⟩
-            simp [hz, hS, hmem, addδ]
-          · have hnot : y + δ * z ∉ Icc (y - δ) (y + δ) := fun h =>
-              hz ⟨by nlinarith [h.1], by nlinarith [h.2]⟩
-            simp [hz, hnot]
-          · have hnot : y + δ * z ∉ Icc (y - δ) (y + δ) := fun h =>
-              hz ⟨by nlinarith [h.1], by nlinarith [h.2]⟩
-            simp [hz, hnot]
-        rw [hlhs_eq, hvol_e _ hmeas_g, smul_eq_mul, ← mul_assoc,
-          ← ENNReal.ofReal_inv_of_pos two_pos, ← ENNReal.ofReal_mul (by positivity),
-          show (2 : ℝ)⁻¹ * δ⁻¹ = (2 * δ)⁻¹ by ring, ← lintegral_const_mul _ hmeas_g,
-          ← lintegral_indicator hSm]
-        refine lintegral_congr fun x => ?_
-        by_cases hxS : x ∈ S
-        · rw [indicator_of_mem hxS, indicator_of_mem hxS, mul_one]
-          by_cases hxy : y ∈ Icc (x - δ) (x + δ)
-          · have hmem : x ∈ Icc (y - δ) (y + δ) := ⟨by linarith [hxy.2], by linarith [hxy.1]⟩
-            simp [hxy, hmem]
-          · have hnot : x ∉ Icc (y - δ) (y + δ) := fun h =>
-              hxy ⟨by linarith [h.2], by linarith [h.1]⟩
-            simp [hxy, hnot]
-        · simp [hxS]
-      simp_rw [hinner]
-      let K : ℝ → ℝ → ℝ≥0∞ := fun y x => ENNReal.ofReal (2 * δ)⁻¹ *
-          (Icc (x - δ) (x + δ)).indicator (fun _ => (1 : ℝ≥0∞)) y
-      have hmeas_K : Measurable (Function.uncurry K) := by
-        have heq : Function.uncurry K = fun p : ℝ × ℝ => ENNReal.ofReal (2 * δ)⁻¹ *
-            ({q : ℝ × ℝ | q.2 - δ ≤ q.1 ∧ q.1 ≤ q.2 + δ}).indicator (fun _ => (1 : ℝ≥0∞)) p := by
-          ext ⟨y, x⟩; rfl
-        rw [heq]
-        exact measurable_const.mul (measurable_const.indicator
-          ((isClosed_le (continuous_snd.sub continuous_const) continuous_fst).measurableSet.inter
-            (isClosed_le continuous_fst (continuous_snd.add continuous_const)).measurableSet))
-      change ∫⁻ y, ∫⁻ x, K y x ∂(volume.restrict S) ∂ν = _
-      rw [lintegral_lintegral_swap hmeas_K.aemeasurable]
-      dsimp only [K]
-      refine setLIntegral_congr_fun hSm fun x _ => ?_
-      rw [lintegral_const_mul _ (measurable_const.indicator measurableSet_Icc)]
-      change ENNReal.ofReal (2 * δ)⁻¹ * ∫⁻ a, (Icc (x - δ) (x + δ)).indicator 1 a ∂ν = _
-      rw [lintegral_indicator_one measurableSet_Icc]
-      dsimp only [fδ, Measure.real]
-      rw [ENNReal.ofReal_mul (by positivity), ENNReal.ofReal_toReal (measure_ne_top _ _)]
-    have huniv : ∫⁻ x, ENNReal.ofReal (fδ x) = 1 := by
-      have h := congrArg (fun m => m Set.univ) hmap_eq_wd
-      rw [Measure.map_apply haddδ_cont.measurable MeasurableSet.univ, Set.preimage_univ,
-        measure_univ, withDensity_apply _ MeasurableSet.univ, Measure.restrict_univ] at h
-      exact h.symm
-    have hfδ_int : Integrable fδ volume := by
-      refine ⟨hfδ_meas.aestronglyMeasurable, ?_⟩
-      rw [HasFiniteIntegral]
-      have heq : ∫⁻ x, ‖fδ x‖ₑ = ∫⁻ x, ENNReal.ofReal (fδ x) :=
-        lintegral_congr fun x => by rw [Real.eNorm_eq_ofReal (hfδ_nonneg x)]
-      rw [heq, huniv]; exact ENNReal.one_lt_top
-    have hfδ_one : ∫ x, fδ x = 1 := by
-      rw [integral_eq_lintegral_of_nonneg_ae (Eventually.of_forall hfδ_nonneg)
-        hfδ_meas.aestronglyMeasurable, huniv, ENNReal.toReal_one]
-    have hfδ_lc : ∀ x y r : ℝ, 0 < r → r < 1 →
-        fδ x ^ (1 - r) * fδ y ^ r ≤ fδ ((1 - r) * x + r * y) := by
-      intro x y r hr0 hr1
-      have hsub : (1 - r) • Icc (x - δ) (x + δ) + r • Icc (y - δ) (y + δ) ⊆
-          Icc (((1 - r) * x + r * y) - δ) (((1 - r) * x + r * y) + δ) := by
-        rintro _ ⟨_, ⟨u, hu, rfl⟩, _, ⟨v, hv, rfl⟩, rfl⟩
-        simp only [smul_eq_mul, mem_Icc] at hu hv ⊢
-        constructor <;> nlinarith [hu.1, hu.2, hv.1, hv.2]
-      have hlc_enn := (hν_lc measurableSet_Icc measurableSet_Icc hr0 hr1).trans (measure_mono hsub)
-      have hlc_real := ENNReal.toReal_mono (measure_ne_top _ _) hlc_enn
-      rw [ENNReal.toReal_mul, ← ENNReal.toReal_rpow, ← ENNReal.toReal_rpow] at hlc_real
-      dsimp only [fδ, Measure.real]
-      rw [Real.mul_rpow (by positivity) ENNReal.toReal_nonneg,
-        Real.mul_rpow (by positivity) ENNReal.toReal_nonneg]
-      have hinv_split : (2 * δ)⁻¹ ^ (1 - r) * (2 * δ)⁻¹ ^ r = (2 * δ)⁻¹ := by
-        rw [← Real.rpow_add (by positivity), sub_add_cancel, Real.rpow_one]
-      calc (2 * δ)⁻¹ ^ (1 - r) * (ν (Icc (x - δ) (x + δ))).toReal ^ (1 - r) *
-            ((2 * δ)⁻¹ ^ r * (ν (Icc (y - δ) (y + δ))).toReal ^ r)
-          = ((2 * δ)⁻¹ ^ (1 - r) * (2 * δ)⁻¹ ^ r) *
-              ((ν (Icc (x - δ) (x + δ))).toReal ^ (1 - r) *
-                (ν (Icc (y - δ) (y + δ))).toReal ^ r) := by ring
-        _ = (2 * δ)⁻¹ * ((ν (Icc (x - δ) (x + δ))).toReal ^ (1 - r) *
-              (ν (Icc (y - δ) (y + δ))).toReal ^ r) := by rw [hinv_split]
-        _ ≤ (2 * δ)⁻¹ * (ν (Icc (((1 - r) * x + r * y) - δ) (((1 - r) * x + r * y) + δ))).toReal :=
-            mul_le_mul_of_nonneg_left hlc_real (by positivity)
-    have hint_transfer : ∀ {ψ : ℝ → ℝ}, Continuous ψ →
-        ∫ p : ℝ × ℝ, ψ (p.1 + δ * p.2) ∂(ν.prod u1) = ∫ x, ψ x * fδ x := by
-      intro ψ hψ
-      have h1 : ∫ p : ℝ × ℝ, ψ (addδ p) ∂(ν.prod u1) = ∫ x, ψ x ∂((ν.prod u1).map addδ) :=
-        (integral_map haddδ_cont.measurable.aemeasurable hψ.aestronglyMeasurable).symm
-      rw [h1, hmap_eq_wd]
-      change (∫ x, ψ x ∂volume.withDensity (ENNReal.ofReal ∘ fδ)) = _
-      rw [integral_withDensity_eq_integral_toReal_smul
-        (ENNReal.measurable_ofReal.comp hfδ_meas)
-        (Eventually.of_forall fun _ => ENNReal.ofReal_lt_top)]
-      refine integral_congr_ae (Eventually.of_forall fun x => ?_)
-      simp only [Function.comp_apply, ENNReal.toReal_ofReal (hfδ_nonneg x), smul_eq_mul, mul_comm]
-    rw [hint_transfer hφ_cont,
-      hint_transfer (ψ := fun x => |P.eval x|) (continuous_abs.comp P.continuous)]
-    have hφ_le_ind : ∫ x, φ x * fδ x ≤ ∫ x in {x : ℝ | |P.eval x| ≤ s0}, fδ x := by
-      have hmS : MeasurableSet {x : ℝ | |P.eval x| ≤ s0} :=
-        (isClosed_le (continuous_abs.comp P.continuous) continuous_const).measurableSet
-      rw [← integral_indicator hmS]
-      have hφf_int : Integrable (fun x => φ x * fδ x) volume :=
-        hfδ_int.mono' (hφ_cont.measurable.mul hfδ_meas).aestronglyMeasurable
-          (Eventually.of_forall fun x => by
-            rw [Real.norm_of_nonneg (mul_nonneg (hφ_nonneg x) (hfδ_nonneg x))]
-            exact mul_le_of_le_one_left (hfδ_nonneg x) (hφ_le1 x))
-      refine integral_mono hφf_int (hfδ_int.indicator hmS) fun x => ?_
-      by_cases hx : |P.eval x| ≤ s0
-      · rw [indicator_of_mem hx]; exact mul_le_of_le_one_left (hfδ_nonneg x) (hφ_le1 x)
-      · rw [indicator_of_notMem hx, hφ_supp x (lt_of_not_ge hx), zero_mul]
-    have hcw := carbery_wright_1d_density hfδ_meas hfδ_nonneg ⟨(2 * δ)⁻¹, hfδ_le⟩ hfδ_int hfδ_one
-      hfδ_lc hk P hdeg hs0
-    exact (mul_le_mul_of_nonneg_right hφ_le_ind (by positivity)).trans hcw
+    intro δ hδ _ φ hφ_cont hφ_nonneg hφ_le1 s0 hs0 hφ_supp
+    exact carbery_wright_1d_conv_bound hν_lc hk P hdeg hδ hφ_cont hφ_nonneg hφ_le1 hs0 hφ_supp
   have hstep_η : ∀ η : ℝ, 0 < η →
       ν.real {s : ℝ | |P.eval s| ≤ t} * E₀ ^ (1 / (k : ℝ)) ≤
         carberyWrightConst * k * (t + η) ^ (1 / (k : ℝ)) := by

@@ -109,12 +109,12 @@ $$\mathcal{P}^*_\mu(S) := \inf_{z \in \mathrm{int}(S)} \mu(S - z)\,\mu((S - z)^\
 Note: if `interior S = ∅`, this infimum over an empty subtype is `⊤`. -/
 @[expose]
 noncomputable def santaloMahlerVolume [MeasurableSpace E] (μ : Measure E) (S : Set E) : ℝ≥0∞ :=
-  ⨅ z : interior S, mahlerVolumeAt μ S z.1
+  ⨅ z : interior S, mahlerVolumeAt μ S z.val
 
 theorem santaloMahlerVolume_le_mahlerVolumeAt [MeasurableSpace E] (μ : Measure E) {S : Set E}
     {z : E} (hz : z ∈ interior S) :
     santaloMahlerVolume μ S ≤ mahlerVolumeAt μ S z :=
-  iInf_le (fun w : interior S => mahlerVolumeAt μ S w.1) ⟨z, hz⟩
+  iInf_le (fun w : interior S => mahlerVolumeAt μ S w.val) ⟨z, hz⟩
 
 theorem santaloMahlerVolume_le_mahlerVolume [MeasurableSpace E] (μ : Measure E) {S : Set E}
     (h0 : (0 : E) ∈ interior S) :
@@ -129,18 +129,18 @@ theorem santaloMahlerVolume_translate [MeasurableSpace E] (μ : Measure E) (S : 
   have hint : interior ((fun x : E => x + a) '' S) = h '' interior S := by
     rw [hS, h.image_interior]
   let e : interior S ≃ interior ((fun x : E => x + a) '' S) :=
-    { toFun := fun z => ⟨z.1 + a, hint ▸ ⟨z.1, z.2, rfl⟩⟩
-      invFun := fun w => ⟨w.1 - a, by
-        have hw : w.1 ∈ h '' interior S := hint ▸ w.2
+    { toFun := fun z => ⟨z.val + a, hint ▸ ⟨z.val, z.property, rfl⟩⟩
+      invFun := fun w => ⟨w.val - a, by
+        have hw : w.val ∈ h '' interior S := hint ▸ w.property
         rcases hw with ⟨x, hx, hxw⟩
-        have hx' : w.1 - a = x := by change x + a = w.1 at hxw; rw [← hxw, add_sub_cancel_right]
+        have hx' : w.val - a = x := by change x + a = w.val at hxw; rw [← hxw, add_sub_cancel_right]
         rwa [hx']⟩
-      left_inv := fun z => Subtype.ext (add_sub_cancel_right z.1 a)
-      right_inv := fun w => Subtype.ext (sub_add_cancel w.1 a) }
+      left_inv := fun z => Subtype.ext (add_sub_cancel_right z.val a)
+      right_inv := fun w => Subtype.ext (sub_add_cancel w.val a) }
   unfold santaloMahlerVolume
   rw [← e.iInf_comp]
   refine iInf_congr fun z => ?_
-  exact mahlerVolumeAt_translate μ S z.1 a
+  exact mahlerVolumeAt_translate μ S z.val a
 
 /-- **Full affine invariance** of the Santaló Mahler volume under any `A : E ≃ᵃ[ℝ] E`. -/
 theorem santaloMahlerVolume_affineEquiv [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E]
@@ -152,18 +152,18 @@ theorem santaloMahlerVolume_affineEquiv [FiniteDimensional ℝ E] [MeasurableSpa
     rw [hS, ← h.image_interior]
     rfl
   let e : interior S ≃ interior (A '' S) :=
-    { toFun := fun z => ⟨A z.1, hint ▸ ⟨z.1, z.2, rfl⟩⟩
-      invFun := fun w => ⟨A.symm w.1, by
-        have hw : w.1 ∈ A '' interior S := hint ▸ w.2
+    { toFun := fun z => ⟨A z.val, hint ▸ ⟨z.val, z.property, rfl⟩⟩
+      invFun := fun w => ⟨A.symm w.val, by
+        have hw : w.val ∈ A '' interior S := hint ▸ w.property
         rcases hw with ⟨x, hx, hxw⟩
         rw [← hxw, A.symm_apply_apply]
         exact hx⟩
-      left_inv := fun z => Subtype.ext (A.symm_apply_apply z.1)
-      right_inv := fun w => Subtype.ext (A.apply_symm_apply w.1) }
+      left_inv := fun z => Subtype.ext (A.symm_apply_apply z.val)
+      right_inv := fun w => Subtype.ext (A.apply_symm_apply w.val) }
   unfold santaloMahlerVolume
   rw [← e.iInf_comp]
   refine iInf_congr fun z => ?_
-  exact mahlerVolumeAt_affineEquiv μ A S z.1
+  exact mahlerVolumeAt_affineEquiv μ A S z.val
 
 /-- Scaling an ambient measure by `c ∈ (0, ∞)` scales `santaloMahlerVolume` by `c ^ 2`. -/
 theorem santaloMahlerVolume_smul_measure [MeasurableSpace E] (μ : Measure E) (S : Set E)

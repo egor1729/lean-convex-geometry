@@ -304,9 +304,9 @@ theorem setIntegral_inf_dist_sq_ge [Nontrivial E]
       have hi₀_eq : ‖x - (e i₀ : E)‖ ^ 2 = m := (Finset.mem_filter.mp hi₀_mem).2
       refine mem_iUnion.mpr ⟨i₀, hxA, fun j => ?_, fun j hj => ?_⟩
       · rw [hi₀_eq]
-        exact Finset.inf'_le (f := fun v => ‖x - v‖ ^ 2) (e j).2
+        exact Finset.inf'_le (f := fun v => ‖x - v‖ ^ 2) (e j).property
       · have hle : m ≤ ‖x - (e j : E)‖ ^ 2 :=
-          Finset.inf'_le (f := fun v => ‖x - v‖ ^ 2) (e j).2
+          Finset.inf'_le (f := fun v => ‖x - v‖ ^ 2) (e j).property
         have hne : ‖x - (e j : E)‖ ^ 2 ≠ m := fun heq => by
           have hjS : j ∈ S := Finset.mem_filter.mpr ⟨Finset.mem_univ _, heq⟩
           exact not_le_of_gt hj (Finset.min'_le S j hjS)
@@ -315,7 +315,7 @@ theorem setIntegral_inf_dist_sq_ge [Nontrivial E]
   have hcell_eq : ∀ i, ∀ x ∈ cell i,
       (V.inf' hV fun v => ‖x - v‖ ^ 2) = ‖x - (e i : E)‖ ^ 2 := fun i x hx => by
     apply le_antisymm
-    · exact Finset.inf'_le (f := fun v => ‖x - v‖ ^ 2) (e i).2
+    · exact Finset.inf'_le (f := fun v => ‖x - v‖ ^ 2) (e i).property
     · rw [Finset.le_inf'_iff]
       intro v hv
       have := hx.2.1 (e.symm ⟨v, hv⟩)

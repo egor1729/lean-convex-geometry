@@ -147,6 +147,477 @@ lemma affine_le_lowerEnvelope {S : Finset (E × ℝ)} {p : E} {b : ℝ}
     linarith [show (s + t) * b = b by rw [hst, one_mul]]
   exact le_lowerEnvelope_of_convexOn_le hconv (subset_univ _) hle hx
 
+omit [NormedAddCommGroup E] [InnerProductSpace ℝ E] [FiniteDimensional ℝ E] in
+private noncomputable def liftedCap (S : Finset (E × ℝ)) (M : ℝ) : Finset (WithLp 2 (E × ℝ)) := by
+  classical
+  exact S.image (fun q => WithLp.toLp 2 q) ∪ S.image (fun q => WithLp.toLp 2 (q.1, M))
+
+omit [FiniteDimensional ℝ E] in
+private lemma inner_toLp_sub_eq (c u : WithLp 2 (E × ℝ)) (x : E) (t : ℝ) :
+    ⟪WithLp.toLp 2 (x, t) - c, u⟫ =
+      ⟪x, (WithLp.ofLp u).1⟫ + t * (WithLp.ofLp u).2 - ⟪c, u⟫ := by
+  rw [inner_sub_left, WithLp.prod_inner_apply]
+  change ⟪x, (WithLp.ofLp u).1⟫ + ⟪t, (WithLp.ofLp u).2⟫ - ⟪c, u⟫ = _
+  rw [RCLike.inner_apply, conj_trivial, mul_comm]
+
+omit [FiniteDimensional ℝ E] in
+private lemma mem_convexHull_liftedCap_of_S {S : Finset (E × ℝ)} {M : ℝ} {x : E} {t : ℝ}
+    (hxt : (x, t) ∈ convexHull ℝ (S : Set (E × ℝ))) :
+    WithLp.toLp 2 (x, t) ∈ convexHull ℝ (liftedCap S M : Set (WithLp 2 (E × ℝ))) := by
+  classical
+  let toE : (E × ℝ) ≃ₗ[ℝ] WithLp 2 (E × ℝ) := (WithLp.linearEquiv 2 ℝ (E × ℝ)).symm
+  have h1 : WithLp.toLp 2 (x, t) ∈ toE.toLinearMap '' convexHull ℝ (S : Set (E × ℝ)) :=
+    ⟨(x, t), hxt, rfl⟩
+  rw [toE.toLinearMap.image_convexHull] at h1
+  exact convexHull_mono (by
+    rintro _ ⟨q, hq, rfl⟩
+    exact Finset.mem_coe.mpr (Finset.mem_union_left _ (Finset.mem_image_of_mem _ hq))) h1
+
+omit [FiniteDimensional ℝ E] in
+private lemma mem_convexHull_liftedCap_top {S : Finset (E × ℝ)} {M : ℝ} {x : E}
+    (hx : x ∈ convexHull ℝ (Prod.fst '' (S : Set (E × ℝ)))) :
+    WithLp.toLp 2 (x, M) ∈ convexHull ℝ (liftedCap S M : Set (WithLp 2 (E × ℝ))) := by
+  classical
+  let ofE : WithLp 2 (E × ℝ) ≃ₗ[ℝ] (E × ℝ) := WithLp.linearEquiv 2 ℝ (E × ℝ)
+  let fstL : WithLp 2 (E × ℝ) →ₗ[ℝ] E := LinearMap.fst ℝ E ℝ ∘ₗ ofE.toLinearMap
+  let sndL : WithLp 2 (E × ℝ) →ₗ[ℝ] ℝ := LinearMap.snd ℝ E ℝ ∘ₗ ofE.toLinearMap
+  have hproj : Prod.fst '' convexHull ℝ (S : Set (E × ℝ)) =
+      convexHull ℝ (Prod.fst '' (S : Set (E × ℝ))) :=
+    (LinearMap.fst ℝ E ℝ).image_convexHull _
+  rw [← hproj] at hx
+  rcases hx with ⟨⟨x', t⟩, hxt, rfl⟩
+  rw [Finset.convexHull_eq] at hxt
+  rcases hxt with ⟨w, hw0, hw1, hcm⟩
+  have hsum : ∑ q ∈ S, w q • q = (x', t) := by
+    rwa [Finset.centerMass_eq_of_sum_1 _ _ hw1] at hcm
+  have hfst : ∑ q ∈ S, w q • q.1 = x' := by
+    have := congrArg Prod.fst hsum
+    simpa [Prod.fst_sum] using this
+  let f : E × ℝ → WithLp 2 (E × ℝ) := fun q => WithLp.toLp 2 (q.1, M)
+  have hcomb : S.centerMass w f = WithLp.toLp 2 (x', M) := by
+    rw [Finset.centerMass_eq_of_sum_1 _ _ hw1]
+    apply WithLp.ofLp_injective
+    ext
+    · change fstL (∑ q ∈ S, w q • f q) = x'
+      rw [map_sum]
+      simpa [fstL, ofE, f] using hfst
+    · change sndL (∑ q ∈ S, w q • f q) = M
+      rw [map_sum]
+      have hterm : ∀ q ∈ S, sndL (w q • f q) = w q * M := fun q _ => by
+        rw [map_smul, smul_eq_mul]; rfl
+      rw [Finset.sum_congr rfl hterm, ← Finset.sum_mul, hw1, one_mul]
+  rw [← hcomb]
+  exact (convex_convexHull ℝ _).centerMass_mem hw0 (by linarith) fun q hq =>
+    subset_convexHull ℝ _ (Finset.mem_coe.mpr
+      (Finset.mem_union_right _ (Finset.mem_image_of_mem _ hq)))
+
+omit [FiniteDimensional ℝ E] in
+private lemma mem_interior_convexHull_liftedCap {S : Finset (E × ℝ)} {M : ℝ} {x₀ : E}
+    (hx₀ : x₀ ∈ interior (convexHull ℝ (Prod.fst '' (S : Set (E × ℝ)))))
+    (hq_le : ∀ q ∈ S, q.2 ≤ M - 2) :
+    WithLp.toLp 2 (x₀, M - 1) ∈
+      interior (convexHull ℝ (liftedCap S M : Set (WithLp 2 (E × ℝ)))) := by
+  let c : WithLp 2 (E × ℝ) := WithLp.toLp 2 (x₀, M - 1)
+  obtain ⟨r, hr, hball⟩ := Metric.isOpen_iff.mp isOpen_interior x₀ hx₀
+  have hball_P : Metric.ball x₀ r ⊆ convexHull ℝ (Prod.fst '' (S : Set (E × ℝ))) :=
+    hball.trans interior_subset
+  set ρ : ℝ := min r (1 / 2)
+  have hρ : 0 < ρ := lt_min hr (by norm_num)
+  refine mem_interior.mpr ⟨Metric.ball c ρ, ?_, Metric.isOpen_ball, Metric.mem_ball_self hρ⟩
+  intro z hz
+  have hz_dist : ‖z - c‖ < ρ := by simpa [Metric.mem_ball, dist_eq_norm] using hz
+  have hnorm_sq :
+      ‖z - c‖ ^ 2 = ‖(WithLp.ofLp z).1 - x₀‖ ^ 2 + |(WithLp.ofLp z).2 - (M - 1)| ^ 2 := by
+    rw [← real_inner_self_eq_norm_sq, WithLp.prod_inner_apply, real_inner_self_eq_norm_sq,
+      real_inner_self_eq_norm_sq, Real.norm_eq_abs]
+    rfl
+  have hx_norm : ‖(WithLp.ofLp z).1 - x₀‖ < r := by
+    have h1 : ‖(WithLp.ofLp z).1 - x₀‖ ≤ ‖z - c‖ := by
+      have hsq : ‖(WithLp.ofLp z).1 - x₀‖ ^ 2 ≤ ‖z - c‖ ^ 2 := by
+        nlinarith [sq_nonneg |(WithLp.ofLp z).2 - (M - 1)|]
+      nlinarith [norm_nonneg ((WithLp.ofLp z).1 - x₀), norm_nonneg (z - c)]
+    exact h1.trans_lt (hz_dist.trans_le (min_le_left _ _))
+  have ht_norm : |(WithLp.ofLp z).2 - (M - 1)| < 1 / 2 := by
+    have h1 : |(WithLp.ofLp z).2 - (M - 1)| ≤ ‖z - c‖ := by
+      have hsq : |(WithLp.ofLp z).2 - (M - 1)| ^ 2 ≤ ‖z - c‖ ^ 2 := by
+        nlinarith [sq_nonneg ‖(WithLp.ofLp z).1 - x₀‖]
+      nlinarith [abs_nonneg ((WithLp.ofLp z).2 - (M - 1)), norm_nonneg (z - c)]
+    exact h1.trans_lt (hz_dist.trans_le (min_le_right _ _))
+  have hxP : (WithLp.ofLp z).1 ∈ convexHull ℝ (Prod.fst '' (S : Set (E × ℝ))) :=
+    hball_P (by simpa [Metric.mem_ball, dist_eq_norm] using hx_norm)
+  have hlow_mem := mem_convexHull_lowerEnvelope hxP
+  have hlow_le : lowerEnvelope S (WithLp.ofLp z).1 ≤ M - 2 := by
+    have hsub : convexHull ℝ (S : Set (E × ℝ)) ⊆ {q : E × ℝ | q.2 ≤ M - 2} := by
+      refine convexHull_min (fun q hq => hq_le q hq) ?_
+      intro a ha b hb s t hs ht hst
+      change s * a.2 + t * b.2 ≤ M - 2
+      have ha' : a.2 ≤ M - 2 := ha
+      have hb' : b.2 ≤ M - 2 := hb
+      have h1 := mul_le_mul_of_nonneg_left ha' hs
+      have h2 := mul_le_mul_of_nonneg_left hb' ht
+      linarith [show (s + t) * (M - 2) = M - 2 by rw [hst, one_mul]]
+    exact hsub hlow_mem
+  set t_lo := lowerEnvelope S (WithLp.ofLp z).1
+  set t := (WithLp.ofLp z).2
+  have ht_lo_lt : t_lo < M := by linarith
+  have ht_ge : t_lo ≤ t := by linarith [(abs_lt.mp ht_norm).1]
+  have ht_le : t ≤ M := by linarith [(abs_lt.mp ht_norm).2]
+  set α : ℝ := (M - t) / (M - t_lo)
+  set β : ℝ := (t - t_lo) / (M - t_lo)
+  have hα : 0 ≤ α := div_nonneg (sub_nonneg.mpr ht_le) (sub_pos.mpr ht_lo_lt).le
+  have hβ : 0 ≤ β := div_nonneg (sub_nonneg.mpr ht_ge) (sub_pos.mpr ht_lo_lt).le
+  have hαβ : α + β = 1 := by
+    dsimp only [α, β]; field_simp [(sub_pos.mpr ht_lo_lt).ne']; ring
+  have hz_eq : z = α • WithLp.toLp 2 ((WithLp.ofLp z).1, t_lo) +
+      β • WithLp.toLp 2 ((WithLp.ofLp z).1, M) := by
+    apply WithLp.ofLp_injective
+    ext
+    · change (WithLp.ofLp z).1 = α • (WithLp.ofLp z).1 + β • (WithLp.ofLp z).1
+      rw [← add_smul, hαβ, one_smul]
+    · change t = α * t_lo + β * M
+      dsimp only [α, β]; field_simp [(sub_pos.mpr ht_lo_lt).ne']; ring
+  rw [hz_eq]
+  exact (convex_convexHull ℝ _) (mem_convexHull_liftedCap_of_S hlow_mem)
+    (mem_convexHull_liftedCap_top hxP) hα hβ hαβ
+
+omit [FiniteDimensional ℝ E] in
+private lemma liftedCap_lowerFacetNormals_nonempty {S : Finset (E × ℝ)} {M : ℝ} {x₀ : E}
+    {F : Finset (WithLp 2 (E × ℝ))} (hM_ge : 2 ≤ M)
+    (hq_ge : ∀ q ∈ S, -(M - 2) ≤ q.2)
+    (hWM : ∀ q : WithLp 2 (E × ℝ),
+      q ∈ convexHull ℝ (liftedCap S M : Set (WithLp 2 (E × ℝ))) ↔
+        ∀ u ∈ F, ⟪q - WithLp.toLp 2 (x₀, M - 1), u⟫ ≤ 1) :
+    (F.filter fun u => (WithLp.ofLp u).2 < 0).Nonempty := by
+  classical
+  let c : WithLp 2 (E × ℝ) := WithLp.toLp 2 (x₀, M - 1)
+  let q_bot : WithLp 2 (E × ℝ) := WithLp.toLp 2 (x₀, -(M + 1))
+  have hnot : q_bot ∉ convexHull ℝ (liftedCap S M : Set (WithLp 2 (E × ℝ))) := by
+    intro hmem
+    have hsub : convexHull ℝ (liftedCap S M : Set _) ⊆
+        {q : WithLp 2 (E × ℝ) | -(M - 2) ≤ (WithLp.ofLp q).2} := by
+      refine convexHull_min ?_ ?_
+      · intro q hq
+        rcases Finset.mem_union.mp (Finset.mem_coe.mp hq) with hq1 | hq2
+        · rcases Finset.mem_image.mp hq1 with ⟨r, hr, rfl⟩
+          exact hq_ge r hr
+        · rcases Finset.mem_image.mp hq2 with ⟨r, _, rfl⟩
+          change -(M - 2) ≤ M; linarith
+      · intro a ha b hb s t hs ht hst
+        change -(M - 2) ≤ s * (WithLp.ofLp a).2 + t * (WithLp.ofLp b).2
+        have ha' : -(M - 2) ≤ (WithLp.ofLp a).2 := ha
+        have hb' : -(M - 2) ≤ (WithLp.ofLp b).2 := hb
+        have h1 := mul_le_mul_of_nonneg_left ha' hs
+        have h2 := mul_le_mul_of_nonneg_left hb' ht
+        linarith [show (s + t) * (-(M - 2)) = -(M - 2) by rw [hst, one_mul]]
+    have hge := hsub hmem
+    change -(M - 2) ≤ -(M + 1) at hge
+    linarith
+  rw [hWM] at hnot
+  push Not at hnot
+  obtain ⟨u, huF, hu_gt⟩ := hnot
+  refine ⟨u, Finset.mem_filter.mpr ⟨huF, ?_⟩⟩
+  have hinner : ⟪q_bot - c, u⟫ = (-(M + 1) - (M - 1)) * (WithLp.ofLp u).2 := by
+    rw [WithLp.prod_inner_apply]
+    have h1 : (WithLp.ofLp (q_bot - c)).1 = 0 := by simp [q_bot, c]
+    have h2 : (WithLp.ofLp (q_bot - c)).2 = -(M + 1) - (M - 1) := rfl
+    rw [h1, h2, inner_zero_left, zero_add, RCLike.inner_apply, conj_trivial, mul_comm]
+  rw [hinner] at hu_gt
+  nlinarith
+
+omit [FiniteDimensional ℝ E] in
+private lemma lowerEnvelope_eq_piecewiseAffineMax_of_cap {S : Finset (E × ℝ)} {M : ℝ}
+    {c : WithLp 2 (E × ℝ)} {F : Finset (WithLp 2 (E × ℝ))} {n : ℕ}
+    {u : Fin (n + 1) → WithLp 2 (E × ℝ)}
+    {p : Fin (n + 1) → E} {b : Fin (n + 1) → ℝ}
+    (hq_le : ∀ q ∈ S, q.2 ≤ M - 2)
+    (hu_mem : ∀ j, u j ∈ F)
+    (hu_surj : ∀ v ∈ F, (WithLp.ofLp v).2 < 0 → ∃ j, u j = v)
+    (hWM : ∀ q : WithLp 2 (E × ℝ),
+      q ∈ convexHull ℝ (liftedCap S M : Set (WithLp 2 (E × ℝ))) ↔ ∀ v ∈ F, ⟪q - c, v⟫ ≤ 1)
+    (haff_iff : ∀ (j : Fin (n + 1)) (x : E) (t : ℝ),
+      ⟪WithLp.toLp 2 (x, t) - c, u j⟫ ≤ 1 ↔ ⟪p j, x⟫ + b j ≤ t) :
+    ∀ x ∈ convexHull ℝ (Prod.fst '' (S : Set (E × ℝ))),
+      piecewiseAffineMax p b x = lowerEnvelope S x := by
+  classical
+  let ofE : WithLp 2 (E × ℝ) ≃ₗ[ℝ] (E × ℝ) := WithLp.linearEquiv 2 ℝ (E × ℝ)
+  let fstL : WithLp 2 (E × ℝ) →ₗ[ℝ] E := LinearMap.fst ℝ E ℝ ∘ₗ ofE.toLinearMap
+  let sndL : WithLp 2 (E × ℝ) →ₗ[ℝ] ℝ := LinearMap.snd ℝ E ℝ ∘ₗ ofE.toLinearMap
+  intro x hxP
+  apply le_antisymm
+  · refine Finset.sup'_le _ _ fun j _ => ?_
+    have hmem := mem_convexHull_liftedCap_of_S (M := M) (mem_convexHull_lowerEnvelope hxP)
+    exact (haff_iff j x (lowerEnvelope S x)).mp ((hWM _).mp hmem (u j) (hu_mem j))
+  · set t₀ := piecewiseAffineMax p b x
+    have htop_mem := mem_convexHull_liftedCap_top (M := M) hxP
+    have ht₀_le_M : t₀ ≤ M := Finset.sup'_le _ _ fun j _ =>
+      (haff_iff j x M).mp ((hWM _).mp htop_mem (u j) (hu_mem j))
+    have hmem_cap : WithLp.toLp 2 (x, t₀) ∈ convexHull ℝ (liftedCap S M : Set _) := by
+      rw [hWM]
+      intro v hvF
+      by_cases hv_neg : (WithLp.ofLp v).2 < 0
+      · obtain ⟨j, rfl⟩ := hu_surj v hvF hv_neg
+        rw [haff_iff]
+        exact le_piecewiseAffineMax p b j x
+      · push Not at hv_neg
+        have htop_v := (hWM _).mp htop_mem v hvF
+        rw [inner_toLp_sub_eq c v x t₀]
+        rw [inner_toLp_sub_eq c v x M] at htop_v
+        nlinarith
+    rw [Finset.convexHull_eq] at hmem_cap
+    rcases hmem_cap with ⟨w, hw0, hw1, hcm⟩
+    have hlift : ∀ r ∈ liftedCap S M,
+        ∃ q ∈ S, q.1 = (WithLp.ofLp r).1 ∧ q.2 ≤ (WithLp.ofLp r).2 := by
+      intro r hr
+      rcases Finset.mem_union.mp hr with hr1 | hr2
+      · rcases Finset.mem_image.mp hr1 with ⟨q, hq, rfl⟩
+        exact ⟨q, hq, rfl, le_rfl⟩
+      · rcases Finset.mem_image.mp hr2 with ⟨q, hq, rfl⟩
+        exact ⟨q, hq, rfl, by linarith [hq_le q hq]⟩
+    choose lift hlift_mem hlift_fst hlift_snd using
+      fun r : liftedCap S M => hlift r.val r.property
+    let t' : ℝ := ∑ r : liftedCap S M, w r.val * (lift r).2
+    have hcm' : ∑ r : liftedCap S M, w r.val • r.val = WithLp.toLp 2 (x, t₀) := by
+      rw [Finset.centerMass_eq_of_sum_1 _ _ hw1] at hcm
+      rw [Finset.univ_eq_attach, Finset.sum_attach (liftedCap S M) (fun r => w r • r)]
+      exact hcm
+    have hcomb_S : (x, t') ∈ convexHull ℝ (S : Set (E × ℝ)) := by
+      have hfst' : ∑ r : liftedCap S M, w r.val • (lift r).1 = x := by
+        have h := congrArg fstL hcm'
+        rw [map_sum] at h
+        simpa [fstL, ofE, hlift_fst] using h
+      have hw1' : ∑ r : liftedCap S M, w r.val = 1 := by
+        rw [Finset.univ_eq_attach, Finset.sum_attach (liftedCap S M) w]; exact hw1
+      have hcm_pair : Finset.univ.centerMass (fun r : liftedCap S M => w r.val) lift = (x, t') := by
+        rw [Finset.centerMass_eq_of_sum_1 _ _ hw1']
+        ext
+        · simpa [Prod.fst_sum] using hfst'
+        · simp [t', Prod.snd_sum]
+      rw [← hcm_pair]
+      exact (convex_convexHull ℝ _).centerMass_mem (fun r _ => hw0 r.val r.property)
+        (by linarith) fun r _ => subset_convexHull ℝ _ (hlift_mem r)
+    have ht'_le : t' ≤ t₀ := by
+      have hsnd' : ∑ r : liftedCap S M, w r.val * (WithLp.ofLp r.val).2 = t₀ := by
+        have h := congrArg sndL hcm'
+        rw [map_sum] at h
+        simpa [sndL, ofE] using h
+      rw [← hsnd']
+      exact Finset.sum_le_sum fun r _ =>
+        mul_le_mul_of_nonneg_left (hlift_snd r) (hw0 r.val r.property)
+    exact (lowerEnvelope_le_of_mem_convexHull hcomb_S).trans ht'_le
+
+private lemma interior_laguerreCell_nonempty_of_cap {S : Finset (E × ℝ)} {M : ℝ}
+    {c : WithLp 2 (E × ℝ)} {S_shift : Finset (WithLp 2 (E × ℝ))} {n : ℕ}
+    {u : Fin (n + 1) → WithLp 2 (E × ℝ)}
+    {p : Fin (n + 1) → E} {b : Fin (n + 1) → ℝ}
+    (hu_mem : ∀ j, u j ∈ facetNormals S_shift)
+    (hWM : ∀ q : WithLp 2 (E × ℝ),
+      q ∈ convexHull ℝ (liftedCap S M : Set (WithLp 2 (E × ℝ))) ↔
+        ∀ v ∈ facetNormals S_shift, ⟪q - c, v⟫ ≤ 1)
+    (haff_iff : ∀ (j : Fin (n + 1)) (x : E) (t : ℝ),
+      ⟪WithLp.toLp 2 (x, t) - c, u j⟫ ≤ 1 ↔ ⟪p j, x⟫ + b j ≤ t)
+    (haff_eq_iff : ∀ (j : Fin (n + 1)) (x : E) (t : ℝ),
+      ⟪WithLp.toLp 2 (x, t) - c, u j⟫ = 1 ↔ ⟪p j, x⟫ + b j = t) :
+    ∀ j : Fin (n + 1),
+      (interior (convexHull ℝ (Prod.fst '' (S : Set (E × ℝ))) ∩
+        laguerreCell p b j)).Nonempty := by
+  classical
+  let toE : (E × ℝ) ≃ₗ[ℝ] WithLp 2 (E × ℝ) := (WithLp.linearEquiv 2 ℝ (E × ℝ)).symm
+  let ofE : WithLp 2 (E × ℝ) ≃ₗ[ℝ] (E × ℝ) := WithLp.linearEquiv 2 ℝ (E × ℝ)
+  let fstL : WithLp 2 (E × ℝ) →ₗ[ℝ] E := LinearMap.fst ℝ E ℝ ∘ₗ ofE.toLinearMap
+  set F : Finset (WithLp 2 (E × ℝ)) := facetNormals S_shift
+  intro j
+  have huF : u j ∈ F := hu_mem j
+  obtain ⟨z, hz_le, hz_gt⟩ := facetNormals_irredundant (S := S_shift) huF
+  have hzu_pos : 0 < ⟪z, u j⟫ := lt_trans zero_lt_one hz_gt
+  set s : ℝ := ⟪z, u j⟫⁻¹
+  have hs_pos : 0 < s := inv_pos.mpr hzu_pos
+  have hs_lt1 : s < 1 := inv_lt_one_of_one_lt₀ hz_gt
+  set q : WithLp 2 (E × ℝ) := c + s • z
+  set x₁ : E := (WithLp.ofLp q).1
+  have hq_u : ⟪q - c, u j⟫ = 1 := by
+    rw [add_sub_cancel_left, inner_smul_left, RCLike.conj_to_real, inv_mul_cancel₀ hzu_pos.ne']
+  have hq_strict : ∀ v ∈ F.erase (u j), ⟪q - c, v⟫ < 1 := fun v hv => by
+    rw [add_sub_cancel_left, inner_smul_left, RCLike.conj_to_real]
+    have hle := hz_le v (Finset.mem_of_mem_erase hv) (Finset.ne_of_mem_erase hv)
+    calc
+      s * ⟪z, v⟫ ≤ s * 1 := mul_le_mul_of_nonneg_left hle hs_pos.le
+      _ < 1 := by linarith
+  have hq_snd : (WithLp.ofLp q).2 = ⟪p j, x₁⟫ + b j :=
+    ((haff_eq_iff j x₁ (WithLp.ofLp q).2).mp hq_u).symm
+  let g : E → WithLp 2 (E × ℝ) := fun x => WithLp.toLp 2 (x, ⟪p j, x⟫ + b j)
+  have hg_cont : Continuous g :=
+    toE.toContinuousLinearEquiv.continuous.comp
+      (continuous_id.prodMk ((continuous_const.inner continuous_id).add continuous_const))
+  have hgx₁ : g x₁ = q := by
+    apply WithLp.ofLp_injective; ext
+    · rfl
+    · exact hq_snd.symm
+  let U : Set E := ⋂ v ∈ F.erase (u j), {x : E | ⟪g x - c, v⟫ < 1}
+  have hU_open : IsOpen U := isOpen_biInter_finset fun v _ =>
+    isOpen_lt ((hg_cont.sub continuous_const).inner continuous_const) continuous_const
+  have hx₁U : x₁ ∈ U := by
+    simp only [U, mem_iInter, Set.mem_ofPred_eq, hgx₁]
+    exact hq_strict
+  refine ⟨x₁, interior_maximal ?_ hU_open hx₁U⟩
+  intro x hxU
+  have hgx_cap : g x ∈ convexHull ℝ (liftedCap S M : Set _) := by
+    rw [hWM]
+    intro v hvF
+    by_cases hvu : v = u j
+    · subst hvu
+      exact ((haff_eq_iff j x (⟪p j, x⟫ + b j)).mpr rfl).le
+    · exact (mem_iInter₂.mp hxU v (Finset.mem_erase.mpr ⟨hvu, hvF⟩)).le
+  have hxP : x ∈ convexHull ℝ (Prod.fst '' (S : Set (E × ℝ))) := by
+    have hproj : fstL '' convexHull ℝ (liftedCap S M : Set _) =
+        convexHull ℝ (Prod.fst '' (S : Set (E × ℝ))) := by
+      rw [fstL.image_convexHull]
+      congr 1
+      ext y
+      simp only [liftedCap, Finset.coe_union, Finset.coe_image, Set.mem_image, mem_union,
+        Finset.mem_coe, fstL, ofE, LinearMap.comp_apply, LinearMap.fst_apply,
+        LinearEquiv.coe_toLinearMap, WithLp.linearEquiv_apply]
+      constructor
+      · rintro ⟨_, (⟨q, hq, rfl⟩ | ⟨q, hq, rfl⟩), rfl⟩ <;> exact ⟨q, hq, rfl⟩
+      · rintro ⟨q, hq, rfl⟩; exact ⟨WithLp.toLp 2 q, Or.inl ⟨q, hq, rfl⟩, rfl⟩
+    rw [← hproj]
+    exact ⟨g x, hgx_cap, rfl⟩
+  refine ⟨hxP, fun k => ?_⟩
+  exact (haff_iff k x (⟪p j, x⟫ + b j)).mp ((hWM _).mp hgx_cap (u k) (hu_mem k))
+
+private lemma extremePoints_laguerreCell_subset_fst_of_cap {S : Finset (E × ℝ)} {M : ℝ}
+    {c : WithLp 2 (E × ℝ)} {S_shift : Finset (WithLp 2 (E × ℝ))} {n : ℕ}
+    {u : Fin (n + 1) → WithLp 2 (E × ℝ)}
+    {p : Fin (n + 1) → E} {b : Fin (n + 1) → ℝ}
+    (hS_shift : ∀ r ∈ S_shift, ∃ r' ∈ liftedCap S M, r' - c = r)
+    (hshift_eq : convexHull ℝ (S_shift : Set (WithLp 2 (E × ℝ))) =
+      (-c) +ᵥ convexHull ℝ (liftedCap S M : Set (WithLp 2 (E × ℝ))))
+    (hu_mem : ∀ j, u j ∈ facetNormals S_shift)
+    (hWM : ∀ q : WithLp 2 (E × ℝ),
+      q ∈ convexHull ℝ (liftedCap S M : Set (WithLp 2 (E × ℝ))) ↔
+        ∀ v ∈ facetNormals S_shift, ⟪q - c, v⟫ ≤ 1)
+    (haff_iff : ∀ (j : Fin (n + 1)) (x : E) (t : ℝ),
+      ⟪WithLp.toLp 2 (x, t) - c, u j⟫ ≤ 1 ↔ ⟪p j, x⟫ + b j ≤ t)
+    (haff_eq_iff : ∀ (j : Fin (n + 1)) (x : E) (t : ℝ),
+      ⟪WithLp.toLp 2 (x, t) - c, u j⟫ = 1 ↔ ⟪p j, x⟫ + b j = t)
+    (hrepr : ∀ x ∈ convexHull ℝ (Prod.fst '' (S : Set (E × ℝ))),
+      piecewiseAffineMax p b x = lowerEnvelope S x) :
+    ∀ j : Fin (n + 1),
+      (convexHull ℝ (Prod.fst '' (S : Set (E × ℝ))) ∩
+        laguerreCell p b j).extremePoints ℝ ⊆ Prod.fst '' (S : Set (E × ℝ)) := by
+  classical
+  set P₀ : Set E := convexHull ℝ (Prod.fst '' (S : Set (E × ℝ)))
+  let ofE : WithLp 2 (E × ℝ) ≃ₗ[ℝ] (E × ℝ) := WithLp.linearEquiv 2 ℝ (E × ℝ)
+  let fstL : WithLp 2 (E × ℝ) →ₗ[ℝ] E := LinearMap.fst ℝ E ℝ ∘ₗ ofE.toLinearMap
+  intro j v hv_ext
+  have hvP : v ∈ P₀ := hv_ext.1.1
+  have hvC : v ∈ laguerreCell p b j := hv_ext.1.2
+  set t_v := ⟪p j, v⟫ + b j
+  have ht_v : t_v = lowerEnvelope S v := by
+    rw [← hrepr v hvP, piecewiseAffineMax_eq_on_laguerreCell hvC]
+  set q_v : WithLp 2 (E × ℝ) := WithLp.toLp 2 (v, t_v)
+  have hqv_cap : q_v ∈ convexHull ℝ (liftedCap S M : Set _) :=
+    mem_convexHull_liftedCap_of_S (ht_v ▸ mem_convexHull_lowerEnvelope hvP)
+  have huF : u j ∈ facetNormals S_shift := hu_mem j
+  have hqv_tight : q_v - c ∈ polytopeFacet S_shift (u j) := by
+    refine ⟨?_, (haff_eq_iff j v t_v).mpr rfl⟩
+    rw [hshift_eq, Set.mem_vadd_set]
+    exact ⟨q_v, hqv_cap, by simp [vadd_eq_add]; abel⟩
+  rw [polytopeFacet_eq_convexHull_tightVertices (facetNormals_subset_polarBody S_shift huF),
+    Finset.convexHull_eq] at hqv_tight
+  rcases hqv_tight with ⟨w, hw0, hw1, hcm⟩
+  have hproj_mem : ∀ r ∈ tightVertices S_shift (u j),
+      (WithLp.ofLp (r + c)).1 ∈ P₀ ∩ laguerreCell p b j := by
+    intro r hr
+    rcases hS_shift r (tightVertices_subset S_shift (u j) hr) with ⟨r', hr'cap, rfl⟩
+    have hr'_eq : r' - c + c = r' := sub_add_cancel _ _
+    rw [hr'_eq]
+    have hr'P : (WithLp.ofLp r').1 ∈ P₀ := by
+      rcases Finset.mem_union.mp hr'cap with h1 | h2
+      · rcases Finset.mem_image.mp h1 with ⟨q, hq, rfl⟩
+        exact subset_convexHull ℝ _ ⟨q, hq, rfl⟩
+      · rcases Finset.mem_image.mp h2 with ⟨q, hq, rfl⟩
+        exact subset_convexHull ℝ _ ⟨q, hq, rfl⟩
+    have hr'_u : ⟪r' - c, u j⟫ = 1 := (mem_tightVertices.mp hr).2
+    have hr'_eq_aff : ⟪p j, (WithLp.ofLp r').1⟫ + b j = (WithLp.ofLp r').2 :=
+      (haff_eq_iff j (WithLp.ofLp r').1 (WithLp.ofLp r').2).mp hr'_u
+    refine ⟨hr'P, fun k => ?_⟩
+    rw [hr'_eq_aff]
+    exact (haff_iff k (WithLp.ofLp r').1 (WithLp.ofLp r').2).mp
+      ((hWM _).mp (subset_convexHull ℝ _ hr'cap) (u k) (hu_mem k))
+  have hex_pos : ∃ r ∈ tightVertices S_shift (u j), 0 < w r := by
+    by_contra hall
+    push Not at hall
+    have h0 : ∑ r ∈ tightVertices S_shift (u j), w r = 0 :=
+      Finset.sum_eq_zero fun r hr => le_antisymm (hall r hr) (hw0 r hr)
+    linarith
+  obtain ⟨r₀, hr₀, hwr₀⟩ := hex_pos
+  have hv_sum : ∑ r ∈ tightVertices S_shift (u j), w r • (WithLp.ofLp (r + c)).1 = v := by
+    have h1 : ∑ r ∈ tightVertices S_shift (u j), w r • (r + c) = q_v := by
+      have hcm_eq : ∑ r ∈ tightVertices S_shift (u j), w r • r = q_v - c := by
+        simpa [Finset.centerMass_eq_of_sum_1 _ _ hw1] using hcm
+      have hsum_add : ∑ r ∈ tightVertices S_shift (u j), w r • (r + c) =
+          (∑ r ∈ tightVertices S_shift (u j), w r • r) +
+            (∑ r ∈ tightVertices S_shift (u j), w r) • c := by
+        simp_rw [smul_add, Finset.sum_add_distrib, ← Finset.sum_smul]
+      rw [hsum_add, hcm_eq, hw1, one_smul, sub_add_cancel]
+    have h2 := congrArg fstL h1
+    rw [map_sum] at h2
+    simpa [fstL, ofE, q_v] using h2
+  have hr₀_eq_v : (WithLp.ofLp (r₀ + c)).1 = v := by
+    by_cases hwr₀1 : w r₀ = 1
+    · have hzero : ∀ r ∈ (tightVertices S_shift (u j)).erase r₀, w r = 0 := by
+        intro r hr
+        have hsum_rest : ∑ s ∈ (tightVertices S_shift (u j)).erase r₀, w s = 0 := by
+          have := Finset.add_sum_erase _ w hr₀
+          linarith
+        exact (Finset.sum_eq_zero_iff_of_nonneg fun s hs =>
+          hw0 s (Finset.mem_of_mem_erase hs)).mp hsum_rest r hr
+      rw [← Finset.add_sum_erase _ (fun r => w r • (WithLp.ofLp (r + c)).1) hr₀] at hv_sum
+      have hrest0 : ∑ r ∈ (tightVertices S_shift (u j)).erase r₀,
+          w r • (WithLp.ofLp (r + c)).1 = 0 :=
+        Finset.sum_eq_zero fun r hr => by rw [hzero r hr, zero_smul]
+      rw [hrest0, add_zero, hwr₀1, one_smul] at hv_sum
+      exact hv_sum
+    · have hwr₀_lt1 : w r₀ < 1 := lt_of_le_of_ne
+        (by rw [← hw1]; exact Finset.single_le_sum hw0 hr₀) hwr₀1
+      set rest_w : ℝ := 1 - w r₀
+      have hrest_pos : 0 < rest_w := sub_pos.mpr hwr₀_lt1
+      set y : E := rest_w⁻¹ • ∑ r ∈ (tightVertices S_shift (u j)).erase r₀,
+        w r • (WithLp.ofLp (r + c)).1
+      have hy_mem : y ∈ P₀ ∩ laguerreCell p b j := by
+        have hconv_cell : Convex ℝ (P₀ ∩ laguerreCell p b j) :=
+          (convex_convexHull ℝ _).inter (convex_laguerreCell p b j)
+        have hsum_rest : ∑ r ∈ (tightVertices S_shift (u j)).erase r₀, w r = rest_w := by
+          have := Finset.add_sum_erase _ w hr₀
+          linarith
+        have hy_cm : ((tightVertices S_shift (u j)).erase r₀).centerMass
+            (fun r => w r / rest_w) (fun r => (WithLp.ofLp (r + c)).1) = y := by
+          rw [Finset.centerMass_eq_of_sum_1]
+          · dsimp only [y]
+            rw [Finset.smul_sum]
+            refine Finset.sum_congr rfl fun r _ => by rw [div_eq_inv_mul, mul_smul]
+          · rw [← Finset.sum_div, hsum_rest, div_self hrest_pos.ne']
+        rw [← hy_cm]
+        exact hconv_cell.centerMass_mem
+          (fun r hr => div_nonneg (hw0 r (Finset.mem_of_mem_erase hr)) hrest_pos.le)
+          (by rw [← Finset.sum_div, hsum_rest, div_self hrest_pos.ne']; exact zero_lt_one)
+          fun r hr => hproj_mem r (Finset.mem_of_mem_erase hr)
+      have hopen : v ∈ openSegment ℝ ((WithLp.ofLp (r₀ + c)).1) y := by
+        refine ⟨w r₀, rest_w, hwr₀, hrest_pos, by ring, ?_⟩
+        dsimp only [y]
+        rw [smul_smul, mul_inv_cancel₀ hrest_pos.ne', one_smul]
+        exact (Finset.add_sum_erase _ (fun r => w r • (WithLp.ofLp (r + c)).1) hr₀).trans hv_sum
+      exact hv_ext.2 (hproj_mem r₀ hr₀) hy_mem hopen
+  rcases hS_shift r₀ (tightVertices_subset S_shift (u j) hr₀) with ⟨r', hr'cap, hr'_eq⟩
+  have hr'v : (WithLp.ofLp r').1 = v := by
+    have : r₀ + c = r' := by rw [← hr'_eq, sub_add_cancel]
+    rwa [← this]
+  rcases Finset.mem_union.mp hr'cap with h1 | h2
+  · rcases Finset.mem_image.mp h1 with ⟨q, hq, rfl⟩
+    exact ⟨q, hq, hr'v⟩
+  · rcases Finset.mem_image.mp h2 with ⟨q, hq, rfl⟩
+    exact ⟨q, hq, hr'v⟩
+
 /-- **`V → H` Duality for Lower Convex Envelopes:**
 Given any finite lifted point set `S : Finset (E × ℝ)` whose projected hull
 `P₀ = convexHull ℝ (Prod.fst '' S)` has nonempty interior, there exists an irredundant finite
@@ -176,6 +647,11 @@ theorem exists_piecewiseAffineMax_eq_lowerEnvelope {S : Finset (E × ℝ)}
     rw [this] at hx0P
     exact hx0P
   set M : ℝ := S.sup' hS_ne (fun q => |q.2|) + 2
+  have hM_ge : 2 ≤ M := by
+    obtain ⟨q₀, hq₀⟩ := hS_ne
+    have := abs_nonneg q₀.2
+    have := Finset.le_sup' (f := fun r : E × ℝ => |r.2|) hq₀
+    linarith
   have hq_le : ∀ q ∈ S, q.2 ≤ M - 2 := fun q hq => by
     have h1 := le_abs_self q.2
     have h2 := Finset.le_sup' (f := fun r : E × ℝ => |r.2|) hq
@@ -184,120 +660,16 @@ theorem exists_piecewiseAffineMax_eq_lowerEnvelope {S : Finset (E × ℝ)}
     have h1 := neg_abs_le q.2
     have h2 := Finset.le_sup' (f := fun r : E × ℝ => |r.2|) hq
     linarith
-  -- Embed into the Euclidean product `WithLp 2 (E × ℝ)`.
-  let toE : (E × ℝ) ≃ₗ[ℝ] WithLp 2 (E × ℝ) := (WithLp.linearEquiv 2 ℝ (E × ℝ)).symm
-  let ofE : WithLp 2 (E × ℝ) ≃ₗ[ℝ] (E × ℝ) := WithLp.linearEquiv 2 ℝ (E × ℝ)
-  let fstL : WithLp 2 (E × ℝ) →ₗ[ℝ] E := LinearMap.fst ℝ E ℝ ∘ₗ ofE.toLinearMap
-  let sndL : WithLp 2 (E × ℝ) →ₗ[ℝ] ℝ := LinearMap.snd ℝ E ℝ ∘ₗ ofE.toLinearMap
-  let S_cap : Finset (WithLp 2 (E × ℝ)) :=
-    S.image (fun q => WithLp.toLp 2 q) ∪ S.image (fun q => WithLp.toLp 2 (q.1, M))
   let c : WithLp 2 (E × ℝ) := WithLp.toLp 2 (x₀, M - 1)
-  have hmem_cap_of_S : ∀ {x : E} {t : ℝ}, (x, t) ∈ convexHull ℝ (S : Set (E × ℝ)) →
-      WithLp.toLp 2 (x, t) ∈ convexHull ℝ (S_cap : Set (WithLp 2 (E × ℝ))) := by
-    intro x t hxt
-    have h1 : WithLp.toLp 2 (x, t) ∈ toE.toLinearMap '' convexHull ℝ (S : Set (E × ℝ)) :=
-      ⟨(x, t), hxt, rfl⟩
-    rw [toE.toLinearMap.image_convexHull] at h1
-    exact convexHull_mono (by
-      rintro _ ⟨q, hq, rfl⟩
-      exact Finset.mem_coe.mpr (Finset.mem_union_left _ (Finset.mem_image_of_mem _ hq))) h1
-  have hmem_cap_top : ∀ {x : E}, x ∈ P₀ →
-      WithLp.toLp 2 (x, M) ∈ convexHull ℝ (S_cap : Set (WithLp 2 (E × ℝ))) := by
-    intro x hx
-    have hproj : Prod.fst '' convexHull ℝ (S : Set (E × ℝ)) = P₀ :=
-      (LinearMap.fst ℝ E ℝ).image_convexHull _
-    rw [← hproj] at hx
-    rcases hx with ⟨⟨x', t⟩, hxt, rfl⟩
-    rw [Finset.convexHull_eq] at hxt
-    rcases hxt with ⟨w, hw0, hw1, hcm⟩
-    have hsum : ∑ q ∈ S, w q • q = (x', t) := by
-      rwa [Finset.centerMass_eq_of_sum_1 _ _ hw1] at hcm
-    have hfst : ∑ q ∈ S, w q • q.1 = x' := by
-      have := congrArg Prod.fst hsum
-      simpa [Prod.fst_sum] using this
-    let f : E × ℝ → WithLp 2 (E × ℝ) := fun q => WithLp.toLp 2 (q.1, M)
-    have hcomb : S.centerMass w f = WithLp.toLp 2 (x', M) := by
-      rw [Finset.centerMass_eq_of_sum_1 _ _ hw1]
-      apply WithLp.ofLp_injective
-      ext
-      · change fstL (∑ q ∈ S, w q • f q) = x'
-        rw [map_sum]
-        simpa [fstL, ofE, f] using hfst
-      · change sndL (∑ q ∈ S, w q • f q) = M
-        rw [map_sum]
-        have hterm : ∀ q ∈ S, sndL (w q • f q) = w q * M := fun q _ => by
-          rw [map_smul, smul_eq_mul]; rfl
-        rw [Finset.sum_congr rfl hterm, ← Finset.sum_mul, hw1, one_mul]
-    rw [← hcomb]
-    exact (convex_convexHull ℝ _).centerMass_mem hw0 (by linarith) fun q hq =>
-      subset_convexHull ℝ _ (Finset.mem_coe.mpr
-        (Finset.mem_union_right _ (Finset.mem_image_of_mem _ hq)))
-  -- Step 1: `c ∈ interior (convexHull ℝ S_cap)`.
-  have hc_int : c ∈ interior (convexHull ℝ (S_cap : Set (WithLp 2 (E × ℝ)))) := by
-    obtain ⟨r, hr, hball⟩ := Metric.isOpen_iff.mp isOpen_interior x₀ hx₀
-    have hball_P : Metric.ball x₀ r ⊆ P₀ := hball.trans interior_subset
-    set ρ : ℝ := min r (1 / 2)
-    have hρ : 0 < ρ := lt_min hr (by norm_num)
-    refine mem_interior.mpr ⟨Metric.ball c ρ, ?_, Metric.isOpen_ball, Metric.mem_ball_self hρ⟩
-    intro z hz
-    have hz_dist : ‖z - c‖ < ρ := by simpa [Metric.mem_ball, dist_eq_norm] using hz
-    have hnorm_sq :
-        ‖z - c‖ ^ 2 = ‖(WithLp.ofLp z).1 - x₀‖ ^ 2 + |(WithLp.ofLp z).2 - (M - 1)| ^ 2 := by
-      rw [← real_inner_self_eq_norm_sq, WithLp.prod_inner_apply, real_inner_self_eq_norm_sq,
-        real_inner_self_eq_norm_sq, Real.norm_eq_abs]
-      rfl
-    have hx_norm : ‖(WithLp.ofLp z).1 - x₀‖ < r := by
-      have h1 : ‖(WithLp.ofLp z).1 - x₀‖ ≤ ‖z - c‖ := by
-        have hsq : ‖(WithLp.ofLp z).1 - x₀‖ ^ 2 ≤ ‖z - c‖ ^ 2 := by
-          nlinarith [sq_nonneg |(WithLp.ofLp z).2 - (M - 1)|]
-        nlinarith [norm_nonneg ((WithLp.ofLp z).1 - x₀), norm_nonneg (z - c)]
-      exact h1.trans_lt (hz_dist.trans_le (min_le_left _ _))
-    have ht_norm : |(WithLp.ofLp z).2 - (M - 1)| < 1 / 2 := by
-      have h1 : |(WithLp.ofLp z).2 - (M - 1)| ≤ ‖z - c‖ := by
-        have hsq : |(WithLp.ofLp z).2 - (M - 1)| ^ 2 ≤ ‖z - c‖ ^ 2 := by
-          nlinarith [sq_nonneg ‖(WithLp.ofLp z).1 - x₀‖]
-        nlinarith [abs_nonneg ((WithLp.ofLp z).2 - (M - 1)), norm_nonneg (z - c)]
-      exact h1.trans_lt (hz_dist.trans_le (min_le_right _ _))
-    have hxP : (WithLp.ofLp z).1 ∈ P₀ :=
-      hball_P (by simpa [Metric.mem_ball, dist_eq_norm] using hx_norm)
-    have hlow_mem := mem_convexHull_lowerEnvelope hxP
-    have hlow_le : lowerEnvelope S (WithLp.ofLp z).1 ≤ M - 2 := by
-      have hsub : convexHull ℝ (S : Set (E × ℝ)) ⊆ {q : E × ℝ | q.2 ≤ M - 2} := by
-        refine convexHull_min (fun q hq => hq_le q hq) ?_
-        intro a ha b hb s t hs ht hst
-        change s * a.2 + t * b.2 ≤ M - 2
-        have ha' : a.2 ≤ M - 2 := ha
-        have hb' : b.2 ≤ M - 2 := hb
-        have h1 := mul_le_mul_of_nonneg_left ha' hs
-        have h2 := mul_le_mul_of_nonneg_left hb' ht
-        linarith [show (s + t) * (M - 2) = M - 2 by rw [hst, one_mul]]
-      exact hsub hlow_mem
-    set t_lo := lowerEnvelope S (WithLp.ofLp z).1
-    set t := (WithLp.ofLp z).2
-    have ht_lo_lt : t_lo < M := by linarith
-    have ht_ge : t_lo ≤ t := by linarith [(abs_lt.mp ht_norm).1]
-    have ht_le : t ≤ M := by linarith [(abs_lt.mp ht_norm).2]
-    set α : ℝ := (M - t) / (M - t_lo)
-    set β : ℝ := (t - t_lo) / (M - t_lo)
-    have hα : 0 ≤ α := div_nonneg (sub_nonneg.mpr ht_le) (sub_pos.mpr ht_lo_lt).le
-    have hβ : 0 ≤ β := div_nonneg (sub_nonneg.mpr ht_ge) (sub_pos.mpr ht_lo_lt).le
-    have hαβ : α + β = 1 := by
-      dsimp only [α, β]; field_simp [(sub_pos.mpr ht_lo_lt).ne']; ring
-    have hz_eq : z = α • WithLp.toLp 2 ((WithLp.ofLp z).1, t_lo) +
-        β • WithLp.toLp 2 ((WithLp.ofLp z).1, M) := by
-      apply WithLp.ofLp_injective
-      ext
-      · change (WithLp.ofLp z).1 = α • (WithLp.ofLp z).1 + β • (WithLp.ofLp z).1
-        rw [← add_smul, hαβ, one_smul]
-      · change t = α * t_lo + β * M
-        dsimp only [α, β]; field_simp [(sub_pos.mpr ht_lo_lt).ne']; ring
-    rw [hz_eq]
-    exact (convex_convexHull ℝ _) (hmem_cap_of_S hlow_mem) (hmem_cap_top hxP) hα hβ hαβ
-  -- Step 2: Shift by `-c` and apply Weyl–Minkowski `V → H` duality.
-  let S_shift : Finset (WithLp 2 (E × ℝ)) := S_cap.image (fun q => q - c)
+  have hc_int : c ∈ interior (convexHull ℝ (liftedCap S M : Set (WithLp 2 (E × ℝ)))) :=
+    mem_interior_convexHull_liftedCap hx₀ hq_le
+  let S_shift : Finset (WithLp 2 (E × ℝ)) := (liftedCap S M).image (fun q => q - c)
+  have hS_shift : ∀ r ∈ S_shift, ∃ r' ∈ liftedCap S M, r' - c = r := fun r hr =>
+    Finset.mem_image.mp hr
   have hshift_eq : convexHull ℝ (S_shift : Set (WithLp 2 (E × ℝ))) =
-      (-c) +ᵥ convexHull ℝ (S_cap : Set (WithLp 2 (E × ℝ))) := by
-    have : (S_shift : Set (WithLp 2 (E × ℝ))) = (-c) +ᵥ (S_cap : Set (WithLp 2 (E × ℝ))) := by
+      (-c) +ᵥ convexHull ℝ (liftedCap S M : Set (WithLp 2 (E × ℝ))) := by
+    have : (S_shift : Set (WithLp 2 (E × ℝ))) =
+        (-c) +ᵥ (liftedCap S M : Set (WithLp 2 (E × ℝ))) := by
       ext q; simp only [S_shift, Finset.coe_image, Set.mem_image, Set.mem_vadd_set, vadd_eq_add]
       constructor
       · rintro ⟨r, hr, rfl⟩; exact ⟨r, hr, by abel⟩
@@ -308,10 +680,10 @@ theorem exists_piecewiseAffineMax_eq_lowerEnvelope {S : Finset (E × ℝ)}
     exact ⟨c, hc_int, by simp⟩
   set F : Finset (WithLp 2 (E × ℝ)) := facetNormals S_shift
   have hWM : ∀ q : WithLp 2 (E × ℝ),
-      q ∈ convexHull ℝ (S_cap : Set (WithLp 2 (E × ℝ))) ↔ ∀ u ∈ F, ⟪q - c, u⟫ ≤ 1 := by
+      q ∈ convexHull ℝ (liftedCap S M : Set (WithLp 2 (E × ℝ))) ↔ ∀ u ∈ F, ⟪q - c, u⟫ ≤ 1 := by
     intro q
     have hiff : q - c ∈ convexHull ℝ (S_shift : Set _) ↔
-        q ∈ convexHull ℝ (S_cap : Set _) := by
+        q ∈ convexHull ℝ (liftedCap S M : Set _) := by
       rw [hshift_eq, Set.mem_vadd_set]
       constructor
       · rintro ⟨r, hr, hrc⟩
@@ -322,325 +694,41 @@ theorem exists_piecewiseAffineMax_eq_lowerEnvelope {S : Finset (E × ℝ)}
       · intro hq; exact ⟨q, hq, by simp [vadd_eq_add]; abel⟩
     rw [← hiff, weyl_minkowski_halfspaces h0_int]
     rfl
-  -- Step 3: Extract the lower facets `u ∈ F` with `u.2 < 0`.
   set F_low : Finset (WithLp 2 (E × ℝ)) := F.filter fun u => (WithLp.ofLp u).2 < 0
-  have hFlow_ne : F_low.Nonempty := by
-    let q_bot : WithLp 2 (E × ℝ) := WithLp.toLp 2 (x₀, -(M + 1))
-    have hnot : q_bot ∉ convexHull ℝ (S_cap : Set _) := by
-      intro hmem
-      have hsub : convexHull ℝ (S_cap : Set _) ⊆
-          {q : WithLp 2 (E × ℝ) | -(M - 2) ≤ (WithLp.ofLp q).2} := by
-        refine convexHull_min ?_ ?_
-        · intro q hq
-          rcases Finset.mem_union.mp (Finset.mem_coe.mp hq) with hq1 | hq2
-          · rcases Finset.mem_image.mp hq1 with ⟨r, hr, rfl⟩
-            exact hq_ge r hr
-          · rcases Finset.mem_image.mp hq2 with ⟨r, hr, rfl⟩
-            have hM0 : 0 ≤ M - 2 := by
-              have := abs_nonneg r.2
-              have := Finset.le_sup' (f := fun s : E × ℝ => |s.2|) hr
-              linarith
-            change -(M - 2) ≤ M; linarith
-        · intro a ha b hb s t hs ht hst
-          change -(M - 2) ≤ s * (WithLp.ofLp a).2 + t * (WithLp.ofLp b).2
-          have ha' : -(M - 2) ≤ (WithLp.ofLp a).2 := ha
-          have hb' : -(M - 2) ≤ (WithLp.ofLp b).2 := hb
-          have h1 := mul_le_mul_of_nonneg_left ha' hs
-          have h2 := mul_le_mul_of_nonneg_left hb' ht
-          linarith [show (s + t) * (-(M - 2)) = -(M - 2) by rw [hst, one_mul]]
-      have hge := hsub hmem
-      change -(M - 2) ≤ -(M + 1) at hge
-      linarith
-    rw [hWM] at hnot
-    push Not at hnot
-    obtain ⟨u, huF, hu_gt⟩ := hnot
-    refine ⟨u, Finset.mem_filter.mpr ⟨huF, ?_⟩⟩
-    have hinner : ⟪q_bot - c, u⟫ = (-(M + 1) - (M - 1)) * (WithLp.ofLp u).2 := by
-      rw [WithLp.prod_inner_apply]
-      have h1 : (WithLp.ofLp (q_bot - c)).1 = 0 := by simp [q_bot, c]
-      have h2 : (WithLp.ofLp (q_bot - c)).2 = -(M + 1) - (M - 1) := rfl
-      rw [h1, h2, inner_zero_left, zero_add, RCLike.inner_apply, conj_trivial, mul_comm]
-    rw [hinner] at hu_gt
-    have hM_pos : 0 < M := by
-      obtain ⟨q₀, hq₀⟩ := hS_ne
-      have := abs_nonneg q₀.2
-      have := Finset.le_sup' (f := fun s : E × ℝ => |s.2|) hq₀
-      linarith
-    nlinarith
-  -- Enumerate `F_low` by `Fin (n + 1)`.
+  have hFlow_ne : F_low.Nonempty :=
+    liftedCap_lowerFacetNormals_nonempty hM_ge hq_ge hWM
   obtain ⟨n, hn⟩ := Nat.exists_eq_succ_of_ne_zero (Finset.card_pos.mpr hFlow_ne).ne'
   let e : Fin (n + 1) ≃ F_low := (finCongr hn.symm).trans F_low.equivFin.symm
-  let p : Fin (n + 1) → E := fun j => (-((WithLp.ofLp (e j).1).2))⁻¹ • (WithLp.ofLp (e j).1).1
-  let b : Fin (n + 1) → ℝ := fun j =>
-    (-((WithLp.ofLp (e j).1).2))⁻¹ * (-(1 + ⟪c, (e j).1⟫))
-  have hu2_neg : ∀ j : Fin (n + 1), (WithLp.ofLp (e j).1).2 < 0 := fun j =>
-    (Finset.mem_filter.mp (e j).2).2
-  have hexp_inner : ∀ (u : WithLp 2 (E × ℝ)) (x : E) (t : ℝ),
-      ⟪WithLp.toLp 2 (x, t) - c, u⟫ =
-        ⟪x, (WithLp.ofLp u).1⟫ + t * (WithLp.ofLp u).2 - ⟪c, u⟫ := fun u x t => by
-    rw [inner_sub_left, WithLp.prod_inner_apply]
-    change ⟪x, (WithLp.ofLp u).1⟫ + ⟪t, (WithLp.ofLp u).2⟫ - ⟪c, u⟫ = _
-    rw [RCLike.inner_apply, conj_trivial, mul_comm]
-  have haff_iff : ∀ (j : Fin (n + 1)) (x : E) (t : ℝ),
-      ⟪WithLp.toLp 2 (x, t) - c, (e j).1⟫ ≤ 1 ↔ ⟪p j, x⟫ + b j ≤ t := by
-    intro j x t
-    set u := (e j).1
-    have hu_pos : 0 < -((WithLp.ofLp u).2) := neg_pos.mpr (hu2_neg j)
-    have hp_x : ⟪p j, x⟫ + b j =
-        (-((WithLp.ofLp u).2))⁻¹ * (⟪x, (WithLp.ofLp u).1⟫ - (1 + ⟪c, u⟫)) := by
-      dsimp only [p, b, u]
+  let u : Fin (n + 1) → WithLp 2 (E × ℝ) := fun j => (e j).val
+  have hu_mem : ∀ j, u j ∈ F := fun j => (Finset.mem_filter.mp (e j).property).1
+  have hu_surj : ∀ v ∈ F, (WithLp.ofLp v).2 < 0 → ∃ j, u j = v := fun v hvF hv_neg =>
+    ⟨e.symm ⟨v, Finset.mem_filter.mpr ⟨hvF, hv_neg⟩⟩, congrArg Subtype.val (e.apply_symm_apply _)⟩
+  let p : Fin (n + 1) → E := fun j => (-((WithLp.ofLp (u j)).2))⁻¹ • (WithLp.ofLp (u j)).1
+  let b : Fin (n + 1) → ℝ := fun j => (-((WithLp.ofLp (u j)).2))⁻¹ * (-(1 + ⟪c, u j⟫))
+  have hu2_neg : ∀ j : Fin (n + 1), (WithLp.ofLp (u j)).2 < 0 := fun j =>
+    (Finset.mem_filter.mp (e j).property).2
+  have hp_expr : ∀ (j : Fin (n + 1)) (x : E),
+      ⟪p j, x⟫ + b j =
+        (-((WithLp.ofLp (u j)).2))⁻¹ * (⟪x, (WithLp.ofLp (u j)).1⟫ - (1 + ⟪c, u j⟫)) :=
+    fun j x => by
+      dsimp only [p, b]
       rw [inner_smul_left, RCLike.conj_to_real, real_inner_comm]; ring
-    rw [hexp_inner u x t, hp_x, inv_mul_le_iff₀ hu_pos]
+  have haff_iff : ∀ (j : Fin (n + 1)) (x : E) (t : ℝ),
+      ⟪WithLp.toLp 2 (x, t) - c, u j⟫ ≤ 1 ↔ ⟪p j, x⟫ + b j ≤ t := fun j x t => by
+    have hu_pos : 0 < -((WithLp.ofLp (u j)).2) := neg_pos.mpr (hu2_neg j)
+    rw [inner_toLp_sub_eq c (u j) x t, hp_expr j x, inv_mul_le_iff₀ hu_pos]
     constructor <;> intro h <;> linarith
   have haff_eq_iff : ∀ (j : Fin (n + 1)) (x : E) (t : ℝ),
-      ⟪WithLp.toLp 2 (x, t) - c, (e j).1⟫ = 1 ↔ ⟪p j, x⟫ + b j = t := by
-    intro j x t
-    set u := (e j).1
-    have hu_pos : 0 < -((WithLp.ofLp u).2) := neg_pos.mpr (hu2_neg j)
-    have hp_x : ⟪p j, x⟫ + b j =
-        (-((WithLp.ofLp u).2))⁻¹ * (⟪x, (WithLp.ofLp u).1⟫ - (1 + ⟪c, u⟫)) := by
-      dsimp only [p, b, u]
-      rw [inner_smul_left, RCLike.conj_to_real, real_inner_comm]; ring
-    rw [hexp_inner u x t, hp_x, inv_mul_eq_iff_eq_mul₀ hu_pos.ne']
+      ⟪WithLp.toLp 2 (x, t) - c, u j⟫ = 1 ↔ ⟪p j, x⟫ + b j = t := fun j x t => by
+    have hu_pos : 0 < -((WithLp.ofLp (u j)).2) := neg_pos.mpr (hu2_neg j)
+    rw [inner_toLp_sub_eq c (u j) x t, hp_expr j x, inv_mul_eq_iff_eq_mul₀ hu_pos.ne']
     constructor <;> intro h <;> linarith
-  -- Step 4: Verify exact representation on `P₀`.
-  have hrepr : ∀ x ∈ P₀, piecewiseAffineMax p b x = lowerEnvelope S x := by
-    intro x hxP
-    apply le_antisymm
-    · refine Finset.sup'_le _ _ fun j _ => ?_
-      have hmem := hmem_cap_of_S (mem_convexHull_lowerEnvelope hxP)
-      exact (haff_iff j x (lowerEnvelope S x)).mp
-        ((hWM _).mp hmem (e j).1 (Finset.mem_filter.mp (e j).2).1)
-    · set t₀ := piecewiseAffineMax p b x
-      have htop_mem := hmem_cap_top hxP
-      have ht₀_le_M : t₀ ≤ M := Finset.sup'_le _ _ fun j _ =>
-        (haff_iff j x M).mp ((hWM _).mp htop_mem (e j).1 (Finset.mem_filter.mp (e j).2).1)
-      have hmem_cap : WithLp.toLp 2 (x, t₀) ∈ convexHull ℝ (S_cap : Set _) := by
-        rw [hWM]
-        intro u huF
-        by_cases hu_neg : (WithLp.ofLp u).2 < 0
-        · let j : Fin (n + 1) := e.symm ⟨u, Finset.mem_filter.mpr ⟨huF, hu_neg⟩⟩
-          have hej : (e j).1 = u := congrArg Subtype.val (e.apply_symm_apply _)
-          rw [← hej, haff_iff]
-          exact le_piecewiseAffineMax p b j x
-        · push Not at hu_neg
-          have htop_u := (hWM _).mp htop_mem u huF
-          rw [hexp_inner u x t₀]
-          rw [hexp_inner u x M] at htop_u
-          nlinarith
-      -- Lower any cap weights `(v, M)` back to `(v, z) ∈ S`.
-      rw [Finset.convexHull_eq] at hmem_cap
-      rcases hmem_cap with ⟨w, hw0, hw1, hcm⟩
-      have hlift : ∀ r ∈ S_cap, ∃ q ∈ S, q.1 = (WithLp.ofLp r).1 ∧ q.2 ≤ (WithLp.ofLp r).2 := by
-        intro r hr
-        rcases Finset.mem_union.mp hr with hr1 | hr2
-        · rcases Finset.mem_image.mp hr1 with ⟨q, hq, rfl⟩
-          exact ⟨q, hq, rfl, le_rfl⟩
-        · rcases Finset.mem_image.mp hr2 with ⟨q, hq, rfl⟩
-          exact ⟨q, hq, rfl, by linarith [hq_le q hq]⟩
-      choose lift hlift_mem hlift_fst hlift_snd using fun r : S_cap => hlift r.1 r.2
-      let t' : ℝ := ∑ r : S_cap, w r.1 * (lift r).2
-      have hcm' : ∑ r : S_cap, w r.1 • r.1 = WithLp.toLp 2 (x, t₀) := by
-        rw [Finset.centerMass_eq_of_sum_1 _ _ hw1] at hcm
-        rw [Finset.univ_eq_attach, Finset.sum_attach S_cap (fun r => w r • r)]
-        exact hcm
-      have hcomb_S : (x, t') ∈ convexHull ℝ (S : Set (E × ℝ)) := by
-        have hfst' : ∑ r : S_cap, w r.1 • (lift r).1 = x := by
-          have h := congrArg fstL hcm'
-          rw [map_sum] at h
-          simpa [fstL, ofE, hlift_fst] using h
-        have hw1' : ∑ r : S_cap, w r.1 = 1 := by
-          rw [Finset.univ_eq_attach, Finset.sum_attach S_cap w]; exact hw1
-        have hcm_pair : Finset.univ.centerMass (fun r : S_cap => w r.1) lift = (x, t') := by
-          rw [Finset.centerMass_eq_of_sum_1 _ _ hw1']
-          ext
-          · simpa [Prod.fst_sum] using hfst'
-          · simp [t', Prod.snd_sum]
-        rw [← hcm_pair]
-        exact (convex_convexHull ℝ _).centerMass_mem (fun r _ => hw0 r.1 r.2)
-          (by linarith) fun r _ => subset_convexHull ℝ _ (hlift_mem r)
-      have ht'_le : t' ≤ t₀ := by
-        have hsnd' : ∑ r : S_cap, w r.1 * (WithLp.ofLp r.1).2 = t₀ := by
-          have h := congrArg sndL hcm'
-          rw [map_sum] at h
-          simpa [sndL, ofE] using h
-        rw [← hsnd']
-        exact Finset.sum_le_sum fun r _ =>
-          mul_le_mul_of_nonneg_left (hlift_snd r) (hw0 r.1 r.2)
-      exact (lowerEnvelope_le_of_mem_convexHull hcomb_S).trans ht'_le
-  refine ⟨n, p, b, hrepr, ?_, ?_⟩
-  · -- Step 5: Nonempty interior of every `P₀ ∩ laguerreCell p b j` via `facetNormals_irredundant`.
-    intro j
-    set u := (e j).1
-    have huF : u ∈ F := (Finset.mem_filter.mp (e j).2).1
-    obtain ⟨z, hz_le, hz_gt⟩ := facetNormals_irredundant (S := S_shift) huF
-    have hzu_pos : 0 < ⟪z, u⟫ := lt_trans zero_lt_one hz_gt
-    set s : ℝ := ⟪z, u⟫⁻¹
-    have hs_pos : 0 < s := inv_pos.mpr hzu_pos
-    have hs_lt1 : s < 1 := inv_lt_one_of_one_lt₀ hz_gt
-    set q : WithLp 2 (E × ℝ) := c + s • z
-    set x₁ : E := (WithLp.ofLp q).1
-    have hq_u : ⟪q - c, u⟫ = 1 := by
-      rw [add_sub_cancel_left, inner_smul_left, RCLike.conj_to_real, inv_mul_cancel₀ hzu_pos.ne']
-    have hq_strict : ∀ v ∈ F.erase u, ⟪q - c, v⟫ < 1 := fun v hv => by
-      rw [add_sub_cancel_left, inner_smul_left, RCLike.conj_to_real]
-      have hle := hz_le v (Finset.mem_of_mem_erase hv) (Finset.ne_of_mem_erase hv)
-      calc
-        s * ⟪z, v⟫ ≤ s * 1 := mul_le_mul_of_nonneg_left hle hs_pos.le
-        _ < 1 := by linarith
-    have hq_snd : (WithLp.ofLp q).2 = ⟪p j, x₁⟫ + b j :=
-      ((haff_eq_iff j x₁ (WithLp.ofLp q).2).mp hq_u).symm
-    let g : E → WithLp 2 (E × ℝ) := fun x => WithLp.toLp 2 (x, ⟪p j, x⟫ + b j)
-    have hg_cont : Continuous g :=
-      toE.toContinuousLinearEquiv.continuous.comp
-        (continuous_id.prodMk ((continuous_const.inner continuous_id).add continuous_const))
-    have hgx₁ : g x₁ = q := by
-      apply WithLp.ofLp_injective; ext
-      · rfl
-      · exact hq_snd.symm
-    let U : Set E := ⋂ v ∈ F.erase u, {x : E | ⟪g x - c, v⟫ < 1}
-    have hU_open : IsOpen U := isOpen_biInter_finset fun v _ =>
-      isOpen_lt ((hg_cont.sub continuous_const).inner continuous_const) continuous_const
-    have hx₁U : x₁ ∈ U := by
-      simp only [U, mem_iInter, Set.mem_ofPred_eq, hgx₁]
-      exact hq_strict
-    refine ⟨x₁, interior_maximal ?_ hU_open hx₁U⟩
-    intro x hxU
-    have hgx_cap : g x ∈ convexHull ℝ (S_cap : Set _) := by
-      rw [hWM]
-      intro v hvF
-      by_cases hvu : v = u
-      · subst hvu
-        exact ((haff_eq_iff j x (⟪p j, x⟫ + b j)).mpr rfl).le
-      · exact (mem_iInter₂.mp hxU v (Finset.mem_erase.mpr ⟨hvu, hvF⟩)).le
-    have hxP : x ∈ P₀ := by
-      have hproj : fstL '' convexHull ℝ (S_cap : Set _) = P₀ := by
-        rw [fstL.image_convexHull]
-        congr 1
-        ext y
-        simp only [S_cap, Finset.coe_union, Finset.coe_image, Set.mem_image, mem_union,
-          Finset.mem_coe, fstL, ofE, LinearMap.comp_apply, LinearMap.fst_apply,
-          LinearEquiv.coe_coe, WithLp.linearEquiv_apply]
-        constructor
-        · rintro ⟨_, (⟨q, hq, rfl⟩ | ⟨q, hq, rfl⟩), rfl⟩ <;> exact ⟨q, hq, rfl⟩
-        · rintro ⟨q, hq, rfl⟩; exact ⟨WithLp.toLp 2 q, Or.inl ⟨q, hq, rfl⟩, rfl⟩
-      rw [← hproj]
-      exact ⟨g x, hgx_cap, rfl⟩
-    refine ⟨hxP, fun k => ?_⟩
-    exact (haff_iff k x (⟪p j, x⟫ + b j)).mp
-      ((hWM _).mp hgx_cap (e k).1 (Finset.mem_filter.mp (e k).2).1)
-  · -- Step 6: Every extreme point of `P₀ ∩ laguerreCell p b j` lies in `Prod.fst '' S`.
-    intro j v hv_ext
-    have hvP : v ∈ P₀ := hv_ext.1.1
-    have hvC : v ∈ laguerreCell p b j := hv_ext.1.2
-    set t_v := ⟪p j, v⟫ + b j
-    have ht_v : t_v = lowerEnvelope S v := by
-      rw [← hrepr v hvP, piecewiseAffineMax_eq_on_laguerreCell hvC]
-    set q_v : WithLp 2 (E × ℝ) := WithLp.toLp 2 (v, t_v)
-    have hqv_cap : q_v ∈ convexHull ℝ (S_cap : Set _) :=
-      hmem_cap_of_S (ht_v ▸ mem_convexHull_lowerEnvelope hvP)
-    set u := (e j).1
-    have huF : u ∈ F := (Finset.mem_filter.mp (e j).2).1
-    have hqv_tight : q_v - c ∈ polytopeFacet S_shift u := by
-      refine ⟨?_, (haff_eq_iff j v t_v).mpr rfl⟩
-      rw [hshift_eq, Set.mem_vadd_set]
-      exact ⟨q_v, hqv_cap, by simp [vadd_eq_add]; abel⟩
-    rw [polytopeFacet_eq_convexHull_tightVertices (facetNormals_subset_polarBody S_shift huF),
-      Finset.convexHull_eq] at hqv_tight
-    rcases hqv_tight with ⟨w, hw0, hw1, hcm⟩
-    have hproj_mem : ∀ r ∈ tightVertices S_shift u,
-        (WithLp.ofLp (r + c)).1 ∈ P₀ ∩ laguerreCell p b j := by
-      intro r hr
-      have hrS : r ∈ S_shift := tightVertices_subset S_shift u hr
-      rcases Finset.mem_image.mp hrS with ⟨r', hr'cap, rfl⟩
-      have hr'_eq : r' - c + c = r' := sub_add_cancel _ _
-      rw [hr'_eq]
-      have hr'P : (WithLp.ofLp r').1 ∈ P₀ := by
-        rcases Finset.mem_union.mp hr'cap with h1 | h2
-        · rcases Finset.mem_image.mp h1 with ⟨q, hq, rfl⟩
-          exact subset_convexHull ℝ _ ⟨q, hq, rfl⟩
-        · rcases Finset.mem_image.mp h2 with ⟨q, hq, rfl⟩
-          exact subset_convexHull ℝ _ ⟨q, hq, rfl⟩
-      have hr'_u : ⟪r' - c, u⟫ = 1 := (mem_tightVertices.mp hr).2
-      have hr'_eq_aff : ⟪p j, (WithLp.ofLp r').1⟫ + b j = (WithLp.ofLp r').2 :=
-        (haff_eq_iff j (WithLp.ofLp r').1 (WithLp.ofLp r').2).mp hr'_u
-      refine ⟨hr'P, fun k => ?_⟩
-      rw [hr'_eq_aff]
-      exact (haff_iff k (WithLp.ofLp r').1 (WithLp.ofLp r').2).mp
-        ((hWM _).mp (subset_convexHull ℝ _ hr'cap) (e k).1 (Finset.mem_filter.mp (e k).2).1)
-    have hex_pos : ∃ r ∈ tightVertices S_shift u, 0 < w r := by
-      by_contra hall
-      push Not at hall
-      have h0 : ∑ r ∈ tightVertices S_shift u, w r = 0 :=
-        Finset.sum_eq_zero fun r hr => le_antisymm (hall r hr) (hw0 r hr)
-      linarith
-    obtain ⟨r₀, hr₀, hwr₀⟩ := hex_pos
-    have hv_sum : ∑ r ∈ tightVertices S_shift u, w r • (WithLp.ofLp (r + c)).1 = v := by
-      have h1 : ∑ r ∈ tightVertices S_shift u, w r • (r + c) = q_v := by
-        have hcm_eq : ∑ r ∈ tightVertices S_shift u, w r • r = q_v - c := by
-          simpa [Finset.centerMass_eq_of_sum_1 _ _ hw1] using hcm
-        have hsum_add : ∑ r ∈ tightVertices S_shift u, w r • (r + c) =
-            (∑ r ∈ tightVertices S_shift u, w r • r) +
-              (∑ r ∈ tightVertices S_shift u, w r) • c := by
-          simp_rw [smul_add, Finset.sum_add_distrib, ← Finset.sum_smul]
-        rw [hsum_add, hcm_eq, hw1, one_smul, sub_add_cancel]
-      have h2 := congrArg fstL h1
-      rw [map_sum] at h2
-      simpa [fstL, ofE, q_v] using h2
-    have hr₀_eq_v : (WithLp.ofLp (r₀ + c)).1 = v := by
-      by_cases hwr₀1 : w r₀ = 1
-      · have hzero : ∀ r ∈ (tightVertices S_shift u).erase r₀, w r = 0 := by
-          intro r hr
-          have hsum_rest : ∑ s ∈ (tightVertices S_shift u).erase r₀, w s = 0 := by
-            have := Finset.add_sum_erase _ w hr₀
-            linarith
-          exact (Finset.sum_eq_zero_iff_of_nonneg fun s hs =>
-            hw0 s (Finset.mem_of_mem_erase hs)).mp hsum_rest r hr
-        rw [← Finset.add_sum_erase _ (fun r => w r • (WithLp.ofLp (r + c)).1) hr₀] at hv_sum
-        have hrest0 : ∑ r ∈ (tightVertices S_shift u).erase r₀,
-            w r • (WithLp.ofLp (r + c)).1 = 0 :=
-          Finset.sum_eq_zero fun r hr => by rw [hzero r hr, zero_smul]
-        rw [hrest0, add_zero, hwr₀1, one_smul] at hv_sum
-        exact hv_sum
-      · have hwr₀_lt1 : w r₀ < 1 := lt_of_le_of_ne
-          (by rw [← hw1]; exact Finset.single_le_sum hw0 hr₀) hwr₀1
-        set rest_w : ℝ := 1 - w r₀
-        have hrest_pos : 0 < rest_w := sub_pos.mpr hwr₀_lt1
-        set y : E := rest_w⁻¹ • ∑ r ∈ (tightVertices S_shift u).erase r₀,
-          w r • (WithLp.ofLp (r + c)).1
-        have hy_mem : y ∈ P₀ ∩ laguerreCell p b j := by
-          have hconv_cell : Convex ℝ (P₀ ∩ laguerreCell p b j) :=
-            (convex_convexHull ℝ _).inter (convex_laguerreCell p b j)
-          have hsum_rest : ∑ r ∈ (tightVertices S_shift u).erase r₀, w r = rest_w := by
-            have := Finset.add_sum_erase _ w hr₀
-            linarith
-          have hy_cm : ((tightVertices S_shift u).erase r₀).centerMass
-              (fun r => w r / rest_w) (fun r => (WithLp.ofLp (r + c)).1) = y := by
-            rw [Finset.centerMass_eq_of_sum_1]
-            · dsimp only [y]
-              rw [Finset.smul_sum]
-              refine Finset.sum_congr rfl fun r _ => by rw [div_eq_inv_mul, mul_smul]
-            · rw [← Finset.sum_div, hsum_rest, div_self hrest_pos.ne']
-          rw [← hy_cm]
-          exact hconv_cell.centerMass_mem
-            (fun r hr => div_nonneg (hw0 r (Finset.mem_of_mem_erase hr)) hrest_pos.le)
-            (by rw [← Finset.sum_div, hsum_rest, div_self hrest_pos.ne']; exact zero_lt_one)
-            fun r hr => hproj_mem r (Finset.mem_of_mem_erase hr)
-        have hopen : v ∈ openSegment ℝ ((WithLp.ofLp (r₀ + c)).1) y := by
-          refine ⟨w r₀, rest_w, hwr₀, hrest_pos, by ring, ?_⟩
-          dsimp only [y]
-          rw [smul_smul, mul_inv_cancel₀ hrest_pos.ne', one_smul]
-          exact (Finset.add_sum_erase _ (fun r => w r • (WithLp.ofLp (r + c)).1) hr₀).trans hv_sum
-        exact hv_ext.2 (hproj_mem r₀ hr₀) hy_mem hopen
-    rcases Finset.mem_image.mp (tightVertices_subset S_shift u hr₀) with ⟨r', hr'cap, hr'_eq⟩
-    have hr'v : (WithLp.ofLp r').1 = v := by
-      have : r₀ + c = r' := by rw [← hr'_eq, sub_add_cancel]
-      rwa [← this]
-    rcases Finset.mem_union.mp hr'cap with h1 | h2
-    · rcases Finset.mem_image.mp h1 with ⟨q, hq, rfl⟩
-      exact ⟨q, hq, hr'v⟩
-    · rcases Finset.mem_image.mp h2 with ⟨q, hq, rfl⟩
-      exact ⟨q, hq, hr'v⟩
+  have hrepr : ∀ x ∈ P₀, piecewiseAffineMax p b x = lowerEnvelope S x :=
+    lowerEnvelope_eq_piecewiseAffineMax_of_cap hq_le hu_mem hu_surj hWM haff_iff
+  exact ⟨n, p, b, hrepr,
+    interior_laguerreCell_nonempty_of_cap hu_mem hWM haff_iff haff_eq_iff,
+    extremePoints_laguerreCell_subset_fst_of_cap hS_shift hshift_eq hu_mem hWM haff_iff
+      haff_eq_iff hrepr⟩
 
 /-- Corollary for a bounded H-polyhedron `hPolyhedron H = conv(π(S))`: the clipped Laguerre
 vertices `laguerreVertices H p b` lie in `Prod.fst '' S` and satisfy

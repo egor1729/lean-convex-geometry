@@ -64,6 +64,105 @@ namespace ConvexGeom
 noncomputable def cdfOn (I : Set ℝ) (f : ℝ → ℝ) (t : ℝ) : ℝ :=
   ∫ x in I ∩ Iic t, f x
 
+private lemma cdfOn_sub_eq_intervalIntegral {I : Set ℝ} (hIconn : IsPreconnected I)
+    {f : ℝ → ℝ} (hf_int : IntegrableOn f I volume) {a b : ℝ} (ha : a ∈ I) (hb : b ∈ I)
+    (hab : a ≤ b) :
+    cdfOn I f b - cdfOn I f a = ∫ x in a..b, f x := by
+  have hIoc_sub : Ioc a b ⊆ I :=
+    Ioc_subset_Icc_self.trans (hIconn.ordConnected.out ha hb)
+  have hunion : I ∩ Iic b = (I ∩ Iic a) ∪ Ioc a b := by
+    ext x
+    simp only [mem_inter_iff, mem_Iic, mem_union, mem_Ioc]
+    constructor
+    · rintro ⟨hxI, hxb⟩
+      by_cases hxa : x ≤ a
+      · exact Or.inl ⟨hxI, hxa⟩
+      · exact Or.inr ⟨lt_of_not_ge hxa, hxb⟩
+    · rintro (⟨hxI, hxa⟩ | ⟨hax, hxb⟩)
+      · exact ⟨hxI, hxa.trans hab⟩
+      · exact ⟨hIoc_sub ⟨hax, hxb⟩, hxb⟩
+  have hdisj : Disjoint (I ∩ Iic a) (Ioc a b) :=
+    Set.disjoint_left.mpr fun x ⟨_, hxa⟩ ⟨hax, _⟩ => not_lt_of_ge hxa hax
+  have hint1 : IntegrableOn f (I ∩ Iic a) volume := hf_int.mono_set inter_subset_left
+  have hint2 : IntegrableOn f (Ioc a b) volume := hf_int.mono_set hIoc_sub
+  have hadd : ∫ x in I ∩ Iic b, f x = (∫ x in I ∩ Iic a, f x) + ∫ x in Ioc a b, f x := by
+    rw [hunion, setIntegral_union hdisj measurableSet_Ioc hint1 hint2]
+  rw [intervalIntegral.integral_of_le hab]
+  dsimp only [cdfOn]
+  linarith
+
+private lemma exists_seq_eventually_lt_of_isOpen {I : Set ℝ} (hIopen : IsOpen I)
+    (hIne : I.Nonempty) :
+    ∃ a : ℕ → ℝ, (∀ n, a n ∈ I) ∧ ∀ x ∈ I, ∀ᶠ n in atTop, a n < x := by
+  by_cases hbdd : BddBelow I
+  · set L := sInf I
+    have hL_not : L ∉ I := by
+      intro hLI
+      obtain ⟨δ, hδ, hball⟩ := Metric.isOpen_iff.mp hIopen L hLI
+      have hmem : L - δ / 2 ∈ I := hball (by
+        rw [Metric.mem_ball, Real.dist_eq, sub_sub_cancel_left, abs_neg,
+          abs_of_pos (half_pos hδ)]
+        linarith)
+      linarith [csInf_le hbdd hmem]
+    have hchoose : ∀ n : ℕ, ∃ t ∈ I, t < L + 1 / ((n : ℝ) + 1) := fun n => by
+      obtain ⟨t, ht, hlt⟩ :=
+        Real.lt_sInf_add_pos hIne (show 0 < 1 / ((n : ℝ) + 1) by positivity)
+      exact ⟨t, ht, hlt⟩
+    choose a haI halt using hchoose
+    refine ⟨a, haI, fun x hx => ?_⟩
+    have hLx : L < x := lt_of_le_of_ne (csInf_le hbdd hx) (fun h => hL_not (h ▸ hx))
+    obtain ⟨N, hN⟩ := exists_nat_one_div_lt (sub_pos.mpr hLx)
+    filter_upwards [Filter.eventually_ge_atTop N] with n hn
+    have hle : 1 / ((n : ℝ) + 1) ≤ 1 / ((N : ℝ) + 1) :=
+      one_div_le_one_div_of_le (by positivity) (by exact_mod_cast Nat.add_le_add_right hn 1)
+    linarith [halt n]
+  · have hchoose : ∀ n : ℕ, ∃ t ∈ I, t < -(n : ℝ) := fun n => by
+      by_contra hnot
+      push Not at hnot
+      exact hbdd ⟨-(n : ℝ), fun t ht => hnot t ht⟩
+    choose a haI halt using hchoose
+    refine ⟨a, haI, fun x _ => ?_⟩
+    obtain ⟨N, hN⟩ := exists_nat_gt (-x)
+    filter_upwards [Filter.eventually_ge_atTop N] with n hn
+    have : (N : ℝ) ≤ n := Nat.cast_le.mpr hn
+    linarith [halt n]
+
+private lemma exists_seq_eventually_gt_of_isOpen {I : Set ℝ} (hIopen : IsOpen I)
+    (hIne : I.Nonempty) :
+    ∃ b : ℕ → ℝ, (∀ n, b n ∈ I) ∧ ∀ x ∈ I, ∀ᶠ n in atTop, x < b n := by
+  by_cases hbdd : BddAbove I
+  · set U := sSup I
+    have hU_not : U ∉ I := by
+      intro hUI
+      obtain ⟨δ, hδ, hball⟩ := Metric.isOpen_iff.mp hIopen U hUI
+      have hmem : U + δ / 2 ∈ I := hball (by
+        rw [Metric.mem_ball, Real.dist_eq, add_sub_cancel_left, abs_of_pos (half_pos hδ)]
+        linarith)
+      linarith [le_csSup hbdd hmem]
+    have hchoose : ∀ n : ℕ, ∃ t ∈ I, U - 1 / ((n : ℝ) + 1) < t := fun n => by
+      obtain ⟨t, ht, hlt⟩ := Real.add_neg_lt_sSup hIne
+        (show -(1 / ((n : ℝ) + 1)) < 0 by
+          linarith [show (0 : ℝ) < 1 / ((n : ℝ) + 1) by positivity])
+      exact ⟨t, ht, by linarith⟩
+    choose b hbI hbgt using hchoose
+    refine ⟨b, hbI, fun x hx => ?_⟩
+    have hxU : x < U := lt_of_le_of_ne (le_csSup hbdd hx) (fun h => hU_not (h ▸ hx))
+    obtain ⟨N, hN⟩ := exists_nat_one_div_lt (sub_pos.mpr hxU)
+    filter_upwards [Filter.eventually_ge_atTop N] with n hn
+    have hle : 1 / ((n : ℝ) + 1) ≤ 1 / ((N : ℝ) + 1) :=
+      one_div_le_one_div_of_le (by positivity) (by exact_mod_cast Nat.add_le_add_right hn 1)
+    linarith [hbgt n]
+  · have hchoose : ∀ n : ℕ, ∃ t ∈ I, (n : ℝ) < t := fun n => by
+      by_contra hnot
+      push Not at hnot
+      exact hbdd ⟨(n : ℝ), fun t ht => hnot t ht⟩
+    choose b hbI hbgt using hchoose
+    refine ⟨b, hbI, fun x _ => ?_⟩
+    obtain ⟨N, hN⟩ := exists_nat_gt x
+    filter_upwards [Filter.eventually_ge_atTop N] with n hn
+    have : (N : ℝ) ≤ n := Nat.cast_le.mpr hn
+    linarith [hbgt n]
+
 /-- Key properties of `cdfOn I f` for a continuous, strictly positive probability density `f`
 on an open preconnected nonempty set `I ⊆ ℝ`: strictly increasing on `I`, `HasDerivAt` equal to
 `f t` at every `t ∈ I`, and `cdfOn I f '' I = Ioo 0 1`. -/
@@ -76,30 +175,8 @@ theorem cdfOn_properties {I : Set ℝ} (hIopen : IsOpen I) (hIconn : IsPreconnec
     cdfOn I f '' I = Ioo 0 1 := by
   have hIord : I.OrdConnected := hIconn.ordConnected
   have hdiff : ∀ {a b : ℝ}, a ∈ I → b ∈ I → a ≤ b →
-      cdfOn I f b - cdfOn I f a = ∫ x in a..b, f x := by
-    intro a b ha hb hab
-    have hIoc_sub : Ioc a b ⊆ I :=
-      Ioc_subset_Icc_self.trans (hIord.out ha hb)
-    have hunion : I ∩ Iic b = (I ∩ Iic a) ∪ Ioc a b := by
-      ext x
-      simp only [mem_inter_iff, mem_Iic, mem_union, mem_Ioc]
-      constructor
-      · rintro ⟨hxI, hxb⟩
-        by_cases hxa : x ≤ a
-        · exact Or.inl ⟨hxI, hxa⟩
-        · exact Or.inr ⟨lt_of_not_ge hxa, hxb⟩
-      · rintro (⟨hxI, hxa⟩ | ⟨hax, hxb⟩)
-        · exact ⟨hxI, hxa.trans hab⟩
-        · exact ⟨hIoc_sub ⟨hax, hxb⟩, hxb⟩
-    have hdisj : Disjoint (I ∩ Iic a) (Ioc a b) :=
-      Set.disjoint_left.mpr fun x ⟨_, hxa⟩ ⟨hax, _⟩ => not_lt_of_ge hxa hax
-    have hint1 : IntegrableOn f (I ∩ Iic a) volume := hf_int.mono_set inter_subset_left
-    have hint2 : IntegrableOn f (Ioc a b) volume := hf_int.mono_set hIoc_sub
-    have hadd : ∫ x in I ∩ Iic b, f x = (∫ x in I ∩ Iic a, f x) + ∫ x in Ioc a b, f x := by
-      rw [hunion, setIntegral_union hdisj measurableSet_Ioc hint1 hint2]
-    rw [intervalIntegral.integral_of_le hab]
-    dsimp only [cdfOn]
-    linarith
+      cdfOn I f b - cdfOn I f a = ∫ x in a..b, f x :=
+    cdfOn_sub_eq_intervalIntegral hIconn hf_int
   have hstrict : StrictMonoOn (cdfOn I f) I := by
     intro a ha b hb hab
     have hd := hdiff ha hb hab.le
@@ -157,40 +234,7 @@ theorem cdfOn_properties {I : Set ℝ} (hIopen : IsOpen I) (hIconn : IsPreconnec
   have hIoo_sub : Ioo 0 1 ⊆ cdfOn I f '' I := by
     intro y hy
     have hex_low : ∃ t₁ ∈ I, cdfOn I f t₁ < y := by
-      have hex_seq : ∃ a : ℕ → ℝ, (∀ n, a n ∈ I) ∧ ∀ x ∈ I, ∀ᶠ n in atTop, a n < x := by
-        by_cases hbdd : BddBelow I
-        · set L := sInf I
-          have hL_not : L ∉ I := by
-            intro hLI
-            obtain ⟨δ, hδ, hball⟩ := Metric.isOpen_iff.mp hIopen L hLI
-            have hmem : L - δ / 2 ∈ I := hball (by
-              rw [Metric.mem_ball, Real.dist_eq, sub_sub_cancel_left, abs_neg,
-                abs_of_pos (half_pos hδ)]
-              linarith)
-            linarith [csInf_le hbdd hmem]
-          have hchoose : ∀ n : ℕ, ∃ t ∈ I, t < L + 1 / ((n : ℝ) + 1) := fun n => by
-            obtain ⟨t, ht, hlt⟩ :=
-              Real.lt_sInf_add_pos hIne (show 0 < 1 / ((n : ℝ) + 1) by positivity)
-            exact ⟨t, ht, hlt⟩
-          choose a haI halt using hchoose
-          refine ⟨a, haI, fun x hx => ?_⟩
-          have hLx : L < x := lt_of_le_of_ne (csInf_le hbdd hx) (fun h => hL_not (h ▸ hx))
-          obtain ⟨N, hN⟩ := exists_nat_one_div_lt (sub_pos.mpr hLx)
-          filter_upwards [Filter.eventually_ge_atTop N] with n hn
-          have hle : 1 / ((n : ℝ) + 1) ≤ 1 / ((N : ℝ) + 1) :=
-            one_div_le_one_div_of_le (by positivity) (by exact_mod_cast Nat.add_le_add_right hn 1)
-          linarith [halt n]
-        · have hchoose : ∀ n : ℕ, ∃ t ∈ I, t < -(n : ℝ) := fun n => by
-            by_contra hnot
-            push Not at hnot
-            exact hbdd ⟨-(n : ℝ), fun t ht => hnot t ht⟩
-          choose a haI halt using hchoose
-          refine ⟨a, haI, fun x _ => ?_⟩
-          obtain ⟨N, hN⟩ := exists_nat_gt (-x)
-          filter_upwards [Filter.eventually_ge_atTop N] with n hn
-          have : (N : ℝ) ≤ n := Nat.cast_le.mpr hn
-          linarith [halt n]
-      obtain ⟨a, haI, ha_lt⟩ := hex_seq
+      obtain ⟨a, haI, ha_lt⟩ := exists_seq_eventually_lt_of_isOpen hIopen hIne
       have htend : Tendsto (fun n => cdfOn I f (a n)) atTop (𝓝 0) := by
         have h0 : (0 : ℝ) = ∫ _ in I, (0 : ℝ) := by simp
         rw [h0]
@@ -214,40 +258,7 @@ theorem cdfOn_properties {I : Set ℝ} (hIopen : IsOpen I) (hIconn : IsPreconnec
       obtain ⟨n, hn⟩ := (htend.eventually (Iio_mem_nhds hy.1)).exists
       exact ⟨a n, haI n, hn⟩
     have hex_high : ∃ t₂ ∈ I, y < cdfOn I f t₂ := by
-      have hex_seq : ∃ b : ℕ → ℝ, (∀ n, b n ∈ I) ∧ ∀ x ∈ I, ∀ᶠ n in atTop, x < b n := by
-        by_cases hbdd : BddAbove I
-        · set U := sSup I
-          have hU_not : U ∉ I := by
-            intro hUI
-            obtain ⟨δ, hδ, hball⟩ := Metric.isOpen_iff.mp hIopen U hUI
-            have hmem : U + δ / 2 ∈ I := hball (by
-              rw [Metric.mem_ball, Real.dist_eq, add_sub_cancel_left, abs_of_pos (half_pos hδ)]
-              linarith)
-            linarith [le_csSup hbdd hmem]
-          have hchoose : ∀ n : ℕ, ∃ t ∈ I, U - 1 / ((n : ℝ) + 1) < t := fun n => by
-            obtain ⟨t, ht, hlt⟩ := Real.add_neg_lt_sSup hIne
-              (show -(1 / ((n : ℝ) + 1)) < 0 by
-                linarith [show (0 : ℝ) < 1 / ((n : ℝ) + 1) by positivity])
-            exact ⟨t, ht, by linarith⟩
-          choose b hbI hbgt using hchoose
-          refine ⟨b, hbI, fun x hx => ?_⟩
-          have hxU : x < U := lt_of_le_of_ne (le_csSup hbdd hx) (fun h => hU_not (h ▸ hx))
-          obtain ⟨N, hN⟩ := exists_nat_one_div_lt (sub_pos.mpr hxU)
-          filter_upwards [Filter.eventually_ge_atTop N] with n hn
-          have hle : 1 / ((n : ℝ) + 1) ≤ 1 / ((N : ℝ) + 1) :=
-            one_div_le_one_div_of_le (by positivity) (by exact_mod_cast Nat.add_le_add_right hn 1)
-          linarith [hbgt n]
-        · have hchoose : ∀ n : ℕ, ∃ t ∈ I, (n : ℝ) < t := fun n => by
-            by_contra hnot
-            push Not at hnot
-            exact hbdd ⟨(n : ℝ), fun t ht => hnot t ht⟩
-          choose b hbI hbgt using hchoose
-          refine ⟨b, hbI, fun x _ => ?_⟩
-          obtain ⟨N, hN⟩ := exists_nat_gt x
-          filter_upwards [Filter.eventually_ge_atTop N] with n hn
-          have : (N : ℝ) ≤ n := Nat.cast_le.mpr hn
-          linarith [hbgt n]
-      obtain ⟨b, hbI, hb_gt⟩ := hex_seq
+      obtain ⟨b, hbI, hb_gt⟩ := exists_seq_eventually_gt_of_isOpen hIopen hIne
       have htend : Tendsto (fun n => cdfOn I f (b n)) atTop (𝓝 1) := by
         rw [← hf_one]
         have hrew : ∀ n, cdfOn I f (b n) = ∫ x in I, (Iic (b n)).indicator f x := fun n => by
@@ -515,6 +526,105 @@ theorem exists_gaussian_transport {I : Set ℝ} (hIopen : IsOpen I) (hIconn : Is
     exact HasDerivAt.of_comp_left hS_cont (hF_deriv (S y) (hGF_mem _ (hΦ_mem y)))
       (hΦ_deriv y trivial) (hf_pos (S y) (hGF_mem _ (hΦ_mem y))).ne' hcomp
 
+private lemma cdf_univ_eq_add_intervalIntegral {g : ℝ → ℝ} (hg_int : Integrable g volume) (t : ℝ) :
+    (∫ x in Iic t, g x) = (∫ x in Iic (0 : ℝ), g x) + ∫ x in (0 : ℝ)..t, g x := by
+  rcases le_total 0 t with ht | ht
+  · have hunion : Iic t = Iic 0 ∪ Ioc 0 t := by
+      ext x; simp only [mem_Iic, mem_union, mem_Ioc]
+      exact ⟨fun hxt => by
+          by_cases hx0 : x ≤ 0
+          · exact Or.inl hx0
+          · exact Or.inr ⟨lt_of_not_ge hx0, hxt⟩,
+        fun h => h.elim (fun hx0 => hx0.trans ht) (fun h => h.2)⟩
+    have hdisj : Disjoint (Iic (0 : ℝ)) (Ioc 0 t) :=
+      Set.disjoint_left.mpr fun x hx0 hxt => not_lt_of_ge hx0 hxt.1
+    rw [hunion, setIntegral_union hdisj measurableSet_Ioc hg_int.integrableOn
+      hg_int.integrableOn, intervalIntegral.integral_of_le ht]
+  · have hunion : Iic (0 : ℝ) = Iic t ∪ Ioc t 0 := by
+      ext x; simp only [mem_Iic, mem_union, mem_Ioc]
+      exact ⟨fun hx0 => by
+          by_cases hxt : x ≤ t
+          · exact Or.inl hxt
+          · exact Or.inr ⟨lt_of_not_ge hxt, hx0⟩,
+        fun h => h.elim (fun hxt => hxt.trans ht) (fun h => h.2)⟩
+    have hdisj : Disjoint (Iic t) (Ioc t (0 : ℝ)) :=
+      Set.disjoint_left.mpr fun x hxt hx0 => not_lt_of_ge hxt hx0.1
+    have hadd : ∫ x in Iic (0 : ℝ), g x = (∫ x in Iic t, g x) + ∫ x in Ioc t 0, g x := by
+      rw [hunion, setIntegral_union hdisj measurableSet_Ioc hg_int.integrableOn
+        hg_int.integrableOn]
+    rw [intervalIntegral.integral_of_ge ht]
+    linarith
+
+private lemma tendsto_cdf_univ_neg_nat {g : ℝ → ℝ} (hg_nn : ∀ t : ℝ, 0 ≤ g t)
+    (hg_int : Integrable g volume) :
+    Tendsto (fun n : ℕ => ∫ x in Iic (-(n : ℝ)), g x) atTop (𝓝 0) := by
+  have h0 : (0 : ℝ) = ∫ _ : ℝ, (0 : ℝ) := by simp
+  rw [h0]
+  have hrew : ∀ n : ℕ, (∫ x in Iic (-(n : ℝ)), g x) =
+      ∫ x : ℝ, (Iic (-(n : ℝ))).indicator g x := fun _ => by
+    rw [integral_indicator measurableSet_Iic]
+  simp_rw [hrew]
+  refine tendsto_integral_of_dominated_convergence g
+    (fun _ => hg_int.aestronglyMeasurable.indicator measurableSet_Iic) hg_int ?_ ?_
+  · intro n
+    refine ae_of_all _ fun x => ?_
+    by_cases hx : x ≤ -(n : ℝ)
+    · rw [indicator_of_mem (mem_Iic.mpr hx), Real.norm_eq_abs, abs_of_nonneg (hg_nn x)]
+    · rw [indicator_of_notMem (show x ∉ Iic (-(n : ℝ)) from hx), norm_zero]; exact hg_nn x
+  · refine ae_of_all _ fun x => ?_
+    refine tendsto_const_nhds.congr' ?_
+    obtain ⟨N, hN⟩ := exists_nat_gt (-x)
+    filter_upwards [Filter.eventually_ge_atTop N] with n hn
+    have hlt : -(n : ℝ) < x := by
+      have hle : (N : ℝ) ≤ n := Nat.cast_le.mpr hn
+      linarith
+    rw [indicator_of_notMem (show x ∉ Iic (-(n : ℝ)) from not_le.mpr hlt)]
+
+private lemma tendsto_cdf_univ_nat {g : ℝ → ℝ} (hg_nn : ∀ t : ℝ, 0 ≤ g t)
+    (hg_int : Integrable g volume) (hg_one : ∫ t : ℝ, g t = 1) :
+    Tendsto (fun n : ℕ => ∫ x in Iic (n : ℝ), g x) atTop (𝓝 1) := by
+  rw [← hg_one]
+  have hrew : ∀ n : ℕ, (∫ x in Iic (n : ℝ), g x) = ∫ x : ℝ, (Iic (n : ℝ)).indicator g x :=
+    fun _ => by rw [integral_indicator measurableSet_Iic]
+  simp_rw [hrew]
+  refine tendsto_integral_of_dominated_convergence g
+    (fun _ => hg_int.aestronglyMeasurable.indicator measurableSet_Iic) hg_int ?_ ?_
+  · intro n
+    refine ae_of_all _ fun x => ?_
+    by_cases hx : x ≤ (n : ℝ)
+    · rw [indicator_of_mem (mem_Iic.mpr hx), Real.norm_eq_abs, abs_of_nonneg (hg_nn x)]
+    · rw [indicator_of_notMem (show x ∉ Iic (n : ℝ) from hx), norm_zero]; exact hg_nn x
+  · refine ae_of_all _ fun x => ?_
+    refine tendsto_const_nhds.congr' ?_
+    obtain ⟨N, hN⟩ := exists_nat_gt x
+    filter_upwards [Filter.eventually_ge_atTop N] with n hn
+    have hle : x ≤ (n : ℝ) := by
+      have : (N : ℝ) ≤ n := Nat.cast_le.mpr hn
+      linarith
+    rw [indicator_of_mem (mem_Iic.mpr hle)]
+
+private lemma apply_sInf_Ici_eq {F : ℝ → ℝ} (hF_cont : Continuous F) {p : ℝ}
+    (hne : {t : ℝ | p ≤ F t}.Nonempty) (hbdd : BddBelow {t : ℝ | p ≤ F t}) :
+    F (sInf {t : ℝ | p ≤ F t}) = p := by
+  have hclosed : IsClosed {t : ℝ | p ≤ F t} := isClosed_Ici.preimage hF_cont
+  have hge : p ≤ F (sInf {t : ℝ | p ≤ F t}) := hclosed.csInf_mem hne hbdd
+  have hle : F (sInf {t : ℝ | p ≤ F t}) ≤ p := by
+    have hlt_seq : ∀ n : ℕ, F (sInf {t : ℝ | p ≤ F t} - 1 / ((n : ℝ) + 1)) ≤ p := fun n => by
+      by_contra hnot
+      have hmem : sInf {t : ℝ | p ≤ F t} - 1 / ((n : ℝ) + 1) ∈ {t : ℝ | p ≤ F t} :=
+        le_of_lt (not_le.mp hnot)
+      have h1 : sInf {t : ℝ | p ≤ F t} ≤ sInf {t : ℝ | p ≤ F t} - 1 / ((n : ℝ) + 1) :=
+        csInf_le hbdd hmem
+      have hpos : (0 : ℝ) < 1 / ((n : ℝ) + 1) := by positivity
+      linarith
+    have htend :
+        Tendsto (fun n : ℕ => sInf {t : ℝ | p ≤ F t} - 1 / ((n : ℝ) + 1)) atTop
+          (𝓝 (sInf {t : ℝ | p ≤ F t})) := by
+      simpa using (tendsto_const_nhds (x := sInf {t : ℝ | p ≤ F t})).sub
+        tendsto_one_div_add_atTop_nhds_zero_nat
+    exact le_of_tendsto (hF_cont.continuousAt.tendsto.comp htend) (Eventually.of_forall hlt_seq)
+  exact le_antisymm hle hge
+
 /-- **Measurable 1D Monotone Gaussian Quantile Transport:**
 for any measurable nonnegative probability density `g : ℝ → ℝ` (`∀ t, 0 ≤ g t`, `Integrable g`,
 `∫ t, g t = 1`), there exist a strictly increasing map `S : ℝ → ℝ` and a measurable full-measure
@@ -542,34 +652,8 @@ theorem exists_gaussian_quantile_transport {g : ℝ → ℝ} (hg_meas : Measurab
   have hΦ_strict : StrictMono Φ := fun a b hab => hΦ_mono trivial trivial hab
   have hΦ_mem : ∀ y : ℝ, Φ y ∈ Ioo 0 1 := fun y => hΦ_img ▸ ⟨y, trivial, rfl⟩
   let F : ℝ → ℝ := fun t => ∫ x in Iic t, g x
-  have hF_diff : ∀ t : ℝ, F t = F 0 + ∫ x in (0 : ℝ)..t, g x := fun t => by
-    dsimp only [F]
-    rcases le_total 0 t with ht | ht
-    · have hunion : Iic t = Iic 0 ∪ Ioc 0 t := by
-        ext x; simp only [mem_Iic, mem_union, mem_Ioc]
-        exact ⟨fun hxt => by
-            by_cases hx0 : x ≤ 0
-            · exact Or.inl hx0
-            · exact Or.inr ⟨lt_of_not_ge hx0, hxt⟩,
-          fun h => h.elim (fun hx0 => hx0.trans ht) (fun h => h.2)⟩
-      have hdisj : Disjoint (Iic (0 : ℝ)) (Ioc 0 t) :=
-        Set.disjoint_left.mpr fun x hx0 hxt => not_lt_of_ge hx0 hxt.1
-      rw [hunion, setIntegral_union hdisj measurableSet_Ioc hg_int.integrableOn
-        hg_int.integrableOn, intervalIntegral.integral_of_le ht]
-    · have hunion : Iic (0 : ℝ) = Iic t ∪ Ioc t 0 := by
-        ext x; simp only [mem_Iic, mem_union, mem_Ioc]
-        exact ⟨fun hx0 => by
-            by_cases hxt : x ≤ t
-            · exact Or.inl hxt
-            · exact Or.inr ⟨lt_of_not_ge hxt, hx0⟩,
-          fun h => h.elim (fun hxt => hxt.trans ht) (fun h => h.2)⟩
-      have hdisj : Disjoint (Iic t) (Ioc t (0 : ℝ)) :=
-        Set.disjoint_left.mpr fun x hxt hx0 => not_lt_of_ge hxt hx0.1
-      have hadd : ∫ x in Iic (0 : ℝ), g x = (∫ x in Iic t, g x) + ∫ x in Ioc t 0, g x := by
-        rw [hunion, setIntegral_union hdisj measurableSet_Ioc hg_int.integrableOn
-          hg_int.integrableOn]
-      rw [intervalIntegral.integral_of_ge ht]
-      linarith
+  have hF_diff : ∀ t : ℝ, F t = F 0 + ∫ x in (0 : ℝ)..t, g x :=
+    cdf_univ_eq_add_intervalIntegral hg_int
   have hF_cont : Continuous F := by
     have heq : F = fun t => F 0 + ∫ x in (0 : ℝ)..t, g x := funext hF_diff
     rw [heq]
@@ -582,47 +666,10 @@ theorem exists_gaussian_quantile_transport {g : ℝ → ℝ} (hg_meas : Measurab
     rw [← hg_one, ← setIntegral_univ]
     exact setIntegral_mono_set hg_int.integrableOn (ae_of_all _ hg_nn)
       (Eventually.of_forall (subset_univ _))
-  have hF_neg_tend : Tendsto (fun n : ℕ => F (-(n : ℝ))) atTop (𝓝 0) := by
-    have h0 : (0 : ℝ) = ∫ _ : ℝ, (0 : ℝ) := by simp
-    rw [h0]
-    have hrew : ∀ n : ℕ, F (-(n : ℝ)) = ∫ x : ℝ, (Iic (-(n : ℝ))).indicator g x := fun n => by
-      dsimp only [F]; rw [integral_indicator measurableSet_Iic]
-    simp_rw [hrew]
-    refine tendsto_integral_of_dominated_convergence g
-      (fun n => hg_int.aestronglyMeasurable.indicator measurableSet_Iic) hg_int ?_ ?_
-    · intro n
-      refine ae_of_all _ fun x => ?_
-      by_cases hx : x ≤ -(n : ℝ)
-      · rw [indicator_of_mem (mem_Iic.mpr hx), Real.norm_eq_abs, abs_of_nonneg (hg_nn x)]
-      · rw [indicator_of_notMem (show x ∉ Iic (-(n : ℝ)) from hx), norm_zero]; exact hg_nn x
-    · refine ae_of_all _ fun x => ?_
-      refine tendsto_const_nhds.congr' ?_
-      obtain ⟨N, hN⟩ := exists_nat_gt (-x)
-      filter_upwards [Filter.eventually_ge_atTop N] with n hn
-      have hlt : -(n : ℝ) < x := by
-        have hle : (N : ℝ) ≤ n := Nat.cast_le.mpr hn
-        linarith
-      rw [indicator_of_notMem (show x ∉ Iic (-(n : ℝ)) from not_le.mpr hlt)]
-  have hF_pos_tend : Tendsto (fun n : ℕ => F (n : ℝ)) atTop (𝓝 1) := by
-    rw [← hg_one]
-    have hrew : ∀ n : ℕ, F (n : ℝ) = ∫ x : ℝ, (Iic (n : ℝ)).indicator g x := fun n => by
-      dsimp only [F]; rw [integral_indicator measurableSet_Iic]
-    simp_rw [hrew]
-    refine tendsto_integral_of_dominated_convergence g
-      (fun n => hg_int.aestronglyMeasurable.indicator measurableSet_Iic) hg_int ?_ ?_
-    · intro n
-      refine ae_of_all _ fun x => ?_
-      by_cases hx : x ≤ (n : ℝ)
-      · rw [indicator_of_mem (mem_Iic.mpr hx), Real.norm_eq_abs, abs_of_nonneg (hg_nn x)]
-      · rw [indicator_of_notMem (show x ∉ Iic (n : ℝ) from hx), norm_zero]; exact hg_nn x
-    · refine ae_of_all _ fun x => ?_
-      refine tendsto_const_nhds.congr' ?_
-      obtain ⟨N, hN⟩ := exists_nat_gt x
-      filter_upwards [Filter.eventually_ge_atTop N] with n hn
-      have hle : x ≤ (n : ℝ) := by
-        have : (N : ℝ) ≤ n := Nat.cast_le.mpr hn
-        linarith
-      rw [indicator_of_mem (mem_Iic.mpr hle)]
+  have hF_neg_tend : Tendsto (fun n : ℕ => F (-(n : ℝ))) atTop (𝓝 0) :=
+    tendsto_cdf_univ_neg_nat hg_nn hg_int
+  have hF_pos_tend : Tendsto (fun n : ℕ => F (n : ℝ)) atTop (𝓝 1) :=
+    tendsto_cdf_univ_nat hg_nn hg_int hg_one
   have hF_ae_deriv : ∀ᵐ t : ℝ, HasDerivAt F (g t) t := by
     have heq : F = fun t => F 0 + ∫ x in (0 : ℝ)..t, g x := funext hF_diff
     rw [heq]
@@ -638,20 +685,8 @@ theorem exists_gaussian_quantile_transport {g : ℝ → ℝ} (hg_meas : Measurab
     by_contra hlt
     have h1 : F t ≤ F (-(n : ℝ)) := hF_mono (le_of_lt (not_le.mp hlt))
     linarith [show Φ y ≤ F t from ht, show F (-(n : ℝ)) < Φ y from hn]
-  have hFS : ∀ y : ℝ, F (S y) = Φ y := fun y => by
-    have hclosed : IsClosed {t : ℝ | Φ y ≤ F t} := isClosed_Ici.preimage hF_cont
-    have hge : Φ y ≤ F (S y) := hclosed.csInf_mem (hS_ne y) (hS_bdd y)
-    have hle : F (S y) ≤ Φ y := by
-      have hlt_seq : ∀ n : ℕ, F (S y - 1 / ((n : ℝ) + 1)) ≤ Φ y := fun n => by
-        by_contra hnot
-        have hmem : S y - 1 / ((n : ℝ) + 1) ∈ {t : ℝ | Φ y ≤ F t} := le_of_lt (not_le.mp hnot)
-        have h1 : S y ≤ S y - 1 / ((n : ℝ) + 1) := csInf_le (hS_bdd y) hmem
-        have hpos : (0 : ℝ) < 1 / ((n : ℝ) + 1) := by positivity
-        linarith
-      have htend : Tendsto (fun n : ℕ => S y - 1 / ((n : ℝ) + 1)) atTop (𝓝 (S y)) := by
-        simpa using (tendsto_const_nhds (x := S y)).sub tendsto_one_div_add_atTop_nhds_zero_nat
-      exact le_of_tendsto (hF_cont.continuousAt.tendsto.comp htend) (Eventually.of_forall hlt_seq)
-    exact le_antisymm hle hge
+  have hFS : ∀ y : ℝ, F (S y) = Φ y := fun y =>
+    apply_sInf_Ici_eq hF_cont (hS_ne y) (hS_bdd y)
   have hS_strict : StrictMono S := fun y₁ y₂ hlt => by
     by_contra hnot
     have hle : F (S y₂) ≤ F (S y₁) := hF_mono (not_lt.mp hnot)

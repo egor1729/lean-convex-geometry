@@ -659,7 +659,7 @@ noncomputable def unshiftedGridPt {m : ℕ} (M : ℕ) (z : Fin m → ℕ) :
 lemma integral_avg_shiftedGrid {m M : ℕ} (hM : 1 ≤ M)
     {g : EuclideanSpace ℝ (Fin m) → ℝ} (hg : IntegrableOn g (unitCube m)) :
     ∫ u in unitCube m, ((M : ℝ)⁻¹ ^ m) *
-        ∑ z : Fin m → Fin M, g (shiftedGridPt M u fun i => (z i).1) =
+        ∑ z : Fin m → Fin M, g (shiftedGridPt M u fun i => (z i).val) =
       ∫ y in unitCube m, g y := by
   have hM_pos : (0 : ℝ) < M := Nat.cast_pos.mpr hM
   -- For each `z : Fin m → Fin M`, `u ↦ (z + u)/M` maps `unitCube m` onto `mirrorCube z`
@@ -675,7 +675,7 @@ lemma integral_avg_shiftedGrid {m M : ℕ} (hM : 1 ≤ M)
     let shift : EuclideanSpace ℝ (Fin m) := WithLp.toLp 2 fun i => ((z i : ℕ) : ℝ) / (M : ℝ)
     lin.toAffineEquiv.trans (AffineEquiv.constVAdd ℝ (EuclideanSpace ℝ (Fin m)) shift)
   have hψ_apply : ∀ (z : Fin m → Fin M) (u : EuclideanSpace ℝ (Fin m)),
-      ψ z u = shiftedGridPt M u (fun i => (z i).1) := fun z u => by
+      ψ z u = shiftedGridPt M u (fun i => (z i).val) := fun z u => by
     ext i
     dsimp only [ψ, AffineEquiv.trans_apply, AffineEquiv.constVAdd_apply,
       LinearEquiv.coe_toAffineEquiv, vadd_eq_add, shiftedGridPt]
@@ -781,10 +781,10 @@ lemma card_boundary_grid_le {m N L : ℕ} :
         (Finset.univ.filter P).card * N ^ (m - 1) := by
     intro r P _
     let e : (Fin m → Fin N) ≃ Fin N × ({i : Fin m // i ≠ r} → Fin N) :=
-      { toFun := fun z => (z r, fun i => z i.1)
+      { toFun := fun z => (z r, fun i => z i.val)
         invFun := fun p i => if h : i = r then p.1 else p.2 ⟨i, h⟩
         left_inv := fun z => funext fun i => by by_cases h : i = r <;> simp [h]
-        right_inv := fun ⟨a, f⟩ => Prod.ext (by simp) (funext fun x => by simp [x.2]) }
+        right_inv := fun ⟨a, f⟩ => Prod.ext (by simp) (funext fun x => by simp [x.property]) }
     have hcard_eq : (Finset.univ.filter fun z : Fin m → Fin N => P (z r)).card =
         ((Finset.univ.filter P) ×ˢ (Finset.univ : Finset ({i : Fin m // i ≠ r} → Fin N))).card := by
       refine Finset.card_bij (fun z _ => e z) ?_ ?_ ?_

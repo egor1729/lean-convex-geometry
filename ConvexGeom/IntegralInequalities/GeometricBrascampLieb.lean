@@ -460,63 +460,35 @@ private lemma hasDerivAt_integral_heatFlowProd
     (ae_of_all _ fun x s hs => hU'_bound s hs x) hbound_int
     (ae_of_all _ fun x s hs => hU_hasDeriv (ht₀.trans hs.1) x)
 
-/-- Integration by parts: for `t > 0`, the time derivative `∫ U'(t, x) dx` is nonnegative. -/
-private lemma integral_heatFlowProd_timeDeriv_nonneg
-    {B : ∀ i, E →ₗ[ℝ] F i} {c : ι → ℝ} (h : IsGeometricBrascampLiebDatum B c)
+private noncomputable def heatFlowDrift
+    (B : ∀ i, E →ₗ[ℝ] F i) (c : ι → ℝ) (g : ∀ i, F i → ℝ) (t : ℝ) (x : E) : E :=
+  ∑ i, c i • LinearMap.adjoint (B i)
+    ((heatFlow (g i) t (B i x))⁻¹ • heatFlowGrad (g i) t (B i x))
+
+private noncomputable def heatFlowDivTerm
+    (B : ∀ i, E →ₗ[ℝ] F i) (c : ι → ℝ) (g : ∀ i, F i → ℝ) (t : ℝ) (e x : E) : ℝ :=
+  heatFlowProd B c g t x * ⟪heatFlowDrift B c g t x, e⟫ ^ 2 +
+    heatFlowProd B c g t x * ∑ i, c i *
+      (heatFlowDirDeriv2 (g i) t (B i x) (B i e) / heatFlow (g i) t (B i x) -
+        ⟪LinearMap.adjoint (B i)
+          ((heatFlow (g i) t (B i x))⁻¹ • heatFlowGrad (g i) t (B i x)), e⟫ ^ 2)
+
+omit [MeasurableSpace E] [BorelSpace E] in
+private lemma hasDerivAt_heatFlowProd_mul_drift
+    {B : ∀ i, E →ₗ[ℝ] F i} {c : ι → ℝ}
     {g : ∀ i, F i → ℝ} (hg_cont : ∀ i, Continuous (g i))
     (hg_supp : ∀ i, HasCompactSupport (g i)) (hg_nn : ∀ i y, 0 ≤ g i y)
     (hg_pos_int : ∀ i, 0 < ∫ y : F i, g i y)
-    {R : ℝ} (hR_pos : 0 < R) (hR : ∀ i (y : F i), g i y ≠ 0 → ‖y‖ ≤ R)
-    {t : ℝ} (ht_pos : 0 < t)
-    (hU'_int : Integrable (fun x : E => heatFlowProd B c g t x *
-      ∑ i, c i * ((1 / 2) * heatFlowLap (g i) t (B i x) / heatFlow (g i) t (B i x))) volume) :
-    0 ≤ ∫ x : E, heatFlowProd B c g t x *
-      ∑ i, c i * ((1 / 2) * heatFlowLap (g i) t (B i x) / heatFlow (g i) t (B i x)) := by
+    {t : ℝ} (ht_pos : 0 < t) (e x : E) :
+    HasDerivAt
+      (fun s : ℝ => heatFlowProd B c g t (x + s • e) * ⟪heatFlowDrift B c g t (x + s • e), e⟫)
+      (heatFlowDivTerm B c g t e x) 0 := by
   let U := heatFlowProd B c g t
-  let U' : E → ℝ := fun x =>
-    U x * ∑ i, c i * ((1 / 2) * heatFlowLap (g i) t (B i x) / heatFlow (g i) t (B i x))
+  let v : ∀ i, F i → F i := fun i y => (heatFlow (g i) t y)⁻¹ • heatFlowGrad (g i) t y
+  let W := heatFlowDrift B c g t
   have hu_pos : ∀ i (y : F i), 0 < heatFlow (g i) t y :=
     fun i y => heatFlow_pos (hg_cont i) (hg_supp i) (hg_nn i) (hg_pos_int i) ht_pos y
-  have hU_pos : ∀ x : E, 0 < U x := fun x =>
-    Finset.prod_pos fun i _ => Real.rpow_pos_of_pos (hu_pos i _) _
-  have hu_cont : ∀ i, Continuous (heatFlow (g i) t) :=
-    fun i => continuous_heatFlow (hg_cont i) (hg_supp i) (hg_nn i) ht_pos
-  have hU_cont : Continuous U := continuous_heatFlowProd hg_cont hg_supp hg_nn hg_pos_int ht_pos
-  let v : ∀ i, F i → F i := fun i y => (heatFlow (g i) t y)⁻¹ • heatFlowGrad (g i) t y
-  let W : E → E := fun x => ∑ i, c i • LinearMap.adjoint (B i) (v i (B i x))
-  let eb := stdOrthonormalBasis ℝ E
-  have hv_cont : ∀ i, Continuous (v i) := fun i =>
-    ((hu_cont i).inv₀ (fun y => (hu_pos i y).ne')).smul
-      (continuous_heatFlowGrad (hg_cont i) (hg_supp i) (hg_nn i) (hR i) ht_pos)
-  have hW_cont : Continuous W :=
-    continuous_finsetSum Finset.univ fun i _ =>
-      continuous_const.smul ((LinearMap.adjoint (B i)).continuous_of_finiteDimensional.comp
-        ((hv_cont i).comp (B i).continuous_of_finiteDimensional))
-  have hv_norm_le : ∀ i (y : F i), ‖v i y‖ ≤ (‖y‖ + R) / t := fun i y => by
-    dsimp only [v]
-    rw [norm_smul, Real.norm_eq_abs, abs_of_pos (inv_pos.mpr (hu_pos i y))]
-    have h1 := norm_heatFlowGrad_le (hg_cont i) (hg_supp i) (hg_nn i) (hR i) ht_pos y
-    calc
-      (heatFlow (g i) t y)⁻¹ * ‖heatFlowGrad (g i) t y‖
-          ≤ (heatFlow (g i) t y)⁻¹ * (((‖y‖ + R) / t) * heatFlow (g i) t y) :=
-            mul_le_mul_of_nonneg_left h1 (inv_nonneg.mpr (hu_pos i y).le)
-      _ = (‖y‖ + R) / t := by
-            rw [← mul_assoc, mul_comm (heatFlow (g i) t y)⁻¹, mul_assoc,
-              inv_mul_cancel₀ (hu_pos i y).ne', mul_one]
-  have hW_norm_le : ∀ x : E, ‖W x‖ ≤ (∑ i, c i) * ((‖x‖ + R) / t) := fun x => by
-    dsimp only [W]
-    calc
-      ‖∑ i, c i • LinearMap.adjoint (B i) (v i (B i x))‖
-          ≤ ∑ i, ‖c i • LinearMap.adjoint (B i) (v i (B i x))‖ := norm_sum_le _ _
-      _ = ∑ i, c i * ‖v i (B i x)‖ := Finset.sum_congr rfl fun i _ => by
-            rw [norm_smul, Real.norm_eq_abs, abs_of_pos (h.weight_pos i), h.norm_adjoint i]
-      _ ≤ ∑ i, c i * ((‖x‖ + R) / t) := Finset.sum_le_sum fun i _ => mul_le_mul_of_nonneg_left
-            ((hv_norm_le i (B i x)).trans
-              (div_le_div_of_nonneg_right (by linarith [h.norm_apply_le i x]) ht_pos.le))
-            (h.weight_pos i).le
-      _ = (∑ i, c i) * ((‖x‖ + R) / t) := (Finset.sum_mul _ _ _).symm
-  have hU_dir : ∀ (e : E) (x : E),
-      HasDerivAt (fun s : ℝ => U (x + s • e)) (U x * ⟪W x, e⟫) 0 := fun e x => by
+  have hU_dir : HasDerivAt (fun s : ℝ => U (x + s • e)) (U x * ⟪W x, e⟫) 0 := by
     have hfactor : ∀ i : ι,
         HasDerivAt (fun s : ℝ => (heatFlow (g i) t (B i (x + s • e))) ^ c i)
           ((c i * ⟪LinearMap.adjoint (B i) (v i (B i x)), e⟫) *
@@ -541,52 +513,266 @@ private lemma integral_heatFlowProd_timeDeriv_nonneg
         (∏ j ∈ Finset.univ.erase i, heatFlow (g j) t (B j (x + (0 : ℝ) • e)) ^ c j) •
           (c i * ⟪LinearMap.adjoint (B i) (v i (B i x)), e⟫ *
             heatFlow (g i) t (B i x) ^ c i)) = U x * ⟪W x, e⟫ := by
-      simp only [zero_smul, add_zero, smul_eq_mul, W, sum_inner, inner_smul_left,
-        RCLike.conj_to_real, Finset.mul_sum]
+      simp only [zero_smul, add_zero, smul_eq_mul, W, heatFlowDrift, sum_inner, inner_smul_left,
+        RCLike.conj_to_real, Finset.mul_sum, v]
       refine Finset.sum_congr rfl fun i _ => ?_
       dsimp only [U, heatFlowProd]
       rw [(Finset.mul_prod_erase Finset.univ (fun j => heatFlow (g j) t (B j x) ^ c j)
         (Finset.mem_univ i)).symm]
       ring
     rwa [hderiv_eq] at hprod
-  let divTerm : E → E → ℝ := fun e x =>
-    U x * ⟪W x, e⟫ ^ 2 +
-      U x * ∑ i, c i * (heatFlowDirDeriv2 (g i) t (B i x) (B i e) / heatFlow (g i) t (B i x) -
-        ⟪LinearMap.adjoint (B i) (v i (B i x)), e⟫ ^ 2)
-  have hUW_dir : ∀ (e : E) (x : E),
-      HasDerivAt (fun s : ℝ => U (x + s • e) * ⟪W (x + s • e), e⟫) (divTerm e x) 0 :=
-    fun e x => by
-    have hW_d : HasDerivAt (fun s : ℝ => ⟪W (x + s • e), e⟫)
-        (∑ i, c i * (heatFlowDirDeriv2 (g i) t (B i x) (B i e) / heatFlow (g i) t (B i x) -
-          ⟪LinearMap.adjoint (B i) (v i (B i x)), e⟫ ^ 2)) 0 := by
-      have hrew : (fun s : ℝ => ⟪W (x + s • e), e⟫) =
-          fun s : ℝ => ∑ i, c i *
-            (⟪heatFlowGrad (g i) t (B i (x + s • e)), B i e⟫ /
-              heatFlow (g i) t (B i (x + s • e))) := by
-        ext s
-        simp only [W, sum_inner, inner_smul_left, RCLike.conj_to_real,
-          LinearMap.adjoint_inner_left, v, div_eq_inv_mul]
-      rw [hrew]
-      refine HasDerivAt.fun_sum fun i _ => ?_
-      have hlin : ∀ s : ℝ, B i (x + s • e) = B i x + s • B i e := fun s => by rw [map_add, map_smul]
-      have hnum : HasDerivAt (fun s : ℝ => ⟪heatFlowGrad (g i) t (B i (x + s • e)), B i e⟫)
-          (heatFlowDirDeriv2 (g i) t (B i x) (B i e)) 0 := by
-        simpa [hlin] using hasDerivAt_heatFlowGrad_inner_dir (hg_cont i) (hg_supp i) (hg_nn i)
-          ht_pos (B i x) (B i e)
-      have hden : HasDerivAt (fun s : ℝ => heatFlow (g i) t (B i (x + s • e)))
-          ⟪heatFlowGrad (g i) t (B i x), B i e⟫ 0 := by
-        simpa [hlin] using hasDerivAt_heatFlow_dir (hg_cont i) (hg_supp i) (hg_nn i) ht_pos
-          (B i x) (B i e)
-      have hq := (hnum.div hden (by simpa using (hu_pos i (B i x)).ne')).const_mul (c i)
-      convert hq using 1
-      simp only [zero_smul, add_zero, v, LinearMap.adjoint_inner_left, inner_smul_left,
-        RCLike.conj_to_real]
-      have hu_ne : heatFlow (g i) t (B i x) ≠ 0 := (hu_pos i (B i x)).ne'
-      field_simp [hu_ne]
-    convert (hU_dir e x).mul hW_d using 1
-    simp only [zero_smul, add_zero, divTerm]; ring
+  have hW_d : HasDerivAt (fun s : ℝ => ⟪W (x + s • e), e⟫)
+      (∑ i, c i * (heatFlowDirDeriv2 (g i) t (B i x) (B i e) / heatFlow (g i) t (B i x) -
+        ⟪LinearMap.adjoint (B i) (v i (B i x)), e⟫ ^ 2)) 0 := by
+    have hrew : (fun s : ℝ => ⟪W (x + s • e), e⟫) =
+        fun s : ℝ => ∑ i, c i *
+          (⟪heatFlowGrad (g i) t (B i (x + s • e)), B i e⟫ /
+            heatFlow (g i) t (B i (x + s • e))) := by
+      ext s
+      simp only [W, heatFlowDrift, sum_inner, inner_smul_left, RCLike.conj_to_real,
+        LinearMap.adjoint_inner_left, div_eq_inv_mul]
+    rw [hrew]
+    refine HasDerivAt.fun_sum fun i _ => ?_
+    have hlin : ∀ s : ℝ, B i (x + s • e) = B i x + s • B i e := fun s => by rw [map_add, map_smul]
+    have hnum : HasDerivAt (fun s : ℝ => ⟪heatFlowGrad (g i) t (B i (x + s • e)), B i e⟫)
+        (heatFlowDirDeriv2 (g i) t (B i x) (B i e)) 0 := by
+      simpa [hlin] using hasDerivAt_heatFlowGrad_inner_dir (hg_cont i) (hg_supp i) (hg_nn i)
+        ht_pos (B i x) (B i e)
+    have hden : HasDerivAt (fun s : ℝ => heatFlow (g i) t (B i (x + s • e)))
+        ⟪heatFlowGrad (g i) t (B i x), B i e⟫ 0 := by
+      simpa [hlin] using hasDerivAt_heatFlow_dir (hg_cont i) (hg_supp i) (hg_nn i) ht_pos
+        (B i x) (B i e)
+    have hq := (hnum.div hden (by simpa using (hu_pos i (B i x)).ne')).const_mul (c i)
+    convert hq using 1
+    simp only [zero_smul, add_zero, v, LinearMap.adjoint_inner_left, inner_smul_left,
+      RCLike.conj_to_real]
+    have hu_ne : heatFlow (g i) t (B i x) ≠ 0 := (hu_pos i (B i x)).ne'
+    field_simp [hu_ne]
+  convert hU_dir.mul hW_d using 1
+  simp only [zero_smul, add_zero, heatFlowDivTerm, U, W, v]; ring
+
+private lemma integral_heatFlowDivTerm_eq_zero
+    {B : ∀ i, E →ₗ[ℝ] F i} {c : ι → ℝ} (h : IsGeometricBrascampLiebDatum B c)
+    {g : ∀ i, F i → ℝ} (hg_cont : ∀ i, Continuous (g i))
+    (hg_supp : ∀ i, HasCompactSupport (g i)) (hg_nn : ∀ i y, 0 ≤ g i y)
+    (hg_pos_int : ∀ i, 0 < ∫ y : F i, g i y)
+    {R : ℝ} (hR_pos : 0 < R) (hR : ∀ i (y : F i), g i y ≠ 0 → ‖y‖ ≤ R)
+    {t : ℝ} (ht_pos : 0 < t) {e : E} (he : ‖e‖ = 1) :
+    Integrable (heatFlowDivTerm B c g t e) volume ∧
+      ∫ x : E, heatFlowDivTerm B c g t e x = 0 := by
+  let U := heatFlowProd B c g t
+  let v : ∀ i, F i → F i := fun i y => (heatFlow (g i) t y)⁻¹ • heatFlowGrad (g i) t y
+  let W := heatFlowDrift B c g t
+  have hu_pos : ∀ i (y : F i), 0 < heatFlow (g i) t y :=
+    fun i y => heatFlow_pos (hg_cont i) (hg_supp i) (hg_nn i) (hg_pos_int i) ht_pos y
+  have hU_pos : ∀ x : E, 0 < U x := fun x =>
+    Finset.prod_pos fun i _ => Real.rpow_pos_of_pos (hu_pos i _) _
+  have hu_cont : ∀ i, Continuous (heatFlow (g i) t) :=
+    fun i => continuous_heatFlow (hg_cont i) (hg_supp i) (hg_nn i) ht_pos
+  have hU_cont : Continuous U := continuous_heatFlowProd hg_cont hg_supp hg_nn hg_pos_int ht_pos
+  have hv_cont : ∀ i, Continuous (v i) := fun i =>
+    ((hu_cont i).inv₀ (fun y => (hu_pos i y).ne')).smul
+      (continuous_heatFlowGrad (hg_cont i) (hg_supp i) (hg_nn i) (hR i) ht_pos)
+  have hW_cont : Continuous W :=
+    continuous_finsetSum Finset.univ fun i _ =>
+      continuous_const.smul ((LinearMap.adjoint (B i)).continuous_of_finiteDimensional.comp
+        ((hv_cont i).comp (B i).continuous_of_finiteDimensional))
+  have hv_norm_le : ∀ i (y : F i), ‖v i y‖ ≤ (‖y‖ + R) / t := fun i y => by
+    dsimp only [v]
+    rw [norm_smul, Real.norm_eq_abs, abs_of_pos (inv_pos.mpr (hu_pos i y))]
+    have h1 := norm_heatFlowGrad_le (hg_cont i) (hg_supp i) (hg_nn i) (hR i) ht_pos y
+    calc
+      (heatFlow (g i) t y)⁻¹ * ‖heatFlowGrad (g i) t y‖
+          ≤ (heatFlow (g i) t y)⁻¹ * (((‖y‖ + R) / t) * heatFlow (g i) t y) :=
+            mul_le_mul_of_nonneg_left h1 (inv_nonneg.mpr (hu_pos i y).le)
+      _ = (‖y‖ + R) / t := by
+            rw [← mul_assoc, mul_comm (heatFlow (g i) t y)⁻¹, mul_assoc,
+              inv_mul_cancel₀ (hu_pos i y).ne', mul_one]
+  have hW_norm_le : ∀ x : E, ‖W x‖ ≤ (∑ i, c i) * ((‖x‖ + R) / t) := fun x => by
+    dsimp only [W, heatFlowDrift]
+    calc
+      ‖∑ i, c i • LinearMap.adjoint (B i) (v i (B i x))‖
+          ≤ ∑ i, ‖c i • LinearMap.adjoint (B i) (v i (B i x))‖ := norm_sum_le _ _
+      _ = ∑ i, c i * ‖v i (B i x)‖ := Finset.sum_congr rfl fun i _ => by
+            rw [norm_smul, Real.norm_eq_abs, abs_of_pos (h.weight_pos i), h.norm_adjoint i]
+      _ ≤ ∑ i, c i * ((‖x‖ + R) / t) := Finset.sum_le_sum fun i _ => mul_le_mul_of_nonneg_left
+            ((hv_norm_le i (B i x)).trans
+              (div_le_div_of_nonneg_right (by linarith [h.norm_apply_le i x]) ht_pos.le))
+            (h.weight_pos i).le
+      _ = (∑ i, c i) * ((‖x‖ + R) / t) := (Finset.sum_mul _ _ _).symm
+  obtain ⟨C_t, hCt_pos, hCt⟩ :=
+    heatFlowProd_le_gaussian h hg_cont hg_supp hg_nn hg_pos_int hR ht_pos
+  have hdiv_cont : Continuous (heatFlowDivTerm B c g t e) :=
+    (hU_cont.mul ((hW_cont.inner continuous_const).pow 2)).add
+      (hU_cont.mul (continuous_finsetSum Finset.univ fun i _ =>
+        continuous_const.mul ((((continuous_heatFlowDirDeriv2 (hg_cont i) (hg_supp i)
+          (hg_nn i) (hR i) ht_pos (B i e)).comp (B i).continuous_of_finiteDimensional).div
+            ((hu_cont i).comp (B i).continuous_of_finiteDimensional)
+            (fun _ => (hu_pos i _).ne')).sub
+          ((((LinearMap.adjoint (B i)).continuous_of_finiteDimensional.comp
+            ((hv_cont i).comp (B i).continuous_of_finiteDimensional)).inner
+              continuous_const).pow 2))))
+  have hdiv_int : Integrable (heatFlowDivTerm B c g t e) volume := by
+    set csum := ∑ i : ι, c i
+    have hcsum_nn : 0 ≤ csum := Finset.sum_nonneg fun i _ => (h.weight_pos i).le
+    set K_d : ℝ := (csum ^ 2 * (2 + 2 * R ^ 2) / t ^ 2 +
+      csum * ((4 + 4 * R ^ 2) / t ^ 2 + 1 / t)) * C_t
+    refine ((integrable_one_add_norm_sq_mul_exp (a := 1 / (4 * t)) (by positivity)).const_mul
+      K_d).mono' hdiv_cont.aestronglyMeasurable (ae_of_all _ fun x => ?_)
+    have hU_le := hCt t ⟨le_rfl, le_rfl⟩ x
+    rw [show -(‖x‖ ^ 2) / (4 * t) = -(1 / (4 * t)) * ‖x‖ ^ 2 by ring] at hU_le
+    have hsqx : (‖x‖ + R) ^ 2 ≤ (2 + 2 * R ^ 2) * (1 + ‖x‖ ^ 2) := by
+      nlinarith [sq_nonneg (‖x‖ - R), sq_nonneg ‖x‖, sq_nonneg R]
+    have hW_sq : ⟪W x, e⟫ ^ 2 ≤ (csum ^ 2 * (2 + 2 * R ^ 2) / t ^ 2) * (1 + ‖x‖ ^ 2) := by
+      have h1 : |⟪W x, e⟫| ≤ csum * ((‖x‖ + R) / t) :=
+        ((abs_real_inner_le_norm _ _).trans_eq (by rw [he, mul_one])).trans (hW_norm_le x)
+      have h2 : ⟪W x, e⟫ ^ 2 ≤ csum ^ 2 * ((‖x‖ + R) ^ 2 / t ^ 2) := by
+        simpa [sq_abs, mul_pow, div_pow] using pow_le_pow_left₀ (abs_nonneg _) h1 2
+      calc
+        ⟪W x, e⟫ ^ 2 ≤ csum ^ 2 * ((‖x‖ + R) ^ 2 / t ^ 2) := h2
+        _ ≤ csum ^ 2 * (((2 + 2 * R ^ 2) * (1 + ‖x‖ ^ 2)) / t ^ 2) := by gcongr
+        _ = (csum ^ 2 * (2 + 2 * R ^ 2) / t ^ 2) * (1 + ‖x‖ ^ 2) := by ring
+    have hsum_le : |∑ i, c i * (heatFlowDirDeriv2 (g i) t (B i x) (B i e) /
+        heatFlow (g i) t (B i x) - ⟪LinearMap.adjoint (B i) (v i (B i x)), e⟫ ^ 2)| ≤
+        (csum * ((4 + 4 * R ^ 2) / t ^ 2 + 1 / t)) * (1 + ‖x‖ ^ 2) := by
+      calc
+        |∑ i, c i * (heatFlowDirDeriv2 (g i) t (B i x) (B i e) /
+            heatFlow (g i) t (B i x) - ⟪LinearMap.adjoint (B i) (v i (B i x)), e⟫ ^ 2)|
+            ≤ ∑ i, |c i * (heatFlowDirDeriv2 (g i) t (B i x) (B i e) /
+                heatFlow (g i) t (B i x) - ⟪LinearMap.adjoint (B i) (v i (B i x)), e⟫ ^ 2)| :=
+              Finset.abs_sum_le_sum_abs _ _
+        _ ≤ ∑ i, c i * (((4 + 4 * R ^ 2) / t ^ 2 + 1 / t) * (1 + ‖x‖ ^ 2)) := by
+            refine Finset.sum_le_sum fun i _ => ?_
+            rw [abs_mul, abs_of_pos (h.weight_pos i)]
+            refine mul_le_mul_of_nonneg_left ?_ (h.weight_pos i).le
+            have hBe1 : ‖B i e‖ ≤ 1 := by simpa [he] using h.norm_apply_le i e
+            have hBe_sq : ‖B i e‖ ^ 2 ≤ 1 := by nlinarith [norm_nonneg (B i e)]
+            have h1 : |heatFlowDirDeriv2 (g i) t (B i x) (B i e) /
+                heatFlow (g i) t (B i x)| ≤ (‖x‖ + R) ^ 2 / t ^ 2 + 1 / t := by
+              rw [abs_div, abs_of_pos (hu_pos i (B i x))]
+              have hd2 := (div_le_iff₀ (hu_pos i (B i x))).mpr
+                (abs_heatFlowDirDeriv2_le (hg_cont i) (hg_supp i) (hg_nn i) (hR i) ht_pos
+                  (B i x) (B i e))
+              have hmul_le : (‖B i x‖ + R) * ‖B i e‖ ≤ ‖x‖ + R := by
+                nlinarith [h.norm_apply_le i x, norm_nonneg (B i x), norm_nonneg (B i e)]
+              have hsq_le : ((‖B i x‖ + R) * ‖B i e‖) ^ 2 ≤ (‖x‖ + R) ^ 2 :=
+                pow_le_pow_left₀ (by positivity) hmul_le 2
+              exact hd2.trans (by gcongr)
+            have h2 : |⟪LinearMap.adjoint (B i) (v i (B i x)), e⟫ ^ 2| ≤
+                (‖x‖ + R) ^ 2 / t ^ 2 := by
+              rw [abs_of_nonneg (sq_nonneg _)]
+              have h2a : |⟪LinearMap.adjoint (B i) (v i (B i x)), e⟫| ≤ (‖x‖ + R) / t :=
+                ((abs_real_inner_le_norm _ _).trans_eq
+                  (by rw [he, mul_one, h.norm_adjoint i])).trans
+                  ((hv_norm_le i (B i x)).trans
+                    (div_le_div_of_nonneg_right (by linarith [h.norm_apply_le i x]) ht_pos.le))
+              simpa [sq_abs, div_pow] using pow_le_pow_left₀ (abs_nonneg _) h2a 2
+            have h3 := (abs_sub _ _).trans (add_le_add h1 h2)
+            have hmul2 : 2 * ((‖x‖ + R) ^ 2 / t ^ 2) ≤
+                ((4 + 4 * R ^ 2) / t ^ 2) * (1 + ‖x‖ ^ 2) := by
+              calc
+                2 * ((‖x‖ + R) ^ 2 / t ^ 2)
+                    ≤ 2 * (((2 + 2 * R ^ 2) * (1 + ‖x‖ ^ 2)) / t ^ 2) := by gcongr
+                _ = ((4 + 4 * R ^ 2) / t ^ 2) * (1 + ‖x‖ ^ 2) := by ring
+            have : 0 ≤ 1 / t := by positivity
+            nlinarith [sq_nonneg ‖x‖]
+        _ = (csum * ((4 + 4 * R ^ 2) / t ^ 2 + 1 / t)) * (1 + ‖x‖ ^ 2) := by
+            rw [← Finset.sum_mul]; ring
+    dsimp only [heatFlowDivTerm]
+    rw [Real.norm_eq_abs]
+    calc
+      |U x * ⟪W x, e⟫ ^ 2 + U x * ∑ i, c i * (heatFlowDirDeriv2 (g i) t (B i x) (B i e) /
+          heatFlow (g i) t (B i x) - ⟪LinearMap.adjoint (B i) (v i (B i x)), e⟫ ^ 2)|
+          ≤ U x * ⟪W x, e⟫ ^ 2 + U x * |∑ i, c i *
+              (heatFlowDirDeriv2 (g i) t (B i x) (B i e) / heatFlow (g i) t (B i x) -
+                ⟪LinearMap.adjoint (B i) (v i (B i x)), e⟫ ^ 2)| := by
+            refine (abs_add_le _ _).trans (add_le_add ?_ ?_)
+            · rw [abs_of_nonneg (mul_nonneg (hU_pos x).le (sq_nonneg _))]
+            · rw [abs_mul, abs_of_pos (hU_pos x)]
+      _ ≤ (C_t * Real.exp (-(1 / (4 * t)) * ‖x‖ ^ 2)) *
+            ((csum ^ 2 * (2 + 2 * R ^ 2) / t ^ 2 +
+              csum * ((4 + 4 * R ^ 2) / t ^ 2 + 1 / t)) * (1 + ‖x‖ ^ 2)) := by
+            rw [← mul_add]
+            exact mul_le_mul hU_le (by linarith) (add_nonneg (sq_nonneg _) (abs_nonneg _))
+              (by positivity)
+      _ = K_d * ((1 + ‖x‖ ^ 2) * Real.exp (-(1 / (4 * t)) * ‖x‖ ^ 2)) := by
+            dsimp only [K_d]; ring
+  have htend_inf : ∀ y : orthoHyperplane e,
+      Tendsto (fun s : ℝ => U (s • e + (y : E)) * ⟪W (s • e + (y : E)), e⟫) atTop (𝓝 0) ∧
+      Tendsto (fun s : ℝ => U (s • e + (y : E)) * ⟪W (s • e + (y : E)), e⟫) atBot (𝓝 0) :=
+    fun y => by
+    have hbound_s : ∀ s : ℝ,
+        |U (s • e + (y : E)) * ⟪W (s • e + (y : E)), e⟫| ≤
+          (C_t * ((∑ i, c i) / t)) * ((|s| + (‖(y : E)‖ + R)) *
+            Real.exp (-(1 / (4 * t)) * s ^ 2)) := fun s => by
+      have hy_orth : ⟪e, (y : E)⟫ = 0 := by
+        rw [real_inner_comm]; exact mem_orthoHyperplane_iff.mp y.property
+      have hnorm_sq : ‖s • e + (y : E)‖ ^ 2 = s ^ 2 + ‖(y : E)‖ ^ 2 := by
+        rw [norm_add_sq_real, norm_smul, Real.norm_eq_abs, he, mul_one, sq_abs,
+          inner_smul_left, RCLike.conj_to_real, hy_orth]; ring
+      have hnorm_le : ‖s • e + (y : E)‖ ≤ |s| + ‖(y : E)‖ :=
+        (norm_add_le _ _).trans_eq (by rw [norm_smul, Real.norm_eq_abs, he, mul_one])
+      have hU_s : U (s • e + (y : E)) ≤ C_t * Real.exp (-(1 / (4 * t)) * s ^ 2) := by
+        refine (hCt t ⟨le_rfl, le_rfl⟩ (s • e + (y : E))).trans
+          (mul_le_mul_of_nonneg_left (Real.exp_le_exp.mpr ?_) hCt_pos.le)
+        rw [hnorm_sq]
+        have hdiv : -(s ^ 2 + ‖(y : E)‖ ^ 2) / (4 * t) ≤ -(s ^ 2) / (4 * t) :=
+          div_le_div_of_nonneg_right (by linarith [sq_nonneg ‖(y : E)‖]) (by positivity)
+        linarith [show -(1 / (4 * t)) * s ^ 2 = -(s ^ 2) / (4 * t) by ring]
+      have hW_s : |⟪W (s • e + (y : E)), e⟫| ≤ ((∑ i, c i) / t) * (|s| + (‖(y : E)‖ + R)) := by
+        have hcsum_nn : 0 ≤ ∑ i, c i := Finset.sum_nonneg fun i _ => (h.weight_pos i).le
+        calc
+          |⟪W (s • e + (y : E)), e⟫|
+              ≤ (∑ i, c i) * ((‖s • e + (y : E)‖ + R) / t) :=
+                ((abs_real_inner_le_norm _ _).trans_eq (by rw [he, mul_one])).trans (hW_norm_le _)
+          _ ≤ (∑ i, c i) * ((|s| + (‖(y : E)‖ + R)) / t) :=
+                mul_le_mul_of_nonneg_left
+                  (div_le_div_of_nonneg_right (by linarith) ht_pos.le) hcsum_nn
+          _ = ((∑ i, c i) / t) * (|s| + (‖(y : E)‖ + R)) := by ring
+      rw [abs_mul, abs_of_pos (hU_pos _)]
+      calc
+        U (s • e + (y : E)) * |⟪W (s • e + (y : E)), e⟫|
+            ≤ (C_t * Real.exp (-(1 / (4 * t)) * s ^ 2)) *
+                (((∑ i, c i) / t) * (|s| + (‖(y : E)‖ + R))) :=
+              mul_le_mul hU_s hW_s (abs_nonneg _) (by positivity)
+        _ = (C_t * ((∑ i, c i) / t)) * ((|s| + (‖(y : E)‖ + R)) *
+              Real.exp (-(1 / (4 * t)) * s ^ 2)) := by ring
+    have htop := tendsto_abs_add_mul_exp_neg_sq (a := 1 / (4 * t)) (C := ‖(y : E)‖ + R)
+      (by positivity) (by positivity) (tendsto_atTop_mono (fun s => le_abs_self s) tendsto_id)
+    have hbot := tendsto_abs_add_mul_exp_neg_sq (a := 1 / (4 * t)) (C := ‖(y : E)‖ + R)
+      (by positivity) (by positivity)
+      (tendsto_atTop_mono (fun s => neg_le_abs s) tendsto_neg_atBot_atTop)
+    exact ⟨squeeze_zero_norm hbound_s (by simpa using htop.const_mul _),
+      squeeze_zero_norm hbound_s (by simpa using hbot.const_mul _)⟩
+  exact ⟨hdiv_int, integral_directional_deriv_eq_zero he
+    (φ := fun x => U x * ⟪W x, e⟫) hdiv_cont hdiv_int
+    (hasDerivAt_heatFlowProd_mul_drift hg_cont hg_supp hg_nn hg_pos_int ht_pos e)
+    (fun y => (htend_inf y).1) (fun y => (htend_inf y).2)⟩
+
+/-- Integration by parts: for `t > 0`, the time derivative `∫ U'(t, x) dx` is nonnegative. -/
+private lemma integral_heatFlowProd_timeDeriv_nonneg
+    {B : ∀ i, E →ₗ[ℝ] F i} {c : ι → ℝ} (h : IsGeometricBrascampLiebDatum B c)
+    {g : ∀ i, F i → ℝ} (hg_cont : ∀ i, Continuous (g i))
+    (hg_supp : ∀ i, HasCompactSupport (g i)) (hg_nn : ∀ i y, 0 ≤ g i y)
+    (hg_pos_int : ∀ i, 0 < ∫ y : F i, g i y)
+    {R : ℝ} (hR_pos : 0 < R) (hR : ∀ i (y : F i), g i y ≠ 0 → ‖y‖ ≤ R)
+    {t : ℝ} (ht_pos : 0 < t)
+    (hU'_int : Integrable (fun x : E => heatFlowProd B c g t x *
+      ∑ i, c i * ((1 / 2) * heatFlowLap (g i) t (B i x) / heatFlow (g i) t (B i x))) volume) :
+    0 ≤ ∫ x : E, heatFlowProd B c g t x *
+      ∑ i, c i * ((1 / 2) * heatFlowLap (g i) t (B i x) / heatFlow (g i) t (B i x)) := by
+  let U := heatFlowProd B c g t
+  let U' : E → ℝ := fun x =>
+    U x * ∑ i, c i * ((1 / 2) * heatFlowLap (g i) t (B i x) / heatFlow (g i) t (B i x))
+  have hu_pos : ∀ i (y : F i), 0 < heatFlow (g i) t y :=
+    fun i y => heatFlow_pos (hg_cont i) (hg_supp i) (hg_nn i) (hg_pos_int i) ht_pos y
+  have hU_pos : ∀ x : E, 0 < U x := fun x =>
+    Finset.prod_pos fun i _ => Real.rpow_pos_of_pos (hu_pos i _) _
+  let v : ∀ i, F i → F i := fun i y => (heatFlow (g i) t y)⁻¹ • heatFlowGrad (g i) t y
+  let W := heatFlowDrift B c g t
+  let eb := stdOrthonormalBasis ℝ E
   have hsum_divTerm : ∀ x : E,
-      ∑ a, divTerm (eb a) x =
+      ∑ a, heatFlowDivTerm B c g t (eb a) x =
         2 * U' x - U x * ((∑ i, c i * ‖v i (B i x)‖ ^ 2) - ‖W x‖ ^ 2) := fun x => by
     have hW_sq : ∑ a, ⟪W x, eb a⟫ ^ 2 = ‖W x‖ ^ 2 := by
       simpa [real_inner_comm] using eb.sum_sq_inner_right (W x)
@@ -626,7 +812,7 @@ private lemma integral_heatFlowProd_timeDeriv_nonneg
           ⟪B i x - z, B i (eb a)⟫ ^ 2 / t ^ 2 - ‖B i (eb a)‖ ^ 2 / t).mul
             ((continuous_heatKernel (t := t)).comp (continuous_const.sub continuous_id))))
           |>.integrable_of_hasCompactSupport (hg_supp i).mul_right
-    dsimp only [divTerm, U']
+    dsimp only [heatFlowDivTerm, U']
     rw [Finset.sum_add_distrib, ← Finset.mul_sum, hW_sq, ← Finset.mul_sum, Finset.sum_comm]
     have hinner : ∑ i, ∑ a, c i * (heatFlowDirDeriv2 (g i) t (B i x) (B i (eb a)) /
           heatFlow (g i) t (B i x) - ⟪LinearMap.adjoint (B i) (v i (B i x)), eb a⟫ ^ 2) =
@@ -641,169 +827,20 @@ private lemma integral_heatFlowProd_timeDeriv_nonneg
       rw [mul_comm 2, mul_assoc, Finset.sum_mul]; congr 1
       exact Finset.sum_congr rfl fun i _ => by ring]
     ring
-  obtain ⟨C_t, hCt_pos, hCt⟩ :=
-    heatFlowProd_le_gaussian h hg_cont hg_supp hg_nn hg_pos_int hR ht_pos
   have hdiv_zero : ∀ a,
-      Integrable (divTerm (eb a)) volume ∧ ∫ x : E, divTerm (eb a) x = 0 := fun a => by
-    have hea_norm : ‖eb a‖ = 1 := eb.orthonormal.1 a
-    have hdiv_cont : Continuous (divTerm (eb a)) :=
-      (hU_cont.mul ((hW_cont.inner continuous_const).pow 2)).add
-        (hU_cont.mul (continuous_finsetSum Finset.univ fun i _ =>
-          continuous_const.mul ((((continuous_heatFlowDirDeriv2 (hg_cont i) (hg_supp i)
-            (hg_nn i) (hR i) ht_pos (B i (eb a))).comp (B i).continuous_of_finiteDimensional).div
-              ((hu_cont i).comp (B i).continuous_of_finiteDimensional)
-              (fun _ => (hu_pos i _).ne')).sub
-            ((((LinearMap.adjoint (B i)).continuous_of_finiteDimensional.comp
-              ((hv_cont i).comp (B i).continuous_of_finiteDimensional)).inner
-                continuous_const).pow 2))))
-    have hdiv_int : Integrable (divTerm (eb a)) volume := by
-      set csum := ∑ i : ι, c i
-      have hcsum_nn : 0 ≤ csum := Finset.sum_nonneg fun i _ => (h.weight_pos i).le
-      set K_d : ℝ := (csum ^ 2 * (2 + 2 * R ^ 2) / t ^ 2 +
-        csum * ((4 + 4 * R ^ 2) / t ^ 2 + 1 / t)) * C_t
-      refine ((integrable_one_add_norm_sq_mul_exp (a := 1 / (4 * t)) (by positivity)).const_mul
-        K_d).mono' hdiv_cont.aestronglyMeasurable (ae_of_all _ fun x => ?_)
-      have hU_le := hCt t ⟨le_rfl, le_rfl⟩ x
-      rw [show -(‖x‖ ^ 2) / (4 * t) = -(1 / (4 * t)) * ‖x‖ ^ 2 by ring] at hU_le
-      have hsqx : (‖x‖ + R) ^ 2 ≤ (2 + 2 * R ^ 2) * (1 + ‖x‖ ^ 2) := by
-        nlinarith [sq_nonneg (‖x‖ - R), sq_nonneg ‖x‖, sq_nonneg R]
-      have hW_sq : ⟪W x, eb a⟫ ^ 2 ≤
-          (csum ^ 2 * (2 + 2 * R ^ 2) / t ^ 2) * (1 + ‖x‖ ^ 2) := by
-        have h1 : |⟪W x, eb a⟫| ≤ csum * ((‖x‖ + R) / t) :=
-          ((abs_real_inner_le_norm _ _).trans_eq (by rw [hea_norm, mul_one])).trans (hW_norm_le x)
-        have h2 : ⟪W x, eb a⟫ ^ 2 ≤ csum ^ 2 * ((‖x‖ + R) ^ 2 / t ^ 2) := by
-          simpa [sq_abs, mul_pow, div_pow] using pow_le_pow_left₀ (abs_nonneg _) h1 2
-        calc
-          ⟪W x, eb a⟫ ^ 2 ≤ csum ^ 2 * ((‖x‖ + R) ^ 2 / t ^ 2) := h2
-          _ ≤ csum ^ 2 * (((2 + 2 * R ^ 2) * (1 + ‖x‖ ^ 2)) / t ^ 2) := by gcongr
-          _ = (csum ^ 2 * (2 + 2 * R ^ 2) / t ^ 2) * (1 + ‖x‖ ^ 2) := by ring
-      have hsum_le : |∑ i, c i * (heatFlowDirDeriv2 (g i) t (B i x) (B i (eb a)) /
-          heatFlow (g i) t (B i x) - ⟪LinearMap.adjoint (B i) (v i (B i x)), eb a⟫ ^ 2)| ≤
-          (csum * ((4 + 4 * R ^ 2) / t ^ 2 + 1 / t)) * (1 + ‖x‖ ^ 2) := by
-        calc
-          |∑ i, c i * (heatFlowDirDeriv2 (g i) t (B i x) (B i (eb a)) /
-              heatFlow (g i) t (B i x) - ⟪LinearMap.adjoint (B i) (v i (B i x)), eb a⟫ ^ 2)|
-              ≤ ∑ i, |c i * (heatFlowDirDeriv2 (g i) t (B i x) (B i (eb a)) /
-                  heatFlow (g i) t (B i x) - ⟪LinearMap.adjoint (B i) (v i (B i x)), eb a⟫ ^ 2)| :=
-                Finset.abs_sum_le_sum_abs _ _
-          _ ≤ ∑ i, c i * (((4 + 4 * R ^ 2) / t ^ 2 + 1 / t) * (1 + ‖x‖ ^ 2)) := by
-              refine Finset.sum_le_sum fun i _ => ?_
-              rw [abs_mul, abs_of_pos (h.weight_pos i)]
-              refine mul_le_mul_of_nonneg_left ?_ (h.weight_pos i).le
-              have hBe1 : ‖B i (eb a)‖ ≤ 1 := by simpa [hea_norm] using h.norm_apply_le i (eb a)
-              have hBe_sq : ‖B i (eb a)‖ ^ 2 ≤ 1 := by nlinarith [norm_nonneg (B i (eb a))]
-              have h1 : |heatFlowDirDeriv2 (g i) t (B i x) (B i (eb a)) /
-                  heatFlow (g i) t (B i x)| ≤ (‖x‖ + R) ^ 2 / t ^ 2 + 1 / t := by
-                rw [abs_div, abs_of_pos (hu_pos i (B i x))]
-                have hd2 := (div_le_iff₀ (hu_pos i (B i x))).mpr
-                  (abs_heatFlowDirDeriv2_le (hg_cont i) (hg_supp i) (hg_nn i) (hR i) ht_pos
-                    (B i x) (B i (eb a)))
-                have hmul_le : (‖B i x‖ + R) * ‖B i (eb a)‖ ≤ ‖x‖ + R := by
-                  nlinarith [h.norm_apply_le i x, norm_nonneg (B i x), norm_nonneg (B i (eb a))]
-                have hsq_le : ((‖B i x‖ + R) * ‖B i (eb a)‖) ^ 2 ≤ (‖x‖ + R) ^ 2 :=
-                  pow_le_pow_left₀ (by positivity) hmul_le 2
-                exact hd2.trans (by gcongr)
-              have h2 : |⟪LinearMap.adjoint (B i) (v i (B i x)), eb a⟫ ^ 2| ≤
-                  (‖x‖ + R) ^ 2 / t ^ 2 := by
-                rw [abs_of_nonneg (sq_nonneg _)]
-                have h2a : |⟪LinearMap.adjoint (B i) (v i (B i x)), eb a⟫| ≤ (‖x‖ + R) / t :=
-                  ((abs_real_inner_le_norm _ _).trans_eq
-                    (by rw [hea_norm, mul_one, h.norm_adjoint i])).trans
-                    ((hv_norm_le i (B i x)).trans
-                      (div_le_div_of_nonneg_right (by linarith [h.norm_apply_le i x]) ht_pos.le))
-                simpa [sq_abs, div_pow] using pow_le_pow_left₀ (abs_nonneg _) h2a 2
-              have h3 := (abs_sub _ _).trans (add_le_add h1 h2)
-              have hmul2 : 2 * ((‖x‖ + R) ^ 2 / t ^ 2) ≤
-                  ((4 + 4 * R ^ 2) / t ^ 2) * (1 + ‖x‖ ^ 2) := by
-                calc
-                  2 * ((‖x‖ + R) ^ 2 / t ^ 2)
-                      ≤ 2 * (((2 + 2 * R ^ 2) * (1 + ‖x‖ ^ 2)) / t ^ 2) := by gcongr
-                  _ = ((4 + 4 * R ^ 2) / t ^ 2) * (1 + ‖x‖ ^ 2) := by ring
-              have : 0 ≤ 1 / t := by positivity
-              nlinarith [sq_nonneg ‖x‖]
-          _ = (csum * ((4 + 4 * R ^ 2) / t ^ 2 + 1 / t)) * (1 + ‖x‖ ^ 2) := by
-              rw [← Finset.sum_mul]; ring
-      dsimp only [divTerm]
-      rw [Real.norm_eq_abs]
-      calc
-        |U x * ⟪W x, eb a⟫ ^ 2 + U x * ∑ i, c i * (heatFlowDirDeriv2 (g i) t (B i x) (B i (eb a)) /
-            heatFlow (g i) t (B i x) - ⟪LinearMap.adjoint (B i) (v i (B i x)), eb a⟫ ^ 2)|
-            ≤ U x * ⟪W x, eb a⟫ ^ 2 + U x * |∑ i, c i *
-                (heatFlowDirDeriv2 (g i) t (B i x) (B i (eb a)) / heatFlow (g i) t (B i x) -
-                  ⟪LinearMap.adjoint (B i) (v i (B i x)), eb a⟫ ^ 2)| := by
-              refine (abs_add_le _ _).trans (add_le_add ?_ ?_)
-              · rw [abs_of_nonneg (mul_nonneg (hU_pos x).le (sq_nonneg _))]
-              · rw [abs_mul, abs_of_pos (hU_pos x)]
-        _ ≤ (C_t * Real.exp (-(1 / (4 * t)) * ‖x‖ ^ 2)) *
-              ((csum ^ 2 * (2 + 2 * R ^ 2) / t ^ 2 +
-                csum * ((4 + 4 * R ^ 2) / t ^ 2 + 1 / t)) * (1 + ‖x‖ ^ 2)) := by
-              rw [← mul_add]
-              exact mul_le_mul hU_le (by linarith) (add_nonneg (sq_nonneg _) (abs_nonneg _))
-                (by positivity)
-        _ = K_d * ((1 + ‖x‖ ^ 2) * Real.exp (-(1 / (4 * t)) * ‖x‖ ^ 2)) := by
-              dsimp only [K_d]; ring
-    have htend_inf : ∀ y : orthoHyperplane (eb a),
-        Tendsto (fun s : ℝ => U (s • eb a + (y : E)) * ⟪W (s • eb a + (y : E)), eb a⟫)
-          atTop (𝓝 0) ∧
-        Tendsto (fun s : ℝ => U (s • eb a + (y : E)) * ⟪W (s • eb a + (y : E)), eb a⟫)
-          atBot (𝓝 0) := fun y => by
-      have hbound_s : ∀ s : ℝ,
-          |U (s • eb a + (y : E)) * ⟪W (s • eb a + (y : E)), eb a⟫| ≤
-            (C_t * ((∑ i, c i) / t)) * ((|s| + (‖(y : E)‖ + R)) *
-              Real.exp (-(1 / (4 * t)) * s ^ 2)) := fun s => by
-        have hy_orth : ⟪eb a, (y : E)⟫ = 0 := by
-          rw [real_inner_comm]; exact mem_orthoHyperplane_iff.mp y.2
-        have hnorm_sq : ‖s • eb a + (y : E)‖ ^ 2 = s ^ 2 + ‖(y : E)‖ ^ 2 := by
-          rw [norm_add_sq_real, norm_smul, Real.norm_eq_abs, hea_norm, mul_one, sq_abs,
-            inner_smul_left, RCLike.conj_to_real, hy_orth]; ring
-        have hnorm_le : ‖s • eb a + (y : E)‖ ≤ |s| + ‖(y : E)‖ :=
-          (norm_add_le _ _).trans_eq (by rw [norm_smul, Real.norm_eq_abs, hea_norm, mul_one])
-        have hU_s : U (s • eb a + (y : E)) ≤ C_t * Real.exp (-(1 / (4 * t)) * s ^ 2) := by
-          refine (hCt t ⟨le_rfl, le_rfl⟩ (s • eb a + (y : E))).trans
-            (mul_le_mul_of_nonneg_left (Real.exp_le_exp.mpr ?_) hCt_pos.le)
-          rw [hnorm_sq]
-          have hdiv : -(s ^ 2 + ‖(y : E)‖ ^ 2) / (4 * t) ≤ -(s ^ 2) / (4 * t) :=
-            div_le_div_of_nonneg_right (by linarith [sq_nonneg ‖(y : E)‖]) (by positivity)
-          linarith [show -(1 / (4 * t)) * s ^ 2 = -(s ^ 2) / (4 * t) by ring]
-        have hW_s : |⟪W (s • eb a + (y : E)), eb a⟫| ≤
-            ((∑ i, c i) / t) * (|s| + (‖(y : E)‖ + R)) := by
-          have hcsum_nn : 0 ≤ ∑ i, c i := Finset.sum_nonneg fun i _ => (h.weight_pos i).le
-          calc
-            |⟪W (s • eb a + (y : E)), eb a⟫|
-                ≤ (∑ i, c i) * ((‖s • eb a + (y : E)‖ + R) / t) :=
-                  ((abs_real_inner_le_norm _ _).trans_eq (by rw [hea_norm, mul_one])).trans
-                    (hW_norm_le _)
-            _ ≤ (∑ i, c i) * ((|s| + (‖(y : E)‖ + R)) / t) :=
-                  mul_le_mul_of_nonneg_left
-                    (div_le_div_of_nonneg_right (by linarith) ht_pos.le) hcsum_nn
-            _ = ((∑ i, c i) / t) * (|s| + (‖(y : E)‖ + R)) := by ring
-        rw [abs_mul, abs_of_pos (hU_pos _)]
-        calc
-          U (s • eb a + (y : E)) * |⟪W (s • eb a + (y : E)), eb a⟫|
-              ≤ (C_t * Real.exp (-(1 / (4 * t)) * s ^ 2)) *
-                  (((∑ i, c i) / t) * (|s| + (‖(y : E)‖ + R))) :=
-                mul_le_mul hU_s hW_s (abs_nonneg _) (by positivity)
-          _ = (C_t * ((∑ i, c i) / t)) * ((|s| + (‖(y : E)‖ + R)) *
-                Real.exp (-(1 / (4 * t)) * s ^ 2)) := by ring
-      have htop := tendsto_abs_add_mul_exp_neg_sq (a := 1 / (4 * t)) (C := ‖(y : E)‖ + R)
-        (by positivity) (by positivity) (tendsto_atTop_mono (fun s => le_abs_self s) tendsto_id)
-      have hbot := tendsto_abs_add_mul_exp_neg_sq (a := 1 / (4 * t)) (C := ‖(y : E)‖ + R)
-        (by positivity) (by positivity)
-        (tendsto_atTop_mono (fun s => neg_le_abs s) tendsto_neg_atBot_atTop)
-      exact ⟨squeeze_zero_norm hbound_s (by simpa using htop.const_mul _),
-        squeeze_zero_norm hbound_s (by simpa using hbot.const_mul _)⟩
-    exact ⟨hdiv_int, integral_directional_deriv_eq_zero hea_norm
-      (φ := fun x => U x * ⟪W x, eb a⟫) hdiv_cont hdiv_int
-      (hUW_dir (eb a)) (fun y => (htend_inf y).1) (fun y => (htend_inf y).2)⟩
-  have hsum_int : Integrable (fun x : E => ∑ a, divTerm (eb a) x) volume :=
+      Integrable (heatFlowDivTerm B c g t (eb a)) volume ∧
+        ∫ x : E, heatFlowDivTerm B c g t (eb a) x = 0 := fun a =>
+    integral_heatFlowDivTerm_eq_zero h hg_cont hg_supp hg_nn hg_pos_int hR_pos hR ht_pos
+      (eb.orthonormal.1 a)
+  have hsum_int : Integrable (fun x : E => ∑ a, heatFlowDivTerm B c g t (eb a) x) volume :=
     integrable_finsetSum _ fun a _ => (hdiv_zero a).1
-  have hdiv_sum_zero : ∫ x : E, ∑ a, divTerm (eb a) x = 0 := by
+  have hdiv_sum_zero : ∫ x : E, ∑ a, heatFlowDivTerm B c g t (eb a) x = 0 := by
     rw [integral_finsetSum _ fun a _ => (hdiv_zero a).1]
     exact Finset.sum_eq_zero fun a _ => (hdiv_zero a).2
   have h2 : 2 * ∫ x : E, U' x =
       ∫ x : E, U x * ((∑ i, c i * ‖v i (B i x)‖ ^ 2) - ‖W x‖ ^ 2) := by
     rw [show (fun x : E => U x * ((∑ i, c i * ‖v i (B i x)‖ ^ 2) - ‖W x‖ ^ 2)) =
-        fun x : E => 2 * U' x - ∑ a, divTerm (eb a) x from
+        fun x : E => 2 * U' x - ∑ a, heatFlowDivTerm B c g t (eb a) x from
         funext fun x => by linarith [hsum_divTerm x],
       integral_sub (hU'_int.const_mul 2) hsum_int, integral_const_mul, hdiv_sum_zero, sub_zero]
   have hnn : 0 ≤ ∫ x : E, U x * ((∑ i, c i * ‖v i (B i x)‖ ^ 2) - ‖W x‖ ^ 2) :=

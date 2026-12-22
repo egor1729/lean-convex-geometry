@@ -81,7 +81,7 @@ theorem integral_sphereProb_id :
 $$\int_{S^{d-1}} \langle u, v\rangle^{2m}\,d\sigma_d(u)
   = \frac{\prod_{j=0}^{m-1} (2j + 1)}{\prod_{j=0}^{m-1} (d + 2j)} \|v\|^{2m}.$$ -/
 theorem integral_inner_pow_two_mul_sphereProb [Nontrivial E] (m : ℕ) (v : E) :
-    ∫ u : sphere (0 : E) 1, ⟪u.1, v⟫ ^ (2 * m) ∂(sphereProb (volume : Measure E)) =
+    ∫ u : sphere (0 : E) 1, ⟪u.val, v⟫ ^ (2 * m) ∂(sphereProb (volume : Measure E)) =
       (∏ j ∈ Finset.range m, (2 * (j : ℝ) + 1)) * ‖v‖ ^ (2 * m) /
         ∏ j ∈ Finset.range m, ((Module.finrank ℝ E : ℝ) + 2 * (j : ℝ)) := by
   set d := Module.finrank ℝ E
@@ -91,7 +91,7 @@ theorem integral_inner_pow_two_mul_sphereProb [Nontrivial E] (m : ℕ) (v : E) :
   · have hden : 0 < ∏ j ∈ Finset.range m, ((d : ℝ) + 2 * (j : ℝ)) :=
       Finset.prod_pos fun j _ => by positivity
     have hunit : ∀ {e : E}, ‖e‖ = 1 →
-        ∫ u : sphere (0 : E) 1, ⟪u.1, e⟫ ^ (2 * m) ∂(sphereProb (volume : Measure E)) =
+        ∫ u : sphere (0 : E) 1, ⟪u.val, e⟫ ^ (2 * m) ∂(sphereProb (volume : Measure E)) =
           (∏ j ∈ Finset.range m, (2 * (j : ℝ) + 1)) /
             ∏ j ∈ Finset.range m, ((d : ℝ) + 2 * (j : ℝ)) := by
       intro e he
@@ -110,12 +110,12 @@ theorem integral_inner_pow_two_mul_sphereProb [Nontrivial E] (m : ℕ) (v : E) :
       exact eq_div_of_mul_eq hden.ne' (by linarith)
     have hhom := eq_of_unit_of_homog
       (P := fun w : E =>
-        ∫ u : sphere (0 : E) 1, ⟪u.1, w⟫ ^ (2 * m) ∂(sphereProb (volume : Measure E)))
+        ∫ u : sphere (0 : E) 1, ⟪u.val, w⟫ ^ (2 * m) ∂(sphereProb (volume : Measure E)))
       (k := 2 * m) (by omega)
       (by simp [zero_pow (show 2 * m ≠ 0 by omega)])
       (fun r _ w => by
-        have hfun : (fun u : sphere (0 : E) 1 => ⟪u.1, r • w⟫ ^ (2 * m)) =
-            fun u => r ^ (2 * m) * ⟪u.1, w⟫ ^ (2 * m) := by
+        have hfun : (fun u : sphere (0 : E) 1 => ⟪u.val, r • w⟫ ^ (2 * m)) =
+            fun u => r ^ (2 * m) * ⟪u.val, w⟫ ^ (2 * m) := by
           ext u; rw [inner_smul_right, mul_pow]
         rw [hfun, integral_const_mul])
       hunit v
@@ -129,7 +129,7 @@ $$\int_{S^{d-1}} \langle u, e_1\rangle^{2p} \langle u, e_2\rangle^{2q}\,d\sigma_
          {\prod_{j=0}^{p+q-1} (d + 2j)}.$$ -/
 theorem integral_inner_pow_mul_inner_pow_sphereProb_orthonormal [Nontrivial E] {e₁ e₂ : E}
     (h₁ : ‖e₁‖ = 1) (h₂ : ‖e₂‖ = 1) (h12 : ⟪e₁, e₂⟫ = 0) (p q : ℕ) :
-    ∫ u : sphere (0 : E) 1, ⟪u.1, e₁⟫ ^ (2 * p) * ⟪u.1, e₂⟫ ^ (2 * q)
+    ∫ u : sphere (0 : E) 1, ⟪u.val, e₁⟫ ^ (2 * p) * ⟪u.val, e₂⟫ ^ (2 * q)
       ∂(sphereProb (volume : Measure E)) =
       (∏ j ∈ Finset.range p, (2 * (j : ℝ) + 1)) * (∏ j ∈ Finset.range q, (2 * (j : ℝ) + 1)) /
         ∏ j ∈ Finset.range (p + q), ((Module.finrank ℝ E : ℝ) + 2 * (j : ℝ)) := by
@@ -160,7 +160,7 @@ theorem integral_inner_pow_mul_inner_pow_sphereProb_orthonormal [Nontrivial E] {
 for any `v : E` in dimension `d = finrank ℝ E ≥ 1`,
 `∫ u, ⟪u, v⟫ ^ 2 ∂(sphereProb volume) = ‖v‖ ^ 2 / d`. -/
 theorem integral_inner_sq_sphereProb [Nontrivial E] (v : E) :
-    ∫ u : sphere (0 : E) 1, ⟪u.1, v⟫ ^ 2 ∂(sphereProb (volume : Measure E)) =
+    ∫ u : sphere (0 : E) 1, ⟪u.val, v⟫ ^ 2 ∂(sphereProb (volume : Measure E)) =
       ‖v‖ ^ 2 / (Module.finrank ℝ E : ℝ) := by
   simpa [Finset.prod_range_succ] using integral_inner_pow_two_mul_sphereProb 1 v
 
@@ -168,15 +168,15 @@ theorem integral_inner_sq_sphereProb [Nontrivial E] (v : E) :
 for any `v, w : E` in dimension `d = finrank ℝ E ≥ 1`,
 `∫ u, ⟪u, v⟫ * ⟪u, w⟫ ∂(sphereProb volume) = ⟪v, w⟫ / d`. -/
 theorem integral_inner_mul_inner_sphereProb [Nontrivial E] (v w : E) :
-    ∫ u : sphere (0 : E) 1, ⟪u.1, v⟫ * ⟪u.1, w⟫ ∂(sphereProb (volume : Measure E)) =
+    ∫ u : sphere (0 : E) 1, ⟪u.val, v⟫ * ⟪u.val, w⟫ ∂(sphereProb (volume : Measure E)) =
       ⟪v, w⟫ / (Module.finrank ℝ E : ℝ) := by
   have hint : ∀ z : E,
-      Integrable (fun u : sphere (0 : E) 1 => ⟪u.1, z⟫ ^ 2)
+      Integrable (fun u : sphere (0 : E) 1 => ⟪u.val, z⟫ ^ 2)
         (sphereProb (volume : Measure E)) := fun z =>
-    ((continuous_subtype_val.inner continuous_const).pow 2).integrable_of_hasCompactSupport
+    ((continuous_subtypeVal.inner continuous_const).pow 2).integrable_of_hasCompactSupport
       (HasCompactSupport.of_compactSpace _)
-  have hpol : (fun u : sphere (0 : E) 1 => ⟪u.1, v⟫ * ⟪u.1, w⟫) =
-      fun u : sphere (0 : E) 1 => (1 / 4 : ℝ) * (⟪u.1, v + w⟫ ^ 2 - ⟪u.1, v - w⟫ ^ 2) := by
+  have hpol : (fun u : sphere (0 : E) 1 => ⟪u.val, v⟫ * ⟪u.val, w⟫) =
+      fun u : sphere (0 : E) 1 => (1 / 4 : ℝ) * (⟪u.val, v + w⟫ ^ 2 - ⟪u.val, v - w⟫ ^ 2) := by
     ext u
     rw [inner_add_right, inner_sub_right]
     ring
@@ -190,29 +190,30 @@ for every `x : E` in dimension `d = finrank ℝ E ≥ 1`,
 `d • ∫ u, ⟪x, u⟫ • u ∂(sphereProb volume) = x`. -/
 theorem finrank_smul_integral_inner_smul_sphereProb [Nontrivial E] (x : E) :
     (Module.finrank ℝ E : ℝ) •
-        ∫ u : sphere (0 : E) 1, ⟪x, u.1⟫ • (u.1 : E) ∂(sphereProb (volume : Measure E)) =
+        ∫ u : sphere (0 : E) 1, ⟪x, u.val⟫ • (u.val : E) ∂(sphereProb (volume : Measure E)) =
       x := by
   set d := Module.finrank ℝ E
   have hd_ne : (d : ℝ) ≠ 0 := Nat.cast_ne_zero.mpr Module.finrank_pos.ne'
   refine ext_inner_right ℝ fun v => ?_
-  have hint : Integrable (fun u : sphere (0 : E) 1 => ⟪x, u.1⟫ • (u.1 : E))
+  have hint : Integrable (fun u : sphere (0 : E) 1 => ⟪x, u.val⟫ • (u.val : E))
       (sphereProb (volume : Measure E)) :=
-    ((continuous_const.inner continuous_subtype_val).smul
-      continuous_subtype_val).integrable_of_hasCompactSupport
+    ((continuous_const.inner continuous_subtypeVal).smul
+      continuous_subtypeVal).integrable_of_hasCompactSupport
       (HasCompactSupport.of_compactSpace _)
   rw [inner_smul_left, RCLike.conj_to_real]
-  have hcomm : ⟪∫ u : sphere (0 : E) 1, ⟪x, u.1⟫ • (u.1 : E) ∂(sphereProb (volume : Measure E)),
+  have hcomm : ⟪∫ u : sphere (0 : E) 1, ⟪x, u.val⟫ • (u.val : E) ∂(sphereProb (volume : Measure E)),
     v⟫ =
-      ∫ u : sphere (0 : E) 1, ⟪u.1, x⟫ * ⟪u.1, v⟫ ∂(sphereProb (volume : Measure E)) := by
+      ∫ u : sphere (0 : E) 1, ⟪u.val, x⟫ * ⟪u.val, v⟫ ∂(sphereProb (volume : Measure E)) := by
     have h := (innerSL ℝ v).integral_comp_comm hint
     rw [real_inner_comm v _]
-    have h' : ⟪v, ∫ u : sphere (0 : E) 1, ⟪x, u.1⟫ • (u.1 : E) ∂(sphereProb (volume : Measure E))⟫ =
-        ∫ u : sphere (0 : E) 1, ⟪x, u.1⟫ * ⟪v, u.1⟫ ∂(sphereProb (volume : Measure E)) := by
+    have h' : ⟪v, ∫ u : sphere (0 : E) 1, ⟪x,
+      u.val⟫ • (u.val : E) ∂(sphereProb (volume : Measure E))⟫ =
+        ∫ u : sphere (0 : E) 1, ⟪x, u.val⟫ * ⟪v, u.val⟫ ∂(sphereProb (volume : Measure E)) := by
       simpa using h.symm
     rw [h']
     refine integral_congr_ae (Filter.Eventually.of_forall fun u => ?_)
     dsimp only
-    rw [real_inner_comm x u.1, real_inner_comm v u.1]
+    rw [real_inner_comm x u.val, real_inner_comm v u.val]
   rw [hcomm, integral_inner_mul_inner_sphereProb x v, mul_div_cancel₀ _ hd_ne]
 
 /-! ### Higher Spherical Moments (4th and 6th Order) -/
@@ -221,7 +222,7 @@ theorem finrank_smul_integral_inner_smul_sphereProb [Nontrivial E] (x : E) :
 for any `v : E` in dimension `d = finrank ℝ E ≥ 1`,
 $$\int_{S^{d-1}} \langle u, v\rangle^4\,d\sigma_d(u) = \frac{3\|v\|^4}{d(d + 2)}.$$ -/
 theorem integral_inner_pow_four_sphereProb [Nontrivial E] (v : E) :
-    ∫ u : sphere (0 : E) 1, ⟪u.1, v⟫ ^ 4 ∂(sphereProb (volume : Measure E)) =
+    ∫ u : sphere (0 : E) 1, ⟪u.val, v⟫ ^ 4 ∂(sphereProb (volume : Measure E)) =
       3 * ‖v‖ ^ 4 / ((Module.finrank ℝ E : ℝ) * ((Module.finrank ℝ E : ℝ) + 2)) := by
   have h := integral_inner_pow_two_mul_sphereProb 2 v
   simp only [Finset.prod_range_succ, Finset.prod_range_zero, Nat.cast_zero, Nat.cast_one] at h
@@ -234,7 +235,7 @@ $$\int_{S^{d-1}} \langle u, e_1\rangle^2 \langle u, e_2\rangle^2\,d\sigma_d(u)
   = \frac{1}{d(d + 2)}.$$ -/
 theorem integral_inner_sq_mul_inner_sq_sphereProb_orthonormal [Nontrivial E] {e₁ e₂ : E}
     (h₁ : ‖e₁‖ = 1) (h₂ : ‖e₂‖ = 1) (h12 : ⟪e₁, e₂⟫ = 0) :
-    ∫ u : sphere (0 : E) 1, ⟪u.1, e₁⟫ ^ 2 * ⟪u.1, e₂⟫ ^ 2 ∂(sphereProb (volume : Measure E)) =
+    ∫ u : sphere (0 : E) 1, ⟪u.val, e₁⟫ ^ 2 * ⟪u.val, e₂⟫ ^ 2 ∂(sphereProb (volume : Measure E)) =
       1 / ((Module.finrank ℝ E : ℝ) * ((Module.finrank ℝ E : ℝ) + 2)) := by
   simpa [Finset.prod_range_succ] using
     integral_inner_pow_mul_inner_pow_sphereProb_orthonormal h₁ h₂ h12 1 1
@@ -244,7 +245,7 @@ for any `v, w : E` in dimension `d = finrank ℝ E ≥ 1`,
 $$\int_{S^{d-1}} \langle u, v\rangle^2 \langle u, w\rangle^2\,d\sigma_d(u)
   = \frac{\|v\|^2 \|w\|^2 + 2\langle v, w\rangle^2}{d(d + 2)}.$$ -/
 theorem integral_inner_sq_mul_inner_sq_sphereProb [Nontrivial E] (v w : E) :
-    ∫ u : sphere (0 : E) 1, ⟪u.1, v⟫ ^ 2 * ⟪u.1, w⟫ ^ 2 ∂(sphereProb (volume : Measure E)) =
+    ∫ u : sphere (0 : E) 1, ⟪u.val, v⟫ ^ 2 * ⟪u.val, w⟫ ^ 2 ∂(sphereProb (volume : Measure E)) =
       (‖v‖ ^ 2 * ‖w‖ ^ 2 + 2 * ⟪v, w⟫ ^ 2) /
         ((Module.finrank ℝ E : ℝ) * ((Module.finrank ℝ E : ℝ) + 2)) := by
   by_cases hv : v = 0
@@ -265,36 +266,38 @@ theorem integral_inner_sq_mul_inner_sq_sphereProb [Nontrivial E] (v w : E) :
     have hvw_eq : ⟪v, w⟫ = ‖v‖ * c := by
       conv_lhs => rw [hv_eq]
       rw [inner_smul_left, RCLike.conj_to_real, real_inner_comm w e₁]
-    have hexp : (fun u : sphere (0 : E) 1 => ⟪u.1, v⟫ ^ 2 * ⟪u.1, w⟫ ^ 2) =
-        fun u => ‖v‖ ^ 2 * (c ^ 2 * ⟪u.1, e₁⟫ ^ 4 +
-          (2 * c) * (⟪u.1, e₁⟫ ^ 3 * ⟪u.1, w_perp⟫) + ⟪u.1, e₁⟫ ^ 2 * ⟪u.1, w_perp⟫ ^ 2) := by
+    have hexp : (fun u : sphere (0 : E) 1 => ⟪u.val, v⟫ ^ 2 * ⟪u.val, w⟫ ^ 2) =
+        fun u => ‖v‖ ^ 2 * (c ^ 2 * ⟪u.val, e₁⟫ ^ 4 +
+          (2 * c) * (⟪u.val, e₁⟫ ^ 3 * ⟪u.val, w_perp⟫) + ⟪u.val, e₁⟫ ^ 2 * ⟪u.val,
+            w_perp⟫ ^ 2) := by
       ext u
-      have hu1 : ⟪u.1, v⟫ = ‖v‖ * ⟪u.1, e₁⟫ := by
+      have hu1 : ⟪u.val, v⟫ = ‖v‖ * ⟪u.val, e₁⟫ := by
         conv_lhs => rw [hv_eq]
-        exact inner_smul_right u.1 e₁ ‖v‖
-      have hu2 : ⟪u.1, w⟫ = c * ⟪u.1, e₁⟫ + ⟪u.1, w_perp⟫ := by
+        exact inner_smul_right u.val e₁ ‖v‖
+      have hu2 : ⟪u.val, w⟫ = c * ⟪u.val, e₁⟫ + ⟪u.val, w_perp⟫ := by
         conv_lhs => rw [hw_eq]
-        rw [inner_add_right, inner_smul_right u.1 e₁ c]
+        rw [inner_add_right, inner_smul_right u.val e₁ c]
       rw [hu1, hu2]
       ring
-    have hint1 : Integrable (fun u : sphere (0 : E) 1 => c ^ 2 * ⟪u.1, e₁⟫ ^ 4)
+    have hint1 : Integrable (fun u : sphere (0 : E) 1 => c ^ 2 * ⟪u.val, e₁⟫ ^ 4)
         (sphereProb (volume : Measure E)) :=
-      (continuous_const.mul ((continuous_subtype_val.inner continuous_const).pow
+      (continuous_const.mul ((continuous_subtypeVal.inner continuous_const).pow
         4)).integrable_of_hasCompactSupport (HasCompactSupport.of_compactSpace _)
-    have hint2 : Integrable (fun u : sphere (0 : E) 1 => (2 * c) * (⟪u.1, e₁⟫ ^ 3 * ⟪u.1, w_perp⟫))
+    have hint2 : Integrable (fun u : sphere (0 : E) 1 => (2 * c) * (⟪u.val, e₁⟫ ^ 3 * ⟪u.val,
+      w_perp⟫))
         (sphereProb (volume : Measure E)) :=
-      (continuous_const.mul (((continuous_subtype_val.inner continuous_const).pow 3).mul
-        (continuous_subtype_val.inner continuous_const))).integrable_of_hasCompactSupport
+      (continuous_const.mul (((continuous_subtypeVal.inner continuous_const).pow 3).mul
+        (continuous_subtypeVal.inner continuous_const))).integrable_of_hasCompactSupport
           (HasCompactSupport.of_compactSpace _)
     have hint12 : Integrable (fun u : sphere (0 : E) 1 =>
-        c ^ 2 * ⟪u.1, e₁⟫ ^ 4 + (2 * c) * (⟪u.1, e₁⟫ ^ 3 * ⟪u.1, w_perp⟫))
+        c ^ 2 * ⟪u.val, e₁⟫ ^ 4 + (2 * c) * (⟪u.val, e₁⟫ ^ 3 * ⟪u.val, w_perp⟫))
         (sphereProb (volume : Measure E)) := hint1.add hint2
-    have hint3 : Integrable (fun u : sphere (0 : E) 1 => ⟪u.1, e₁⟫ ^ 2 * ⟪u.1, w_perp⟫ ^ 2)
+    have hint3 : Integrable (fun u : sphere (0 : E) 1 => ⟪u.val, e₁⟫ ^ 2 * ⟪u.val, w_perp⟫ ^ 2)
         (sphereProb (volume : Measure E)) :=
-      (((continuous_subtype_val.inner continuous_const).pow 2).mul
-        ((continuous_subtype_val.inner continuous_const).pow 2)).integrable_of_hasCompactSupport
+      (((continuous_subtypeVal.inner continuous_const).pow 2).mul
+        ((continuous_subtypeVal.inner continuous_const).pow 2)).integrable_of_hasCompactSupport
           (HasCompactSupport.of_compactSpace _)
-    have hodd : ∫ u : sphere (0 : E) 1, ⟪u.1, e₁⟫ ^ 3 * ⟪u.1, w_perp⟫
+    have hodd : ∫ u : sphere (0 : E) 1, ⟪u.val, e₁⟫ ^ 3 * ⟪u.val, w_perp⟫
         ∂(sphereProb (volume : Measure E)) = 0 := by
       by_cases hw0 : w_perp = 0
       · simp [hw0]
@@ -317,25 +320,25 @@ theorem integral_inner_sq_mul_inner_sq_sphereProb [Nontrivial E] (v w : E) :
         have hmp := measurePreserving_sphereMap_sphereProb (volume : Measure E) Q
           Q.measurePreserving
         have hcomp := hmp.integral_comp (sphereMap Q).measurableEmbedding
-          (fun u : sphere (0 : E) 1 => ⟪u.1, e₁⟫ ^ 3 * ⟪u.1, w_perp⟫)
-        have hneg : ∫ u : sphere (0 : E) 1, ⟪u.1, e₁⟫ ^ 3 * ⟪u.1, w_perp⟫
+          (fun u : sphere (0 : E) 1 => ⟪u.val, e₁⟫ ^ 3 * ⟪u.val, w_perp⟫)
+        have hneg : ∫ u : sphere (0 : E) 1, ⟪u.val, e₁⟫ ^ 3 * ⟪u.val, w_perp⟫
               ∂(sphereProb (volume : Measure E)) =
-            -(∫ u : sphere (0 : E) 1, ⟪u.1, e₁⟫ ^ 3 * ⟪u.1, w_perp⟫
+            -(∫ u : sphere (0 : E) 1, ⟪u.val, e₁⟫ ^ 3 * ⟪u.val, w_perp⟫
               ∂(sphereProb (volume : Measure E))) := by
           conv_lhs => rw [← hcomp]
           rw [← integral_neg]
           refine integral_congr_ae (ae_of_all _ fun u => ?_)
           dsimp only
-          have h1 : ⟪Q u.1, e₁⟫ = ⟪u.1, e₁⟫ := by
+          have h1 : ⟪Q u.val, e₁⟫ = ⟪u.val, e₁⟫ := by
             conv_lhs => rw [← hQe₁]
-            exact Q.inner_map_map u.1 e₁
-          have h2 : ⟪Q u.1, w_perp⟫ = -⟪u.1, w_perp⟫ := by
+            exact Q.inner_map_map u.val e₁
+          have h2 : ⟪Q u.val, w_perp⟫ = -⟪u.val, w_perp⟫ := by
             have hQw' : Q (-w_perp) = w_perp := by rw [map_neg, hQw, neg_neg]
             conv_lhs => rw [← hQw']
             rw [Q.inner_map_map, inner_neg_right]
           rw [sphereMap_coe, h1, h2, mul_neg]
         linarith
-    have hthird : ∫ u : sphere (0 : E) 1, ⟪u.1, e₁⟫ ^ 2 * ⟪u.1, w_perp⟫ ^ 2
+    have hthird : ∫ u : sphere (0 : E) 1, ⟪u.val, e₁⟫ ^ 2 * ⟪u.val, w_perp⟫ ^ 2
         ∂(sphereProb (volume : Measure E)) =
         ‖w_perp‖ ^ 2 / ((Module.finrank ℝ E : ℝ) * ((Module.finrank ℝ E : ℝ) + 2)) := by
       by_cases hw0 : w_perp = 0
@@ -345,12 +348,12 @@ theorem integral_inner_sq_mul_inner_sq_sphereProb [Nontrivial E] (v w : E) :
         have h12 : ⟪e₁, e₂⟫ = 0 := by
           dsimp only [e₂]; rw [inner_smul_right, h1_orth, mul_zero]
         have hw_eq2 : w_perp = ‖w_perp‖ • e₂ := eq_norm_smul_normalize hw0
-        have hfun : (fun u : sphere (0 : E) 1 => ⟪u.1, e₁⟫ ^ 2 * ⟪u.1, w_perp⟫ ^ 2) =
-            fun u => ‖w_perp‖ ^ 2 * (⟪u.1, e₁⟫ ^ 2 * ⟪u.1, e₂⟫ ^ 2) := by
+        have hfun : (fun u : sphere (0 : E) 1 => ⟪u.val, e₁⟫ ^ 2 * ⟪u.val, w_perp⟫ ^ 2) =
+            fun u => ‖w_perp‖ ^ 2 * (⟪u.val, e₁⟫ ^ 2 * ⟪u.val, e₂⟫ ^ 2) := by
           ext u
-          have huw : ⟪u.1, w_perp⟫ = ‖w_perp‖ * ⟪u.1, e₂⟫ := by
+          have huw : ⟪u.val, w_perp⟫ = ‖w_perp‖ * ⟪u.val, e₂⟫ := by
             conv_lhs => rw [hw_eq2]
-            exact inner_smul_right u.1 e₂ ‖w_perp‖
+            exact inner_smul_right u.val e₂ ‖w_perp‖
           rw [huw]; ring
         rw [hfun, integral_const_mul,
           integral_inner_sq_mul_inner_sq_sphereProb_orthonormal he₁ he₂ h12, mul_one_div]
@@ -363,7 +366,7 @@ theorem integral_inner_sq_mul_inner_sq_sphereProb [Nontrivial E] (v w : E) :
 for any `v : E` in dimension `d = finrank ℝ E ≥ 1`,
 $$\int_{S^{d-1}} \langle u, v\rangle^6\,d\sigma_d(u) = \frac{15\|v\|^6}{d(d + 2)(d + 4)}.$$ -/
 theorem integral_inner_pow_six_sphereProb [Nontrivial E] (v : E) :
-    ∫ u : sphere (0 : E) 1, ⟪u.1, v⟫ ^ 6 ∂(sphereProb (volume : Measure E)) =
+    ∫ u : sphere (0 : E) 1, ⟪u.val, v⟫ ^ 6 ∂(sphereProb (volume : Measure E)) =
       15 * ‖v‖ ^ 6 /
         ((Module.finrank ℝ E : ℝ) * ((Module.finrank ℝ E : ℝ) + 2) *
           ((Module.finrank ℝ E : ℝ) + 4)) := by
@@ -379,7 +382,7 @@ $$\int_{S^{d-1}} \langle u, e_1\rangle^4 \langle u, e_2\rangle^2\,d\sigma_d(u)
   = \frac{3}{d(d + 2)(d + 4)}.$$ -/
 theorem integral_inner_pow_four_mul_sq_sphereProb [Nontrivial E] {e₁ e₂ : E}
     (h₁ : ‖e₁‖ = 1) (h₂ : ‖e₂‖ = 1) (h12 : ⟪e₁, e₂⟫ = 0) :
-    ∫ u : sphere (0 : E) 1, ⟪u.1, e₁⟫ ^ 4 * ⟪u.1, e₂⟫ ^ 2 ∂(sphereProb (volume : Measure E)) =
+    ∫ u : sphere (0 : E) 1, ⟪u.val, e₁⟫ ^ 4 * ⟪u.val, e₂⟫ ^ 2 ∂(sphereProb (volume : Measure E)) =
       3 / ((Module.finrank ℝ E : ℝ) * ((Module.finrank ℝ E : ℝ) + 2) *
         ((Module.finrank ℝ E : ℝ) + 4)) := by
   have h := integral_inner_pow_mul_inner_pow_sphereProb_orthonormal h₁ h₂ h12 2 1
@@ -477,7 +480,7 @@ theorem volume_real_convexHull_simplex_eq_abs_det_augmented {d : ℕ}
 private lemma integral_augCoord_mul_sphereProb {d : ℕ} [NeZero d] (p q : Fin (d + 1)) :
     let F := EuclideanSpace ℝ (Fin d)
     let a : Fin (d + 1) → sphere (0 : F) 1 → ℝ := fun k u =>
-      Fin.cases (1 : ℝ) (fun j => (u.1 : F).ofLp j) k
+      Fin.cases (1 : ℝ) (fun j => (u.val : F).ofLp j) k
     ∫ u : sphere (0 : F) 1, a p u * a q u ∂(sphereProb (volume : Measure F)) =
       if p = q then (if p = 0 then 1 else (d : ℝ)⁻¹) else 0 := by
   intro F a
@@ -488,19 +491,19 @@ private lemma integral_augCoord_mul_sphereProb {d : ℕ} [NeZero d] (p q : Fin (
       simp at this⟩⟩
   have hfin : (Module.finrank ℝ F : ℝ) = (d : ℝ) := by simp [F]
   have hcoord : ∀ (j : Fin d) (u : sphere (0 : F) 1),
-      (u.1 : F).ofLp j = ⟪u.1, EuclideanSpace.single j (1 : ℝ)⟫ := fun j u => by
+      (u.val : F).ofLp j = ⟪u.val, EuclideanSpace.single j (1 : ℝ)⟫ := fun j u => by
     rw [EuclideanSpace.inner_single_right]; simp
   have hint_inner : ∀ v : F,
-      ∫ u : sphere (0 : F) 1, ⟪u.1, v⟫ ∂(sphereProb (volume : Measure F)) = 0 := fun v => by
+      ∫ u : sphere (0 : F) 1, ⟪u.val, v⟫ ∂(sphereProb (volume : Measure F)) = 0 := fun v => by
     have hcomm := (innerSL ℝ v).integral_comp_comm
-      (continuous_subtype_val.integrable_of_hasCompactSupport
+      (continuous_subtypeVal.integrable_of_hasCompactSupport
         (μ := sphereProb (volume : Measure F))
         (HasCompactSupport.of_compactSpace (f := (Subtype.val : sphere (0 : F) 1 → F))))
     simp only [innerSL_apply_apply] at hcomm
-    calc ∫ u : sphere (0 : F) 1, ⟪u.1, v⟫ ∂(sphereProb (volume : Measure F))
-        = ∫ u : sphere (0 : F) 1, ⟪v, u.1⟫ ∂(sphereProb (volume : Measure F)) := by
+    calc ∫ u : sphere (0 : F) 1, ⟪u.val, v⟫ ∂(sphereProb (volume : Measure F))
+        = ∫ u : sphere (0 : F) 1, ⟪v, u.val⟫ ∂(sphereProb (volume : Measure F)) := by
           simp_rw [real_inner_comm]
-      _ = ⟪v, ∫ u : sphere (0 : F) 1, u.1 ∂(sphereProb (volume : Measure F))⟫ := hcomm
+      _ = ⟪v, ∫ u : sphere (0 : F) 1, u.val ∂(sphereProb (volume : Measure F))⟫ := hcomm
       _ = 0 := by rw [integral_sphereProb_id, inner_zero_right]
   refine Fin.cases ?_ (fun j => ?_) p <;> refine Fin.cases ?_ (fun k => ?_) q
   · simp [a]
@@ -524,42 +527,42 @@ theorem integral_det_augmentedSimplexMatrix_sq_sphereProb {d : ℕ} [NeZero d] :
     let F := EuclideanSpace ℝ (Fin d)
     let μ := Measure.pi (fun _ : Fin (d + 1) => sphereProb (volume : Measure F))
     ∫ U : Fin (d + 1) → sphere (0 : F) 1,
-      ((augmentedSimplexMatrix (fun i => (U i).1.ofLp)).det) ^ 2 ∂μ =
+      ((augmentedSimplexMatrix (fun i => (U i).val.ofLp)).det) ^ 2 ∂μ =
       ((d + 1).factorial : ℝ) / (d : ℝ) ^ d := by
   intro F μ
   let a : Fin (d + 1) → sphere (0 : F) 1 → ℝ := fun k u =>
-    Fin.cases (1 : ℝ) (fun j => (u.1 : F).ofLp j) k
+    Fin.cases (1 : ℝ) (fun j => (u.val : F).ofLp j) k
   have hA : ∀ (U : Fin (d + 1) → sphere (0 : F) 1) (i k : Fin (d + 1)),
-      augmentedSimplexMatrix (fun m => (U m).1.ofLp) i k = a k (U i) := fun U i k => by
+      augmentedSimplexMatrix (fun m => (U m).val.ofLp) i k = a k (U i) := fun U i k => by
     refine Fin.cases ?_ (fun j => ?_) k <;> simp [a]
   have hexp : ∀ U : Fin (d + 1) → sphere (0 : F) 1,
-      ((augmentedSimplexMatrix (fun i => (U i).1.ofLp)).det) ^ 2 =
+      ((augmentedSimplexMatrix (fun i => (U i).val.ofLp)).det) ^ 2 =
         ∑ π : Equiv.Perm (Fin (d + 1)), ∑ τ : Equiv.Perm (Fin (d + 1)),
           ((Equiv.Perm.sign π : ℝ) * (Equiv.Perm.sign τ : ℝ)) *
             ∏ i : Fin (d + 1), (a (π i) (U i) * a (τ i) (U i)) := fun U => by
-    rw [← Matrix.det_transpose (augmentedSimplexMatrix (fun i => (U i).1.ofLp)),
+    rw [← Matrix.det_transpose (augmentedSimplexMatrix (fun i => (U i).val.ofLp)),
       sq, Matrix.det_apply', Finset.sum_mul]
     refine Finset.sum_congr rfl fun π _ => ?_
     rw [Finset.mul_sum]
     refine Finset.sum_congr rfl fun τ _ => ?_
-    have hprod : (∏ i : Fin (d + 1), (augmentedSimplexMatrix (fun i => (U i).1.ofLp))ᵀ (π i) i) *
-        (∏ i : Fin (d + 1), (augmentedSimplexMatrix (fun i => (U i).1.ofLp))ᵀ (τ i) i) =
+    have hprod : (∏ i : Fin (d + 1), (augmentedSimplexMatrix (fun i => (U i).val.ofLp))ᵀ (π i) i) *
+        (∏ i : Fin (d + 1), (augmentedSimplexMatrix (fun i => (U i).val.ofLp))ᵀ (τ i) i) =
         ∏ i : Fin (d + 1), (a (π i) (U i) * a (τ i) (U i)) := by
       rw [← Finset.prod_mul_distrib]
       refine Finset.prod_congr rfl fun i _ => ?_
       simp [Matrix.transpose_apply, hA]
     calc ((Equiv.Perm.sign π : ℝ) *
-            ∏ i, (augmentedSimplexMatrix (fun i => (U i).1.ofLp))ᵀ (π i) i) *
+            ∏ i, (augmentedSimplexMatrix (fun i => (U i).val.ofLp))ᵀ (π i) i) *
           ((Equiv.Perm.sign τ : ℝ) *
-            ∏ i, (augmentedSimplexMatrix (fun i => (U i).1.ofLp))ᵀ (τ i) i)
+            ∏ i, (augmentedSimplexMatrix (fun i => (U i).val.ofLp))ᵀ (τ i) i)
         = ((Equiv.Perm.sign π : ℝ) * (Equiv.Perm.sign τ : ℝ)) *
-            ((∏ i, (augmentedSimplexMatrix (fun i => (U i).1.ofLp))ᵀ (π i) i) *
-              (∏ i, (augmentedSimplexMatrix (fun i => (U i).1.ofLp))ᵀ (τ i) i)) := by ring
+            ((∏ i, (augmentedSimplexMatrix (fun i => (U i).val.ofLp))ᵀ (π i) i) *
+              (∏ i, (augmentedSimplexMatrix (fun i => (U i).val.ofLp))ᵀ (τ i) i)) := by ring
       _ = _ := by rw [hprod]
   have ha_cont : ∀ k : Fin (d + 1), Continuous (a k) := fun k => by
     refine Fin.cases continuous_const (fun j => ?_) k
-    change Continuous (fun u : sphere (0 : F) 1 => (u.1 : F).ofLp j)
-    exact (EuclideanSpace.proj j).continuous.comp continuous_subtype_val
+    change Continuous (fun u : sphere (0 : F) 1 => (u.val : F).ofLp j)
+    exact (EuclideanSpace.proj j).continuous.comp continuous_subtypeVal
   have hterm_int : ∀ (π τ : Equiv.Perm (Fin (d + 1))),
       Integrable (fun U : Fin (d + 1) → sphere (0 : F) 1 =>
         ((Equiv.Perm.sign π : ℝ) * (Equiv.Perm.sign τ : ℝ)) *
@@ -628,7 +631,7 @@ theorem integral_volume_sq_random_spherical_simplex {d : ℕ} [NeZero d] :
   have hvol : ∀ U : Fin (d + 1) → sphere (0 : F) 1,
       (volume.real (convexHull ℝ (Set.range fun i => (U i : F)))) ^ 2 =
         ((d.factorial : ℝ) ^ 2)⁻¹ *
-          ((augmentedSimplexMatrix (fun i => (U i).1.ofLp)).det) ^ 2 := fun U => by
+          ((augmentedSimplexMatrix (fun i => (U i).val.ofLp)).det) ^ 2 := fun U => by
     rw [volume_real_convexHull_simplex_eq_abs_det_augmented, div_pow, sq_abs, div_eq_inv_mul]
   simp_rw [hvol]
   rw [integral_const_mul, integral_det_augmentedSimplexMatrix_sq_sphereProb]

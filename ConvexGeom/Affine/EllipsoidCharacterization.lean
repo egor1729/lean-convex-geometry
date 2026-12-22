@@ -69,7 +69,7 @@ lemma obliqueReflection_det (u w : E) (hw : ⟪w, u⟫ = 1) :
   have hsq : (obliqueReflection u w hw : E →ₗ[ℝ] E) ∘ₗ (obliqueReflection u w hw : E →ₗ[ℝ] E) =
       LinearMap.id := by
     ext z
-    simp only [LinearMap.comp_apply, LinearMap.id_apply, LinearEquiv.coe_coe,
+    simp only [LinearMap.comp_apply, LinearMap.id_apply, LinearEquiv.coe_toLinearMap,
       obliqueReflection_apply, inner_sub_left, inner_smul_left, RCLike.conj_to_real,
       real_inner_comm w u, hw]
     module
@@ -167,9 +167,9 @@ lemma const_div_of_concave_supergradient_pair {a b : ℝ} {α β : ℝ → ℝ}
       dsimp only [P']
       simp only [Nat.zero_le, ↓reduceDIte, le_refl]
       congr 1
-      · exact congrArg (fun p : {s // s ∈ Ioo 0 b} => P p.1 p.2)
+      · exact congrArg (fun p : {s // s ∈ Ioo 0 b} => P p.val p.property)
           (Subtype.ext (a1 := ⟨s₁, hs₁⟩) (a2 := ⟨x 0, hx_mem 0 (Nat.zero_le N)⟩) hx0.symm)
-      · exact congrArg (fun p : {s // s ∈ Ioo 0 b} => P p.1 p.2)
+      · exact congrArg (fun p : {s // s ∈ Ioo 0 b} => P p.val p.property)
           (Subtype.ext (a1 := ⟨s₂, hs₂⟩) (a2 := ⟨x N, hx_mem N le_rfl⟩) hxN.symm)
     calc
       |φ s₂ - φ s₁|
@@ -219,160 +219,154 @@ section EllipsoidCharacterization
 variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
   [FiniteDimensional ℝ E]
 
-/-- **Affine Characterization of Ellipsoids:**
-if a convex body `K : ConvexBody E` with nonempty interior is invariant under an affine oblique
-reflection along every unit direction `u`, then `K` is an affine ellipsoid. -/
-theorem exists_eq_affine_ellipsoid_of_oblique_reflections [Nontrivial E]
-    (K : ConvexBody E) (hne : (interior (K : Set E)).Nonempty)
+/-- Conjugating affine oblique reflection invariance of a set `S` by an affine equivalence `A`
+yields affine oblique reflection invariance of `A '' S` in every unit direction. -/
+private lemma affineEquiv_oblique_reflections (S : Set E) (A : E ≃ᵃ[ℝ] E)
     (hrefl : ∀ u : E, ‖u‖ = 1 → ∃ (p w : E) (hw : ⟪w, u⟫ = 1),
-      (fun z => p + obliqueReflection u w hw (z - p)) '' (K : Set E) = (K : Set E)) :
-    IsAffineEllipsoid (K : Set E) := by
-  obtain ⟨A, hJ⟩ := exists_affineEquiv_isJohnPosition K hne
-  have hA_cont : Continuous A := by
-    have heq : (A : E → E) = fun x => A.linear x + A 0 := funext fun x => by
-      simpa [vadd_eq_add] using A.map_vadd 0 x
-    rw [heq]
-    exact A.linear.toContinuousLinearEquiv.continuous.add continuous_const
-  let KJ : ConvexBody E :=
-    { carrier := A '' (K : Set E)
-      convex' := K.convex.affine_image A.toAffineMap
-      isCompact' := K.isCompact.image hA_cont
-      nonempty' := K.nonempty.image A }
-  -- Step 1: Every unit direction `u` induces an affine oblique reflection preserving `KJ`.
-  have hrefl_J : ∀ u : E, ‖u‖ = 1 → ∃ (p w : E) (hw : ⟪w, u⟫ = 1),
-      (fun z => p + obliqueReflection u w hw (z - p)) '' (KJ : Set E) = (KJ : Set E) := by
-    intro u hu
-    let u₀_raw : E := A.linear.symm u
-    have hu₀_ne : u₀_raw ≠ 0 := by
-      intro h0
-      have : u = 0 := by simpa [u₀_raw] using congrArg A.linear h0
-      rw [this, norm_zero] at hu; norm_num at hu
-    set r : ℝ := ‖u₀_raw‖
-    have hr_pos : 0 < r := norm_pos_iff.mpr hu₀_ne
-    let u₀ : E := r⁻¹ • u₀_raw
-    have hu₀ : ‖u₀‖ = 1 := by
-      rw [norm_smul, Real.norm_eq_abs, abs_of_pos (inv_pos.mpr hr_pos), inv_mul_cancel₀ hr_pos.ne']
-    obtain ⟨p₀, w₀, hw₀, hinv₀⟩ := hrefl u₀ hu₀
-    -- Conjugate the oblique reflection by `A`.
-    let L : E →ₗ[ℝ] E := A.linear.symm.toLinearMap
-    let w : E := r⁻¹ • (LinearMap.adjoint L w₀)
-    have hw : ⟪w, u⟫ = 1 := by
+      (fun z => p + obliqueReflection u w hw (z - p)) '' S = S) :
+    ∀ u : E, ‖u‖ = 1 → ∃ (p w : E) (hw : ⟪w, u⟫ = 1),
+      (fun z => p + obliqueReflection u w hw (z - p)) '' (A '' S) = A '' S := by
+  intro u hu
+  let u₀_raw : E := A.linear.symm u
+  have hu₀_ne : u₀_raw ≠ 0 := by
+    intro h0
+    have : u = 0 := by simpa [u₀_raw] using congrArg A.linear h0
+    rw [this, norm_zero] at hu; norm_num at hu
+  set r : ℝ := ‖u₀_raw‖
+  have hr_pos : 0 < r := norm_pos_iff.mpr hu₀_ne
+  let u₀ : E := r⁻¹ • u₀_raw
+  have hu₀ : ‖u₀‖ = 1 := by
+    rw [norm_smul, Real.norm_eq_abs, abs_of_pos (inv_pos.mpr hr_pos), inv_mul_cancel₀ hr_pos.ne']
+  obtain ⟨p₀, w₀, hw₀, hinv₀⟩ := hrefl u₀ hu₀
+  let L : E →ₗ[ℝ] E := A.linear.symm.toLinearMap
+  let w : E := r⁻¹ • (LinearMap.adjoint L w₀)
+  have hw : ⟪w, u⟫ = 1 := by
+    dsimp only [w]
+    rw [inner_smul_left, RCLike.conj_to_real, LinearMap.adjoint_inner_left]
+    change r⁻¹ * ⟪w₀, u₀_raw⟫ = 1
+    have h1 : ⟪w₀, u₀⟫ = 1 := hw₀
+    rw [show u₀ = r⁻¹ • u₀_raw from rfl, inner_smul_right] at h1
+    exact h1
+  refine ⟨A p₀, w, hw, ?_⟩
+  have hconj : ∀ x : E,
+      A p₀ + obliqueReflection u w hw (A x - A p₀) =
+        A (p₀ + obliqueReflection u₀ w₀ hw₀ (x - p₀)) := fun x => by
+    have hAx : A x - A p₀ = A.linear (x - p₀) := by
+      simpa [vsub_eq_sub] using (A.toAffineMap.linear_apply_vsub x p₀).symm
+    have hAp : A (p₀ + obliqueReflection u₀ w₀ hw₀ (x - p₀)) - A p₀ =
+        A.linear (obliqueReflection u₀ w₀ hw₀ (x - p₀)) := by
+      simpa [vsub_eq_sub, add_sub_cancel_left] using
+        (A.toAffineMap.linear_apply_vsub (p₀ + obliqueReflection u₀ w₀ hw₀ (x - p₀)) p₀).symm
+    have hip : ⟪A.linear (x - p₀), w⟫ = r⁻¹ * ⟪x - p₀, w₀⟫ := by
       dsimp only [w]
-      rw [inner_smul_left, RCLike.conj_to_real, LinearMap.adjoint_inner_left]
-      change r⁻¹ * ⟪w₀, u₀_raw⟫ = 1
-      have h1 : ⟪w₀, u₀⟫ = 1 := hw₀
-      rw [show u₀ = r⁻¹ • u₀_raw from rfl, inner_smul_right] at h1
-      exact h1
-    refine ⟨A p₀, w, hw, ?_⟩
-    have hconj : ∀ x : E,
-        A p₀ + obliqueReflection u w hw (A x - A p₀) =
-          A (p₀ + obliqueReflection u₀ w₀ hw₀ (x - p₀)) := fun x => by
-      have hAx : A x - A p₀ = A.linear (x - p₀) := by
-        simpa [vsub_eq_sub] using (A.toAffineMap.linear_apply_vsub x p₀).symm
-      have hAp : A (p₀ + obliqueReflection u₀ w₀ hw₀ (x - p₀)) - A p₀ =
-          A.linear (obliqueReflection u₀ w₀ hw₀ (x - p₀)) := by
-        simpa [vsub_eq_sub, add_sub_cancel_left] using
-          (A.toAffineMap.linear_apply_vsub (p₀ + obliqueReflection u₀ w₀ hw₀ (x - p₀)) p₀).symm
-      have hip : ⟪A.linear (x - p₀), w⟫ = r⁻¹ * ⟪x - p₀, w₀⟫ := by
-        dsimp only [w]
-        rw [inner_smul_right, LinearMap.adjoint_inner_right]
-        change r⁻¹ * ⟪A.linear.symm (A.linear (x - p₀)), w₀⟫ = r⁻¹ * ⟪x - p₀, w₀⟫
-        rw [LinearEquiv.symm_apply_apply]
-      have hAu₀ : A.linear u₀ = r⁻¹ • u := by
-        dsimp only [u₀, u₀_raw]
-        rw [map_smul, LinearEquiv.apply_symm_apply]
-      rw [eq_comm, ← sub_eq_iff_eq_add', hAp, hAx, obliqueReflection_apply,
-        obliqueReflection_apply, map_sub, map_smul, hAu₀, hip, smul_smul]
-      congr 1; congr 1
-      ring
-    ext y
-    simp only [KJ, mem_image]
-    constructor
-    · rintro ⟨_, ⟨x, hx, rfl⟩, rfl⟩
-      rw [hconj x]
-      have hmem : p₀ + obliqueReflection u₀ w₀ hw₀ (x - p₀) ∈ (K : Set E) := by
-        rw [← hinv₀]; exact ⟨x, hx, rfl⟩
-      exact ⟨_, hmem, rfl⟩
-    · rintro ⟨x, hx, rfl⟩
-      rw [← hinv₀] at hx
-      rcases hx with ⟨z, hz, rfl⟩
-      exact ⟨A z, ⟨z, hz, rfl⟩, hconj z⟩
-  -- Step 2: Uniqueness of John's ellipsoid forces every oblique reflection of `KJ` to be
-  -- orthogonal.
-  have horth_J : ∀ u : E, ‖u‖ = 1 →
+      rw [inner_smul_right, LinearMap.adjoint_inner_right]
+      change r⁻¹ * ⟪A.linear.symm (A.linear (x - p₀)), w₀⟫ = r⁻¹ * ⟪x - p₀, w₀⟫
+      rw [LinearEquiv.symm_apply_apply]
+    have hAu₀ : A.linear u₀ = r⁻¹ • u := by
+      dsimp only [u₀, u₀_raw]
+      rw [map_smul, LinearEquiv.apply_symm_apply]
+    rw [eq_comm, ← sub_eq_iff_eq_add', hAp, hAx, obliqueReflection_apply,
+      obliqueReflection_apply, map_sub, map_smul, hAu₀, hip, smul_smul]
+    congr 1; congr 1
+    ring
+  ext y
+  simp only [mem_image]
+  constructor
+  · rintro ⟨_, ⟨x, hx, rfl⟩, rfl⟩
+    rw [hconj x]
+    have hmem : p₀ + obliqueReflection u₀ w₀ hw₀ (x - p₀) ∈ S := by
+      rw [← hinv₀]; exact ⟨x, hx, rfl⟩
+    exact ⟨_, hmem, rfl⟩
+  · rintro ⟨x, hx, rfl⟩
+    rw [← hinv₀] at hx
+    rcases hx with ⟨z, hz, rfl⟩
+    exact ⟨A z, ⟨z, hz, rfl⟩, hconj z⟩
+
+/-- Uniqueness of John's ellipsoid forces every affine oblique reflection preserving a convex body
+in John's position to be the orthogonal reflection through the origin. -/
+private lemma orthogonal_reflections_of_isJohnPosition_oblique_reflections [Nontrivial E]
+    (KJ : ConvexBody E) (hJ : IsJohnPosition (KJ : Set E))
+    (hrefl_J : ∀ u : E, ‖u‖ = 1 → ∃ (p w : E) (hw : ⟪w, u⟫ = 1),
+      (fun z => p + obliqueReflection u w hw (z - p)) '' (KJ : Set E) = (KJ : Set E)) :
+    ∀ u : E, ‖u‖ = 1 →
       (fun z => z - (2 * ⟪z, u⟫) • u) '' (KJ : Set E) = (KJ : Set E) := by
-    intro u hu
-    obtain ⟨p, w, hw, hinv⟩ := hrefl_J u hu
-    let R : E ≃ₗ[ℝ] E := obliqueReflection u w hw
-    let b : E := p - R p
-    have hmap : ∀ z : E, p + R (z - p) = R z + b := fun z => by
-      dsimp only [b]; rw [map_sub]; abel
-    have hsub : (fun z => (R : E →ₗ[ℝ] E) z + b) '' closedBall (0 : E) 1 ⊆ (KJ : Set E) := by
-      rintro _ ⟨z, hz, rfl⟩
-      dsimp only [LinearEquiv.coe_coe]
-      rw [← hmap z, ← hinv]
-      exact ⟨z, hJ.1 hz, rfl⟩
-    obtain ⟨hb0, hRB⟩ := eq_closedBall_of_isJohnPosition_of_det_eq_one KJ hJ (R : E →ₗ[ℝ] E) b
-      hsub (obliqueReflection_det u w hw)
-    have hR_norm : ∀ z : E, ‖R z‖ = ‖z‖ := by
-      intro z
-      by_cases hz : z = 0
-      · simp [hz]
-      have hz_pos : 0 < ‖z‖ := norm_pos_iff.mpr hz
-      have h1 : ‖R (‖z‖⁻¹ • z)‖ ≤ 1 := by
-        have hmem : R (‖z‖⁻¹ • z) ∈ closedBall (0 : E) 1 := by
-          rw [← hRB]; exact ⟨‖z‖⁻¹ • z, by
+  intro u hu
+  obtain ⟨p, w, hw, hinv⟩ := hrefl_J u hu
+  let R : E ≃ₗ[ℝ] E := obliqueReflection u w hw
+  let b : E := p - R p
+  have hmap : ∀ z : E, p + R (z - p) = R z + b := fun z => by
+    dsimp only [b]; rw [map_sub]; abel
+  have hsub : (fun z => (R : E →ₗ[ℝ] E) z + b) '' closedBall (0 : E) 1 ⊆ (KJ : Set E) := by
+    rintro _ ⟨z, hz, rfl⟩
+    dsimp only
+    rw [LinearEquiv.coe_toLinearMap, ← hmap z, ← hinv]
+    exact ⟨z, hJ.1 hz, rfl⟩
+  obtain ⟨hb0, hRB⟩ := eq_closedBall_of_isJohnPosition_of_det_eq_one KJ hJ (R : E →ₗ[ℝ] E) b
+    hsub (obliqueReflection_det u w hw)
+  have hR_norm : ∀ z : E, ‖R z‖ = ‖z‖ := by
+    intro z
+    by_cases hz : z = 0
+    · simp [hz]
+    have hz_pos : 0 < ‖z‖ := norm_pos_iff.mpr hz
+    have h1 : ‖R (‖z‖⁻¹ • z)‖ ≤ 1 := by
+      have hmem : R (‖z‖⁻¹ • z) ∈ closedBall (0 : E) 1 := by
+        rw [← hRB]; exact ⟨‖z‖⁻¹ • z, by
+          rw [mem_closedBall_zero_iff, norm_smul, Real.norm_eq_abs,
+            abs_of_pos (inv_pos.mpr hz_pos), inv_mul_cancel₀ hz_pos.ne'], rfl⟩
+      exact mem_closedBall_zero_iff.mp hmem
+    have hle : ‖R z‖ ≤ ‖z‖ := by
+      rw [map_smul, norm_smul, Real.norm_eq_abs, abs_of_pos (inv_pos.mpr hz_pos),
+        inv_mul_le_iff₀ hz_pos, mul_one] at h1
+      exact h1
+    have hge : ‖z‖ ≤ ‖R z‖ := by
+      have hinv_z : R (R z) = z := by
+        dsimp only [R]; rw [obliqueReflection_apply, obliqueReflection_apply, inner_sub_left,
+          inner_smul_left, RCLike.conj_to_real, real_inner_comm w u, hw]; module
+      by_cases hRz : R z = 0
+      · rw [hRz, map_zero] at hinv_z; exact absurd hinv_z.symm hz
+      · have hRz_pos : 0 < ‖R z‖ := norm_pos_iff.mpr hRz
+        have hmem : R (‖R z‖⁻¹ • R z) ∈ closedBall (0 : E) 1 := by
+          rw [← hRB]; exact ⟨‖R z‖⁻¹ • R z, by
             rw [mem_closedBall_zero_iff, norm_smul, Real.norm_eq_abs,
-              abs_of_pos (inv_pos.mpr hz_pos), inv_mul_cancel₀ hz_pos.ne'], rfl⟩
-        exact mem_closedBall_zero_iff.mp hmem
-      have hle : ‖R z‖ ≤ ‖z‖ := by
-        rw [map_smul, norm_smul, Real.norm_eq_abs, abs_of_pos (inv_pos.mpr hz_pos),
-          inv_mul_le_iff₀ hz_pos, mul_one] at h1
-        exact h1
-      have hge : ‖z‖ ≤ ‖R z‖ := by
-        have hinv_z : R (R z) = z := by
-          dsimp only [R]; rw [obliqueReflection_apply, obliqueReflection_apply, inner_sub_left,
-            inner_smul_left, RCLike.conj_to_real, real_inner_comm w u, hw]; module
-        have h2 : ‖z‖ ≤ ‖R z‖ := by
-          by_cases hRz : R z = 0
-          · rw [hRz, map_zero] at hinv_z; exact absurd hinv_z.symm hz
-          · have hRz_pos : 0 < ‖R z‖ := norm_pos_iff.mpr hRz
-            have hmem : R (‖R z‖⁻¹ • R z) ∈ closedBall (0 : E) 1 := by
-              rw [← hRB]; exact ⟨‖R z‖⁻¹ • R z, by
-                rw [mem_closedBall_zero_iff, norm_smul, Real.norm_eq_abs,
-                  abs_of_pos (inv_pos.mpr hRz_pos), inv_mul_cancel₀ hRz_pos.ne'], rfl⟩
-            have h3 := mem_closedBall_zero_iff.mp hmem
-            rw [map_smul, hinv_z, norm_smul, Real.norm_eq_abs, abs_of_pos (inv_pos.mpr hRz_pos),
-              inv_mul_le_iff₀ hRz_pos, mul_one] at h3
-            exact h3
-        exact h2
-      exact le_antisymm hle hge
-    -- `R` being an isometry forces `w = u`!
-    have hw_eq_u : w = u := by
-      let v : E := u - w
-      have hvu : ⟪v, u⟫ = 0 := by
-        dsimp only [v]
-        rw [inner_sub_left, real_inner_self_eq_norm_sq, hu, one_pow, hw, sub_self]
-      have hvw : ⟪v, w⟫ = -‖v‖ ^ 2 := by
-        have : ⟪v, v⟫ = ‖v‖ ^ 2 := real_inner_self_eq_norm_sq v
-        dsimp only [v] at this ⊢
-        rw [inner_sub_right, hvu, zero_sub] at this
-        linarith
-      have hRv : R v = v + (2 * ‖v‖ ^ 2) • u := by
-        dsimp only [R]; rw [obliqueReflection_apply, hvw]; module
-      have hsq : ‖R v‖ ^ 2 = ‖v‖ ^ 2 + 4 * ‖v‖ ^ 4 := by
-        rw [hRv, norm_add_sq_real, norm_smul, Real.norm_eq_abs, abs_of_nonneg (by positivity),
-          hu, mul_one, inner_smul_right, hvu, mul_zero, mul_zero, add_zero]
-        ring
-      have hnorm_eq : ‖R v‖ ^ 2 = ‖v‖ ^ 2 := by rw [hR_norm v]
-      have hv0 : ‖v‖ = 0 := eq_zero_of_pow_eq_zero (show ‖v‖ ^ 4 = 0 by linarith)
-      exact (sub_eq_zero.mp (norm_eq_zero.mp hv0)).symm
-    have hinv' : (fun z => R z) '' (KJ : Set E) = (KJ : Set E) := by
-      have hfun : (fun z => p + obliqueReflection u w hw (z - p)) = fun z => R z :=
-        funext fun z => by rw [hmap z, hb0, add_zero]
-      rwa [hfun] at hinv
-    simpa only [R, hw_eq_u, obliqueReflection_apply] using hinv'
-  -- Step 3: Orthogonal-reflection invariance in every direction forces `KJ = closedBall 0 R`.
+              abs_of_pos (inv_pos.mpr hRz_pos), inv_mul_cancel₀ hRz_pos.ne'], rfl⟩
+        have h3 := mem_closedBall_zero_iff.mp hmem
+        rw [map_smul, hinv_z, norm_smul, Real.norm_eq_abs, abs_of_pos (inv_pos.mpr hRz_pos),
+          inv_mul_le_iff₀ hRz_pos, mul_one] at h3
+        exact h3
+    exact le_antisymm hle hge
+  have hw_eq_u : w = u := by
+    let v : E := u - w
+    have hvu : ⟪v, u⟫ = 0 := by
+      dsimp only [v]
+      rw [inner_sub_left, real_inner_self_eq_norm_sq, hu, one_pow, hw, sub_self]
+    have hvw : ⟪v, w⟫ = -‖v‖ ^ 2 := by
+      have : ⟪v, v⟫ = ‖v‖ ^ 2 := real_inner_self_eq_norm_sq v
+      dsimp only [v] at this ⊢
+      rw [inner_sub_right, hvu, zero_sub] at this
+      linarith
+    have hRv : R v = v + (2 * ‖v‖ ^ 2) • u := by
+      dsimp only [R]; rw [obliqueReflection_apply, hvw]; module
+    have hsq : ‖R v‖ ^ 2 = ‖v‖ ^ 2 + 4 * ‖v‖ ^ 4 := by
+      rw [hRv, norm_add_sq_real, norm_smul, Real.norm_eq_abs, abs_of_nonneg (by positivity),
+        hu, mul_one, inner_smul_right, hvu, mul_zero, mul_zero, add_zero]
+      ring
+    have hnorm_eq : ‖R v‖ ^ 2 = ‖v‖ ^ 2 := by rw [hR_norm v]
+    have hv0 : ‖v‖ = 0 := eq_zero_of_pow_eq_zero (show ‖v‖ ^ 4 = 0 by linarith)
+    exact (sub_eq_zero.mp (norm_eq_zero.mp hv0)).symm
+  have hinv' : (fun z => R z) '' (KJ : Set E) = (KJ : Set E) := by
+    have hfun : (fun z => p + obliqueReflection u w hw (z - p)) = fun z => R z :=
+      funext fun z => by rw [hmap z, hb0, add_zero]
+    rwa [hfun] at hinv
+  simpa only [R, hw_eq_u, obliqueReflection_apply] using hinv'
+
+omit [FiniteDimensional ℝ E] in
+/-- A convex body containing `B₁` that is invariant under orthogonal reflection across every
+hyperplane through the origin is a centered closed Euclidean ball `closedBall 0 R` with `R > 0`. -/
+private lemma eq_closedBall_of_orthogonal_reflections [Nontrivial E]
+    (KJ : ConvexBody E) (hB1 : closedBall (0 : E) 1 ⊆ (KJ : Set E))
+    (horth_J : ∀ u : E, ‖u‖ = 1 →
+      (fun z => z - (2 * ⟪z, u⟫) • u) '' (KJ : Set E) = (KJ : Set E)) :
+    ∃ R : ℝ, 0 < R ∧ (KJ : Set E) = closedBall (0 : E) R := by
   have hrot : ∀ x y : E, ‖x‖ = ‖y‖ → x ∈ (KJ : Set E) → y ∈ (KJ : Set E) := by
     intro x y hxy hx
     by_cases h : x = y
@@ -401,36 +395,63 @@ theorem exists_eq_affine_ellipsoid_of_oblique_reflections [Nontrivial E]
   have hR_pos : 0 < R := by
     have h1 : (1 : ℝ) ≤ R := by
       obtain ⟨e, he⟩ := exists_norm_eq E (zero_le_one : (0 : ℝ) ≤ 1)
-      have he_mem : e ∈ (KJ : Set E) := hJ.1 (by rw [mem_closedBall_zero_iff, he])
+      have he_mem : e ∈ (KJ : Set E) := hB1 (by rw [mem_closedBall_zero_iff, he])
       exact (he ▸ le_csSup hR_bdd ⟨e, he_mem, rfl⟩)
     linarith
-  have hKJ_ball : (KJ : Set E) = closedBall (0 : E) R := by
-    ext x
-    rw [mem_closedBall_zero_iff]
-    constructor
-    · intro hx; exact le_csSup hR_bdd ⟨x, hx, rfl⟩
-    · intro hx
-      obtain ⟨y, hyK, hyR⟩ := (KJ.isCompact.image continuous_norm).exists_isGreatest
-        (KJ.nonempty.image norm)
-      rcases hyK with ⟨z, hzK, rfl⟩
-      have hzR : ‖z‖ = R :=
-        le_antisymm (le_csSup hR_bdd ⟨z, hzK, rfl⟩) (csSup_le (KJ.nonempty.image norm) hyR)
-      by_cases hx0 : x = 0
-      · exact hx0 ▸ hJ.1 (mem_closedBall_self zero_le_one)
-      have hx_pos : 0 < ‖x‖ := norm_pos_iff.mpr hx0
-      let w : E := (R / ‖x‖) • x
-      have hw_norm : ‖w‖ = ‖z‖ := by
-        rw [hzR, norm_smul, Real.norm_eq_abs, abs_of_pos (div_pos hR_pos hx_pos),
-          div_mul_cancel₀ _ hx_pos.ne']
-      have hwK : w ∈ (KJ : Set E) := hrot z w hw_norm.symm hzK
-      have h0K : (0 : E) ∈ (KJ : Set E) := hJ.1 (mem_closedBall_self zero_le_one)
-      have hx_eq : x = (‖x‖ / R) • w + (1 - ‖x‖ / R) • (0 : E) := by
-        dsimp only [w]; rw [smul_zero, add_zero, smul_smul]
-        have : ‖x‖ / R * (R / ‖x‖) = 1 := by field_simp [hR_pos.ne', hx_pos.ne']
-        rw [this, one_smul]
-      rw [hx_eq]
-      exact KJ.convex hwK h0K (div_nonneg hx_pos.le hR_pos.le)
-        (sub_nonneg.mpr ((div_le_one hR_pos).mpr hx)) (by ring)
+  refine ⟨R, hR_pos, ?_⟩
+  ext x
+  rw [mem_closedBall_zero_iff]
+  constructor
+  · intro hx; exact le_csSup hR_bdd ⟨x, hx, rfl⟩
+  · intro hx
+    obtain ⟨y, hyK, hyR⟩ := (KJ.isCompact.image continuous_norm).exists_isGreatest
+      (KJ.nonempty.image norm)
+    rcases hyK with ⟨z, hzK, rfl⟩
+    have hzR : ‖z‖ = R :=
+      le_antisymm (le_csSup hR_bdd ⟨z, hzK, rfl⟩) (csSup_le (KJ.nonempty.image norm) hyR)
+    by_cases hx0 : x = 0
+    · exact hx0 ▸ hB1 (mem_closedBall_self zero_le_one)
+    have hx_pos : 0 < ‖x‖ := norm_pos_iff.mpr hx0
+    let w : E := (R / ‖x‖) • x
+    have hw_norm : ‖w‖ = ‖z‖ := by
+      rw [hzR, norm_smul, Real.norm_eq_abs, abs_of_pos (div_pos hR_pos hx_pos),
+        div_mul_cancel₀ _ hx_pos.ne']
+    have hwK : w ∈ (KJ : Set E) := hrot z w hw_norm.symm hzK
+    have h0K : (0 : E) ∈ (KJ : Set E) := hB1 (mem_closedBall_self zero_le_one)
+    have hx_eq : x = (‖x‖ / R) • w + (1 - ‖x‖ / R) • (0 : E) := by
+      dsimp only [w]; rw [smul_zero, add_zero, smul_smul]
+      have : ‖x‖ / R * (R / ‖x‖) = 1 := by field_simp [hR_pos.ne', hx_pos.ne']
+      rw [this, one_smul]
+    rw [hx_eq]
+    exact KJ.convex hwK h0K (div_nonneg hx_pos.le hR_pos.le)
+      (sub_nonneg.mpr ((div_le_one hR_pos).mpr hx)) (by ring)
+
+/-- **Affine Characterization of Ellipsoids:**
+if a convex body `K : ConvexBody E` with nonempty interior is invariant under an affine oblique
+reflection along every unit direction `u`, then `K` is an affine ellipsoid. -/
+theorem exists_eq_affine_ellipsoid_of_oblique_reflections [Nontrivial E]
+    (K : ConvexBody E) (hne : (interior (K : Set E)).Nonempty)
+    (hrefl : ∀ u : E, ‖u‖ = 1 → ∃ (p w : E) (hw : ⟪w, u⟫ = 1),
+      (fun z => p + obliqueReflection u w hw (z - p)) '' (K : Set E) = (K : Set E)) :
+    IsAffineEllipsoid (K : Set E) := by
+  obtain ⟨A, hJ⟩ := exists_affineEquiv_isJohnPosition K hne
+  have hA_cont : Continuous A := by
+    have heq : (A : E → E) = fun x => A.linear x + A 0 := funext fun x => by
+      simpa [vadd_eq_add] using A.map_vadd 0 x
+    rw [heq]
+    exact A.linear.toContinuousLinearEquiv.continuous.add continuous_const
+  let KJ : ConvexBody E :=
+    { carrier := A '' (K : Set E)
+      convex' := K.convex.affine_image A.toAffineMap
+      isCompact' := K.isCompact.image hA_cont
+      nonempty' := K.nonempty.image A }
+  have hrefl_J : ∀ u : E, ‖u‖ = 1 → ∃ (p w : E) (hw : ⟪w, u⟫ = 1),
+      (fun z => p + obliqueReflection u w hw (z - p)) '' (KJ : Set E) = (KJ : Set E) :=
+    affineEquiv_oblique_reflections (K : Set E) A hrefl
+  have horth_J : ∀ u : E, ‖u‖ = 1 →
+      (fun z => z - (2 * ⟪z, u⟫) • u) '' (KJ : Set E) = (KJ : Set E) :=
+    orthogonal_reflections_of_isJohnPosition_oblique_reflections KJ hJ hrefl_J
+  obtain ⟨R, hR_pos, hKJ_ball⟩ := eq_closedBall_of_orthogonal_reflections KJ hJ.1 horth_J
   -- Scale `A⁻¹` by `R` to obtain `K = B '' closedBall 0 1`.
   let S : E ≃ᵃ[ℝ] E := (LinearEquiv.smulOfNeZero ℝ E R hR_pos.ne').toAffineEquiv
   refine ⟨S.trans A.symm, ?_⟩

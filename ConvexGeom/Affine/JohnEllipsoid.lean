@@ -413,22 +413,22 @@ theorem exists_johnDecomposition_of_no_strict_separator [FiniteDimensional ℝ E
     simp [hw0]
   have hs_sub : (s : Set ((E →L[ℝ] E) × E)) ⊆ M :=
     (Finset.coe_subset.mpr (Finset.filter_subset _ t)).trans htM
-  have hex_u : ∀ p : s, ∃ u : E, u ∈ C ∧ φ u = p.1 := fun p => hs_sub p.2
+  have hex_u : ∀ p : s, ∃ u : E, u ∈ C ∧ φ u = p.val := fun p => hs_sub p.property
   choose u₀ hu₀_C hu₀_eq using hex_u
   let e : Fin (Fintype.card s) ≃ s := (Fintype.equivFin s).symm
   let u : Fin (Fintype.card s) → E := fun i => u₀ (e i)
-  let c : Fin (Fintype.card s) → ℝ := fun i => (d : ℝ) * w (e i).1
+  let c : Fin (Fintype.card s) → ℝ := fun i => (d : ℝ) * w (e i).val
   refine ⟨Fintype.card s, u, c, ⟨?_, ?_, ?_⟩, ?_, ?_⟩
   · intro i; exact hC_unit _ (hu₀_C (e i))
   · intro i
-    have hwi : 0 < w (e i).1 := (Finset.mem_filter.mp (e i).2).2
+    have hwi : 0 < w (e i).val := (Finset.mem_filter.mp (e i).property).2
     exact mul_pos hd_pos hwi
   · have h1 := congrArg Prod.fst hsum_s
     simp only [Prod.fst_sum, Prod.smul_fst, target] at h1
     have h1_fin : ∑ i : Fin (Fintype.card s),
-        w (e i).1 • InnerProductSpace.rankOne ℝ (u i) (u i) =
+        w (e i).val • InnerProductSpace.rankOne ℝ (u i) (u i) =
         (d : ℝ)⁻¹ • ContinuousLinearMap.id ℝ E := by
-      have hsum_coe : ∑ p : s, w p.1 • p.1.1 = (d : ℝ)⁻¹ • ContinuousLinearMap.id ℝ E := by
+      have hsum_coe : ∑ p : s, w p.val • p.val.1 = (d : ℝ)⁻¹ • ContinuousLinearMap.id ℝ E := by
         rw [← h1]
         exact Finset.sum_coe_sort s (fun p => w p • p.1)
       rw [← hsum_coe, ← e.sum_comp]
@@ -444,8 +444,8 @@ theorem exists_johnDecomposition_of_no_strict_separator [FiniteDimensional ℝ E
       InnerProductSpace.rankOne_apply, real_inner_comm, c, smul_smul] using hx
   · have h2 := congrArg Prod.snd hsum_s
     simp only [Prod.snd_sum, Prod.smul_snd, target] at h2
-    have h2_fin : ∑ i : Fin (Fintype.card s), w (e i).1 • u i = 0 := by
-      have hsum_coe : ∑ p : s, w p.1 • p.1.2 = 0 := by
+    have h2_fin : ∑ i : Fin (Fintype.card s), w (e i).val • u i = 0 := by
+      have hsum_coe : ∑ p : s, w p.val • p.val.2 = 0 := by
         rw [← h2]
         exact Finset.sum_coe_sort s (fun p => w p • p.2)
       rw [← hsum_coe, ← e.sum_comp]
@@ -455,9 +455,9 @@ theorem exists_johnDecomposition_of_no_strict_separator [FiniteDimensional ℝ E
       rw [hsnd]
     calc
       ∑ i : Fin (Fintype.card s), c i • u i =
-          ∑ i : Fin (Fintype.card s), (d : ℝ) • (w (e i).1 • u i) := by
+          ∑ i : Fin (Fintype.card s), (d : ℝ) • (w (e i).val • u i) := by
           refine Finset.sum_congr rfl fun i _ => by dsimp only [c]; rw [smul_smul]
-      _ = (d : ℝ) • ∑ i : Fin (Fintype.card s), w (e i).1 • u i := (Finset.smul_sum).symm
+      _ = (d : ℝ) • ∑ i : Fin (Fintype.card s), w (e i).val • u i := (Finset.smul_sum).symm
       _ = 0 := by rw [h2_fin, smul_zero]
   · intro i; exact hu₀_C (e i)
 
@@ -919,7 +919,7 @@ if `K : ConvexBody E` is in John's position (`IsJohnPosition K`) in dimension `d
 theorem dvoretzky_rogers_lemma [FiniteDimensional ℝ E] [Nontrivial E]
     (K : ConvexBody E) (hJ : IsJohnPosition (K : Set E)) (m : ℕ) (hm : m ≤ Module.finrank ℝ E) :
     ∃ e : Fin m → E, Orthonormal ℝ e ∧
-      ∀ j : Fin m, Real.sqrt (((Module.finrank ℝ E - j.1 : ℕ) : ℝ) / (Module.finrank ℝ E : ℝ)) ≤
+      ∀ j : Fin m, Real.sqrt (((Module.finrank ℝ E - j.val : ℕ) : ℝ) / (Module.finrank ℝ E : ℝ)) ≤
         gauge (K : Set E) (e j) := by
   set d := Module.finrank ℝ E
   have hd_pos : (0 : ℝ) < d := Nat.cast_pos.mpr Module.finrank_pos
@@ -938,7 +938,7 @@ theorem dvoretzky_rogers_lemma [FiniteDimensional ℝ E] [Nontrivial E]
   -- Construct `e : Fin n → E` by induction on `n ≤ d`.
   suffices ∀ n : ℕ, n ≤ d →
       ∃ e : Fin n → E, Orthonormal ℝ e ∧
-        ∀ j : Fin n, Real.sqrt (((d - j.1 : ℕ) : ℝ) / (d : ℝ)) ≤ gauge (K : Set E) (e j) from
+        ∀ j : Fin n, Real.sqrt (((d - j.val : ℕ) : ℝ) / (d : ℝ)) ≤ gauge (K : Set E) (e j) from
     this m hm
   intro n
   induction n with
@@ -969,7 +969,7 @@ theorem dvoretzky_rogers_lemma [FiniteDimensional ℝ E] [Nontrivial E]
     have hv_norm : ‖v‖ = 1 := by
       dsimp only [v]
       rw [norm_smul, Real.norm_eq_abs, abs_of_pos (inv_pos.mpr hp_pos), inv_mul_cancel₀ hp_pos.ne']
-    have hv_mem_H : v ∈ H := H.smul_mem _ (H.orthogonalProjectionOnto (u i)).2
+    have hv_mem_H : v ∈ H := H.smul_mem _ (H.orthogonalProjectionOnto (u i)).property
     have hv_orth : ∀ j : Fin n, ⟪e j, v⟫ = 0 := fun j => by
       have heS : e j ∈ S := Submodule.subset_span ⟨j, rfl⟩
       exact Submodule.inner_right_of_mem_orthogonal heS hv_mem_H

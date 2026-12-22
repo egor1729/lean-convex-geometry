@@ -163,6 +163,176 @@ theorem isJohnPosition_polar_of_isLoewnerPosition [FiniteDimensional ℝ E]
       have hdet_pos : 0 < |LinearMap.det S| := abs_pos.mpr hdet
       exact (one_le_inv₀ hdet_pos).mp hge
 
+/-- For a symmetric positive-eigenvalue operator `A` with `det A = 1`, the midpoint operator
+`M = (1/2)(I + A)` has determinant `∏ i, (1 + λᵢ) / 2 ≥ 1`. -/
+private lemma det_mid_id_add_eq_prod_and_ge_one [FiniteDimensional ℝ E]
+    {A : E →ₗ[ℝ] E} (hA_symm : A.IsSymmetric) (hA_det : LinearMap.det A = 1)
+    (hA_pos_eig : ∀ i, 0 < hA_symm.eigenvalues rfl i) :
+    let M : E →ₗ[ℝ] E := (1 / 2 : ℝ) • (LinearMap.id + A)
+    LinearMap.det M = ∏ i, ((1 + hA_symm.eigenvalues rfl i) / 2) ∧ 1 ≤ LinearMap.det M := by
+  intro M
+  let bA := hA_symm.eigenvectorBasis rfl
+  let lam := hA_symm.eigenvalues rfl
+  have hM_eig : ∀ i, M (bA i) = ((1 + lam i) / 2) • (bA i) := fun i => by
+    simp only [M, LinearMap.smul_apply, LinearMap.add_apply, LinearMap.id_apply]
+    have hAi : A (bA i) = lam i • (bA i) := hA_symm.apply_eigenvectorBasis rfl i
+    rw [hAi]
+    have h1 : (bA i : E) + lam i • (bA i : E) = (1 + lam i) • (bA i : E) := by
+      rw [add_smul, one_smul]
+    rw [h1, smul_smul]; congr 1; ring
+  have hM_det : LinearMap.det M = ∏ i, ((1 + lam i) / 2) := by
+    rw [← LinearMap.det_toMatrix bA.toBasis]
+    have hmat : LinearMap.toMatrix bA.toBasis bA.toBasis M =
+        Matrix.diagonal (fun i => (1 + lam i) / 2) := by
+      ext i j
+      rw [LinearMap.toMatrix_apply, OrthonormalBasis.coe_toBasis, hM_eig j, map_smul,
+        smul_apply, smul_eq_mul, OrthonormalBasis.coe_toBasis_repr_apply,
+        OrthonormalBasis.repr_self, Matrix.diagonal_apply]
+      by_cases hij : i = j
+      · subst hij; simp
+      · simp [hij]
+    rw [hmat, Matrix.det_diagonal]
+  refine ⟨hM_det, ?_⟩
+  rw [hM_det]
+  have h1 : ∏ i, Real.sqrt (lam i) ≤ ∏ i, ((1 + lam i) / 2) := by
+    refine Finset.prod_le_prod₀ (fun i _ => Real.sqrt_nonneg _) fun i _ => ?_
+    have hsq : 0 ≤ (Real.sqrt (lam i) - 1) ^ 2 := sq_nonneg _
+    nlinarith [Real.sq_sqrt (hA_pos_eig i).le]
+  have hprod_sqrt : (∏ i, Real.sqrt (lam i)) ^ 2 = 1 := by
+    rw [← Finset.prod_pow]
+    have hsq : ∀ i, Real.sqrt (lam i) ^ 2 = lam i := fun i => Real.sq_sqrt (hA_pos_eig i).le
+    simp_rw [hsq]
+    rw [← isSymmetric_det_eq_prod_eigenvalues hA_symm, hA_det]
+  have hprod_eq : ∏ i, Real.sqrt (lam i) = 1 := by
+    nlinarith [Finset.prod_nonneg (fun i (_ : i ∈ Finset.univ) => Real.sqrt_nonneg (lam i))]
+  linarith
+
+/-- If a symmetric positive-eigenvalue operator `A` with `det A = 1` satisfies
+`∏ i, (1 + λᵢ) / 2 ≤ 1`, then all eigenvalues equal `1` and `A = id`. -/
+private lemma eq_id_of_prod_mid_eigenvalues_le_one [FiniteDimensional ℝ E]
+    {A : E →ₗ[ℝ] E} (hA_symm : A.IsSymmetric) (hA_det : LinearMap.det A = 1)
+    (hA_pos_eig : ∀ i, 0 < hA_symm.eigenvalues rfl i)
+    (hprod_le : ∏ i, ((1 + hA_symm.eigenvalues rfl i) / 2) ≤ 1) :
+    A = LinearMap.id := by
+  let bA := hA_symm.eigenvectorBasis rfl
+  let lam := hA_symm.eigenvalues rfl
+  have hlam_eq_one : ∀ i, lam i = 1 := fun i => by
+    by_contra hne
+    have hstrict : Real.sqrt (lam i) < (1 + lam i) / 2 := by
+      have hne1 : Real.sqrt (lam i) ≠ 1 := fun h1 => hne (by
+        have := congrArg (· ^ 2) h1; rwa [Real.sq_sqrt (hA_pos_eig i).le, one_pow] at this)
+      have hpos : 0 < (Real.sqrt (lam i) - 1) ^ 2 := sq_pos_of_ne_zero (sub_ne_zero.mpr hne1)
+      nlinarith [Real.sq_sqrt (hA_pos_eig i).le]
+    have hprod_lt : ∏ j, Real.sqrt (lam j) < ∏ j, ((1 + lam j) / 2) := by
+      rw [← Finset.mul_prod_erase Finset.univ (fun j => Real.sqrt (lam j)) (Finset.mem_univ i),
+        ← Finset.mul_prod_erase Finset.univ (fun j => (1 + lam j) / 2) (Finset.mem_univ i)]
+      have hrest : ∏ j ∈ Finset.univ.erase i, Real.sqrt (lam j) ≤
+          ∏ j ∈ Finset.univ.erase i, ((1 + lam j) / 2) :=
+        Finset.prod_le_prod₀ (fun j _ => Real.sqrt_nonneg _) fun j _ => by
+          nlinarith [sq_nonneg (Real.sqrt (lam j) - 1), Real.sq_sqrt (hA_pos_eig j).le]
+      have hrest_pos : 0 < ∏ j ∈ Finset.univ.erase i, Real.sqrt (lam j) :=
+        Finset.prod_pos fun j _ => Real.sqrt_pos.mpr (hA_pos_eig j)
+      calc
+        Real.sqrt (lam i) * ∏ j ∈ Finset.univ.erase i, Real.sqrt (lam j)
+          < ((1 + lam i) / 2) * ∏ j ∈ Finset.univ.erase i, Real.sqrt (lam j) :=
+            mul_lt_mul_of_pos_right hstrict hrest_pos
+        _ ≤ ((1 + lam i) / 2) * ∏ j ∈ Finset.univ.erase i, ((1 + lam j) / 2) :=
+            mul_le_mul_of_nonneg_left hrest (by linarith [hA_pos_eig i])
+    have hprod_sqrt : ∏ j, Real.sqrt (lam j) = 1 := by
+      have h1 : (∏ j, Real.sqrt (lam j)) ^ 2 = 1 := by
+        rw [← Finset.prod_pow]
+        have hsq : ∀ j, Real.sqrt (lam j) ^ 2 = lam j := fun j => Real.sq_sqrt (hA_pos_eig j).le
+        simp_rw [hsq]
+        rw [← isSymmetric_det_eq_prod_eigenvalues hA_symm, hA_det]
+      nlinarith [Finset.prod_nonneg (fun j (_ : j ∈ Finset.univ) => Real.sqrt_nonneg (lam j))]
+    linarith
+  apply bA.toBasis.ext
+  intro i
+  change A (bA i) = bA i
+  have hAi : A (bA i) = lam i • (bA i) := hA_symm.apply_eigenvectorBasis rfl i
+  rw [hAi, hlam_eq_one i, one_smul]
+
+/-- Parallelogram-law centering step: if a convex body `K` with nonempty interior is in Löwner's
+position and also contained in `closedBall c 1`, then `c = 0`. -/
+private lemma center_eq_zero_of_isLoewnerPosition_of_norm_sub_le_one
+    [FiniteDimensional ℝ E] [Nontrivial E]
+    (K : ConvexBody E) (hint : (interior (K : Set E)).Nonempty)
+    (hL : IsLoewnerPosition (K : Set E)) (c : E)
+    (hsub_c : ∀ x ∈ (K : Set E), ‖x - c‖ ≤ 1) :
+    c = 0 := by
+  by_contra hc_ne
+  have hc_pos : 0 < ‖c‖ ^ 2 := sq_pos_of_pos (norm_pos_iff.mpr hc_ne)
+  have hmid_sq : ∀ x ∈ (K : Set E), ‖x - (1 / 2 : ℝ) • c‖ ^ 2 ≤ 1 - ‖c‖ ^ 2 / 4 := fun x hx => by
+    have h1 : ‖x‖ ≤ 1 := mem_closedBall_zero_iff.mp (hL.1 hx)
+    have h2 : ‖x - c‖ ≤ 1 := hsub_c x hx
+    have hpar : ‖x - (1 / 2 : ℝ) • c‖ ^ 2 =
+        (1 / 2 : ℝ) * ‖x‖ ^ 2 + (1 / 2 : ℝ) * ‖x - c‖ ^ 2 - (1 / 4 : ℝ) * ‖c‖ ^ 2 := by
+      have hsub1 : x - (1 / 2 : ℝ) • c = (1 / 2 : ℝ) • (x + (x - c)) := by module
+      rw [hsub1, norm_smul, Real.norm_eq_abs, abs_of_nonneg (by norm_num), mul_pow,
+        norm_add_sq_real]
+      have hinner : 2 * ⟪x, x - c⟫ = ‖x‖ ^ 2 + ‖x - c‖ ^ 2 - ‖c‖ ^ 2 := by
+        have : ‖x - (x - c)‖ ^ 2 = ‖x‖ ^ 2 - 2 * ⟪x, x - c⟫ + ‖x - c‖ ^ 2 :=
+          norm_sub_sq_real x (x - c)
+        simp only [sub_sub_cancel] at this
+        linarith
+      linarith
+    rw [hpar]
+    nlinarith [norm_nonneg x, norm_nonneg (x - c)]
+  obtain ⟨x₀, hx₀⟩ := hint
+  obtain ⟨ρ, hρ, hball⟩ := Metric.mem_nhds_iff.mp (mem_interior_iff_mem_nhds.mp hx₀)
+  have hrad_pos : 0 < 1 - ‖c‖ ^ 2 / 4 := by
+    have hx0_mem : x₀ ∈ (K : Set E) := interior_subset hx₀
+    have hne_pt : ∃ y ∈ (K : Set E), y ≠ (1 / 2 : ℝ) • c := by
+      by_cases h : x₀ = (1 / 2 : ℝ) • c
+      · obtain ⟨w, hw⟩ := exists_ne (0 : E)
+        let y := x₀ + (ρ / (2 * ‖w‖)) • w
+        have hyK : y ∈ (K : Set E) := hball (by
+          rw [mem_ball, dist_eq_norm]
+          dsimp only [y]
+          rw [add_sub_cancel_left, norm_smul, Real.norm_eq_abs,
+            abs_of_pos (div_pos hρ (mul_pos two_pos (norm_pos_iff.mpr hw)))]
+          have : ρ / (2 * ‖w‖) * ‖w‖ = ρ / 2 := by field_simp [norm_ne_zero_iff.mpr hw]
+          linarith)
+        refine ⟨y, hyK, fun heq => ?_⟩
+        have h0 : (ρ / (2 * ‖w‖)) • w = 0 := by
+          dsimp only [y] at heq; rw [h] at heq
+          have := congrArg (· - (1 / 2 : ℝ) • c) heq
+          simpa using this
+        rcases smul_eq_zero.mp h0 with h1 | h2
+        · exact (div_pos hρ (mul_pos two_pos (norm_pos_iff.mpr hw))).ne' h1
+        · exact hw h2
+      · exact ⟨x₀, hx0_mem, h⟩
+    obtain ⟨y, hyK, hy_ne⟩ := hne_pt
+    have hy_pos : 0 < ‖y - (1 / 2 : ℝ) • c‖ ^ 2 :=
+      sq_pos_of_pos (norm_pos_iff.mpr (sub_ne_zero.mpr hy_ne))
+    linarith [hmid_sq y hyK]
+  let r : ℝ := Real.sqrt (1 - ‖c‖ ^ 2 / 4)
+  have hr_pos : 0 < r := Real.sqrt_pos.mpr hrad_pos
+  have hr_lt1 : r < 1 := by
+    have : 1 - ‖c‖ ^ 2 / 4 < 1 := by linarith
+    calc
+      r = Real.sqrt (1 - ‖c‖ ^ 2 / 4) := rfl
+      _ < Real.sqrt 1 := Real.sqrt_lt_sqrt hrad_pos.le this
+      _ = 1 := Real.sqrt_one
+  have hK_sub_r : (K : Set E) ⊆
+      (fun x => (r • (LinearMap.id : E →ₗ[ℝ] E)) x + (1 / 2 : ℝ) • c) ''
+        closedBall (0 : E) 1 := by
+    intro x hx
+    refine ⟨r⁻¹ • (x - (1 / 2 : ℝ) • c), ?_, ?_⟩
+    · rw [mem_closedBall_zero_iff, norm_smul, Real.norm_eq_abs, abs_of_pos (inv_pos.mpr hr_pos),
+        inv_mul_le_iff₀ hr_pos, mul_one]
+      calc
+        ‖x - (1 / 2 : ℝ) • c‖ = Real.sqrt (‖x - (1 / 2 : ℝ) • c‖ ^ 2) :=
+          (Real.sqrt_sq (norm_nonneg _)).symm
+        _ ≤ Real.sqrt (1 - ‖c‖ ^ 2 / 4) := Real.sqrt_le_sqrt (hmid_sq x hx)
+    · simp only [LinearMap.smul_apply, LinearMap.id_apply, smul_smul,
+        mul_inv_cancel₀ hr_pos.ne', one_smul, sub_add_cancel]
+  have hge := hL.2 (r • (LinearMap.id : E →ₗ[ℝ] E)) ((1 / 2 : ℝ) • c) hK_sub_r
+  rw [LinearMap.det_smul, LinearMap.det_id, mul_one, abs_of_pos (pow_pos hr_pos _)] at hge
+  have hlt1 : r ^ Module.finrank ℝ E < 1 :=
+    pow_lt_one₀ hr_pos.le hr_lt1 (Nat.ne_of_gt Module.finrank_pos)
+  linarith
+
 /-- **Uniqueness of the Minimal-Volume Enclosing Ellipsoid (General Löwner Ellipsoid):**
 for any convex body `K : ConvexBody E` with nonempty interior in Löwner's position (without
 origin-symmetry assumptions), any enclosing affine ellipsoid `K ⊆ c + T(B₁)` attaining minimal
@@ -240,41 +410,7 @@ theorem eq_closedBall_of_isLoewnerPosition_of_det_eq_one [FiniteDimensional ℝ 
         Finset.prod_eq_zero (Finset.mem_univ i) h0
       linarith
     exact lt_of_le_of_ne hnn hne.symm
-  let bA := hA_symm.eigenvectorBasis rfl
-  let lam := hA_symm.eigenvalues rfl
-  have hM_eig : ∀ i, M (bA i) = ((1 + lam i) / 2) • (bA i) := fun i => by
-    simp only [M, LinearMap.smul_apply, LinearMap.add_apply, LinearMap.id_apply]
-    have hAi : A (bA i) = lam i • (bA i) := hA_symm.apply_eigenvectorBasis rfl i
-    rw [hAi]
-    have h1 : (bA i : E) + lam i • (bA i : E) = (1 + lam i) • (bA i : E) := by
-      rw [add_smul, one_smul]
-    rw [h1, smul_smul]; congr 1; ring
-  have hM_det : LinearMap.det M = ∏ i, ((1 + lam i) / 2) := by
-    rw [← LinearMap.det_toMatrix bA.toBasis]
-    have hmat : LinearMap.toMatrix bA.toBasis bA.toBasis M =
-        Matrix.diagonal (fun i => (1 + lam i) / 2) := by
-      ext i j
-      rw [LinearMap.toMatrix_apply, OrthonormalBasis.coe_toBasis, hM_eig j, map_smul,
-        Finsupp.smul_apply, smul_eq_mul, OrthonormalBasis.coe_toBasis_repr_apply,
-        OrthonormalBasis.repr_self, Matrix.diagonal_apply]
-      by_cases hij : i = j
-      · subst hij; simp
-      · simp [hij]
-    rw [hmat, Matrix.det_diagonal]
-  have hM_det_ge : 1 ≤ LinearMap.det M := by
-    rw [hM_det]
-    have h1 : ∏ i, Real.sqrt (lam i) ≤ ∏ i, ((1 + lam i) / 2) := by
-      refine Finset.prod_le_prod₀ (fun i _ => Real.sqrt_nonneg _) fun i _ => ?_
-      have hsq : 0 ≤ (Real.sqrt (lam i) - 1) ^ 2 := sq_nonneg _
-      nlinarith [Real.sq_sqrt (hA_pos_eig i).le]
-    have hprod_sqrt : (∏ i, Real.sqrt (lam i)) ^ 2 = 1 := by
-      rw [← Finset.prod_pow]
-      have hsq : ∀ i, Real.sqrt (lam i) ^ 2 = lam i := fun i => Real.sq_sqrt (hA_pos_eig i).le
-      simp_rw [hsq]
-      rw [← isSymmetric_det_eq_prod_eigenvalues hA_symm, hA_det]
-    have hprod_eq : ∏ i, Real.sqrt (lam i) = 1 := by
-      nlinarith [Finset.prod_nonneg (fun i (_ : i ∈ Finset.univ) => Real.sqrt_nonneg (lam i))]
-    linarith
+  obtain ⟨hM_det, hM_det_ge⟩ := det_mid_id_add_eq_prod_and_ge_one hA_symm hA_det hA_pos_eig
   have hM_det_ne : LinearMap.det M ≠ 0 := by linarith
   let Meq : E ≃ₗ[ℝ] E := LinearMap.equivOfDetNeZero M hM_det_ne
   have hM_sub : (K : Set E) ⊆
@@ -290,127 +426,20 @@ theorem eq_closedBall_of_isLoewnerPosition_of_det_eq_one [FiniteDimensional ℝ 
     have hMpos : 0 < LinearMap.det M := by linarith
     rw [abs_of_pos hMpos] at hge
     exact (one_le_inv₀ hMpos).mp hge
-  have hlam_eq_one : ∀ i, lam i = 1 := fun i => by
-    by_contra hne
-    have hstrict : Real.sqrt (lam i) < (1 + lam i) / 2 := by
-      have hne1 : Real.sqrt (lam i) ≠ 1 := fun h1 => hne (by
-        have := congrArg (· ^ 2) h1; rwa [Real.sq_sqrt (hA_pos_eig i).le, one_pow] at this)
-      have hpos : 0 < (Real.sqrt (lam i) - 1) ^ 2 := sq_pos_of_ne_zero (sub_ne_zero.mpr hne1)
-      nlinarith [Real.sq_sqrt (hA_pos_eig i).le]
-    have hprod_lt : ∏ j, Real.sqrt (lam j) < ∏ j, ((1 + lam j) / 2) := by
-      rw [← Finset.mul_prod_erase Finset.univ (fun j => Real.sqrt (lam j)) (Finset.mem_univ i),
-        ← Finset.mul_prod_erase Finset.univ (fun j => (1 + lam j) / 2) (Finset.mem_univ i)]
-      have hrest : ∏ j ∈ Finset.univ.erase i, Real.sqrt (lam j) ≤
-          ∏ j ∈ Finset.univ.erase i, ((1 + lam j) / 2) :=
-        Finset.prod_le_prod₀ (fun j _ => Real.sqrt_nonneg _) fun j _ => by
-          nlinarith [sq_nonneg (Real.sqrt (lam j) - 1), Real.sq_sqrt (hA_pos_eig j).le]
-      have hrest_pos : 0 < ∏ j ∈ Finset.univ.erase i, Real.sqrt (lam j) :=
-        Finset.prod_pos fun j _ => Real.sqrt_pos.mpr (hA_pos_eig j)
-      calc
-        Real.sqrt (lam i) * ∏ j ∈ Finset.univ.erase i, Real.sqrt (lam j)
-          < ((1 + lam i) / 2) * ∏ j ∈ Finset.univ.erase i, Real.sqrt (lam j) :=
-            mul_lt_mul_of_pos_right hstrict hrest_pos
-        _ ≤ ((1 + lam i) / 2) * ∏ j ∈ Finset.univ.erase i, ((1 + lam j) / 2) :=
-            mul_le_mul_of_nonneg_left hrest (by linarith [hA_pos_eig i])
-    have hprod_sqrt : ∏ j, Real.sqrt (lam j) = 1 := by
-      have h1 : (∏ j, Real.sqrt (lam j)) ^ 2 = 1 := by
-        rw [← Finset.prod_pow]
-        have hsq : ∀ j, Real.sqrt (lam j) ^ 2 = lam j := fun j => Real.sq_sqrt (hA_pos_eig j).le
-        simp_rw [hsq]
-        rw [← isSymmetric_det_eq_prod_eigenvalues hA_symm, hA_det]
-      nlinarith [Finset.prod_nonneg (fun j (_ : j ∈ Finset.univ) => Real.sqrt_nonneg (lam j))]
-    rw [hM_det] at hM_det_le
-    linarith
-  have hA_id : A = LinearMap.id := by
-    apply bA.toBasis.ext
-    intro i
-    change A (bA i) = bA i
-    have hAi : A (bA i) = lam i • (bA i) := hA_symm.apply_eigenvectorBasis rfl i
-    rw [hAi, hlam_eq_one i, one_smul]
+  have hA_id : A = LinearMap.id :=
+    eq_id_of_prod_mid_eigenvalues_le_one hA_symm hA_det hA_pos_eig (hM_det ▸ hM_det_le)
   have hP_id : P = LinearMap.id := by
     ext x
     have h1 : P (A x) = x := Peq.apply_symm_apply x
     rwa [hA_id, LinearMap.id_apply] at h1
   have hT_img : T '' closedBall (0 : E) 1 = closedBall (0 : E) 1 := by
     rw [← hP_img, hP_id]; simp
-  -- Now `K ⊆ closedBall 0 1` and `K ⊆ c + closedBall 0 1`; the parallelogram law forces `c = 0`.
-  have hc_zero : c = 0 := by
-    by_contra hc_ne
-    have hc_pos : 0 < ‖c‖ ^ 2 := sq_pos_of_pos (norm_pos_iff.mpr hc_ne)
-    have hmid_sq : ∀ x ∈ (K : Set E), ‖x - (1 / 2 : ℝ) • c‖ ^ 2 ≤ 1 - ‖c‖ ^ 2 / 4 := fun x hx => by
-      have h1 : ‖x‖ ≤ 1 := mem_closedBall_zero_iff.mp (hL.1 hx)
-      have h2 : ‖x - c‖ ≤ 1 := by
-        rcases hsub hx with ⟨u, hu, hux⟩
-        have hTu : T u ∈ closedBall (0 : E) 1 := hT_img ▸ ⟨u, hu, rfl⟩
-        have hdiff : x - c = T u := by rw [← hux, add_sub_cancel_right]
-        rw [hdiff]; exact mem_closedBall_zero_iff.mp hTu
-      have hpar : ‖x - (1 / 2 : ℝ) • c‖ ^ 2 =
-          (1 / 2 : ℝ) * ‖x‖ ^ 2 + (1 / 2 : ℝ) * ‖x - c‖ ^ 2 - (1 / 4 : ℝ) * ‖c‖ ^ 2 := by
-        have hsub1 : x - (1 / 2 : ℝ) • c = (1 / 2 : ℝ) • (x + (x - c)) := by module
-        rw [hsub1, norm_smul, Real.norm_eq_abs, abs_of_nonneg (by norm_num), mul_pow,
-          norm_add_sq_real]
-        have hinner : 2 * ⟪x, x - c⟫ = ‖x‖ ^ 2 + ‖x - c‖ ^ 2 - ‖c‖ ^ 2 := by
-          have : ‖x - (x - c)‖ ^ 2 = ‖x‖ ^ 2 - 2 * ⟪x, x - c⟫ + ‖x - c‖ ^ 2 :=
-            norm_sub_sq_real x (x - c)
-          simp only [sub_sub_cancel] at this
-          linarith
-        linarith
-      rw [hpar]
-      nlinarith [norm_nonneg x, norm_nonneg (x - c)]
-    obtain ⟨x₀, hx₀⟩ := hint
-    obtain ⟨ρ, hρ, hball⟩ := Metric.mem_nhds_iff.mp (mem_interior_iff_mem_nhds.mp hx₀)
-    have hrad_pos : 0 < 1 - ‖c‖ ^ 2 / 4 := by
-      have hx0_mem : x₀ ∈ (K : Set E) := interior_subset hx₀
-      have hne_pt : ∃ y ∈ (K : Set E), y ≠ (1 / 2 : ℝ) • c := by
-        by_cases h : x₀ = (1 / 2 : ℝ) • c
-        · obtain ⟨w, hw⟩ := exists_ne (0 : E)
-          let y := x₀ + (ρ / (2 * ‖w‖)) • w
-          have hyK : y ∈ (K : Set E) := hball (by
-            rw [mem_ball, dist_eq_norm]
-            dsimp only [y]
-            rw [add_sub_cancel_left, norm_smul, Real.norm_eq_abs,
-              abs_of_pos (div_pos hρ (mul_pos two_pos (norm_pos_iff.mpr hw)))]
-            have : ρ / (2 * ‖w‖) * ‖w‖ = ρ / 2 := by field_simp [norm_ne_zero_iff.mpr hw]
-            linarith)
-          refine ⟨y, hyK, fun heq => ?_⟩
-          have h0 : (ρ / (2 * ‖w‖)) • w = 0 := by
-            dsimp only [y] at heq; rw [h] at heq
-            have := congrArg (· - (1 / 2 : ℝ) • c) heq
-            simpa using this
-          rcases smul_eq_zero.mp h0 with h1 | h2
-          · exact (div_pos hρ (mul_pos two_pos (norm_pos_iff.mpr hw))).ne' h1
-          · exact hw h2
-        · exact ⟨x₀, hx0_mem, h⟩
-      obtain ⟨y, hyK, hy_ne⟩ := hne_pt
-      have hy_pos : 0 < ‖y - (1 / 2 : ℝ) • c‖ ^ 2 :=
-        sq_pos_of_pos (norm_pos_iff.mpr (sub_ne_zero.mpr hy_ne))
-      linarith [hmid_sq y hyK]
-    let r : ℝ := Real.sqrt (1 - ‖c‖ ^ 2 / 4)
-    have hr_pos : 0 < r := Real.sqrt_pos.mpr hrad_pos
-    have hr_lt1 : r < 1 := by
-      have : 1 - ‖c‖ ^ 2 / 4 < 1 := by linarith
-      calc
-        r = Real.sqrt (1 - ‖c‖ ^ 2 / 4) := rfl
-        _ < Real.sqrt 1 := Real.sqrt_lt_sqrt hrad_pos.le this
-        _ = 1 := Real.sqrt_one
-    have hK_sub_r : (K : Set E) ⊆
-        (fun x => (r • (LinearMap.id : E →ₗ[ℝ] E)) x + (1 / 2 : ℝ) • c) ''
-          closedBall (0 : E) 1 := by
-      intro x hx
-      refine ⟨r⁻¹ • (x - (1 / 2 : ℝ) • c), ?_, ?_⟩
-      · rw [mem_closedBall_zero_iff, norm_smul, Real.norm_eq_abs, abs_of_pos (inv_pos.mpr hr_pos),
-          inv_mul_le_iff₀ hr_pos, mul_one]
-        calc
-          ‖x - (1 / 2 : ℝ) • c‖ = Real.sqrt (‖x - (1 / 2 : ℝ) • c‖ ^ 2) :=
-            (Real.sqrt_sq (norm_nonneg _)).symm
-          _ ≤ Real.sqrt (1 - ‖c‖ ^ 2 / 4) := Real.sqrt_le_sqrt (hmid_sq x hx)
-      · simp only [LinearMap.smul_apply, LinearMap.id_apply, smul_smul,
-          mul_inv_cancel₀ hr_pos.ne', one_smul, sub_add_cancel]
-    have hge := hL.2 (r • (LinearMap.id : E →ₗ[ℝ] E)) ((1 / 2 : ℝ) • c) hK_sub_r
-    rw [LinearMap.det_smul, LinearMap.det_id, mul_one, abs_of_pos (pow_pos hr_pos _)] at hge
-    have hlt1 : r ^ Module.finrank ℝ E < 1 :=
-      pow_lt_one₀ hr_pos.le hr_lt1 (Nat.ne_of_gt Module.finrank_pos)
-    linarith
+  have hc_zero : c = 0 :=
+    center_eq_zero_of_isLoewnerPosition_of_norm_sub_le_one K hint hL c fun x hx => by
+      rcases hsub hx with ⟨u, hu, hux⟩
+      have hTu : T u ∈ closedBall (0 : E) 1 := hT_img ▸ ⟨u, hu, rfl⟩
+      have hdiff : x - c = T u := by rw [← hux, add_sub_cancel_right]
+      rw [hdiff]; exact mem_closedBall_zero_iff.mp hTu
   exact ⟨hc_zero, hT_img⟩
 
 /-- **Uniqueness of the minimal-volume enclosing ellipsoid (arbitrary convex bodies):**
@@ -471,7 +500,7 @@ theorem unique_min_det_enclosing_ellipsoid [FiniteDimensional ℝ E] [Nontrivial
     apply B.injective
     rw [show B (A k) = k from B.apply_symm_apply k, hB_apply]
     dsimp only [S, b]
-    rw [LinearMap.comp_apply, map_add, LinearEquiv.coe_coe, LinearEquiv.coe_coe,
+    rw [LinearMap.comp_apply, map_add, LinearEquiv.coe_toLinearMap, LinearEquiv.coe_toLinearMap,
       T₁.apply_symm_apply, T₁.apply_symm_apply]
     have hT2 : T₂ x + c₂ = k := hxk
     rw [← hT2]; abel
@@ -813,7 +842,7 @@ theorem isLoewnerPosition_of_john_decomposition [FiniteDimensional ℝ E] [Nontr
     refine Finset.sum_congr rfl fun k _ => ?_
     rw [Matrix.diag_apply, LinearMap.toMatrix_apply, OrthonormalBasis.coe_toBasis,
       LinearMap.comp_apply, hA_symm.apply_eigenvectorBasis rfl k, map_smul,
-      hA_symm.apply_eigenvectorBasis rfl k, smul_smul, map_smul, Finsupp.smul_apply, smul_eq_mul,
+      hA_symm.apply_eigenvectorBasis rfl k, smul_smul, map_smul, smul_apply, smul_eq_mul,
       OrthonormalBasis.coe_toBasis_repr_apply, OrthonormalBasis.repr_self]
     simp [lam, sq]
   have hamgm : (∏ k, lam k ^ 2) ^ (1 / (d : ℝ)) ≤ (∑ k, lam k ^ 2) / (d : ℝ) := by

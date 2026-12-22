@@ -432,33 +432,21 @@ end AffineTransport
 
 section Grunbaum
 
-/-- **One-Dimensional Grünbaum Inequality for `1 / m`-Concave Densities:**
-if `m ≥ 1` and `f : ℝ → ℝ` is nonnegative, vanishes outside `[a, b]` (`a < 0 < b`), has
-`t ↦ f t ^ (1 / m)` concave on `[a, b]`, is integrable with `∫ f > 0` and zero first moment
-`∫ t * f t = 0`, then
-$$\int_0^\infty f(t)\,dt \ge \left(\frac{m + 1}{m + 2}\right)^{m + 1}
-  \int_{-\infty}^\infty f(t)\,dt.$$ -/
-theorem grunbaum_one_dim {m : ℕ} (hm : 1 ≤ m) {a b : ℝ} (ha : a < 0) (hb : 0 < b)
-    {f : ℝ → ℝ} (hf_nn : ∀ t, 0 ≤ f t) (hf_zero : ∀ t, t ∉ Icc a b → f t = 0)
-    (hf_conc : ConcaveOn ℝ (Icc a b) (fun t => f t ^ (1 / (m : ℝ))))
+/-- Both half-integrals of a compactly supported nonnegative density with positive total mass and
+zero first moment are strictly positive. -/
+private lemma grunbaum_half_integrals_pos {a b : ℝ} {f : ℝ → ℝ}
+    (hf_nn : ∀ t, 0 ≤ f t) (hf_zero : ∀ t, t ∉ Icc a b → f t = 0)
     (hf_int : Integrable f volume) (hf_pos : 0 < ∫ t, f t) (hf_cent : ∫ t, t * f t = 0) :
-    (((m + 1 : ℕ) : ℝ) / ((m + 2 : ℕ) : ℝ)) ^ (m + 1) * (∫ t, f t) ≤
-      ∫ t in Ioi (0 : ℝ), f t := by
-  have hm_rpos : (0 : ℝ) < m := Nat.cast_pos.mpr hm
-  have hm_ne : m ≠ 0 := Nat.pos_iff_ne_zero.mp hm
+    (0 < ∫ t in Ioi (0 : ℝ), f t) ∧ (0 < ∫ t in Iio (0 : ℝ), f t) := by
   have htf_int : Integrable (fun t : ℝ => t * f t) volume :=
     integrable_continuous_mul_of_eq_zero_outside_Icc hf_int hf_zero continuous_id
-  -- Split integrals into `Iio 0` and `Ioi 0`.
   set I_pos : ℝ := ∫ t in Ioi (0 : ℝ), f t
   set I_neg : ℝ := ∫ t in Iio (0 : ℝ), f t
-  have hsplit : ∀ {ϕ : ℝ → ℝ}, Integrable ϕ volume →
-      ∫ t, ϕ t = (∫ t in Iio (0 : ℝ), ϕ t) + ∫ t in Ioi (0 : ℝ), ϕ t :=
-    fun hϕ => integral_Iio_zero_add_Ioi_zero hϕ
-  have hI_sum : ∫ t, f t = I_neg + I_pos := hsplit hf_int
+  have hI_sum : ∫ t, f t = I_neg + I_pos := integral_Iio_zero_add_Ioi_zero hf_int
   have hI_pos_nn : 0 ≤ I_pos := setIntegral_nonneg measurableSet_Ioi fun t _ => hf_nn t
   have hI_neg_nn : 0 ≤ I_neg := setIntegral_nonneg measurableSet_Iio fun t _ => hf_nn t
-  have hI_pos : 0 < I_pos := by
-    by_contra hle
+  refine ⟨?_, ?_⟩
+  · by_contra hle
     have h0 : I_pos = 0 := le_antisymm (not_lt.mp hle) hI_pos_nn
     have hae0 : f =ᵐ[volume.restrict (Ioi 0)] 0 :=
       (integral_eq_zero_iff_of_nonneg_ae (ae_of_all _ fun t => hf_nn t) hf_int.integrableOn).mp h0
@@ -468,7 +456,7 @@ theorem grunbaum_one_dim {m : ℕ} (hm : 1 ≤ m) {a b : ℝ} (ha : a < 0) (hb :
         simp [ht]
       exact integral_eq_zero_of_ae hae_tf
     have htf_neg0 : ∫ t in Iio (0 : ℝ), -(t * f t) = 0 := by
-      have hsp := hsplit htf_int
+      have hsp := integral_Iio_zero_add_Ioi_zero htf_int
       rw [hf_cent, htf_pos0, add_zero] at hsp
       rw [integral_neg, ← hsp, neg_zero]
     have hae_neg0 : (fun t => -(t * f t)) =ᵐ[volume.restrict (Iio 0)] 0 := by
@@ -484,8 +472,7 @@ theorem grunbaum_one_dim {m : ℕ} (hm : 1 ≤ m) {a b : ℝ} (ha : a < 0) (hb :
       exact (mul_eq_zero.mp hmul).resolve_left ht'.ne
     have hI_neg0 : I_neg = 0 := integral_eq_zero_of_ae hf_neg0
     linarith [hI_sum]
-  have hI_neg : 0 < I_neg := by
-    by_contra hle
+  · by_contra hle
     have h0 : I_neg = 0 := le_antisymm (not_lt.mp hle) hI_neg_nn
     have hae0 : f =ᵐ[volume.restrict (Iio 0)] 0 :=
       (integral_eq_zero_iff_of_nonneg_ae (ae_of_all _ fun t => hf_nn t) hf_int.integrableOn).mp h0
@@ -495,7 +482,7 @@ theorem grunbaum_one_dim {m : ℕ} (hm : 1 ≤ m) {a b : ℝ} (ha : a < 0) (hb :
         simp [ht]
       exact integral_eq_zero_of_ae hae_tf
     have htf_pos0 : ∫ t in Ioi (0 : ℝ), t * f t = 0 := by
-      have hsp := hsplit htf_int
+      have hsp := integral_Iio_zero_add_Ioi_zero htf_int
       rw [hf_cent, htf_neg0, zero_add] at hsp
       exact hsp.symm
     have hae_pos0 : (fun t => t * f t) =ᵐ[volume.restrict (Ioi 0)] 0 := by
@@ -509,74 +496,88 @@ theorem grunbaum_one_dim {m : ℕ} (hm : 1 ≤ m) {a b : ℝ} (ha : a < 0) (hb :
       exact (mul_eq_zero.mp ht).resolve_left ht'.ne'
     have hI_pos0 : I_pos = 0 := integral_eq_zero_of_ae hf_pos0
     linarith [hI_sum]
-  -- Deduce `f 0 > 0` from concavity and positivity of both half-integrals.
+
+/-- A `1 / m`-concave density on `[a, b]` with positive integrals on both `Iio 0` and `Ioi 0`
+satisfies `f 0 > 0`. -/
+private lemma grunbaum_val_zero_pos {m : ℕ} (hm : 1 ≤ m) {a b : ℝ} {f : ℝ → ℝ}
+    (hf_nn : ∀ t, 0 ≤ f t) (hf_zero : ∀ t, t ∉ Icc a b → f t = 0)
+    (hf_conc : ConcaveOn ℝ (Icc a b) (fun t => f t ^ (1 / (m : ℝ))))
+    (hI_pos : 0 < ∫ t in Ioi (0 : ℝ), f t) (hI_neg : 0 < ∫ t in Iio (0 : ℝ), f t) :
+    0 < f 0 := by
+  have hm_ne : m ≠ 0 := Nat.pos_iff_ne_zero.mp hm
   set r : ℝ → ℝ := fun t => f t ^ (1 / (m : ℝ))
-  have hr_nn : ∀ t, 0 ≤ r t := fun t => Real.rpow_nonneg (hf_nn t) _
   have hr_pow : ∀ t, r t ^ m = f t := fun t => by
-    dsimp only [r]
-    rw [one_div]
-    exact Real.rpow_inv_natCast_pow (hf_nn t) hm_ne
-  have hf0_pos : 0 < f 0 := by
-    have hex_neg : ∃ t₁ ∈ Icc a b, t₁ < 0 ∧ 0 < f t₁ := by
-      by_contra hall
-      push Not at hall
-      have hf_le : ∀ t ∈ Iio (0 : ℝ), f t = 0 := fun t ht => by
-        by_cases hmem : t ∈ Icc a b
-        · exact le_antisymm (hall t hmem ht) (hf_nn t)
-        · exact hf_zero t hmem
-      have h0 : I_neg = 0 := setIntegral_eq_zero_of_forall_eq_zero hf_le
-      linarith
-    have hex_pos : ∃ t₂ ∈ Icc a b, 0 < t₂ ∧ 0 < f t₂ := by
-      by_contra hall
-      push Not at hall
-      have hf_le : ∀ t ∈ Ioi (0 : ℝ), f t = 0 := fun t ht => by
-        by_cases hmem : t ∈ Icc a b
-        · exact le_antisymm (hall t hmem ht) (hf_nn t)
-        · exact hf_zero t hmem
-      have h0 : I_pos = 0 := setIntegral_eq_zero_of_forall_eq_zero hf_le
-      linarith
-    rcases hex_neg with ⟨t₁, ht₁_mem, ht₁_lt, hf_t1⟩
-    rcases hex_pos with ⟨t₂, ht₂_mem, ht₂_gt, hf_t2⟩
-    have hden : 0 < t₂ - t₁ := by linarith
-    set w₁ : ℝ := t₂ / (t₂ - t₁)
-    set w₂ : ℝ := (-t₁) / (t₂ - t₁)
-    have hw₁ : 0 < w₁ := div_pos ht₂_gt hden
-    have hw₂ : 0 < w₂ := div_pos (neg_pos.mpr ht₁_lt) hden
-    have hwsum : w₁ + w₂ = 1 := by dsimp only [w₁, w₂]; field_simp [hden.ne']; ring
-    have hcomb := hf_conc.2 ht₁_mem ht₂_mem hw₁.le hw₂.le hwsum
-    have harg : w₁ • t₁ + w₂ • t₂ = 0 := by
-      simp only [smul_eq_mul, w₁, w₂]; field_simp [hden.ne']; ring
-    rw [harg] at hcomb
-    have hr1 : 0 < r t₁ := Real.rpow_pos_of_pos hf_t1 _
-    have hr2 : 0 < r t₂ := Real.rpow_pos_of_pos hf_t2 _
-    have hr0_pos : 0 < r 0 := by
-      have : 0 < w₁ * r t₁ + w₂ * r t₂ := by positivity
-      simpa [smul_eq_mul] using this.trans_le hcomb
-    rw [← hr_pow 0]
-    exact pow_pos hr0_pos m
-  have hr0_pos : 0 < r 0 := Real.rpow_pos_of_pos hf0_pos _
-  -- Construct the matching cone density `h = 1_{[a₀, s]} * g`.
-  set I_tot : ℝ := ∫ t, f t
+    dsimp only [r]; rw [one_div]; exact Real.rpow_inv_natCast_pow (hf_nn t) hm_ne
+  have hex_neg : ∃ t₁ ∈ Icc a b, t₁ < 0 ∧ 0 < f t₁ := by
+    by_contra hall
+    push Not at hall
+    have hf_le : ∀ t ∈ Iio (0 : ℝ), f t = 0 := fun t ht => by
+      by_cases hmem : t ∈ Icc a b
+      · exact le_antisymm (hall t hmem ht) (hf_nn t)
+      · exact hf_zero t hmem
+    have h0 : ∫ t in Iio (0 : ℝ), f t = 0 := setIntegral_eq_zero_of_forall_eq_zero hf_le
+    linarith
+  have hex_pos : ∃ t₂ ∈ Icc a b, 0 < t₂ ∧ 0 < f t₂ := by
+    by_contra hall
+    push Not at hall
+    have hf_le : ∀ t ∈ Ioi (0 : ℝ), f t = 0 := fun t ht => by
+      by_cases hmem : t ∈ Icc a b
+      · exact le_antisymm (hall t hmem ht) (hf_nn t)
+      · exact hf_zero t hmem
+    have h0 : ∫ t in Ioi (0 : ℝ), f t = 0 := setIntegral_eq_zero_of_forall_eq_zero hf_le
+    linarith
+  rcases hex_neg with ⟨t₁, ht₁_mem, ht₁_lt, hf_t1⟩
+  rcases hex_pos with ⟨t₂, ht₂_mem, ht₂_gt, hf_t2⟩
+  have hden : 0 < t₂ - t₁ := by linarith
+  set w₁ : ℝ := t₂ / (t₂ - t₁)
+  set w₂ : ℝ := (-t₁) / (t₂ - t₁)
+  have hw₁ : 0 < w₁ := div_pos ht₂_gt hden
+  have hw₂ : 0 < w₂ := div_pos (neg_pos.mpr ht₁_lt) hden
+  have hwsum : w₁ + w₂ = 1 := by dsimp only [w₁, w₂]; field_simp [hden.ne']; ring
+  have hcomb := hf_conc.2 ht₁_mem ht₂_mem hw₁.le hw₂.le hwsum
+  have harg : w₁ • t₁ + w₂ • t₂ = 0 := by
+    simp only [smul_eq_mul, w₁, w₂]; field_simp [hden.ne']; ring
+  rw [harg] at hcomb
+  have hr1 : 0 < r t₁ := Real.rpow_pos_of_pos hf_t1 _
+  have hr2 : 0 < r t₂ := Real.rpow_pos_of_pos hf_t2 _
+  have hr0_pos : 0 < r 0 := by
+    have : 0 < w₁ * r t₁ + w₂ * r t₂ := by positivity
+    simpa [smul_eq_mul] using this.trans_le hcomb
+  rw [← hr_pow 0]
+  exact pow_pos hr0_pos m
+
+/-- Integrability and exact half-line / first-moment integrals of the matching cone density
+`h = 1_{[a₀, s]} * (t ↦ f₀ * (1 - t / s)^m)`. -/
+private lemma grunbaum_cone_integrals {m : ℕ} {f0 I_pos I_neg : ℝ}
+    (hf0_pos : 0 < f0) (hI_pos : 0 < I_pos) (hI_neg : 0 < I_neg) :
+    let M : ℕ := m + 1
+    let s : ℝ := (M : ℝ) * I_pos / f0
+    let R : ℝ := ((I_neg + I_pos) / I_pos) ^ (1 / (M : ℝ))
+    let a₀ : ℝ := s * (1 - R)
+    let h : ℝ → ℝ := (Icc a₀ s).indicator (fun t => f0 * (1 - t / s) ^ m)
+    Integrable h volume ∧
+    Integrable (fun t : ℝ => t * h t) volume ∧
+    (∫ t in Ioi (0 : ℝ), h t = I_pos) ∧
+    (∫ t in Iio (0 : ℝ), h t = I_neg) ∧
+    (∫ t, t * h t =
+      f0 * (s ^ 2 * R ^ M / ((M : ℝ) * ((m + 2 : ℕ) : ℝ))) *
+        (((m + 2 : ℕ) : ℝ) - (M : ℝ) * R)) := by
   set M : ℕ := m + 1
   have hM_rpos : (0 : ℝ) < M := Nat.cast_pos.mpr (by omega)
   have hM1_rpos : (0 : ℝ) < (m + 2 : ℕ) := Nat.cast_pos.mpr (by omega)
-  set s : ℝ := (M : ℝ) * I_pos / f 0
+  set s : ℝ := (M : ℝ) * I_pos / f0
   have hs_pos : 0 < s := by positivity
-  set R : ℝ := (I_tot / I_pos) ^ (1 / (M : ℝ))
-  have hratio_gt : 1 < I_tot / I_pos := by
-    rw [one_lt_div hI_pos, hI_sum]; linarith
+  set R : ℝ := ((I_neg + I_pos) / I_pos) ^ (1 / (M : ℝ))
+  have hratio_gt : 1 < (I_neg + I_pos) / I_pos := by rw [one_lt_div hI_pos]; linarith
   have hR_gt : 1 < R := Real.one_lt_rpow hratio_gt (one_div_pos.mpr hM_rpos)
-  have hR_pow : R ^ M = I_tot / I_pos := by
-    dsimp only [R]
-    rw [one_div]
-    exact Real.rpow_inv_natCast_pow (div_nonneg hf_pos.le hI_pos.le) (by omega)
+  have hR_pow : R ^ M = (I_neg + I_pos) / I_pos := by
+    dsimp only [R]; rw [one_div]
+    exact Real.rpow_inv_natCast_pow (div_nonneg (by linarith) hI_pos.le) (by omega)
   set a₀ : ℝ := s * (1 - R)
   have ha₀_neg : a₀ < 0 := mul_neg_of_pos_of_neg hs_pos (sub_neg.mpr hR_gt)
   have h1_sub_a0 : 1 - a₀ / s = R := by
-    dsimp only [a₀]
-    rw [mul_div_cancel_left₀ _ hs_pos.ne']
-    ring
-  set g : ℝ → ℝ := fun t => f 0 * (1 - t / s) ^ m
+    dsimp only [a₀]; rw [mul_div_cancel_left₀ _ hs_pos.ne']; ring
+  set g : ℝ → ℝ := fun t => f0 * (1 - t / s) ^ m
   set h : ℝ → ℝ := (Icc a₀ s).indicator g
   have hg_cont : Continuous g :=
     continuous_const.mul ((continuous_const.sub (continuous_id.div_const s)).pow m)
@@ -588,44 +589,34 @@ theorem grunbaum_one_dim {m : ℕ} (hm : 1 ≤ m) {a b : ℝ} (ha : a < 0) (hb :
       ext t; by_cases ht : t ∈ Icc a₀ s <;> simp [h, ht]
     rw [heq, integrable_indicator_iff measurableSet_Icc]
     exact (continuous_id.mul hg_cont).continuousOn.integrableOn_compact isCompact_Icc
-  -- Evaluate the integrals of `h` on `Ioi 0`, `Iio 0`, and the first moment `∫ t * h t` via FTC.
-  set G : ℝ → ℝ := fun t => -(s / (M : ℝ)) * f 0 * (1 - t / s) ^ M
+  set G : ℝ → ℝ := fun t => -(s / (M : ℝ)) * f0 * (1 - t / s) ^ M
   have hG_deriv : ∀ t : ℝ, HasDerivAt G (g t) t := fun t => by
     have h1 : HasDerivAt (fun x : ℝ => 1 - x / s) (-(1 / s)) t := by
       have := (hasDerivAt_const t (1 : ℝ)).fun_sub ((hasDerivAt_id t).div_const s)
       simpa only [id_eq, zero_sub] using this
-    have h2 := (h1.fun_pow M).const_mul (-(s / (M : ℝ)) * f 0)
+    have h2 := (h1.fun_pow M).const_mul (-(s / (M : ℝ)) * f0)
     convert h2 using 1
     simp only [g, M, Nat.add_sub_cancel]
     field_simp [hs_pos.ne', hM_rpos.ne']
   have hI_pos_h : ∫ t in Ioi (0 : ℝ), h t = I_pos := by
     have hset : ∫ t in Ioi (0 : ℝ), h t = ∫ t in Ioc (0 : ℝ) s, g t := by
       rw [← integral_indicator measurableSet_Ioi, ← integral_indicator measurableSet_Ioc]
-      have hae : (Ioi (0 : ℝ)).indicator h =ᵐ[volume] (Ioc (0 : ℝ) s).indicator g := by
-        have hdiff : Ioi (0 : ℝ) ∩ Icc a₀ s = Ioc (0 : ℝ) s := by
-          ext t; simp only [mem_inter_iff, mem_Ioi, mem_Icc, mem_Ioc]
-          constructor
-          · rintro ⟨h1, _, h3⟩; exact ⟨h1, h3⟩
-          · rintro ⟨h1, h2⟩; exact ⟨h1, ha₀_neg.le.trans h1.le, h2⟩
-        refine ae_of_all _ fun t => ?_
-        simp only [h, indicator_indicator, hdiff]
-      exact integral_congr_ae hae
+      have hdiff : Ioi (0 : ℝ) ∩ Icc a₀ s = Ioc (0 : ℝ) s := by
+        ext t; simp only [mem_inter_iff, mem_Ioi, mem_Icc, mem_Ioc]
+        exact ⟨fun ⟨h1, _, h3⟩ => ⟨h1, h3⟩, fun ⟨h1, h2⟩ => ⟨h1, ha₀_neg.le.trans h1.le, h2⟩⟩
+      exact integral_congr_ae (ae_of_all _ fun t => by simp only [h, indicator_indicator, hdiff])
     rw [hset, ← intervalIntegral.integral_of_le hs_pos.le,
       intervalIntegral.integral_eq_sub_of_hasDerivAt (fun t _ => hG_deriv t)
         (hg_cont.intervalIntegrable 0 s)]
     simp only [G, div_self hs_pos.ne', sub_self, zero_div, sub_zero, one_pow, mul_one,
       zero_pow (by omega : M ≠ 0), mul_zero, neg_mul]
-    dsimp only [s]
-    field_simp [hM_rpos.ne', hf0_pos.ne']
-    ring
+    dsimp only [s]; field_simp [hM_rpos.ne', hf0_pos.ne']; ring
   have hI_neg_h : ∫ t in Iio (0 : ℝ), h t = I_neg := by
     have hset : ∫ t in Iio (0 : ℝ), h t = ∫ t in Ioc a₀ 0, g t := by
       rw [← integral_indicator measurableSet_Iio, ← integral_indicator measurableSet_Ioc]
       have hdiff : Iio (0 : ℝ) ∩ Icc a₀ s = Ico a₀ 0 := by
         ext t; simp only [mem_inter_iff, mem_Iio, mem_Icc, mem_Ico]
-        constructor
-        · rintro ⟨h1, h2, _⟩; exact ⟨h2, h1⟩
-        · rintro ⟨h1, h2⟩; exact ⟨h2, h1, h2.le.trans hs_pos.le⟩
+        exact ⟨fun ⟨h1, h2, _⟩ => ⟨h2, h1⟩, fun ⟨h1, h2⟩ => ⟨h2, h1, h2.le.trans hs_pos.le⟩⟩
       have h1 : (Iio (0 : ℝ)).indicator h = (Ico a₀ 0).indicator g := by
         ext t; simp only [h, indicator_indicator, hdiff]
       rw [h1, integral_indicator measurableSet_Ico, integral_indicator measurableSet_Ioc]
@@ -634,18 +625,17 @@ theorem grunbaum_one_dim {m : ℕ} (hm : 1 ≤ m) {a b : ℝ} (ha : a < 0) (hb :
       intervalIntegral.integral_eq_sub_of_hasDerivAt (fun t _ => hG_deriv t)
         (hg_cont.intervalIntegrable a₀ 0)]
     simp only [G, zero_div, sub_zero, one_pow, mul_one, h1_sub_a0, hR_pow]
-    have hsM : s / (M : ℝ) * f 0 = I_pos := by
+    have hsM : s / (M : ℝ) * f0 = I_pos := by
       dsimp only [s]; field_simp [hM_rpos.ne', hf0_pos.ne']
     calc
-      -(s / (M : ℝ)) * f 0 - -(s / (M : ℝ)) * f 0 * (I_tot / I_pos)
-        = (s / (M : ℝ) * f 0) * (I_tot / I_pos - 1) := by ring
-      _ = I_pos * (I_tot / I_pos - 1) := by rw [hsM]
-      _ = I_tot - I_pos := by field_simp [hI_pos.ne']
-      _ = I_neg := by linarith [hI_sum]
+      -(s / (M : ℝ)) * f0 - -(s / (M : ℝ)) * f0 * ((I_neg + I_pos) / I_pos)
+        = (s / (M : ℝ) * f0) * ((I_neg + I_pos) / I_pos - 1) := by ring
+      _ = I_pos * ((I_neg + I_pos) / I_pos - 1) := by rw [hsM]
+      _ = I_neg := by field_simp [hI_pos.ne']; ring
   set H : ℝ → ℝ := fun t =>
     -(s / (M : ℝ)) * t * (1 - t / s) ^ M -
       (s ^ 2 / ((M : ℝ) * ((m + 2 : ℕ) : ℝ))) * (1 - t / s) ^ (m + 2)
-  have hH_deriv : ∀ t : ℝ, HasDerivAt (fun x => f 0 * H x) (t * g t) t := fun t => by
+  have hH_deriv : ∀ t : ℝ, HasDerivAt (fun x => f0 * H x) (t * g t) t := fun t => by
     have hu : HasDerivAt (fun x : ℝ => 1 - x / s) (-(1 / s)) t := by
       have := (hasDerivAt_const t (1 : ℝ)).fun_sub ((hasDerivAt_id t).div_const s)
       simpa only [id_eq, zero_sub] using this
@@ -658,7 +648,7 @@ theorem grunbaum_one_dim {m : ℕ} (hm : 1 ≤ m) {a b : ℝ} (ha : a < 0) (hb :
         ((s ^ 2 / ((M : ℝ) * ((m + 2 : ℕ) : ℝ))) *
           (((m + 2 : ℕ) : ℝ) * (1 - t / s) ^ (m + 2 - 1) * -(1 / s))) t :=
       (hu.fun_pow (m + 2)).const_mul _
-    have hH := (ht1.fun_sub ht2).const_mul (f 0)
+    have hH := (ht1.fun_sub ht2).const_mul f0
     convert hH using 1
     set u : ℝ := 1 - t / s
     simp only [g, M, Nat.add_sub_cancel]
@@ -666,12 +656,10 @@ theorem grunbaum_one_dim {m : ℕ} (hm : 1 ≤ m) {a b : ℝ} (ha : a < 0) (hb :
         (-(s / ((m + 1 : ℕ) : ℝ)) * t) * (((m + 1 : ℕ) : ℝ) * u ^ m * -(1 / s)) -
         s ^ 2 / (((m + 1 : ℕ) : ℝ) * ((m + 2 : ℕ) : ℝ)) *
           (((m + 2 : ℕ) : ℝ) * u ^ (m + 1) * -(1 / s))) = t * u ^ m := by
-      field_simp [hs_pos.ne', hM_rpos.ne', hM1_rpos.ne']
-      ring
-    rw [show m + 2 - 1 = m + 1 by omega, h1]
-    ring
+      field_simp [hs_pos.ne', hM_rpos.ne', hM1_rpos.ne']; ring
+    rw [show m + 2 - 1 = m + 1 by omega, h1]; ring
   have hth_val : ∫ t, t * h t =
-      f 0 * (s ^ 2 * R ^ M / ((M : ℝ) * ((m + 2 : ℕ) : ℝ))) *
+      f0 * (s ^ 2 * R ^ M / ((M : ℝ) * ((m + 2 : ℕ) : ℝ))) *
         (((m + 2 : ℕ) : ℝ) - (M : ℝ) * R) := by
     have hset : ∫ t, t * h t = ∫ t in Ioc a₀ s, t * g t := by
       have heq : (fun t : ℝ => t * h t) = (Icc a₀ s).indicator (fun t => t * g t) := by
@@ -688,90 +676,119 @@ theorem grunbaum_one_dim {m : ℕ} (hm : 1 ≤ m) {a b : ℝ} (ha : a < 0) (hb :
       simp only [H, h1_sub_a0]
       have hpow2 : R ^ (m + 2) = R ^ M * R := by rw [show m + 2 = M + 1 by omega, pow_succ]
       rw [hpow2]
-      dsimp only [a₀, M]
-      push_cast
-      field_simp [hM_rpos.ne', hM1_rpos.ne']
-      ring
-    rw [hHs, hHa0]
-    ring
-  -- Single-crossing comparison between `f` and `h` via concavity of `q = r - ℓ`.
+      dsimp only [a₀, M]; push_cast
+      field_simp [hM_rpos.ne', hM1_rpos.ne']; ring
+    rw [hHs, hHa0]; ring
+  exact ⟨hh_int, hth_int, hI_pos_h, hI_neg_h, hth_val⟩
+
+/-- Nonemptiness of the crossing set `S = {t ∈ Ioc 0 b | 0 ≤ r t - ℓ t}` when `f` and the
+matching cone density `h` have equal mass on `Ioi 0`. -/
+private lemma grunbaum_single_crossing_nonempty {m : ℕ} (hm : 1 ≤ m) {a b a₀ s : ℝ}
+    (hb : 0 < b) (ha₀_neg : a₀ < 0) (hs_pos : 0 < s) {f : ℝ → ℝ}
+    (hf_nn : ∀ t, 0 ≤ f t) (hf_zero : ∀ t, t ∉ Icc a b → f t = 0)
+    (hf_int : Integrable f volume) (hf0_pos : 0 < f 0)
+    (hh_int : Integrable ((Icc a₀ s).indicator fun t => f 0 * (1 - t / s) ^ m) volume)
+    (hI_pos_h : ∫ t in Ioi (0 : ℝ), (Icc a₀ s).indicator (fun t => f 0 * (1 - t / s) ^ m) t =
+      ∫ t in Ioi (0 : ℝ), f t) :
+    {t ∈ Ioc 0 b | 0 ≤ f t ^ (1 / (m : ℝ)) - f 0 ^ (1 / (m : ℝ)) * (1 - t / s)}.Nonempty := by
+  have hm_ne : m ≠ 0 := Nat.pos_iff_ne_zero.mp hm
+  set r : ℝ → ℝ := fun t => f t ^ (1 / (m : ℝ))
+  set ℓ : ℝ → ℝ := fun t => r 0 * (1 - t / s)
+  set g : ℝ → ℝ := fun t => f 0 * (1 - t / s) ^ m
+  set h : ℝ → ℝ := (Icc a₀ s).indicator g
+  have hr_nn : ∀ t, 0 ≤ r t := fun t => Real.rpow_nonneg (hf_nn t) _
+  have hr0_pos : 0 < r 0 := Real.rpow_pos_of_pos hf0_pos _
+  have hr_pow : ∀ t, r t ^ m = f t := fun t => by
+    dsimp only [r]; rw [one_div]; exact Real.rpow_inv_natCast_pow (hf_nn t) hm_ne
+  have hℓ_pow : ∀ t, ℓ t ^ m = g t := fun t => by
+    dsimp only [ℓ, g]; rw [mul_pow, hr_pow 0]
+  by_contra hS_empty
+  rw [Set.not_nonempty_iff_eq_empty] at hS_empty
+  have hq_neg : ∀ t ∈ Ioc 0 b, r t - ℓ t < 0 := fun t ht => by
+    by_contra hge
+    have hmem : t ∈ {t ∈ Ioc 0 b | 0 ≤ r t - ℓ t} := ⟨ht, not_lt.mp hge⟩
+    rw [hS_empty] at hmem
+    exact hmem
+  have hlt_Ioc : ∀ t ∈ Ioc 0 b, f t < h t := fun t ht => by
+    have hqt : r t < ℓ t := sub_neg.mp (hq_neg t ht)
+    have hℓ_pos : 0 < ℓ t := (hr_nn t).trans_lt hqt
+    have hts : t < s := by
+      have h1 : 0 < 1 - t / s := pos_of_mul_pos_right hℓ_pos hr0_pos.le
+      exact (div_lt_one hs_pos).mp (by linarith)
+    have hmem_Icc : t ∈ Icc a₀ s := ⟨ha₀_neg.le.trans ht.1.le, hts.le⟩
+    have hht : h t = g t := indicator_of_mem hmem_Icc g
+    rw [hht, ← hr_pow t, ← hℓ_pow t]
+    exact pow_lt_pow_left₀ hqt (hr_nn t) hm_ne
+  have hle_Ioi : ∀ t ∈ Ioi (0 : ℝ), f t ≤ h t := fun t ht => by
+    by_cases htb : t ≤ b
+    · exact (hlt_Ioc t ⟨ht, htb⟩).le
+    · rw [hf_zero t (fun hmem => htb hmem.2)]
+      dsimp only [h]
+      by_cases hm' : t ∈ Icc a₀ s
+      · rw [indicator_of_mem hm']
+        have h1 : 0 ≤ 1 - t / s := sub_nonneg.mpr ((div_le_one hs_pos).mpr hm'.2)
+        exact mul_nonneg hf0_pos.le (pow_nonneg h1 m)
+      · rw [indicator_of_notMem hm']
+  have hdiff_int0 : ∫ t in Ioi (0 : ℝ), (h t - f t) = 0 := by
+    rw [integral_sub hh_int.integrableOn hf_int.integrableOn, hI_pos_h, sub_self]
+  have hae0 : (fun t => h t - f t) =ᵐ[volume.restrict (Ioi 0)] 0 := by
+    refine (integral_eq_zero_iff_of_nonneg_ae ?_ (hh_int.sub hf_int).integrableOn).mp hdiff_int0
+    filter_upwards [ae_restrict_mem measurableSet_Ioi] with t ht
+    exact sub_nonneg.mpr (hle_Ioi t ht)
+  have hsub : Ioc (0 : ℝ) b ⊆ {t | h t - f t ≠ 0} := fun t ht =>
+    sub_ne_zero.mpr (hlt_Ioc t ht).ne'
+  have hmeas0 : volume (Ioc (0 : ℝ) b) = 0 := by
+    have h1 : volume.restrict (Ioi (0 : ℝ)) {t | h t - f t ≠ 0} = 0 := ae_iff.mp hae0
+    have h2 : volume (Ioc (0 : ℝ) b) ≤ volume.restrict (Ioi (0 : ℝ)) {t | h t - f t ≠ 0} := by
+      rw [Measure.restrict_apply' measurableSet_Ioi]
+      exact measure_mono (subset_inter hsub fun _ ht => ht.1)
+    exact le_antisymm (h2.trans_eq h1) bot_le
+  rw [Real.volume_Ioc, sub_zero, ENNReal.ofReal_eq_zero] at hmeas0
+  linarith
+
+/-- Pointwise single-crossing inequalities on `Iio 0` and `Ioi 0` comparing a `1 / m`-concave
+density `f` with the matching cone density `h`. -/
+private lemma grunbaum_single_crossing_pointwise {m : ℕ} (hm : 1 ≤ m) {a b a₀ s : ℝ}
+    (ha : a < 0) (hb : 0 < b) (ha₀_neg : a₀ < 0) (hs_pos : 0 < s) {f : ℝ → ℝ}
+    (hf_nn : ∀ t, 0 ≤ f t) (hf_zero : ∀ t, t ∉ Icc a b → f t = 0)
+    (hf_conc : ConcaveOn ℝ (Icc a b) (fun t => f t ^ (1 / (m : ℝ)))) (hf0_pos : 0 < f 0)
+    (hS_ne : {t ∈ Ioc 0 b |
+      0 ≤ f t ^ (1 / (m : ℝ)) - f 0 ^ (1 / (m : ℝ)) * (1 - t / s)}.Nonempty) :
+    let h : ℝ → ℝ := (Icc a₀ s).indicator (fun t => f 0 * (1 - t / s) ^ m)
+    let t₁ : ℝ := sSup {t ∈ Ioc 0 b |
+      0 ≤ f t ^ (1 / (m : ℝ)) - f 0 ^ (1 / (m : ℝ)) * (1 - t / s)}
+    (∀ t ∈ Iio (0 : ℝ), (t - a₀) * (f t - h t) ≤ 0) ∧
+    (∀ t ∈ Ioi (0 : ℝ), (t - t₁) * (f t - h t) ≤ 0) := by
+  have hm_ne : m ≠ 0 := Nat.pos_iff_ne_zero.mp hm
+  set r : ℝ → ℝ := fun t => f t ^ (1 / (m : ℝ))
   set ℓ : ℝ → ℝ := fun t => r 0 * (1 - t / s)
   set q : ℝ → ℝ := fun t => r t - ℓ t
-  have hℓ_pow : ∀ t : ℝ, ℓ t ^ m = g t := fun t => by
-    dsimp only [ℓ, g]
-    rw [mul_pow, hr_pow 0]
+  set g : ℝ → ℝ := fun t => f 0 * (1 - t / s) ^ m
+  set h : ℝ → ℝ := (Icc a₀ s).indicator g
+  set S : Set ℝ := {t ∈ Ioc 0 b | 0 ≤ q t}
+  have hr_nn : ∀ t, 0 ≤ r t := fun t => Real.rpow_nonneg (hf_nn t) _
+  have hr0_pos : 0 < r 0 := Real.rpow_pos_of_pos hf0_pos _
+  have hr_pow : ∀ t, r t ^ m = f t := fun t => by
+    dsimp only [r]; rw [one_div]; exact Real.rpow_inv_natCast_pow (hf_nn t) hm_ne
+  have hℓ_pow : ∀ t, ℓ t ^ m = g t := fun t => by
+    dsimp only [ℓ, g]; rw [mul_pow, hr_pow 0]
   have hq_conc : ConcaveOn ℝ (Icc a b) q := by
     refine ⟨convex_Icc a b, fun x hx y hy u v hu hv huv => ?_⟩
     have hr_c := hf_conc.2 hx hy hu hv huv
     have hℓ_aff : u * ℓ x + v * ℓ y = ℓ (u * x + v * y) := by
       dsimp only [ℓ]
-      have : u + v = 1 := huv
       calc
         u * (r 0 * (1 - x / s)) + v * (r 0 * (1 - y / s))
           = r 0 * ((u + v) - (u * x + v * y) / s) := by ring
-        _ = r 0 * (1 - (u * x + v * y) / s) := by rw [this]
+        _ = r 0 * (1 - (u * x + v * y) / s) := by rw [huv]
     simp only [q, smul_eq_mul] at hr_c ⊢
     linarith
   have hq0 : q 0 = 0 := by simp [q, ℓ]
-  set S : Set ℝ := {t ∈ Ioc 0 b | 0 ≤ q t}
-  have hS_ne : S.Nonempty := by
-    by_contra hS_empty
-    rw [Set.not_nonempty_iff_eq_empty] at hS_empty
-    have hq_neg : ∀ t ∈ Ioc 0 b, q t < 0 := fun t ht => by
-      by_contra hge
-      have hmem : t ∈ S := ⟨ht, not_lt.mp hge⟩
-      rw [hS_empty] at hmem
-      exact hmem
-    have hlt_Ioc : ∀ t ∈ Ioc 0 b, f t < h t := fun t ht => by
-      have hqt : r t < ℓ t := sub_neg.mp (hq_neg t ht)
-      have hℓ_pos : 0 < ℓ t := (hr_nn t).trans_lt hqt
-      have hts : t < s := by
-        have h1 : 0 < 1 - t / s := by
-          dsimp only [ℓ] at hℓ_pos
-          exact pos_of_mul_pos_right hℓ_pos hr0_pos.le
-        have h2 : t / s < 1 := by linarith
-        exact (div_lt_one hs_pos).mp h2
-      have hmem_Icc : t ∈ Icc a₀ s := ⟨ha₀_neg.le.trans ht.1.le, hts.le⟩
-      have hht : h t = g t := indicator_of_mem hmem_Icc g
-      rw [hht, ← hr_pow t, ← hℓ_pow t]
-      exact pow_lt_pow_left₀ hqt (hr_nn t) hm_ne
-    have hle_Ioi : ∀ t ∈ Ioi (0 : ℝ), f t ≤ h t := fun t ht => by
-      by_cases htb : t ≤ b
-      · exact (hlt_Ioc t ⟨ht, htb⟩).le
-      · have hf0 : f t = 0 := hf_zero t (fun hmem => htb hmem.2)
-        rw [hf0]
-        dsimp only [h]
-        by_cases hm' : t ∈ Icc a₀ s
-        · rw [indicator_of_mem hm']
-          have h1 : 0 ≤ 1 - t / s := sub_nonneg.mpr ((div_le_one hs_pos).mpr hm'.2)
-          exact mul_nonneg hf0_pos.le (pow_nonneg h1 m)
-        · rw [indicator_of_notMem hm']
-    have hdiff_int0 : ∫ t in Ioi (0 : ℝ), (h t - f t) = 0 := by
-      rw [integral_sub hh_int.integrableOn hf_int.integrableOn, hI_pos_h, sub_self]
-    have hae0 : (fun t => h t - f t) =ᵐ[volume.restrict (Ioi 0)] 0 := by
-      refine (integral_eq_zero_iff_of_nonneg_ae ?_
-        (hh_int.sub hf_int).integrableOn).mp hdiff_int0
-      filter_upwards [ae_restrict_mem measurableSet_Ioi] with t ht
-      exact sub_nonneg.mpr (hle_Ioi t ht)
-    have hsub : Ioc (0 : ℝ) b ⊆ {t | h t - f t ≠ 0} := fun t ht =>
-      sub_ne_zero.mpr (hlt_Ioc t ht).ne'
-    have hsub2 : Ioc (0 : ℝ) b ⊆ Ioi (0 : ℝ) := fun t ht => ht.1
-    have hmeas0 : volume (Ioc (0 : ℝ) b) = 0 := by
-      have h1 : volume.restrict (Ioi (0 : ℝ)) {t | h t - f t ≠ 0} = 0 := ae_iff.mp hae0
-      have h2 : volume (Ioc (0 : ℝ) b) ≤
-          volume.restrict (Ioi (0 : ℝ)) {t | h t - f t ≠ 0} := by
-        rw [Measure.restrict_apply' measurableSet_Ioi]
-        exact measure_mono (subset_inter hsub hsub2)
-      exact le_antisymm (h2.trans_eq h1) bot_le
-    rw [Real.volume_Ioc, sub_zero, ENNReal.ofReal_eq_zero] at hmeas0
-    linarith
   have hS_bdd : BddAbove S := ⟨b, fun _ ht => ht.1.2⟩
   set t₁ : ℝ := sSup S
   have ⟨u₀, hu₀S⟩ := hS_ne
-  have ht₁_pos : 0 < t₁ := hu₀S.1.1.trans_le (le_csSup hS_bdd hu₀S)
-  -- Negative half: `(t - a₀) * (f t - h t) ≤ 0` for all `t < 0`.
-  have hneg_point : ∀ t ∈ Iio (0 : ℝ), (t - a₀) * (f t - h t) ≤ 0 := fun t ht => by
-    have ht_neg : t < 0 := ht
+  refine ⟨fun t ht => ?_, fun t ht => ?_⟩
+  · have ht_neg : t < 0 := ht
     by_cases hta0 : a₀ ≤ t
     · have hts : t ≤ s := ht_neg.le.trans hs_pos.le
       have hmem_Icc : t ∈ Icc a₀ s := ⟨hta0, hts⟩
@@ -792,9 +809,8 @@ theorem grunbaum_one_dim {m : ℕ} (hm : 1 ≤ m) {a b : ℝ} (ha : a < 0) (hb :
           rw [harg, hq0] at hcomb
           simp only [smul_eq_mul] at hcomb
           have hqt_le : q t ≤ 0 := by nlinarith [hu₀S.2]
-          have hrt_le : r t ≤ ℓ t := sub_nonpos.mp hqt_le
           rw [← hr_pow t, ← hℓ_pow t]
-          exact pow_le_pow_left₀ (hr_nn t) hrt_le m
+          exact pow_le_pow_left₀ (hr_nn t) (sub_nonpos.mp hqt_le) m
         · rw [hf_zero t (fun hmem => hta hmem.1)]
           have h1 : 0 ≤ 1 - t / s := sub_nonneg.mpr ((div_le_one hs_pos).mpr hts)
           exact mul_nonneg hf0_pos.le (pow_nonneg h1 m)
@@ -803,12 +819,9 @@ theorem grunbaum_one_dim {m : ℕ} (hm : 1 ≤ m) {a b : ℝ} (ha : a < 0) (hb :
     · have hht : h t = 0 := indicator_of_notMem (fun (hmem : t ∈ Icc a₀ s) => hta0 hmem.1) g
       rw [hht, sub_zero]
       exact mul_nonpos_of_nonpos_of_nonneg (sub_nonpos.mpr (not_le.mp hta0).le) (hf_nn t)
-  -- Positive half: `(t - t₁) * (f t - h t) ≤ 0` for all `t > 0`.
-  have hpos_point : ∀ t ∈ Ioi (0 : ℝ), (t - t₁) * (f t - h t) ≤ 0 := fun t ht => by
-    have ht_pos : 0 < t := ht
+  · have ht_pos : 0 < t := ht
     rcases lt_trichotomy t t₁ with hlt | rfl | hgt
-    · -- `0 < t < t₁`: `f t ≥ h t`
-      obtain ⟨u, huS, htu⟩ := exists_lt_of_lt_csSup hS_ne hlt
+    · obtain ⟨u, huS, htu⟩ := exists_lt_of_lt_csSup hS_ne hlt
       have hu_pos : 0 < u := huS.1.1
       have h0_Icc : (0 : ℝ) ∈ Icc a b := ⟨ha.le, hb.le⟩
       have hu_Icc : u ∈ Icc a b := ⟨ha.le.trans hu_pos.le, huS.1.2⟩
@@ -821,8 +834,7 @@ theorem grunbaum_one_dim {m : ℕ} (hm : 1 ≤ m) {a b : ℝ} (ha : a < 0) (hb :
         exact div_mul_cancel₀ t hu_pos.ne'
       rw [harg, hq0] at hcomb
       simp only [smul_eq_mul, mul_zero, zero_add] at hcomb
-      have hqt_ge : 0 ≤ q t := (mul_nonneg hθ0 huS.2).trans hcomb
-      have hrt_ge : ℓ t ≤ r t := sub_nonneg.mp hqt_ge
+      have hrt_ge : ℓ t ≤ r t := sub_nonneg.mp ((mul_nonneg hθ0 huS.2).trans hcomb)
       have hh_le : h t ≤ f t := by
         dsimp only [h]
         by_cases hmem : t ∈ Icc a₀ s
@@ -834,8 +846,7 @@ theorem grunbaum_one_dim {m : ℕ} (hm : 1 ≤ m) {a b : ℝ} (ha : a < 0) (hb :
           exact hf_nn t
       exact mul_nonpos_of_nonpos_of_nonneg (sub_nonpos.mpr hlt.le) (sub_nonneg.mpr hh_le)
     · simp
-    · -- `t₁ < t`: `f t ≤ h t`
-      have hfle : f t ≤ h t := by
+    · have hfle : f t ≤ h t := by
         by_cases htb : t ≤ b
         · have hnotS : t ∉ S := fun hmem => not_lt_of_ge (le_csSup hS_bdd hmem) hgt
           have hqt_neg : q t < 0 := by
@@ -858,7 +869,49 @@ theorem grunbaum_one_dim {m : ℕ} (hm : 1 ≤ m) {a b : ℝ} (ha : a < 0) (hb :
             exact mul_nonneg hf0_pos.le (pow_nonneg h1 m)
           · rw [indicator_of_notMem hmem]
       exact mul_nonpos_of_nonneg_of_nonpos (sub_nonneg.mpr hgt.le) (sub_nonpos.mpr hfle)
-  -- Integrate both halves and combine to get `0 ≤ ∫ t * h t`.
+
+/-- **One-Dimensional Grünbaum Inequality for `1 / m`-Concave Densities:**
+if `m ≥ 1` and `f : ℝ → ℝ` is nonnegative, vanishes outside `[a, b]` (`a < 0 < b`), has
+`t ↦ f t ^ (1 / m)` concave on `[a, b]`, is integrable with `∫ f > 0` and zero first moment
+`∫ t * f t = 0`, then
+$$\int_0^\infty f(t)\,dt \ge \left(\frac{m + 1}{m + 2}\right)^{m + 1}
+  \int_{-\infty}^\infty f(t)\,dt.$$ -/
+theorem grunbaum_one_dim {m : ℕ} (hm : 1 ≤ m) {a b : ℝ} (ha : a < 0) (hb : 0 < b)
+    {f : ℝ → ℝ} (hf_nn : ∀ t, 0 ≤ f t) (hf_zero : ∀ t, t ∉ Icc a b → f t = 0)
+    (hf_conc : ConcaveOn ℝ (Icc a b) (fun t => f t ^ (1 / (m : ℝ))))
+    (hf_int : Integrable f volume) (hf_pos : 0 < ∫ t, f t) (hf_cent : ∫ t, t * f t = 0) :
+    (((m + 1 : ℕ) : ℝ) / ((m + 2 : ℕ) : ℝ)) ^ (m + 1) * (∫ t, f t) ≤
+      ∫ t in Ioi (0 : ℝ), f t := by
+  have htf_int : Integrable (fun t : ℝ => t * f t) volume :=
+    integrable_continuous_mul_of_eq_zero_outside_Icc hf_int hf_zero continuous_id
+  set I_pos : ℝ := ∫ t in Ioi (0 : ℝ), f t
+  set I_neg : ℝ := ∫ t in Iio (0 : ℝ), f t
+  have hI_sum : ∫ t, f t = I_neg + I_pos := integral_Iio_zero_add_Ioi_zero hf_int
+  obtain ⟨hI_pos, hI_neg⟩ := grunbaum_half_integrals_pos hf_nn hf_zero hf_int hf_pos hf_cent
+  have hf0_pos : 0 < f 0 := grunbaum_val_zero_pos hm hf_nn hf_zero hf_conc hI_pos hI_neg
+  set I_tot : ℝ := ∫ t, f t
+  set M : ℕ := m + 1
+  have hM_rpos : (0 : ℝ) < M := Nat.cast_pos.mpr (by omega)
+  have hM1_rpos : (0 : ℝ) < (m + 2 : ℕ) := Nat.cast_pos.mpr (by omega)
+  set s : ℝ := (M : ℝ) * I_pos / f 0
+  have hs_pos : 0 < s := by positivity
+  set R : ℝ := ((I_neg + I_pos) / I_pos) ^ (1 / (M : ℝ))
+  have hratio_gt : 1 < (I_neg + I_pos) / I_pos := by rw [one_lt_div hI_pos]; linarith
+  have hR_gt : 1 < R := Real.one_lt_rpow hratio_gt (one_div_pos.mpr hM_rpos)
+  have hR_pow : R ^ M = I_tot / I_pos := by
+    dsimp only [R]; rw [one_div, ← hI_sum]
+    exact Real.rpow_inv_natCast_pow (div_nonneg hf_pos.le hI_pos.le) (by omega)
+  set a₀ : ℝ := s * (1 - R)
+  have ha₀_neg : a₀ < 0 := mul_neg_of_pos_of_neg hs_pos (sub_neg.mpr hR_gt)
+  set h : ℝ → ℝ := (Icc a₀ s).indicator (fun t => f 0 * (1 - t / s) ^ m)
+  obtain ⟨hh_int, hth_int, hI_pos_h, hI_neg_h, hth_val⟩ :=
+    grunbaum_cone_integrals (m := m) hf0_pos hI_pos hI_neg
+  have hS_ne := grunbaum_single_crossing_nonempty hm hb ha₀_neg hs_pos hf_nn hf_zero hf_int
+    hf0_pos hh_int hI_pos_h
+  set t₁ : ℝ := sSup {t ∈ Ioc 0 b |
+    0 ≤ f t ^ (1 / (m : ℝ)) - f 0 ^ (1 / (m : ℝ)) * (1 - t / s)}
+  obtain ⟨hneg_point, hpos_point⟩ :=
+    grunbaum_single_crossing_pointwise hm ha hb ha₀_neg hs_pos hf_nn hf_zero hf_conc hf0_pos hS_ne
   have hneg_int_le : ∫ t in Iio (0 : ℝ), t * (f t - h t) ≤ 0 := by
     have h1 : ∫ t in Iio (0 : ℝ), (t - a₀) * (f t - h t) ≤ 0 :=
       setIntegral_nonpos measurableSet_Iio hneg_point
@@ -892,14 +945,12 @@ theorem grunbaum_one_dim {m : ℕ} (hm : 1 ≤ m) {a b : ℝ} (ha : a < 0) (hb :
       have heq : (fun t : ℝ => t * (f t - h t)) = fun t => t * f t - t * h t := by ext t; ring
       rw [heq]; exact htf_int.sub hth_int
     have htot_le : ∫ t, t * (f t - h t) ≤ 0 := by
-      rw [hsplit hdiff_int]
-      linarith
+      rw [integral_Iio_zero_add_Ioi_zero hdiff_int]; linarith
     have htot_eq : ∫ t, t * (f t - h t) = (∫ t, t * f t) - ∫ t, t * h t := by
       have heq : (fun t : ℝ => t * (f t - h t)) = fun t => t * f t - t * h t := by ext t; ring
       rw [heq, integral_sub htf_int hth_int]
     rw [htot_eq, hf_cent, zero_sub] at htot_le
     linarith
-  -- Deduce `(m + 1) * R ≤ m + 2` and raise to power `m + 1`.
   rw [hth_val] at hth_nonneg
   have hfac_pos : 0 < f 0 * (s ^ 2 * R ^ M / ((M : ℝ) * ((m + 2 : ℕ) : ℝ))) := by
     have hR0 : 0 < R := zero_lt_one.trans hR_gt
@@ -907,29 +958,24 @@ theorem grunbaum_one_dim {m : ℕ} (hm : 1 ≤ m) {a b : ℝ} (ha : a < 0) (hb :
   have hR_le : (M : ℝ) * R ≤ ((m + 2 : ℕ) : ℝ) := by
     have h := nonneg_of_mul_nonneg_right hth_nonneg hfac_pos
     linarith
-  have hR_div : R ≤ ((m + 2 : ℕ) : ℝ) / (M : ℝ) :=
-    (le_div_iff₀ hM_rpos).mpr (by linarith)
+  have hR_div : R ≤ ((m + 2 : ℕ) : ℝ) / (M : ℝ) := (le_div_iff₀ hM_rpos).mpr (by linarith)
   have hpow_le : I_tot / I_pos ≤ (((m + 2 : ℕ) : ℝ) / (M : ℝ)) ^ M := by
     rw [← hR_pow]
     exact pow_le_pow_left₀ (zero_lt_one.trans hR_gt).le hR_div M
-  have hfinal : (((m + 1 : ℕ) : ℝ) / ((m + 2 : ℕ) : ℝ)) ^ (m + 1) * I_tot ≤ I_pos := by
-    have h1 : I_tot ≤ (((m + 2 : ℕ) : ℝ) / (M : ℝ)) ^ M * I_pos :=
-      (div_le_iff₀ hI_pos).mp hpow_le
-    have hinv : (((m + 1 : ℕ) : ℝ) / ((m + 2 : ℕ) : ℝ)) ^ M *
-        (((m + 2 : ℕ) : ℝ) / (M : ℝ)) ^ M = 1 := by
-      rw [← mul_pow]
-      have : ((m + 1 : ℕ) : ℝ) / ((m + 2 : ℕ) : ℝ) * (((m + 2 : ℕ) : ℝ) / (M : ℝ)) = 1 := by
-        dsimp only [M]; field_simp [hM_rpos.ne', hM1_rpos.ne']
-      rw [this, one_pow]
-    calc
-      (((m + 1 : ℕ) : ℝ) / ((m + 2 : ℕ) : ℝ)) ^ (m + 1) * I_tot
-        ≤ (((m + 1 : ℕ) : ℝ) / ((m + 2 : ℕ) : ℝ)) ^ M *
-            ((((m + 2 : ℕ) : ℝ) / (M : ℝ)) ^ M * I_pos) := by
-          gcongr
-      _ = ((((m + 1 : ℕ) : ℝ) / ((m + 2 : ℕ) : ℝ)) ^ M *
-            (((m + 2 : ℕ) : ℝ) / (M : ℝ)) ^ M) * I_pos := by ring
-      _ = I_pos := by rw [hinv, one_mul]
-  exact hfinal
+  have h1 : I_tot ≤ (((m + 2 : ℕ) : ℝ) / (M : ℝ)) ^ M * I_pos := (div_le_iff₀ hI_pos).mp hpow_le
+  have hinv : (((m + 1 : ℕ) : ℝ) / ((m + 2 : ℕ) : ℝ)) ^ M *
+      (((m + 2 : ℕ) : ℝ) / (M : ℝ)) ^ M = 1 := by
+    rw [← mul_pow]
+    have : ((m + 1 : ℕ) : ℝ) / ((m + 2 : ℕ) : ℝ) * (((m + 2 : ℕ) : ℝ) / (M : ℝ)) = 1 := by
+      dsimp only [M]; field_simp [hM_rpos.ne', hM1_rpos.ne']
+    rw [this, one_pow]
+  calc
+    (((m + 1 : ℕ) : ℝ) / ((m + 2 : ℕ) : ℝ)) ^ (m + 1) * I_tot
+      ≤ (((m + 1 : ℕ) : ℝ) / ((m + 2 : ℕ) : ℝ)) ^ M *
+          ((((m + 2 : ℕ) : ℝ) / (M : ℝ)) ^ M * I_pos) := by gcongr
+    _ = ((((m + 1 : ℕ) : ℝ) / ((m + 2 : ℕ) : ℝ)) ^ M *
+          (((m + 2 : ℕ) : ℝ) / (M : ℝ)) ^ M) * I_pos := by ring
+    _ = I_pos := by rw [hinv, one_mul]
 
 variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] [FiniteDimensional ℝ E]
   [MeasurableSpace E] [BorelSpace E]
@@ -1162,7 +1208,7 @@ theorem grunbaum_inequality_exp [Nontrivial E] (μ : Measure E) [μ.IsAddHaarMea
       calc
         (1 + (d : ℝ)⁻¹) ^ d ≤ (Real.exp (d : ℝ)⁻¹) ^ d :=
           pow_le_pow_left₀ (by positivity) (by linarith [Real.add_one_le_exp (d : ℝ)⁻¹]) d
-        _ = Real.exp ((d : ℝ) * (d : ℝ)⁻¹) := by rw [← Real.exp_nat_mul]
+        _ = Real.exp ((d : ℝ) * (d : ℝ)⁻¹) := by rw [← Real.exp_natCast_mul]
         _ = Real.exp 1 := by rw [mul_inv_cancel₀ hd_pos.ne']
     have hinv : ((d : ℝ) / ((d + 1 : ℕ) : ℝ)) ^ d = ((1 + (d : ℝ)⁻¹) ^ d)⁻¹ := by
       rw [← inv_pow]

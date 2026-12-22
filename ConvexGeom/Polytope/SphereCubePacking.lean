@@ -471,7 +471,7 @@ private lemma sum_tangent_volume_bounds {d : ℕ} (hd : 2 ≤ d) {r : ℝ}
         ext u; simp [hyperplaneRadialProj, hyperplaneFullCone, hyperplaneRayCone]]
       exact ((measurableSet_hyperplaneRayCone (huF idx) one_pos
         (hΩ_comp idx).isClosed.measurableSet measurableSet_Ioi Subset.rfl).preimage
-        continuous_subtype_val.measurable).nullMeasurableSet
+        continuous_subtypeVal.measurable).nullMeasurableSet
     rw [hcover, measure_univ, tsum_fintype] at hunion
     have htoR := congrArg ENNReal.toReal hunion
     rw [ENNReal.toReal_one, ENNReal.toReal_sum fun _ _ => measure_ne_top _ _] at htoR
@@ -524,24 +524,24 @@ private lemma aedisjoint_of_open_cone_disjoint {d : ℕ} (hd : 2 ≤ d) {Idx : T
 private lemma exists_faceSubcube_ray {d m L₀ : ℕ} (hd : 2 ≤ d) (hL₀ : 1 ≤ L₀)
     (skipIdx : Fin d → Fin m ↪ Fin d) (u : sphere (0 : EuclideanSpace ℝ (Fin d)) 1) :
     ∃ (i : Fin d) (s : Bool) (c : Fin m → Fin L₀) (x : EuclideanSpace ℝ (Fin d)) (t : ℝ),
-      0 < t ∧ u.1 = t • x ∧ x i = (if s then (1 : ℝ) else -1) ∧
+      0 < t ∧ u.val = t • x ∧ x i = (if s then (1 : ℝ) else -1) ∧
       ∀ q : Fin m, x (skipIdx i q) ∈
         Icc (-1 + 2 * ((c q : ℕ) : ℝ) / (L₀ : ℝ)) (-1 + 2 * (((c q : ℕ) : ℝ) + 1) / (L₀ : ℝ)) := by
-  have hu_norm : ‖u.1‖ = 1 := mem_sphere_zero_iff_norm.mp u.2
+  have hu_norm : ‖u.val‖ = 1 := mem_sphere_zero_iff_norm.mp u.property
   have hL₀_pos : (0 : ℝ) < L₀ := Nat.cast_pos.mpr hL₀
-  obtain ⟨i, _, himax⟩ := Finset.exists_max_image Finset.univ (fun j : Fin d => |u.1 j|)
+  obtain ⟨i, _, himax⟩ := Finset.exists_max_image Finset.univ (fun j : Fin d => |u.val j|)
     ⟨⟨0, by omega⟩, Finset.mem_univ _⟩
-  have hMi_pos : 0 < |u.1 i| := by
+  have hMi_pos : 0 < |u.val i| := by
     by_contra h0; push Not at h0
-    have hu0 : u.1 = 0 := by
+    have hu0 : u.val = 0 := by
       ext j; exact abs_eq_zero.mp (le_antisymm ((himax j (Finset.mem_univ j)).trans h0)
         (abs_nonneg _))
     rw [hu0, norm_zero] at hu_norm; norm_num at hu_norm
-  let x : EuclideanSpace ℝ (Fin d) := |u.1 i|⁻¹ • u.1
-  let s : Bool := decide (0 ≤ u.1 i)
+  let x : EuclideanSpace ℝ (Fin d) := |u.val i|⁻¹ • u.val
+  let s : Bool := decide (0 ≤ u.val i)
   have hxi : x i = if s then (1 : ℝ) else -1 := by
-    change |u.1 i|⁻¹ * u.1 i = _
-    by_cases hpos : 0 ≤ u.1 i
+    change |u.val i|⁻¹ * u.val i = _
+    by_cases hpos : 0 ≤ u.val i
     · simp only [s, decide_eq_true hpos, ↓reduceIte, abs_of_nonneg hpos]
       exact inv_mul_cancel₀ (by linarith [abs_of_nonneg hpos])
     · push Not at hpos
@@ -549,7 +549,7 @@ private lemma exists_faceSubcube_ray {d m L₀ : ℕ} (hd : 2 ≤ d) (hL₀ : 1 
         abs_of_neg hpos]; field_simp [hpos.ne]
   have hx_le1 : ∀ q : Fin m, x (skipIdx i q) ∈ Icc (-1 : ℝ) 1 := fun q =>
     abs_le.mp (by
-      change |(|u.1 i|⁻¹ * u.1 (skipIdx i q))| ≤ 1
+      change |(|u.val i|⁻¹ * u.val (skipIdx i q))| ≤ 1
       rw [abs_mul, abs_inv, abs_abs, inv_mul_le_iff₀ hMi_pos, mul_one]
       exact himax _ (Finset.mem_univ _))
   have hex_c : ∀ q : Fin m, ∃ c : Fin L₀, x (skipIdx i q) ∈
@@ -574,7 +574,7 @@ private lemma exists_faceSubcube_ray {d m L₀ : ℕ} (hd : 2 ≤ d) (hL₀ : 1 
           mul_div_cancel_right₀ _ hL₀_pos.ne']
         linarith [(hx_le1 q).2]
   choose c hc using hex_c
-  exact ⟨i, s, c, x, |u.1 i|, hMi_pos,
+  exact ⟨i, s, c, x, |u.val i|, hMi_pos,
     by dsimp only [x]; rw [smul_smul, mul_inv_cancel₀ hMi_pos.ne', one_smul], hxi, hc⟩
 
 /-- Open-cone disjointness between distinct subcubes of `∂[-1, 1]^d`. -/
@@ -599,7 +599,7 @@ private lemma faceSubcube_dopen_disjoint {d m L₀ : ℕ} (hL₀ : 1 ≤ L₀)
       -1 + 2 * (((c : ℕ) : ℝ) + 1) / (L₀ : ℝ) ≤ 1 := fun c =>
     ⟨by have : (0 : ℝ) ≤ 2 * ((c : ℕ) : ℝ) / (L₀ : ℝ) := by positivity
         linarith,
-     by have hlt : ((c : ℕ) : ℝ) + 1 ≤ (L₀ : ℝ) := by exact_mod_cast Nat.succ_le_of_lt c.2
+     by have hlt : ((c : ℕ) : ℝ) + 1 ≤ (L₀ : ℝ) := by exact_mod_cast Nat.succ_le_of_lt c.isLt
         have : 2 * (((c : ℕ) : ℝ) + 1) / (L₀ : ℝ) ≤ 2 := by rw [div_le_iff₀ hL₀_pos]; linarith
         linarith⟩
   rintro ⟨i₁, s₁, c₁⟩ ⟨i₂, s₂, c₂⟩ hne
@@ -637,7 +637,7 @@ private lemma faceSubcube_dopen_disjoint {d m L₀ : ℕ} (hL₀ : 1 ≤ L₀)
     by_contra hq
     have h1 := hDopen_q ⟨i₁, s₁, c₁⟩ x₁ hx₁ q; rw [hx_eq] at h1
     have h2 := hD_q ⟨i₁, s₁, c₂⟩ x₂ hx₂ q
-    have hsep : ∀ {a b : Fin L₀}, a.1 < b.1 →
+    have hsep : ∀ {a b : Fin L₀}, a.val < b.val →
         -1 + 2 * (((a : ℕ) : ℝ) + 1) / (L₀ : ℝ) ≤ -1 + 2 * ((b : ℕ) : ℝ) / (L₀ : ℝ) :=
       fun {a b} hlt => by
         have hle : ((a : ℕ) : ℝ) + 1 ≤ ((b : ℕ) : ℝ) := by
@@ -694,14 +694,15 @@ private lemma exists_faceSubcubeCover {d : ℕ} (hd : 2 ≤ d) {r : ℝ} (hr0 : 
   let D : FaceIdx → Set (EuclideanSpace ℝ (Fin d)) := fun idx => axisBox (loVec idx) (hiVec idx)
   let Dopen : FaceIdx → Set (EuclideanSpace ℝ (Fin d)) := fun ⟨i, s, c⟩ =>
     {x | x i = faceSign s ∧ ∀ j : Fin d, j ≠ i → x j ∈ Ioo (loVec ⟨i, s, c⟩ j) (hiVec ⟨i, s, c⟩ j)}
+  have hchoose_skip : ∀ (i : Fin d) (q : Fin m),
+      Classical.choose (hskip_surj i (skipIdx i q) (hskip_ne i q)) = q := fun i q =>
+    (skipIdx i).injective (Classical.choose_spec (hskip_surj i (skipIdx i q) (hskip_ne i q)))
   have hlo_q : ∀ (i : Fin d) (s : Bool) (c : Fin m → Fin L₀) (q : Fin m),
       loVec ⟨i, s, c⟩ (skipIdx i q) = subLo (c q) := fun i s c q => by
-    have hne := hskip_ne i q; simp only [loVec, hne, ↓reduceDIte]
-    congr 2; exact (skipIdx i).injective (Classical.choose_spec (hskip_surj i (skipIdx i q) hne))
+    simp only [loVec, hskip_ne i q, ↓reduceDIte, hchoose_skip]
   have hhi_q : ∀ (i : Fin d) (s : Bool) (c : Fin m → Fin L₀) (q : Fin m),
       hiVec ⟨i, s, c⟩ (skipIdx i q) = subHi (c q) := fun i s c q => by
-    have hne := hskip_ne i q; simp only [hiVec, hne, ↓reduceDIte]
-    congr 2; exact (skipIdx i).injective (Classical.choose_spec (hskip_surj i (skipIdx i q) hne))
+    simp only [hiVec, hskip_ne i q, ↓reduceDIte, hchoose_skip]
   have hD_i : ∀ (idx : FaceIdx) {x : EuclideanSpace ℝ (Fin d)}, x ∈ D idx →
       x idx.1 = faceSign idx.2.1 := fun ⟨i, s, c⟩ x hx => by
     have h1 := hx i; simp only [loVec, hiVec, ↓reduceDIte, mem_Icc] at h1; linarith
@@ -715,14 +716,12 @@ private lemma exists_faceSubcubeCover {d : ℕ} (hd : 2 ≤ d) {r : ℝ} (hr0 : 
     simp [centerPt]
   have hcenter_q : ∀ (idx : FaceIdx) (q : Fin m),
       centerPt idx (skipIdx idx.1 q) = subMid (idx.2.2 q) := fun ⟨i, s, c⟩ q => by
-    have hne := hskip_ne i q; simp only [centerPt, hne, ↓reduceDIte]
-    congr 2; exact (skipIdx i).injective (Classical.choose_spec (hskip_surj i (skipIdx i q) hne))
-  have hcenter_ge : ∀ idx : FaceIdx, 1 ≤ ‖centerPt idx‖ := fun idx => by
-    have h1 : |centerPt idx idx.1| ≤ ‖centerPt idx‖ := by
-      simpa using PiLp.norm_apply_le (centerPt idx) idx.1
-    rw [hcenter_i] at h1
-    have : |faceSign idx.2.1| = 1 := by cases idx.2.1 <;> simp [faceSign]
-    linarith
+    simp only [centerPt, hskip_ne i q, ↓reduceDIte, hchoose_skip]
+  have hcenter_ge : ∀ idx : FaceIdx, 1 ≤ ‖centerPt idx‖ := fun ⟨i, s, c⟩ => by
+    have h1 : |centerPt ⟨i, s, c⟩ i| ≤ ‖centerPt ⟨i, s, c⟩‖ := by
+      simpa using PiLp.norm_apply_le (centerPt ⟨i, s, c⟩) i
+    rw [hcenter_i ⟨i, s, c⟩] at h1
+    cases s <;> simp only [faceSign] at h1 <;> norm_num at h1 <;> linarith
   have hcenter_ne : ∀ idx : FaceIdx, centerPt idx ≠ 0 := fun idx h => by
     have := hcenter_ge idx; rw [h, norm_zero] at this; linarith
   let uF : FaceIdx → EuclideanSpace ℝ (Fin d) := fun idx => ‖centerPt idx‖⁻¹ • centerPt idx
@@ -749,27 +748,23 @@ private lemma exists_faceSubcubeCover {d : ℕ} (hd : 2 ≤ d) {r : ℝ} (hr0 : 
           have habs : |x (skipIdx i q) - subMid (c q)| ≤ (L₀ : ℝ)⁻¹ :=
             abs_le.mpr ⟨by linarith [hq.1], by linarith [hq.2]⟩
           rw [← sq_abs, ← inv_pow]; exact pow_le_pow_left₀ (abs_nonneg _) habs 2
-      calc ∑ j : Fin d, ‖(x - centerPt ⟨i, s, c⟩) j‖ ^ 2
-          ≤ ∑ j : Fin d, (if j = i then (0 : ℝ) else ((L₀ : ℝ) ^ 2)⁻¹) :=
-            Finset.sum_le_sum fun j _ => hcoord j
-        _ = (m : ℝ) / (L₀ : ℝ) ^ 2 := by
-            rw [Finset.sum_ite, Finset.sum_const_zero, zero_add, Finset.sum_const, nsmul_eq_mul,
-              Finset.filter_ne', Finset.card_erase_of_mem (Finset.mem_univ i),
-              Finset.card_univ, Fintype.card_fin, div_eq_mul_inv]
-    have hnn : 0 ≤ Real.sqrt (m : ℝ) / (L₀ : ℝ) := by positivity
+      exact (Finset.sum_le_sum fun j _ => hcoord j).trans_eq (by
+        rw [Finset.sum_ite, Finset.sum_const_zero, zero_add, Finset.sum_const, nsmul_eq_mul,
+          Finset.filter_ne', Finset.card_erase_of_mem (Finset.mem_univ i),
+          Finset.card_univ, Fintype.card_fin, div_eq_mul_inv])
     have hrhs_sq : (Real.sqrt (m : ℝ) / (L₀ : ℝ)) ^ 2 = (m : ℝ) / (L₀ : ℝ) ^ 2 := by
       rw [div_pow, Real.sq_sqrt hm_pos.le]
-    nlinarith [norm_nonneg (x - centerPt ⟨i, s, c⟩)]
+    nlinarith [norm_nonneg (x - centerPt ⟨i, s, c⟩), div_nonneg (Real.sqrt_nonneg m) hL₀_pos.le]
   have hD_inner : ∀ idx : FaceIdx, ∀ x ∈ D idx, (1 : ℝ) / 2 ≤ ⟪x, uF idx⟫ := fun idx x hx => by
     have h1 : ⟪centerPt idx, uF idx⟫ = ‖centerPt idx‖ := by
       dsimp only [uF]
       rw [inner_smul_right, real_inner_self_eq_norm_sq, sq, ← mul_assoc,
         inv_mul_cancel₀ (norm_ne_zero_iff.mpr (hcenter_ne idx)), one_mul]
-    have hsplit : ⟪x, uF idx⟫ = ‖centerPt idx‖ + ⟪x - centerPt idx, uF idx⟫ := by
-      rw [inner_sub_left, h1]; ring
     have hcs := abs_real_inner_le_norm (x - centerPt idx) (uF idx)
     rw [huF idx, mul_one, abs_le] at hcs
-    linarith [hcenter_ge idx, hD_dist idx hx, hrad_half]
+    linarith [hcenter_ge idx, hD_dist idx hx, hrad_half,
+      show ⟪x, uF idx⟫ = ‖centerPt idx‖ + ⟪x - centerPt idx, uF idx⟫ by
+        rw [inner_sub_left, h1]; ring]
   let Ωset : (idx : FaceIdx) → Set (ℝ ∙ uF idx)ᗮ := fun idx => gnomonicProj (uF idx) '' D idx
   have hΩ_ball : ∀ idx : FaceIdx, Ωset idx ⊆ closedBall (0 : (ℝ ∙ uF idx)ᗮ) r := by
     rintro idx _ ⟨x, hx, rfl⟩
@@ -789,17 +784,13 @@ private lemma exists_faceSubcubeCover {d : ℕ} (hd : 2 ≤ d) {r : ℝ} (hr0 : 
       (x - centerPt idx)
     have hinv : ⟪x, uF idx⟫⁻¹ ≤ 2 := by
       rw [inv_le_comm₀ hin (by norm_num : (0 : ℝ) < 2)]; linarith [hD_inner idx x hx]
-    calc ⟪x, uF idx⟫⁻¹ * ‖(ℝ ∙ uF idx)ᗮ.orthogonalProjectionOnto (x - centerPt idx)‖
-        ≤ 2 * (Real.sqrt (m : ℝ) / (L₀ : ℝ)) :=
-          mul_le_mul hinv (hop.trans (hD_dist idx hx)) (norm_nonneg _) (by norm_num)
-      _ = 2 * Real.sqrt (m : ℝ) / (L₀ : ℝ) := by ring
-      _ ≤ r := hL₀_bound.le
+    have hmul := mul_le_mul hinv (hop.trans (hD_dist idx hx)) (norm_nonneg _) (by norm_num)
+    linarith [mul_div_assoc (2 : ℝ) (Real.sqrt (m : ℝ)) (L₀ : ℝ)]
   have hΩ_conv : ∀ idx : FaceIdx, Convex ℝ (Ωset idx) := fun idx => by
     have hch := gnomonicProj_image_convexHull (huF idx)
       (fun x hx => lt_of_lt_of_le (by norm_num) (hD_inner idx x hx))
     rw [(convex_axisBox _ _).convexHull_eq] at hch
-    rw [show Ωset idx = convexHull ℝ (gnomonicProj (uF idx) '' D idx) from hch]
-    exact convex_convexHull ℝ _
+    exact (show Ωset idx = convexHull ℝ _ from hch) ▸ convex_convexHull ℝ _
   have hΩ_comp : ∀ idx : FaceIdx, IsCompact (Ωset idx) := fun idx =>
     (isCompact_axisBox _ _).image_of_continuousOn
       (((ℝ ∙ uF idx)ᗮ.orthogonalProjectionOnto.continuous.continuousOn).comp
@@ -866,21 +857,21 @@ private lemma cross_face_gap_disjoint {d : ℕ} {r a : ℝ} (ha : 0 < a) (hr1 : 
     {u : sphere (0 : EuclideanSpace ℝ (Fin d)) 1}
     {t_g t_k : ℝ} (ht_g : 0 < t_g) (ht_k : 0 < t_k)
     {y_k : (ℝ ∙ FC.uF idx₂)ᗮ} (hyk_int : y_k ∈ interior (FC.ΦF idx₂ '' gridCube a z_k))
-    (hu_g : u.1 = t_g • ((1 : ℝ) • FC.uF idx₁ + (FC.ΦF idx₁ x_g : EuclideanSpace ℝ (Fin d))))
-    (hu_k : u.1 = t_k • ((1 : ℝ) • FC.uF idx₂ + (y_k : EuclideanSpace ℝ (Fin d)))) : False := by
+    (hu_g : u.val = t_g • ((1 : ℝ) • FC.uF idx₁ + (FC.ΦF idx₁ x_g : EuclideanSpace ℝ (Fin d))))
+    (hu_k : u.val = t_k • ((1 : ℝ) • FC.uF idx₂ + (y_k : EuclideanSpace ℝ (Fin d)))) : False := by
   let Ωc₂ : Set (EuclideanSpace ℝ (Fin (d - 1))) := (FC.ΦF idx₂).symm '' FC.Ωset idx₂
   let y₀ : (ℝ ∙ FC.uF idx₁)ᗮ := FC.ΦF idx₁ x₀
   let v : sphere (0 : EuclideanSpace ℝ (Fin d)) 1 := hyperplaneRadialPoint (FC.huF idx₁) one_pos y₀
-  have hu_norm : ‖u.1‖ = 1 := mem_sphere_zero_iff_norm.mp u.2
-  have hu_eq_g : u.1 = ‖FC.uF idx₁ + (FC.ΦF idx₁ x_g : EuclideanSpace ℝ (Fin d))‖⁻¹ •
+  have hu_norm : ‖u.val‖ = 1 := mem_sphere_zero_iff_norm.mp u.property
+  have hu_eq_g : u.val = ‖FC.uF idx₁ + (FC.ΦF idx₁ x_g : EuclideanSpace ℝ (Fin d))‖⁻¹ •
       (FC.uF idx₁ + (FC.ΦF idx₁ x_g : EuclideanSpace ℝ (Fin d))) := by
     have h1 : t_g * ‖FC.uF idx₁ + (FC.ΦF idx₁ x_g : EuclideanSpace ℝ (Fin d))‖ = 1 := by
       have := congrArg norm hu_g
       rw [hu_norm, one_smul, norm_smul, Real.norm_eq_abs, abs_of_pos ht_g] at this; exact this.symm
     simpa [eq_inv_of_mul_eq_one_left h1] using hu_g
-  have hv_eq : v.1 = ‖FC.uF idx₁ + (y₀ : EuclideanSpace ℝ (Fin d))‖⁻¹ •
+  have hv_eq : v.val = ‖FC.uF idx₁ + (y₀ : EuclideanSpace ℝ (Fin d))‖⁻¹ •
       (FC.uF idx₁ + (y₀ : EuclideanSpace ℝ (Fin d))) := by simp [v, hyperplaneRadialPoint]
-  have hvu_dist : ‖v.1 - u.1‖ ≤ 2 * Real.sqrt ((d - 1 : ℕ) : ℝ) * a := by
+  have hvu_dist : ‖v.val - u.val‖ ≤ 2 * Real.sqrt ((d - 1 : ℕ) : ℝ) * a := by
     rw [hv_eq, hu_eq_g]
     have hge1 : 1 ≤ ‖FC.uF idx₁ + (y₀ : EuclideanSpace ℝ (Fin d))‖ := by
       rw [norm_add_orthogonal_eq_gnomonicNorm (FC.huF idx₁)]; exact one_le_gnomonicNorm _
@@ -903,7 +894,7 @@ private lemma cross_face_gap_disjoint {d : ℕ} {r a : ℝ} (ha : 0 < a) (hr1 : 
   have hyk_Ω : y_k ∈ FC.Ωset idx₂ := by
     rcases interior_subset (hz_k_sub hxk_g) with ⟨y', hy', hy'x⟩
     rw [← hxk_eq, ← hy'x, (FC.ΦF idx₂).apply_symm_apply]; exact hy'
-  have hu_in_k : 4 / 5 ≤ ⟪u.1, FC.uF idx₂⟫ := by
+  have hu_in_k : 4 / 5 ≤ ⟪u.val, FC.uF idx₂⟫ := by
     have hyk_ball : ‖(y_k : EuclideanSpace ℝ (Fin d))‖ ≤ r :=
       mem_closedBall_zero_iff.mp (FC.hΩ_ball idx₂ hyk_Ω)
     have hgn_le : gnomonicNorm y_k ≤ 5 / 4 := (gnomonicNorm_le_one_add_half_sq y_k).trans
@@ -915,16 +906,16 @@ private lemma cross_face_gap_disjoint {d : ℕ} {r a : ℝ} (ha : 0 < a) (hr1 : 
       exact eq_inv_of_mul_eq_one_left this.symm
     rw [hu_k, ht_eq, one_smul, inner_smul_left, RCLike.conj_to_real, inner_add_left,
       real_inner_self_eq_norm_sq, FC.huF idx₂, one_pow,
-      Submodule.mem_orthogonal_singleton_iff_inner_left.mp y_k.2, add_zero, mul_one,
+      Submodule.mem_orthogonal_singleton_iff_inner_left.mp y_k.property, add_zero, mul_one,
       le_inv_comm₀ (by norm_num : (0 : ℝ) < 4 / 5) (gnomonicNorm_pos y_k)]; linarith
-  have hv_in_k : 1 / 2 ≤ ⟪v.1, FC.uF idx₂⟫ := by
-    have hcs := abs_real_inner_le_norm (v.1 - u.1) (FC.uF idx₂)
+  have hv_in_k : 1 / 2 ≤ ⟪v.val, FC.uF idx₂⟫ := by
+    have hcs := abs_real_inner_le_norm (v.val - u.val) (FC.uF idx₂)
     rw [FC.huF idx₂, mul_one, abs_le] at hcs
-    rw [show ⟪v.1, FC.uF idx₂⟫ = ⟪u.1, FC.uF idx₂⟫ + ⟪v.1 - u.1, FC.uF idx₂⟫ by
+    rw [show ⟪v.val, FC.uF idx₂⟫ = ⟪u.val, FC.uF idx₂⟫ + ⟪v.val - u.val, FC.uF idx₂⟫ by
       rw [inner_sub_left]; ring]; linarith [hcs.1]
-  let w_k : (ℝ ∙ FC.uF idx₂)ᗮ := gnomonicProj (FC.uF idx₂) v.1
+  let w_k : (ℝ ∙ FC.uF idx₂)ᗮ := gnomonicProj (FC.uF idx₂) v.val
   have hwk_dist : ‖w_k - y_k‖ ≤ 9 * Real.sqrt ((d - 1 : ℕ) : ℝ) * a := by
-    have hyk_proj : gnomonicProj (FC.uF idx₂) u.1 = y_k := by
+    have hyk_proj : gnomonicProj (FC.uF idx₂) u.val = y_k := by
       rw [hu_k, one_smul]; exact gnomonicProj_smul_add (FC.huF idx₂) ht_k.ne' y_k
     dsimp only [w_k]; rw [← hyk_proj]
     exact (norm_gnomonicProj_sub_le (FC.huF idx₂) hu_norm hu_in_k hv_in_k).trans (by linarith)
@@ -955,14 +946,14 @@ private lemma cross_face_gap_disjoint {d : ℕ} {r a : ℝ} (ha : 0 < a) (hr1 : 
           rw [← hz, ← hy'x, (FC.ΦF idx₂).apply_symm_apply]; exact hy',
         fun hz => ⟨(FC.ΦF idx₂).symm z, ⟨z, hz, rfl⟩, (FC.ΦF idx₂).apply_symm_apply z⟩⟩] at hmem
     exact hmem
-  have hv_Dopen : v.1 ∈ Ioi (0 : ℝ) • FC.Dopen idx₂ :=
-    FC.hΩ_int_sub_Dopen idx₂ ⟨⟪v.1, FC.uF idx₂⟫, mem_Ioi.mpr (by linarith), w_k, hwk_Ωint, by
+  have hv_Dopen : v.val ∈ Ioi (0 : ℝ) • FC.Dopen idx₂ :=
+    FC.hΩ_int_sub_Dopen idx₂ ⟨⟪v.val, FC.uF idx₂⟫, mem_Ioi.mpr (by linarith), w_k, hwk_Ωint, by
       rw [one_smul, gnomonicProj_val (FC.huF idx₂) (by linarith), smul_smul,
         mul_inv_cancel₀ (by linarith), one_smul]⟩
   rw [FC.hΩ_eq] at hx₀_Ω
   rcases hx₀_Ω with ⟨x_D, hx_D, hx_D_eq⟩
   have hxD_in : 0 < ⟪x_D, FC.uF idx₁⟫ := lt_of_lt_of_le (by norm_num) (FC.hD_inner idx₁ x_D hx_D)
-  have hv_D : v.1 ∈ Ioi (0 : ℝ) • FC.D idx₁ :=
+  have hv_D : v.val ∈ Ioi (0 : ℝ) • FC.D idx₁ :=
     ⟨‖FC.uF idx₁ + (y₀ : EuclideanSpace ℝ (Fin d))‖⁻¹ * ⟪x_D, FC.uF idx₁⟫⁻¹,
       mul_pos (inv_pos.mpr (by
         rw [norm_add_orthogonal_eq_gnomonicNorm (FC.huF idx₁)]; exact gnomonicNorm_pos y₀))
@@ -1002,6 +993,153 @@ private lemma grid_bdy_sub_cthickening {m : ℕ} {a ρ : ℝ} (ha : 0 < a)
           rw [← ENNReal.ofReal_add (by positivity) (by positivity)]; congr 1; ring
       _ ≤ ENNReal.ofReal ρ := ENNReal.ofReal_le_ofReal hρ
 
+/-- Construct either a boundary-cell gap box or an inner-cube boundary slab gap box. -/
+private def mkGridGapBox {d K : ℕ} {r a δ : ℝ} (ha_pos : 0 < a) (hδ0 : 0 < δ)
+    (FC : FaceSubcubeCover d r) (kFace : Fin K → FC.Idx) (kGrid : Fin K → (Fin (d - 1) → ℤ)) :
+    (FC.Idx × (Fin (d - 1) → ℤ)) ⊕ (Fin K × Fin (d - 1) × Bool) → SphereGapBox d
+  | Sum.inl ⟨idx, z⟩ =>
+    { u := FC.uF idx, hu := FC.huF idx, Φ := FC.ΦF idx
+      l := fun q => (z q : ℝ) * a, r := fun q => ((z q : ℝ) + 1) * a
+      hlr := fun q => by linarith }
+  | Sum.inr ⟨k, q₀, side⟩ =>
+    { u := FC.uF (kFace k), hu := FC.huF (kFace k), Φ := FC.ΦF (kFace k)
+      l := fun q =>
+        if q = q₀ then (if side then ((kGrid k q : ℝ) + (1 - δ)) * a else (kGrid k q : ℝ) * a)
+        else (kGrid k q : ℝ) * a
+      r := fun q =>
+        if q = q₀ then (if side then ((kGrid k q : ℝ) + 1) * a else ((kGrid k q : ℝ) + δ) * a)
+        else ((kGrid k q : ℝ) + 1) * a
+      hlr := fun q => by split_ifs <;> nlinarith }
+
+/-- Disjointness of each boundary or slab gap box from every `2 δ`-shrunk interior cube. -/
+private lemma mkGridGapBox_disj {d K : ℕ} {r δ a : ℝ} (hr1 : r ≤ 1 / 2) (hδ0 : 0 < δ)
+    (hδ1 : δ ≤ 1 / 12) (ha_pos : 0 < a)
+    (ha_quarter : 2 * Real.sqrt ((d - 1 : ℕ) : ℝ) * a ≤ 1 / 4) (FC : FaceSubcubeCover d r)
+    {kFace : Fin K → FC.Idx} {kGrid : Fin K → (Fin (d - 1) → ℤ)}
+    (hI_sub : ∀ k, gridCube a (kGrid k) ⊆ interior ((FC.ΦF (kFace k)).symm '' FC.Ωset (kFace k)) ∧
+      Disjoint (gridCube a (kGrid k)) (Metric.cthickening (10 * Real.sqrt ((d - 1 : ℕ) : ℝ) * a)
+        (frontier ((FC.ΦF (kFace k)).symm '' FC.Ωset (kFace k)))))
+    (hinner_sub_int : ∀ (k : Fin K) {s : ℝ}, 0 < s →
+      (fun x => FC.ΦF (kFace k) ((WithLp.toLp 2 fun q => (kGrid k q : ℝ) * a) + a • x)) ''
+        innerCube (d - 1) s ⊆ interior (FC.ΦF (kFace k) '' gridCube a (kGrid k)))
+    (hcube_int_disj : ∀ k₁ k₂ : Fin K, k₁ ≠ k₂ →
+      Disjoint (hyperplaneFullCone (FC.uF (kFace k₁)) 1
+          (interior (FC.ΦF (kFace k₁) '' gridCube a (kGrid k₁))))
+        (hyperplaneFullCone (FC.uF (kFace k₂)) 1 (FC.ΦF (kFace k₂) '' gridCube a (kGrid k₂))))
+    (g : (FC.Idx × (Fin (d - 1) → ℤ)) ⊕ (Fin K × Fin (d - 1) × Bool))
+    (hg : match g with
+      | Sum.inl ⟨idx, z⟩ => (gridCube a z ∩ ((FC.ΦF idx).symm '' FC.Ωset idx)).Nonempty ∧
+          ∀ k, idx = kFace k → kGrid k ≠ z
+      | Sum.inr _ => True) (k : Fin K) :
+    Disjoint (mkGridGapBox ha_pos hδ0 FC kFace kGrid g).sphereSet
+      (hyperplaneRadialProj (FC.uF (kFace k)) 1
+        ((fun x => FC.ΦF (kFace k) ((WithLp.toLp 2 fun q => (kGrid k q : ℝ) * a) + a • x)) ''
+          innerCube (d - 1) (2 * δ))) := by
+  have hray : ∀ {idx : FC.Idx} {t₁ t₂ : ℝ}, t₁ ≠ 0 → t₂ ≠ 0 → ∀ {y₁ y₂ : (ℝ ∙ FC.uF idx)ᗮ},
+      t₁ • ((1 : ℝ) • FC.uF idx + (y₁ : EuclideanSpace ℝ (Fin d))) =
+        t₂ • ((1 : ℝ) • FC.uF idx + (y₂ : EuclideanSpace ℝ (Fin d))) → y₁ = y₂ := by
+    intro idx t₁ t₂ ht₁ ht₂ y₁ y₂ hEq
+    rw [one_smul] at hEq
+    rw [← gnomonicProj_smul_add (FC.huF idx) ht₁ y₁, hEq,
+      gnomonicProj_smul_add (FC.huF idx) ht₂ y₂]
+  rw [Set.disjoint_left]; rintro u hu_g ⟨t_k, ht_k, y_k, hy_k, hu_k⟩
+  have hyk_int := hinner_sub_int k (by linarith : 0 < 2 * δ) hy_k
+  cases g with
+  | inl b =>
+    rcases b with ⟨idx, z⟩
+    rcases hu_g with ⟨t_g, ht_g, _, ⟨x_g, hx_g, rfl⟩, hu_g_eq⟩
+    by_cases hf : idx = kFace k
+    · have hz_ne : kGrid k ≠ z := hg.2 k hf
+      subst hf
+      have hy_eq : y_k = FC.ΦF (kFace k) x_g := hray ht_k.ne' ht_g.ne' (hu_k.symm.trans hu_g_eq)
+      rw [show interior (FC.ΦF (kFace k) '' gridCube a (kGrid k)) =
+        FC.ΦF (kFace k) '' interior (gridCube a (kGrid k)) from
+        ((FC.ΦF (kFace k)).toHomeomorph.image_interior _).symm] at hyk_int
+      rcases hyk_int with ⟨w_k, hwk_int, hwk_eq⟩
+      exact Set.disjoint_left.mp (interior_gridCube_disjoint ha_pos hz_ne) hwk_int
+        (((FC.ΦF (kFace k)).injective (hwk_eq.trans hy_eq)) ▸ hx_g)
+    · obtain ⟨x₀, hx₀_g, ⟨y', hy', hy'x⟩⟩ := hg.1
+      have hx₀_Ω : FC.ΦF idx x₀ ∈ FC.Ωset idx := by rwa [← hy'x, (FC.ΦF idx).apply_symm_apply]
+      exact cross_face_gap_disjoint ha_pos hr1 ha_quarter FC hf hx₀_g hx_g hx₀_Ω
+        (hI_sub k).1 (hI_sub k).2 ht_g ht_k hyk_int hu_g_eq hu_k
+  | inr s =>
+    rcases s with ⟨k', q₀, side⟩
+    rcases hu_g with ⟨t_g, ht_g, _, ⟨x_g, hx_g, rfl⟩, hu_g_eq⟩
+    have hxg_cube : x_g ∈ gridCube a (kGrid k') := fun q => by
+      have hq := hx_g q; dsimp only [mkGridGapBox] at hq
+      by_cases hqq : q = q₀
+      · subst hqq; simp only [↓reduceIte] at hq
+        cases side <;> simp only [Bool.false_eq_true, ↓reduceIte] at hq
+        · exact ⟨hq.1, by nlinarith [hq.2]⟩
+        · exact ⟨by nlinarith [hq.1], hq.2⟩
+      · simpa only [hqq, ↓reduceIte] using hq
+    by_cases hkk : k = k'
+    · subst hkk
+      have hy_eq : y_k = FC.ΦF (kFace k) x_g := hray ht_k.ne' ht_g.ne' (hu_k.symm.trans hu_g_eq)
+      rcases hy_k with ⟨w_k, hwk_in, hwk_eq⟩
+      have hxw := (FC.ΦF (kFace k)).injective (hwk_eq.trans hy_eq)
+      have hq_slab := hx_g q₀
+      dsimp only [mkGridGapBox] at hq_slab; simp only [↓reduceIte] at hq_slab
+      have hcoord : x_g q₀ = (kGrid k q₀ : ℝ) * a + a * w_k q₀ := by rw [← hxw]; rfl
+      have hw0 := hwk_in q₀
+      cases side <;> simp only [Bool.false_eq_true, ↓reduceIte] at hq_slab <;>
+        nlinarith [hw0.1, hw0.2, hq_slab.1, hq_slab.2]
+    · exact Set.disjoint_left.mp (hcube_int_disj k k' hkk)
+        ⟨t_k, ht_k, y_k, hyk_int, hu_k⟩
+        ⟨t_g, ht_g, FC.ΦF (kFace k') x_g, ⟨x_g, hxg_cube, rfl⟩, hu_g_eq⟩
+
+/-- Total volume bound for boundary and slab gap boxes in `mkSphereCubePacking_of_grid`. -/
+private lemma mkGridGapBox_sum_vol {d K : ℕ} (hd : 2 ≤ d) {r ε_pack δ a V : ℝ}
+    (hδ0 : 0 < δ) (ha_pos : 0 < a) (FC : FaceSubcubeCover d r) [Fintype FC.Idx]
+    {B_grid : FC.Idx → Finset (Fin (d - 1) → ℤ)}
+    (hB_vol_sum : ∑ idx : FC.Idx, ((B_grid idx).card : ℝ) * a ^ (d - 1) ≤ ε_pack * (d : ℝ) * V)
+    (hK_vol_hi : (K : ℝ) * a ^ (d - 1) ≤ (1 + r ^ 2) ^ ((d : ℝ) / 2) * (d : ℝ) * V)
+    (kFace : Fin K → FC.Idx) (kGrid : Fin K → (Fin (d - 1) → ℤ)) :
+    let bdyBoxes := (Finset.univ.sigma B_grid).map
+      ⟨fun p => (p.1, p.2), fun a b h => by cases a; cases b; cases h; rfl⟩
+    ∑ g : bdyBoxes ⊕ (Fin K × Fin (d - 1) × Bool),
+      (mkGridGapBox ha_pos hδ0 FC kFace kGrid (g.map Subtype.val id)).boxVol ≤
+      (ε_pack + 2 * ((d - 1 : ℕ) : ℝ) * δ * (1 + r ^ 2) ^ ((d : ℝ) / 2)) * (d : ℝ) * V := by
+  classical
+  have hm : 1 ≤ d - 1 := by omega
+  intro bdyBoxes; rw [Fintype.sum_sum_type]; simp only [Sum.map_inl, Sum.map_inr, id_eq]
+  have hsum_bdy : ∑ b : bdyBoxes,
+      (mkGridGapBox ha_pos hδ0 FC kFace kGrid (Sum.inl b.val)).boxVol ≤ ε_pack * (d : ℝ) * V := by
+    have hterm : ∀ b : bdyBoxes,
+        (mkGridGapBox ha_pos hδ0 FC kFace kGrid (Sum.inl b.val)).boxVol = a ^ (d - 1) :=
+      fun ⟨⟨_, z⟩, _⟩ => by
+        dsimp only [mkGridGapBox, SphereGapBox.boxVol]
+        simp_rw [show ∀ q : Fin (d - 1), ((z q : ℝ) + 1) * a - (z q : ℝ) * a = a by intro q; ring]
+        simp
+    simp_rw [hterm, Finset.sum_const, Finset.card_univ, Fintype.card_coe, nsmul_eq_mul]
+    rw [show (bdyBoxes.card : ℝ) = ∑ idx : FC.Idx, ((B_grid idx).card : ℝ) by
+      dsimp only [bdyBoxes]; rw [Finset.card_map, Finset.card_sigma, Nat.cast_sum], Finset.sum_mul]
+    exact hB_vol_sum
+  have hsum_slab : ∑ s : Fin K × Fin (d - 1) × Bool,
+      (mkGridGapBox ha_pos hδ0 FC kFace kGrid (Sum.inr s)).boxVol ≤
+      2 * ((d - 1 : ℕ) : ℝ) * δ * (1 + r ^ 2) ^ ((d : ℝ) / 2) * (d : ℝ) * V := by
+    have hterm : ∀ s : Fin K × Fin (d - 1) × Bool,
+        (mkGridGapBox ha_pos hδ0 FC kFace kGrid (Sum.inr s)).boxVol = δ * a ^ (d - 1) := by
+      rintro ⟨k, q₀, side⟩; dsimp only [mkGridGapBox, SphereGapBox.boxVol]
+      simp_rw [show ∀ q : Fin (d - 1),
+          ((if q = q₀ then if side then ((kGrid k q : ℝ) + 1) * a else ((kGrid k q : ℝ) + δ) * a
+            else ((kGrid k q : ℝ) + 1) * a) -
+           (if q = q₀ then if side then ((kGrid k q : ℝ) + (1 - δ)) * a else (kGrid k q : ℝ) * a
+            else (kGrid k q : ℝ) * a)) = if q = q₀ then δ * a else a from fun q => by
+        by_cases hqq : q = q₀
+        · subst hqq; cases side <;> simp <;> ring
+        · simp [hqq]; ring]
+      simp only [Finset.prod_ite, Finset.prod_const, Finset.filter_eq', Finset.mem_univ,
+        ↓reduceIte, Finset.card_singleton, pow_one, Finset.filter_ne',
+        Finset.card_erase_of_mem, Finset.card_univ, Fintype.card_fin]
+      rw [mul_assoc, ← pow_succ', Nat.sub_add_cancel hm]
+    simp_rw [hterm, Finset.sum_const, Finset.card_univ, Fintype.card_prod, Fintype.card_fin,
+      Fintype.card_bool, nsmul_eq_mul, Nat.cast_mul, Nat.cast_ofNat]
+    rw [show (K : ℝ) * (((d - 1 : ℕ) : ℝ) * 2) * (δ * a ^ (d - 1)) =
+      2 * ((d - 1 : ℕ) : ℝ) * δ * ((K : ℝ) * a ^ (d - 1)) by ring]
+    exact (mul_le_mul_of_nonneg_left hK_vol_hi (by positivity)).trans_eq (by ring)
+  linarith
+
 /-- Assemble `SphereCubePacking` and its gap-box volume bound from precomputed grid data. -/
 private lemma mkSphereCubePacking_of_grid {d : ℕ} (hd : 2 ≤ d)
     {r ε_pack δ a : ℝ} (hr1 : r ≤ 1 / 2) (hδ0 : 0 < δ) (hδ1 : δ ≤ 1 / 12) (ha_pos : 0 < a)
@@ -1039,17 +1177,15 @@ private lemma mkSphereCubePacking_of_grid {d : ℕ} (hd : 2 ≤ d)
         (ε_pack + 2 * ((d - 1 : ℕ) : ℝ) * δ * (1 + r ^ 2) ^ ((d : ℝ) / 2)) *
           (d : ℝ) * volume.real (closedBall (0 : EuclideanSpace ℝ (Fin d)) 1) := by
   classical
-  have hm : 1 ≤ d - 1 := by omega
-  set κ_d : ℝ := volume.real (closedBall (0 : EuclideanSpace ℝ (Fin d)) 1)
   have hΦ_int : ∀ (idx : FC.Idx) (S : Set (EuclideanSpace ℝ (Fin (d - 1)))),
       interior (FC.ΦF idx '' S) = FC.ΦF idx '' interior S := fun idx S =>
     ((FC.ΦF idx).toHomeomorph.image_interior S).symm
   let eK : Fin Kfin.card ≃ Kfin := Kfin.equivFin.symm
-  let kFace : Fin Kfin.card → FC.Idx := fun k => (eK k).1.1
-  let kGrid : Fin Kfin.card → (Fin (d - 1) → ℤ) := fun k => (eK k).1.2
+  let kFace : Fin Kfin.card → FC.Idx := fun k => (eK k).val.1
+  let kGrid : Fin Kfin.card → (Fin (d - 1) → ℤ) := fun k => (eK k).val.2
   have hk_mem_I : ∀ k : Fin Kfin.card, kGrid k ∈ I_grid (kFace k) := fun k => by
-    have hmem := (Finset.ext_iff.mp hKfin (eK k).1).mp (eK k).2
-    rcases Finset.mem_map.mp hmem with ⟨⟨idx, z⟩, hsig, heq⟩
+    rcases Finset.mem_map.mp ((Finset.ext_iff.mp hKfin (eK k).val).mp (eK k).property) with
+      ⟨⟨idx, z⟩, hsig, heq⟩
     have hp := Prod.mk.inj heq
     dsimp only [kFace, kGrid]; rw [← hp.1, ← hp.2]; exact (Finset.mem_sigma.mp hsig).2
   let cK : Fin Kfin.card → EuclideanSpace ℝ (Fin (d - 1)) := fun k =>
@@ -1058,36 +1194,26 @@ private lemma mkSphereCubePacking_of_grid {d : ℕ} (hd : 2 ≤ d)
       (fun x => FC.ΦF (kFace k) (cK k + a • x)) '' unitCube (d - 1) =
         FC.ΦF (kFace k) '' gridCube a (kGrid k) := fun k => by
     rw [gridCube_eq_image_unitCube ha_pos (kGrid k), ← Set.image_comp]; rfl
-  have hk_sub_Ω : ∀ k : Fin Kfin.card,
-      (fun x => FC.ΦF (kFace k) (cK k + a • x)) '' unitCube (d - 1) ⊆ FC.Ωset (kFace k) := by
-    intro k; rw [hchart_cube k]; rintro _ ⟨w, hw, rfl⟩
+  have hk_sub_Ω : ∀ k, FC.ΦF (kFace k) '' gridCube a (kGrid k) ⊆ FC.Ωset (kFace k) := by
+    rintro k _ ⟨w, hw, rfl⟩
     rcases interior_subset ((hI_sub _ _ (hk_mem_I k)).1 hw) with ⟨y, hy, hyw⟩
     rwa [← hyw, (FC.ΦF (kFace k)).apply_symm_apply]
   have hinner_sub_int : ∀ (k : Fin Kfin.card) {s : ℝ}, 0 < s →
       (fun x => FC.ΦF (kFace k) (cK k + a • x)) '' innerCube (d - 1) s ⊆
-        interior ((fun x => FC.ΦF (kFace k) (cK k + a • x)) '' unitCube (d - 1)) :=
-    fun k {s} hs => by
-    rw [hchart_cube k, hΦ_int]; rintro _ ⟨x, hx, rfl⟩
+        interior (FC.ΦF (kFace k) '' gridCube a (kGrid k)) := fun k {s} hs => by
+    rw [hΦ_int]; rintro _ ⟨x, hx, rfl⟩
     exact ⟨cK k + a • x, mem_interior.mpr ⟨Metric.ball (cK k + a • x) (s * a), fun w hw q => by
       have hcoord : |w q - ((kGrid k q : ℝ) * a + a * x q)| < s * a :=
         (PiLp.norm_apply_le (w - (cK k + a • x)) q).trans_lt
           (by simpa [mem_ball, dist_eq_norm] using hw)
       rw [abs_lt] at hcoord; exact ⟨by nlinarith [(hx q).1], by nlinarith [(hx q).2]⟩,
       isOpen_ball, mem_ball_self (mul_pos hs ha_pos)⟩, rfl⟩
-  have hray_eq : ∀ {idx : FC.Idx} {t₁ t₂ : ℝ}, t₁ ≠ 0 → t₂ ≠ 0 →
-      ∀ {y₁ y₂ : (ℝ ∙ FC.uF idx)ᗮ},
-      t₁ • ((1 : ℝ) • FC.uF idx + (y₁ : EuclideanSpace ℝ (Fin d))) =
-        t₂ • ((1 : ℝ) • FC.uF idx + (y₂ : EuclideanSpace ℝ (Fin d))) → y₁ = y₂ := by
-    intro idx t₁ t₂ ht₁ ht₂ y₁ y₂ hEq
-    rw [one_smul] at hEq
-    rw [← gnomonicProj_smul_add (FC.huF idx) ht₁ y₁, hEq,
-      gnomonicProj_smul_add (FC.huF idx) ht₂ y₂]
   have hcube_int_disj : ∀ k₁ k₂ : Fin Kfin.card, k₁ ≠ k₂ →
       Disjoint
         (hyperplaneFullCone (FC.uF (kFace k₁)) 1
-          (interior ((fun x => FC.ΦF (kFace k₁) (cK k₁ + a • x)) '' unitCube (d - 1))))
+          (interior (FC.ΦF (kFace k₁) '' gridCube a (kGrid k₁))))
         (hyperplaneFullCone (FC.uF (kFace k₂)) 1
-          ((fun x => FC.ΦF (kFace k₂) (cK k₂ + a • x)) '' unitCube (d - 1))) := fun k₁ k₂ hne => by
+          (FC.ΦF (kFace k₂) '' gridCube a (kGrid k₂))) := fun k₁ k₂ hne => by
     rw [Set.disjoint_left]; rintro x ⟨t₁, ht₁, y₁, hy₁, rfl⟩ ⟨t₂, ht₂, y₂, hy₂, hEq⟩
     by_cases hf : kFace k₁ = kFace k₂
     · have hz_ne : kGrid k₁ ≠ kGrid k₂ := fun hzeq =>
@@ -1098,13 +1224,11 @@ private lemma mkSphereCubePacking_of_grid {d : ℕ} (hd : 2 ≤ d)
           hEq
         rw [gnomonicProj_smul_add (FC.huF (kFace k₁)) ht₁.ne' y₁] at this
         rw [this, hf, gnomonicProj_smul_add (FC.huF (kFace k₂)) ht₂.ne' y₂]
-      rw [hchart_cube k₁, hΦ_int] at hy₁; rw [hchart_cube k₂] at hy₂
-      rcases hy₁ with ⟨w₁, hw₁, hw₁_eq⟩; rcases hy₂ with ⟨w₂, hw₂, hw₂_eq⟩
-      have hw_eq : w₁ = w₂ := by
-        apply (FC.ΦF (kFace k₁)).injective; apply Subtype.ext
+      rw [hΦ_int] at hy₁; rcases hy₁ with ⟨w₁, hw₁, hw₁_eq⟩; rcases hy₂ with ⟨w₂, hw₂, hw₂_eq⟩
+      have hw_eq : w₁ = w₂ := (FC.ΦF (kFace k₁)).injective (Subtype.ext (by
         have h1 : (FC.ΦF (kFace k₁) w₁ : EuclideanSpace ℝ (Fin d)) =
             (FC.ΦF (kFace k₂) w₂ : EuclideanSpace ℝ (Fin d)) := by rw [hw₁_eq, hw₂_eq, hy_val]
-        rw [← hf] at h1; exact h1
+        rwa [← hf] at h1))
       exact Set.disjoint_left.mp (interior_gridCube_disjoint ha_pos hz_ne) hw₁ (hw_eq ▸ hw₂)
     · have h1 := FC.hΩ_int_sub_Dopen (kFace k₁) ⟨t₁, ht₁, y₁, interior_mono (hk_sub_Ω k₁) hy₁, rfl⟩
       have hy₂Ω : y₂ ∈ FC.Ωset (kFace k₂) := hk_sub_Ω k₂ hy₂
@@ -1118,65 +1242,47 @@ private lemma mkSphereCubePacking_of_grid {d : ℕ} (hd : 2 ≤ d)
     ⟨fun p => (p.1, p.2), fun a b h => by cases a; cases b; cases h; rfl⟩
   let GapIdx := bdyBoxes ⊕ (Fin Kfin.card × Fin (d - 1) × Bool)
   let mkGapBox : GapIdx → SphereGapBox d := fun g =>
-    match g with
-    | Sum.inl ⟨⟨idx, z⟩, _⟩ =>
-      { u := FC.uF idx, hu := FC.huF idx, Φ := FC.ΦF idx
-        l := fun q => (z q : ℝ) * a, r := fun q => ((z q : ℝ) + 1) * a
-        hlr := fun q => by linarith }
-    | Sum.inr ⟨k, q₀, side⟩ =>
-      { u := FC.uF (kFace k), hu := FC.huF (kFace k), Φ := FC.ΦF (kFace k)
-        l := fun q =>
-          if q = q₀ then (if side then ((kGrid k q : ℝ) + (1 - δ)) * a else (kGrid k q : ℝ) * a)
-          else (kGrid k q : ℝ) * a
-        r := fun q =>
-          if q = q₀ then (if side then ((kGrid k q : ℝ) + 1) * a else ((kGrid k q : ℝ) + δ) * a)
-          else ((kGrid k q : ℝ) + 1) * a
-        hlr := fun q => by split_ifs <;> nlinarith }
+    mkGridGapBox ha_pos hδ0 FC kFace kGrid (g.map Subtype.val id)
   let eG : Fin (Fintype.card GapIdx) ≃ GapIdx := (Fintype.equivFin GapIdx).symm
   let P : SphereCubePacking d r δ :=
     { K := Kfin.card, hK := hK_pos, a := a, ha := ha_pos
       u := fun k => FC.uF (kFace k), hu := fun k => FC.huF (kFace k)
       Φ := fun k => FC.ΦF (kFace k), c := cK
-      hball := fun k => (hk_sub_Ω k).trans (FC.hΩ_ball (kFace k))
+      hball := fun k => (hchart_cube k ▸ hk_sub_Ω k).trans (FC.hΩ_ball (kFace k))
       hcone_disj := fun k₁ k₂ hne => by
-        refine (hcube_int_disj k₁ k₂ hne).mono_right ?_
-        rintro _ ⟨t, ht, y, hy, heq⟩; exact ⟨t, ht, y, interior_subset hy, heq⟩
+        rw [hchart_cube k₁, hchart_cube k₂]
+        exact (hcube_int_disj k₁ k₂ hne).mono_right (by
+          rintro _ ⟨t, ht, y, hy, h⟩; exact ⟨t, ht, y, interior_subset hy, h⟩)
       hsph_aedisj := fun k₁ k₂ hne => by
         change sphereProb (volume : Measure (EuclideanSpace ℝ (Fin d))) (_ ∩ _) = 0
-        have hconv_C :
-            Convex ℝ ((fun x => FC.ΦF (kFace k₁) (cK k₁ + a • x)) '' unitCube (d - 1)) := by
-          rw [hchart_cube k₁]
-          exact (convex_axisBox _ _).linear_image (FC.ΦF (kFace k₁)).toLinearMap
+        dsimp only; rw [hchart_cube k₁, hchart_cube k₂]
+        have hconv_C : Convex ℝ (FC.ΦF (kFace k₁) '' gridCube a (kGrid k₁)) :=
+          (convex_axisBox _ _).linear_image (FC.ΦF (kFace k₁)).toLinearMap
         refine measure_mono_null ?_
           (sphereProb_hyperplaneRadialProj_frontier_zero hd (FC.huF (kFace k₁)) hconv_C)
         rintro u ⟨⟨t₁, ht₁, y₁, hy₁, hu₁⟩, ⟨t₂, ht₂, y₂, hy₂, hu₂⟩⟩
-        by_cases h1 :
-            y₁ ∈ interior ((fun x => FC.ΦF (kFace k₁) (cK k₁ + a • x)) '' unitCube (d - 1))
+        by_cases h1 : y₁ ∈ interior (FC.ΦF (kFace k₁) '' gridCube a (kGrid k₁))
         · exact (Set.disjoint_left.mp (hcube_int_disj k₁ k₂ hne)
             ⟨t₁, ht₁, y₁, h1, hu₁⟩ ⟨t₂, ht₂, y₂, hy₂, hu₂⟩).elim
         · exact ⟨t₁, ht₁, y₁, ⟨subset_closure hy₁, h1⟩, hu₁⟩
       hshrunk_disj := fun k₁ k₂ hne => Set.disjoint_left.mpr fun u ⟨t₁, ht₁, y₁, hy₁, hu₁⟩
         ⟨t₂, ht₂, y₂, hy₂, hu₂⟩ => Set.disjoint_left.mp (hcube_int_disj k₁ k₂ hne)
-          ⟨t₁, ht₁, y₁, hinner_sub_int k₁ hδ0 hy₁, hu₁⟩ ⟨t₂, ht₂, y₂, hy₂, hu₂⟩
+          ⟨t₁, ht₁, y₁, hinner_sub_int k₁ hδ0 hy₁, hu₁⟩ ⟨t₂, ht₂, y₂, hchart_cube k₂ ▸ hy₂, hu₂⟩
       G := Fintype.card GapIdx, gapBox := fun g => mkGapBox (eG g)
       hgap_cover := fun u hu => by
-        have hmem_univ : u ∈ ⋃ idx : FC.Idx, hyperplaneRadialProj (FC.uF idx) 1 (FC.Ωset idx) := by
-          rw [FC.hcover_sphere]; exact mem_univ u
-        rcases mem_iUnion.mp hmem_univ with ⟨idx, t, ht0, y, hyΩ, hu_eq⟩
+        rcases mem_iUnion.mp (FC.hcover_sphere.symm ▸ mem_univ u) with ⟨idx, t, ht0, y, hyΩ, hu_eq⟩
         let x : EuclideanSpace ℝ (Fin (d - 1)) := (FC.ΦF idx).symm y
-        have hx_Ωc : x ∈ (FC.ΦF idx).symm '' FC.Ωset idx := ⟨y, hyΩ, rfl⟩
         have hx_ball : x ∈ closedBall (0 : EuclideanSpace ℝ (Fin (d - 1))) r := by
           rw [mem_closedBall_zero_iff]; dsimp only [x]; rw [(FC.ΦF idx).symm.norm_map]
           exact mem_closedBall_zero_iff.mp (FC.hΩ_ball idx hyΩ)
         obtain ⟨z, hzZ, hxz⟩ := hZbox_cover x hx_ball
         by_cases hzI : z ∈ I_grid idx
-        · have hmemK : (idx, z) ∈ Kfin := by
-            rw [hKfin]
-            exact Finset.mem_map.mpr ⟨⟨idx, z⟩, Finset.mem_sigma.mpr ⟨Finset.mem_univ _, hzI⟩, rfl⟩
+        · have hmemK : (idx, z) ∈ Kfin := hKfin ▸ Finset.mem_map.mpr
+            ⟨⟨idx, z⟩, Finset.mem_sigma.mpr ⟨Finset.mem_univ _, hzI⟩, rfl⟩
           let k : Fin Kfin.card := eK.symm ⟨(idx, z), hmemK⟩
           have hk_face : kFace k = idx := by dsimp only [kFace, k]; simp
           have hk_grid : kGrid k = z := by dsimp only [kGrid, k]; simp
-          have hu_k_eq : u.1 = t • ((1 : ℝ) • FC.uF (kFace k) +
+          have hu_k_eq : u.val = t • ((1 : ℝ) • FC.uF (kFace k) +
               (FC.ΦF (kFace k) x : EuclideanSpace ℝ (Fin d))) := by
             have h1 : (FC.ΦF (kFace k) x : EuclideanSpace ℝ (Fin d)) =
                 (y : EuclideanSpace ℝ (Fin d)) := by
@@ -1187,125 +1293,50 @@ private lemma mkSphereCubePacking_of_grid {d : ℕ} (hd : 2 ≤ d)
             by_contra hall; push Not at hall; apply hu; refine mem_iUnion.mpr ⟨k, ?_⟩
             let w : EuclideanSpace ℝ (Fin (d - 1)) :=
               WithLp.toLp 2 fun q => (x q - (z q : ℝ) * a) / a
-            have hw_in : w ∈ innerCube (d - 1) δ := fun q => by
-              change (x q - (z q : ℝ) * a) / a ∈ Icc δ (1 - δ)
-              exact ⟨(le_div_iff₀ ha_pos).mpr (by linarith [(hall q).1]),
-                (div_le_iff₀ ha_pos).mpr (by linarith [(hall q).2])⟩
+            have hw_in : w ∈ innerCube (d - 1) δ := fun q =>
+              ⟨(le_div_iff₀ ha_pos).mpr (by linarith [(hall q).1]),
+               (div_le_iff₀ ha_pos).mpr (by linarith [(hall q).2])⟩
             have hcw : cK k + a • w = x := by
               ext q; change (kGrid k q : ℝ) * a + a * ((x q - (z q : ℝ) * a) / a) = x q
               rw [hk_grid]; field_simp [ha_pos.ne']; ring
             exact ⟨t, ht0, FC.ΦF (kFace k) x, ⟨w, hw_in, by dsimp only; rw [hcw]⟩, hu_k_eq⟩
-          rcases hx_not_in with ⟨q₀, hlo | hhi⟩
-          · refine mem_iUnion.mpr ⟨eG.symm (Sum.inr ⟨k, q₀, false⟩), ?_⟩
+          rcases hx_not_in with ⟨q₀, hside⟩
+          have hslab : ∀ (side : Bool),
+              (if side then ((z q₀ : ℝ) + (1 - δ)) * a < x q₀ else x q₀ < ((z q₀ : ℝ) + δ) * a) →
+              u ∈ ⋃ g : Fin (Fintype.card GapIdx), (mkGapBox (eG g)).sphereSet := fun side hs => by
+            refine mem_iUnion.mpr ⟨eG.symm (Sum.inr ⟨k, q₀, side⟩), ?_⟩
             rw [Equiv.apply_symm_apply]
             refine ⟨t, ht0, FC.ΦF (kFace k) x, ⟨x, fun q => ?_, rfl⟩, hu_k_eq⟩
-            change x q ∈ Icc _ _; dsimp only [mkGapBox]; by_cases hqq : q = q₀
-            · subst hqq; simp only [↓reduceIte, Bool.false_eq_true, hk_grid]
-              exact ⟨(hxz q).1, hlo.le⟩
+            change x q ∈ Icc _ _; dsimp only [mkGapBox]; simp only [Sum.map_inr, id_eq]
+            dsimp only [mkGridGapBox]; by_cases hqq : q = q₀
+            · subst hqq; cases side <;> simp only [↓reduceIte, Bool.false_eq_true, hk_grid] at hs ⊢
+              · exact ⟨(hxz q).1, hs.le⟩
+              · exact ⟨hs.le, (hxz q).2⟩
             · simp only [hqq, ↓reduceIte, hk_grid]; exact hxz q
-          · refine mem_iUnion.mpr ⟨eG.symm (Sum.inr ⟨k, q₀, true⟩), ?_⟩
-            rw [Equiv.apply_symm_apply]
-            refine ⟨t, ht0, FC.ΦF (kFace k) x, ⟨x, fun q => ?_, rfl⟩, hu_k_eq⟩
-            change x q ∈ Icc _ _; dsimp only [mkGapBox]; by_cases hqq : q = q₀
-            · subst hqq; simp only [↓reduceIte, hk_grid]; exact ⟨hhi.le, (hxz q).2⟩
-            · simp only [hqq, ↓reduceIte, hk_grid]; exact hxz q
+          exact hside.elim (hslab false) (hslab true)
         · have hmemB : (idx, z) ∈ bdyBoxes := Finset.mem_map.mpr
             ⟨⟨idx, z⟩, Finset.mem_sigma.mpr ⟨Finset.mem_univ _,
-              (hB_mem idx z).mpr ⟨hzZ, ⟨x, hxz, hx_Ωc⟩, hzI⟩⟩, rfl⟩
+              (hB_mem idx z).mpr ⟨hzZ, ⟨x, hxz, ⟨y, hyΩ, rfl⟩⟩, hzI⟩⟩, rfl⟩
           refine mem_iUnion.mpr ⟨eG.symm (Sum.inl ⟨(idx, z), hmemB⟩), ?_⟩
           rw [Equiv.apply_symm_apply]
           exact ⟨t, ht0, y, ⟨x, hxz, (FC.ΦF idx).apply_symm_apply y⟩, hu_eq⟩
-      hgap_disj := fun g k => by
-        rw [Set.disjoint_left]; rintro u hu_g ⟨t_k, ht_k, y_k, hy_k, hu_k⟩
-        have hyk_int := hinner_sub_int k (by linarith : 0 < 2 * δ) hy_k
-        rw [hchart_cube k] at hyk_int
-        cases hgg : eG g with
-        | inl b =>
-          rcases b with ⟨⟨idx, z⟩, hb_mem⟩; rw [hgg] at hu_g
-          rcases hu_g with ⟨t_g, ht_g, _, ⟨x_g, hx_g, rfl⟩, hu_g_eq⟩
-          have hzB : z ∈ B_grid idx := by
-            rcases Finset.mem_map.mp hb_mem with ⟨⟨_, _⟩, hsig, heq⟩
-            have hp := Prod.mk.inj heq; rw [← hp.1, ← hp.2]; exact (Finset.mem_sigma.mp hsig).2
-          by_cases hf : idx = kFace k
-          · subst hf
-            have hz_ne : kGrid k ≠ z := fun h => ((hB_mem _ _).mp hzB).2.2 (h ▸ hk_mem_I k)
-            have hy_eq : y_k = FC.ΦF (kFace k) x_g :=
-              hray_eq ht_k.ne' ht_g.ne' (hu_k.symm.trans hu_g_eq)
-            rw [hΦ_int] at hyk_int; rcases hyk_int with ⟨w_k, hwk_int, hwk_eq⟩
-            exact Set.disjoint_left.mp (interior_gridCube_disjoint ha_pos hz_ne) hwk_int
-              (((FC.ΦF (kFace k)).injective (hwk_eq.trans hy_eq)) ▸ hx_g)
-          · obtain ⟨x₀, hx₀_g, hx₀_Ωc⟩ := ((hB_mem _ _).mp hzB).2.1
-            have hx₀_Ω : FC.ΦF idx x₀ ∈ FC.Ωset idx := by
-              rcases hx₀_Ωc with ⟨y', hy', hy'x⟩; rwa [← hy'x, (FC.ΦF idx).apply_symm_apply]
-            exact cross_face_gap_disjoint ha_pos hr1 ha_quarter FC hf hx₀_g hx_g hx₀_Ω
-              (hI_sub _ _ (hk_mem_I k)).1 (hI_sub _ _ (hk_mem_I k)).2
-              ht_g ht_k hyk_int hu_g_eq hu_k
-        | inr s =>
-          rcases s with ⟨k', q₀, side⟩; rw [hgg] at hu_g
-          rcases hu_g with ⟨t_g, ht_g, _, ⟨x_g, hx_g, rfl⟩, hu_g_eq⟩
-          have hxg_cube : x_g ∈ gridCube a (kGrid k') := fun q => by
-            have hq := hx_g q; dsimp only [mkGapBox] at hq
-            by_cases hqq : q = q₀
-            · subst hqq; simp only [↓reduceIte] at hq
-              cases side <;> simp only [Bool.false_eq_true, ↓reduceIte] at hq
-              · exact ⟨hq.1, by nlinarith [hq.2]⟩
-              · exact ⟨by nlinarith [hq.1], hq.2⟩
-            · simpa only [hqq, ↓reduceIte] using hq
-          by_cases hkk : k = k'
-          · subst hkk
-            have hy_eq : y_k = FC.ΦF (kFace k) x_g :=
-              hray_eq ht_k.ne' ht_g.ne' (hu_k.symm.trans hu_g_eq)
-            rcases hy_k with ⟨w_k, hwk_in, hwk_eq⟩
-            have hxw : cK k + a • w_k = x_g := (FC.ΦF (kFace k)).injective (hwk_eq.trans hy_eq)
-            have hq_slab := hx_g q₀
-            dsimp only [mkGapBox] at hq_slab; simp only [↓reduceIte] at hq_slab
-            have hcoord : x_g q₀ = (kGrid k q₀ : ℝ) * a + a * w_k q₀ := by rw [← hxw]; rfl
-            have hw0 := hwk_in q₀
-            cases side <;> simp only [Bool.false_eq_true, ↓reduceIte] at hq_slab <;>
-              nlinarith [hw0.1, hw0.2, hq_slab.1, hq_slab.2]
-          · exact Set.disjoint_left.mp (hcube_int_disj k k' hkk)
-              ⟨t_k, ht_k, y_k, by rwa [hchart_cube k], hu_k⟩
-              ⟨t_g, ht_g, FC.ΦF (kFace k') x_g, by
-                rw [hchart_cube k']; exact ⟨x_g, hxg_cube, rfl⟩, hu_g_eq⟩ }
-  have hgap_vol : ∑ g : Fin P.G, (P.gapBox g).boxVol ≤
-      (ε_pack + 2 * ((d - 1 : ℕ) : ℝ) * δ * (1 + r ^ 2) ^ ((d : ℝ) / 2)) * (d : ℝ) * κ_d := by
-    change ∑ g : Fin (Fintype.card GapIdx), (mkGapBox (eG g)).boxVol ≤ _
-    rw [Equiv.sum_comp eG (fun x => (mkGapBox x).boxVol), Fintype.sum_sum_type]
-    have hsum_bdy : ∑ b : bdyBoxes, (mkGapBox (Sum.inl b)).boxVol ≤ ε_pack * (d : ℝ) * κ_d := by
-      have hterm : ∀ b : bdyBoxes, (mkGapBox (Sum.inl b)).boxVol = a ^ (d - 1) :=
-        fun ⟨⟨_, z⟩, _⟩ => by
-          dsimp only [mkGapBox, SphereGapBox.boxVol]
-          simp_rw [show ∀ q : Fin (d - 1), ((z q : ℝ) + 1) * a - (z q : ℝ) * a = a by intro q; ring]
-          simp
-      simp_rw [hterm, Finset.sum_const, Finset.card_univ, Fintype.card_coe, nsmul_eq_mul]
-      have hcard : (bdyBoxes.card : ℝ) = ∑ idx : FC.Idx, ((B_grid idx).card : ℝ) := by
-        dsimp only [bdyBoxes]; rw [Finset.card_map, Finset.card_sigma, Nat.cast_sum]
-      rw [hcard, Finset.sum_mul]; exact hB_vol_sum
-    have hsum_slab : ∑ s : Fin Kfin.card × Fin (d - 1) × Bool, (mkGapBox (Sum.inr s)).boxVol ≤
-        2 * ((d - 1 : ℕ) : ℝ) * δ * (1 + r ^ 2) ^ ((d : ℝ) / 2) * (d : ℝ) * κ_d := by
-      have hterm : ∀ s : Fin Kfin.card × Fin (d - 1) × Bool,
-          (mkGapBox (Sum.inr s)).boxVol = δ * a ^ (d - 1) := by
-        rintro ⟨k, q₀, side⟩; dsimp only [mkGapBox, SphereGapBox.boxVol]
-        have hfac : ∀ q : Fin (d - 1),
-            ((if q = q₀ then if side then ((kGrid k q : ℝ) + 1) * a else ((kGrid k q : ℝ) + δ) * a
-              else ((kGrid k q : ℝ) + 1) * a) -
-             (if q = q₀ then if side then ((kGrid k q : ℝ) + (1 - δ)) * a else (kGrid k q : ℝ) * a
-              else (kGrid k q : ℝ) * a)) = if q = q₀ then δ * a else a := fun q => by
-          by_cases hqq : q = q₀
-          · subst hqq; cases side <;> simp <;> ring
-          · simp [hqq]; ring
-        simp_rw [hfac]
-        simp only [Finset.prod_ite, Finset.prod_const, Finset.filter_eq', Finset.mem_univ,
-          ↓reduceIte, Finset.card_singleton, pow_one, Finset.filter_ne',
-          Finset.card_erase_of_mem, Finset.card_univ, Fintype.card_fin]
-        rw [mul_assoc, ← pow_succ', Nat.sub_add_cancel hm]
-      simp_rw [hterm, Finset.sum_const, Finset.card_univ, Fintype.card_prod, Fintype.card_fin,
-        Fintype.card_bool, nsmul_eq_mul, Nat.cast_mul, Nat.cast_ofNat]
-      rw [show (Kfin.card : ℝ) * (((d - 1 : ℕ) : ℝ) * 2) * (δ * a ^ (d - 1)) =
-        2 * ((d - 1 : ℕ) : ℝ) * δ * ((Kfin.card : ℝ) * a ^ (d - 1)) by ring]
-      exact (mul_le_mul_of_nonneg_left hK_vol_hi (by positivity)).trans_eq (by ring)
-    linarith
-  exact ⟨P, hK_vol_lo, hK_vol_hi, hgap_vol⟩
+      hgap_disj := fun g k => mkGridGapBox_disj hr1 hδ0 hδ1 ha_pos ha_quarter FC
+        (fun k' => hI_sub _ _ (hk_mem_I k')) hinner_sub_int hcube_int_disj
+        ((eG g).map Subtype.val id) (by
+          cases eG g with
+          | inl b =>
+            simp only [Sum.map_inl]
+            rcases Finset.mem_map.mp b.property with ⟨⟨_, _⟩, hsig, heq⟩
+            have hp := Prod.mk.inj heq
+            have hzB : b.val.2 ∈ B_grid b.val.1 := by
+              rw [← hp.1, ← hp.2]; exact (Finset.mem_sigma.mp hsig).2
+            exact ⟨((hB_mem _ _).mp hzB).2.1, fun k' hf hzeq =>
+              ((hB_mem _ _).mp hzB).2.2 (hf ▸ hzeq ▸ hk_mem_I k')⟩
+          | inr _ => trivial) k }
+  refine ⟨P, hK_vol_lo, hK_vol_hi, ?_⟩
+  change ∑ g : Fin (Fintype.card GapIdx), (mkGapBox (eG g)).boxVol ≤ _
+  rw [Equiv.sum_comp eG (fun x => (mkGapBox x).boxVol)]
+  exact mkGridGapBox_sum_vol hd hδ0 ha_pos FC hB_vol_sum hK_vol_hi kFace kGrid
 
 end Helpers
 
@@ -1339,12 +1370,7 @@ theorem exists_sphereCubePacking {d : ℕ} (hd : 2 ≤ d)
   set κ_d : ℝ := volume.real (closedBall (0 : EuclideanSpace ℝ (Fin d)) 1)
   have hκ_pos : 0 < κ_d := volume_real_closedBall_pos hd
   obtain ⟨FC⟩ := exists_faceSubcubeCover hd hr0 hr1
-  have : Fintype FC.Idx := FC.fintype
-  have : Nonempty FC.Idx := FC.nonempty
-  have hsum_lo : (d : ℝ) * κ_d ≤ ∑ idx : FC.Idx, volume.real (FC.Ωset idx) := by
-    convert FC.hsum_Ω_lo
-  have hsum_hi : ∑ idx : FC.Idx, volume.real (FC.Ωset idx) ≤
-      (1 + r ^ 2) ^ ((d : ℝ) / 2) * (d : ℝ) * κ_d := by convert FC.hsum_Ω_hi
+  have : Fintype FC.Idx := FC.fintype; have : Nonempty FC.Idx := FC.nonempty
   let Ωcoord : FC.Idx → Set (EuclideanSpace ℝ (Fin (d - 1))) :=
     fun idx => (FC.ΦF idx).symm '' FC.Ωset idx
   have hΩc_comp : ∀ idx, IsCompact (Ωcoord idx) := fun idx =>
@@ -1352,12 +1378,10 @@ theorem exists_sphereCubePacking {d : ℕ} (hd : 2 ≤ d)
   have hΩc_conv : ∀ idx, Convex ℝ (Ωcoord idx) := fun idx =>
     (FC.hΩ_conv idx).linear_image (FC.ΦF idx).symm.toLinearMap
   have hΩc_vol : ∀ idx, volume (Ωcoord idx) = volume (FC.Ωset idx) := fun idx => by
-    have hpre : (FC.ΦF idx) ⁻¹' FC.Ωset idx = Ωcoord idx := by
-      ext x; simp only [mem_preimage, Ωcoord, mem_image]
-      exact ⟨fun h => ⟨FC.ΦF idx x, h, by simp⟩,
-        fun ⟨y, hy, hyx⟩ => by rw [← hyx, (FC.ΦF idx).apply_symm_apply]; exact hy⟩
-    rw [← hpre, (FC.ΦF idx).measurePreserving.measure_preimage
-      (FC.hΩ_comp idx).isClosed.measurableSet.nullMeasurableSet]
+    rw [show Ωcoord idx = (FC.ΦF idx) ⁻¹' FC.Ωset idx from
+      (Equiv.image_symm_eq_preimage (FC.ΦF idx).toEquiv _),
+      (FC.ΦF idx).measurePreserving.measure_preimage
+        (FC.hΩ_comp idx).isClosed.measurableSet.nullMeasurableSet]
   have hΩc_ball : ∀ idx, Ωcoord idx ⊆ closedBall (0 : EuclideanSpace ℝ (Fin (d - 1))) r := by
     rintro idx _ ⟨y, hy, rfl⟩
     rw [mem_closedBall_zero_iff, (FC.ΦF idx).symm.norm_map]
@@ -1382,14 +1406,10 @@ theorem exists_sphereCubePacking {d : ℕ} (hd : 2 ≤ d)
   have ha_buf : 12 * Real.sqrt ((d - 1 : ℕ) : ℝ) * a ≤ ρ_step := by
     dsimp only [a]; rw [mul_div_assoc', div_le_iff₀ (by positivity)]
     nlinarith [Real.sqrt_nonneg ((d - 1 : ℕ) : ℝ)]
-  have ha_diam_buf : 11 * Real.sqrt ((d - 1 : ℕ) : ℝ) * a ≤ ρ_min :=
-    (by nlinarith [Real.sqrt_nonneg ((d - 1 : ℕ) : ℝ)] :
-      11 * Real.sqrt ((d - 1 : ℕ) : ℝ) * a ≤ 12 * Real.sqrt ((d - 1 : ℕ) : ℝ) * a).trans
-      (ha_buf.trans (min_le_left _ _))
-  have ha_quarter : 2 * Real.sqrt ((d - 1 : ℕ) : ℝ) * a ≤ 1 / 4 :=
-    (by nlinarith [Real.sqrt_nonneg ((d - 1 : ℕ) : ℝ)] :
-      2 * Real.sqrt ((d - 1 : ℕ) : ℝ) * a ≤ 12 * Real.sqrt ((d - 1 : ℕ) : ℝ) * a).trans
-      (ha_buf.trans (min_le_right _ _))
+  have ha_diam_buf : 11 * Real.sqrt ((d - 1 : ℕ) : ℝ) * a ≤ ρ_min := by
+    linarith [min_le_left ρ_min (1 / 4), mul_nonneg (Real.sqrt_nonneg ((d - 1 : ℕ) : ℝ)) ha_pos.le]
+  have ha_quarter : 2 * Real.sqrt ((d - 1 : ℕ) : ℝ) * a ≤ 1 / 4 := by
+    linarith [min_le_right ρ_min (1 / 4), mul_nonneg (Real.sqrt_nonneg ((d - 1 : ℕ) : ℝ)) ha_pos.le]
   let Rz : ℤ := Nat.ceil (r / a) + 2
   let Zbox : Finset (Fin (d - 1) → ℤ) := Fintype.piFinset fun _ => Finset.Icc (-Rz) Rz
   have hZbox_cover : ∀ x ∈ closedBall (0 : EuclideanSpace ℝ (Fin (d - 1))) r,
@@ -1398,15 +1418,15 @@ theorem exists_sphereCubePacking {d : ℕ} (hd : 2 ≤ d)
     refine ⟨z, Fintype.mem_piFinset.mpr fun q => Finset.mem_Icc.mpr ?_, fun q =>
       ⟨(le_div_iff₀ ha_pos).mp (Int.floor_le _),
         ((div_lt_iff₀ ha_pos).mp (Int.lt_floor_add_one _)).le⟩⟩
-    have hxq : |x q| ≤ r := (PiLp.norm_apply_le x q).trans (mem_closedBall_zero_iff.mp hx)
+    have hxq := abs_le.mp ((PiLp.norm_apply_le x q).trans (mem_closedBall_zero_iff.mp hx))
     have hdiv_lo : -(r / a) ≤ x q / a := by
-      rw [← neg_div]; exact div_le_div_of_nonneg_right (abs_le.mp hxq).1 ha_pos.le
-    have hdiv_hi : x q / a ≤ r / a := div_le_div_of_nonneg_right (abs_le.mp hxq).2 ha_pos.le
+      rw [← neg_div]; exact div_le_div_of_nonneg_right hxq.1 ha_pos.le
+    have hdiv_hi : x q / a ≤ r / a := div_le_div_of_nonneg_right hxq.2 ha_pos.le
     have hceil : r / a ≤ (Nat.ceil (r / a) : ℝ) := Nat.le_ceil _
     have hz_le : (z q : ℝ) ≤ x q / a := Int.floor_le _
     have hz_gt : x q / a - 1 < (z q : ℝ) := by linarith [Int.lt_floor_add_one (x q / a)]
     exact ⟨by exact_mod_cast (show ((-Rz : ℤ) : ℝ) ≤ (z q : ℝ) by
-            dsimp only [Rz]; push_cast; linarith),
+        dsimp only [Rz]; push_cast; linarith),
       by exact_mod_cast (show (z q : ℝ) ≤ (Rz : ℝ) by dsimp only [Rz]; push_cast; linarith)⟩
   let I_grid : FC.Idx → Finset (Fin (d - 1) → ℤ) := fun idx =>
     Zbox.filter fun z => gridCube a z ⊆ interior (Ωcoord idx) ∧
@@ -1425,11 +1445,9 @@ theorem exists_sphereCubePacking {d : ℕ} (hd : 2 ≤ d)
         exact grid_bdy_sub_cthickening ha_pos
           (ha_diam_buf.trans (Finset.inf'_le ρf (Finset.mem_univ idx))) hmeet
           fun h => hnotI (Finset.mem_filter.mpr ⟨hzZ, h⟩))).le
-    calc _ ≤ ∑ _idx : FC.Idx, (ε_pack * (d : ℝ) * κ_d / (Fintype.card FC.Idx : ℝ)) :=
-          Finset.sum_le_sum fun idx _ => hper idx
-      _ = ε_pack * (d : ℝ) * κ_d := by
-          simp only [Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
-          exact mul_div_cancel₀ _ (Nat.cast_pos.mpr hJ_pos).ne'
+    exact (Finset.sum_le_sum fun idx _ => hper idx).trans_eq (by
+      simp only [Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
+      exact mul_div_cancel₀ _ (Nat.cast_pos.mpr hJ_pos).ne')
   have hI_vol : ∀ idx : FC.Idx,
       volume.real (FC.Ωset idx) - ((B_grid idx).card : ℝ) * a ^ (d - 1) ≤
         ((I_grid idx).card : ℝ) * a ^ (d - 1) ∧
@@ -1444,15 +1462,15 @@ theorem exists_sphereCubePacking {d : ℕ} (hd : 2 ≤ d)
       have hle := (measure_mono (μ := volume) hcov).trans (measure_union_le _ _)
       rw [hΩc_vol idx, volume_biUnion_gridCube ha_pos, volume_biUnion_gridCube ha_pos,
         ← ENNReal.ofReal_add (by positivity) (by positivity)] at hle
-      have hle_r := ENNReal.toReal_mono ENNReal.ofReal_ne_top hle
-      rw [ENNReal.toReal_ofReal (by positivity)] at hle_r
+      have hle_r := (ENNReal.toReal_mono ENNReal.ofReal_ne_top hle).trans_eq
+        (ENNReal.toReal_ofReal (by positivity))
       change volume.real (FC.Ωset idx) ≤ _ at hle_r; linarith
     · have hle := measure_mono (μ := volume) (iUnion₂_subset fun z hz =>
         (Finset.mem_filter.mp hz).2.1.trans interior_subset :
           (⋃ z ∈ I_grid idx, gridCube a z) ⊆ Ωcoord idx)
       rw [hΩc_vol idx, volume_biUnion_gridCube ha_pos] at hle
-      have hle_r := ENNReal.toReal_mono (FC.hΩ_comp idx).measure_lt_top.ne hle
-      rw [ENNReal.toReal_ofReal (by positivity)] at hle_r; exact hle_r
+      exact (ENNReal.toReal_ofReal (by positivity)).symm.trans_le
+        (ENNReal.toReal_mono (FC.hΩ_comp idx).measure_lt_top.ne hle)
   let Kfin : Finset (FC.Idx × (Fin (d - 1) → ℤ)) := Finset.univ.sigma I_grid |>.map
     ⟨fun p => (p.1, p.2), fun a b h => by cases a; cases b; cases h; rfl⟩
   have hK_eq : (Kfin.card : ℝ) = ∑ idx : FC.Idx, ((I_grid idx).card : ℝ) := by
@@ -1460,10 +1478,12 @@ theorem exists_sphereCubePacking {d : ℕ} (hd : 2 ≤ d)
   have hK_vol_lo : (1 - ε_pack) * (d : ℝ) * κ_d ≤ (Kfin.card : ℝ) * a ^ (d - 1) := by
     rw [hK_eq, Finset.sum_mul]
     have h1 := Finset.sum_le_sum fun idx (_ : idx ∈ Finset.univ) => (hI_vol idx).1
-    rw [Finset.sum_sub_distrib] at h1; linarith [hsum_lo, hB_vol_sum]
+    rw [Finset.sum_sub_distrib] at h1
+    have hlo : (d : ℝ) * κ_d ≤ ∑ idx : FC.Idx, volume.real (FC.Ωset idx) := by convert FC.hsum_Ω_lo
+    linarith [hB_vol_sum]
   have hK_vol_hi : (Kfin.card : ℝ) * a ^ (d - 1) ≤ (1 + r ^ 2) ^ ((d : ℝ) / 2) * (d : ℝ) * κ_d := by
     rw [hK_eq, Finset.sum_mul]
-    exact (Finset.sum_le_sum fun idx _ => (hI_vol idx).2).trans hsum_hi
+    exact (Finset.sum_le_sum fun idx _ => (hI_vol idx).2).trans (by convert FC.hsum_Ω_hi)
   have hK_pos : 1 ≤ Kfin.card := by
     by_contra h0; have hK0 : Kfin.card = 0 := by omega
     rw [hK0, Nat.cast_zero, zero_mul] at hK_vol_lo

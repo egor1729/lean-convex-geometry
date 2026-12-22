@@ -694,6 +694,167 @@ theorem ball_reverse_isoperimetric [Nontrivial E]
           V ^ (((d - 1 : ℕ) : ℝ) / (d : ℝ)) := by
         gcongr
 
+private lemma integral_exp_neg_Ioi_zero : ∫ t in Ioi (0 : ℝ), Real.exp (-t) = 1 := by
+  have h1 := integral_exp_neg_rpow zero_lt_one
+  simp only [Real.rpow_one, div_one] at h1
+  rw [h1]
+  simpa using Real.Gamma_nat_eq_factorial 1
+
+private lemma integrableOn_exp_neg_abs_univ :
+    IntegrableOn (fun t : ℝ => Real.exp (-|t|)) Set.univ volume := by
+  have hpos : IntegrableOn (fun t : ℝ => Real.exp (-t)) (Ioi 0) volume :=
+    integrableOn_exp_neg_Ioi 0
+  have hpos_abs : IntegrableOn (fun t : ℝ => Real.exp (-|t|)) (Ioi 0) volume :=
+    hpos.congr_fun (fun t ht => by simp [abs_of_pos ht]) measurableSet_Ioi
+  have hneg_abs : IntegrableOn (fun t : ℝ => Real.exp (-|t|)) (Iio 0) volume := by
+    have hcomp := (Measure.measurePreserving_neg volume).integrableOn_comp_preimage
+      (Homeomorph.neg ℝ).toMeasurableEquiv.measurableEmbedding (s := Ioi 0)
+      (f := fun t : ℝ => Real.exp (-|t|))
+    have hpre : (Neg.neg : ℝ → ℝ) ⁻¹' Ioi 0 = Iio 0 := by ext t; simp
+    rw [hpre] at hcomp
+    have h1 := hcomp.mpr hpos_abs
+    simpa [Function.comp_def, abs_neg] using h1
+  have hunion : IntegrableOn (fun t : ℝ => Real.exp (-|t|)) (Iio 0 ∪ Ioi 0) volume :=
+    hneg_abs.union hpos_abs
+  have hae : (Set.univ : Set ℝ) =ᵐ[volume] (Iio (0 : ℝ) ∪ Ioi 0 : Set ℝ) := by
+    symm
+    have hcompl : (Iio (0 : ℝ) ∪ Ioi 0)ᶜ = {0} := by ext t; simp
+    rw [ae_eq_univ, hcompl, measure_singleton]
+  exact hunion.congr_set_ae hae
+
+private lemma integral_exp_neg_abs_univ :
+    ∫ t in (Set.univ : Set ℝ), Real.exp (-|t|) = 2 := by
+  have hae : (Iio (0 : ℝ) ∪ Ioi 0 : Set ℝ) =ᵐ[volume] Set.univ := by
+    have hcompl : (Iio (0 : ℝ) ∪ Ioi 0)ᶜ = {0} := by ext t; simp
+    rw [ae_eq_univ, hcompl, measure_singleton]
+  rw [← setIntegral_congr_set hae, setIntegral_union
+    (Set.disjoint_left.mpr fun t h1 h2 => lt_asymm h1 h2) measurableSet_Ioi
+    (integrableOn_exp_neg_abs_univ.mono_set (subset_univ _))
+    (integrableOn_exp_neg_abs_univ.mono_set (subset_univ _))]
+  have hpos_eq : ∫ t in Ioi (0 : ℝ), Real.exp (-|t|) = 1 := by
+    rw [setIntegral_congr_fun measurableSet_Ioi
+      (f := fun t => Real.exp (-|t|)) (g := fun t => Real.exp (-t))
+      (fun t ht => by simp [abs_of_pos ht]), integral_exp_neg_Ioi_zero]
+  have hneg_eq : ∫ t in Iio (0 : ℝ), Real.exp (-|t|) = 1 := by
+    rw [setIntegral_congr_set Iio_ae_eq_Iic]
+    have hcomp := integral_comp_neg_Ioi (f := fun t : ℝ => Real.exp (-|t|)) 0
+    simp only [neg_zero, abs_neg] at hcomp
+    rw [← hcomp, hpos_eq]
+  rw [hneg_eq, hpos_eq]; norm_num
+
+/-- Layer-cake bound `∫⁻ z, exp (-supportFn K z) ≤ d! * volume (polarBody K)` for a convex body
+containing the origin. -/
+private lemma lintegral_exp_neg_supportFn_le (K : ConvexBody E) (h0K : (0 : E) ∈ (K : Set E)) :
+    ∫⁻ z : E, ENNReal.ofReal (Real.exp (-supportFn K z)) ≤
+      ENNReal.ofReal (Nat.factorial (Module.finrank ℝ E) : ℝ) * volume (polarBody (K : Set E)) := by
+  set d := Module.finrank ℝ E
+  have hsup_nn : ∀ z : E, 0 ≤ supportFn K z := fun z => by
+    simpa using inner_le_supportFn h0K z
+  let F : E → ℝ → ℝ≥0∞ := fun z t =>
+    ({p : E × ℝ | supportFn K p.1 < p.2}).indicator
+      (fun p => ENNReal.ofReal (Real.exp (-p.2))) (z, t)
+  have hexp_eq : ∀ z : E,
+      ENNReal.ofReal (Real.exp (-supportFn K z)) = ∫⁻ t in Ioi (0 : ℝ), F z t := fun z => by
+    have hset : ∫⁻ t in Ioi (0 : ℝ), F z t =
+        ∫⁻ t in Ioi (supportFn K z), ENNReal.ofReal (Real.exp (-t)) := by
+      rw [← lintegral_indicator measurableSet_Ioi, ← lintegral_indicator measurableSet_Ioi]
+      congr 1; ext t
+      by_cases h1 : supportFn K z < t
+      · have h0t : 0 < t := lt_of_le_of_lt (hsup_nn z) h1
+        simp [F, indicator_of_mem (show (z, t) ∈ {p : E × ℝ | supportFn K p.1 < p.2} from h1),
+          indicator_of_mem (mem_Ioi.mpr h0t), indicator_of_mem (mem_Ioi.mpr h1)]
+      · by_cases h0t : 0 < t
+        · simp [F, indicator_of_notMem (show (z, t) ∉ {p : E × ℝ | supportFn K p.1 < p.2} from h1),
+            indicator_of_mem (mem_Ioi.mpr h0t),
+            indicator_of_notMem (show t ∉ Ioi (supportFn K z) from h1)]
+        · simp [F, indicator_of_notMem (show t ∉ Ioi (0 : ℝ) from h0t),
+            indicator_of_notMem (show t ∉ Ioi (supportFn K z) from h1)]
+    rw [hset]
+    have h1 : ∫⁻ t in Ioi (supportFn K z), ENNReal.ofReal (Real.exp (-t)) =
+        ∫⁻ s in Ioi (0 : ℝ), ENNReal.ofReal (Real.exp (-(s + supportFn K z))) := by
+      rw [← lintegral_indicator measurableSet_Ioi, ← lintegral_indicator measurableSet_Ioi]
+      have heq := lintegral_add_right_eq_self (μ := volume)
+        (fun t : ℝ => (Ioi (supportFn K z)).indicator (fun u => ENNReal.ofReal (Real.exp (-u))) t)
+        (supportFn K z)
+      rw [← heq]
+      congr 1; ext s
+      by_cases hs : 0 < s
+      · have hs' : supportFn K z < s + supportFn K z := by linarith
+        simp [indicator_of_mem (mem_Ioi.mpr hs), indicator_of_mem (mem_Ioi.mpr hs')]
+      · have hs' : ¬ supportFn K z < s + supportFn K z := by linarith
+        simp [indicator_of_notMem (show s ∉ Ioi (0 : ℝ) from hs),
+          indicator_of_notMem (show s + supportFn K z ∉ Ioi (supportFn K z) from hs')]
+    rw [h1]
+    have hfac : ∀ s : ℝ, ENNReal.ofReal (Real.exp (-(s + supportFn K z))) =
+        ENNReal.ofReal (Real.exp (-supportFn K z)) * ENNReal.ofReal (Real.exp (-s)) := fun s => by
+      rw [← ENNReal.ofReal_mul (Real.exp_pos _).le, ← Real.exp_add]
+      congr 2; ring
+    simp_rw [hfac]
+    have hexp_meas : Measurable (fun s : ℝ => ENNReal.ofReal (Real.exp (-s))) := by fun_prop
+    rw [lintegral_const_mul _ hexp_meas,
+      ← ofReal_integral_eq_lintegral_ofReal (integrableOn_exp_neg_Ioi 0)
+        (ae_of_all _ fun _ => (Real.exp_pos _).le),
+      integral_exp_neg_Ioi_zero, ENNReal.ofReal_one, mul_one]
+  have hmeas_ind : Measurable (Function.uncurry F) := by
+    have hopen : IsOpen {p : E × ℝ | supportFn K p.1 < p.2} :=
+      isOpen_lt ((continuous_supportFn K).comp continuous_fst) continuous_snd
+    have hfun : Measurable (fun p : E × ℝ => ENNReal.ofReal (Real.exp (-p.2))) := by fun_prop
+    exact hfun.indicator hopen.measurableSet
+  simp_rw [hexp_eq]
+  rw [lintegral_lintegral_swap hmeas_ind.aemeasurable]
+  have hslice : ∀ t : ℝ, 0 < t →
+      ∫⁻ z : E, F z t ≤
+        ENNReal.ofReal (t ^ (d : ℝ) * Real.exp (-t)) * volume (polarBody (K : Set E)) :=
+          fun t ht => by
+    have hsub : {z : E | supportFn K z < t} ⊆ t • polarBody (K : Set E) := fun z hz => by
+      refine ⟨t⁻¹ • z, ?_, by dsimp only; rw [smul_smul, mul_inv_cancel₀ ht.ne', one_smul]⟩
+      intro x hx
+      rw [inner_smul_right, inv_mul_le_iff₀ ht, mul_one]
+      exact (inner_le_supportFn hx z).trans hz.le
+    have hopen : IsOpen {z : E | supportFn K z < t} :=
+      isOpen_lt (continuous_supportFn K) continuous_const
+    have heq_ind : ∀ z : E,
+        F z t =
+        ({z : E | supportFn K z < t}).indicator
+          (fun _ => ENNReal.ofReal (Real.exp (-t))) z := fun z => by
+      dsimp only [F]
+      by_cases hz : supportFn K z < t <;> simp [hz]
+    simp_rw [heq_ind]
+    rw [lintegral_indicator_const hopen.measurableSet]
+    calc
+      ENNReal.ofReal (Real.exp (-t)) * volume {z : E | supportFn K z < t}
+        ≤ ENNReal.ofReal (Real.exp (-t)) * volume (t • polarBody (K : Set E)) := by
+          gcongr
+      _ = ENNReal.ofReal (Real.exp (-t)) *
+            (ENNReal.ofReal (t ^ d) * volume (polarBody (K : Set E))) := by
+          rw [Measure.addHaar_smul volume t (polarBody (K : Set E)), abs_of_pos (pow_pos ht d)]
+      _ = ENNReal.ofReal (t ^ (d : ℝ) * Real.exp (-t)) * volume (polarBody (K : Set E)) := by
+          rw [← mul_assoc, ← ENNReal.ofReal_mul (Real.exp_pos _).le, mul_comm (Real.exp (-t)),
+            Real.rpow_natCast]
+  calc
+    ∫⁻ t in Ioi (0 : ℝ), ∫⁻ z : E, F z t
+      ≤ ∫⁻ t in Ioi (0 : ℝ),
+          ENNReal.ofReal (t ^ (d : ℝ) * Real.exp (-t)) * volume (polarBody (K : Set E)) :=
+        setLIntegral_mono_ae' measurableSet_Ioi (ae_of_all _ fun t ht => hslice t ht)
+    _ = (∫⁻ t in Ioi (0 : ℝ), ENNReal.ofReal (t ^ (d : ℝ) * Real.exp (-t))) *
+          volume (polarBody (K : Set E)) :=
+        lintegral_mul_const _ (by fun_prop)
+    _ = ENNReal.ofReal (Nat.factorial d : ℝ) * volume (polarBody (K : Set E)) := by
+        congr 1
+        have hint_gam : IntegrableOn (fun t : ℝ =>
+          t ^ (d : ℝ) * Real.exp (-t)) (Ioi 0) volume := by
+          have h1 := integrableOn_Ioi_rpow_mul_exp_neg_mul (q := (d : ℝ)) (b := 1)
+            (by linarith [Nat.cast_nonneg (α := ℝ) d]) zero_lt_one
+          simpa using h1
+        rw [← ofReal_integral_eq_lintegral_ofReal hint_gam]
+        · have hg := integral_rpow_mul_exp_neg_mul_rpow (p := 1) (q := (d : ℝ)) (b := 1)
+            zero_lt_one (by linarith [Nat.cast_nonneg (α := ℝ) d]) zero_lt_one
+          simp only [Real.rpow_one, one_mul, neg_mul, div_one, Real.one_rpow,
+            mul_one, Real.Gamma_nat_eq_factorial] at hg
+          rw [hg]
+        · filter_upwards [ae_restrict_mem measurableSet_Ioi] with t ht
+          exact mul_nonneg (Real.rpow_nonneg ht.le _) (Real.exp_pos _).le
+
 /-- **Barthe's Polar Volume Lower Bound in John's Position (Origin-Symmetric, Barthe 1998):**
 for any origin-symmetric `K : ConvexBody E` in John's position in dimension `d ≥ 1`:
 $$\frac{2^d}{d!} \le \mathrm{vol}(K^\circ),$$
@@ -706,51 +867,6 @@ theorem barthe_polar_volume_of_john_position_symmetric [Nontrivial E]
   set d := Module.finrank ℝ E
   obtain ⟨m, u, c, hdecomp, _, hsup⟩ := john_decomposition_of_john_position K hJ
   let f : Fin m → ℝ → ℝ := fun _ t => Real.exp (-|t|)
-  have hf_pos : ∀ i, ∀ t ∈ (Set.univ : Set ℝ), 0 < f i t := fun _ _ _ => Real.exp_pos _
-  have hf_int_pos : ∫ t in Ioi (0 : ℝ), Real.exp (-t) = 1 := by
-    have h1 := integral_exp_neg_rpow zero_lt_one
-    simp only [Real.rpow_one, div_one] at h1
-    rw [h1]
-    simpa using Real.Gamma_nat_eq_factorial 1
-  have hf_int_on : IntegrableOn (fun t : ℝ => Real.exp (-|t|)) Set.univ volume := by
-    have hpos : IntegrableOn (fun t : ℝ => Real.exp (-t)) (Ioi 0) volume :=
-      integrableOn_exp_neg_Ioi 0
-    have hpos_abs : IntegrableOn (fun t : ℝ => Real.exp (-|t|)) (Ioi 0) volume :=
-      hpos.congr_fun (fun t ht => by simp [abs_of_pos ht]) measurableSet_Ioi
-    have hneg_abs : IntegrableOn (fun t : ℝ => Real.exp (-|t|)) (Iio 0) volume := by
-      have hcomp := (Measure.measurePreserving_neg volume).integrableOn_comp_preimage
-        (Homeomorph.neg ℝ).toMeasurableEquiv.measurableEmbedding (s := Ioi 0)
-        (f := fun t : ℝ => Real.exp (-|t|))
-      have hpre : (Neg.neg : ℝ → ℝ) ⁻¹' Ioi 0 = Iio 0 := by ext t; simp
-      rw [hpre] at hcomp
-      have h1 := hcomp.mpr hpos_abs
-      simpa [Function.comp_def, abs_neg] using h1
-    have hunion : IntegrableOn (fun t : ℝ => Real.exp (-|t|)) (Iio 0 ∪ Ioi 0) volume :=
-      hneg_abs.union hpos_abs
-    have hae : (Set.univ : Set ℝ) =ᵐ[volume] (Iio (0 : ℝ) ∪ Ioi 0 : Set ℝ) := by
-      symm
-      have hcompl : (Iio (0 : ℝ) ∪ Ioi 0)ᶜ = {0} := by
-        ext t; simp
-      rw [ae_eq_univ, hcompl, measure_singleton]
-    exact hunion.congr_set_ae hae
-  have hf_int_val : ∫ t in (Set.univ : Set ℝ), Real.exp (-|t|) = 2 := by
-    have hae : (Iio (0 : ℝ) ∪ Ioi 0 : Set ℝ) =ᵐ[volume] Set.univ := by
-      have hcompl : (Iio (0 : ℝ) ∪ Ioi 0)ᶜ = {0} := by
-        ext t; simp
-      rw [ae_eq_univ, hcompl, measure_singleton]
-    rw [← setIntegral_congr_set hae, setIntegral_union
-      (Set.disjoint_left.mpr fun t h1 h2 => lt_asymm h1 h2) measurableSet_Ioi
-      (hf_int_on.mono_set (subset_univ _)) (hf_int_on.mono_set (subset_univ _))]
-    have hpos_eq : ∫ t in Ioi (0 : ℝ), Real.exp (-|t|) = 1 := by
-      rw [setIntegral_congr_fun measurableSet_Ioi
-        (f := fun t => Real.exp (-|t|)) (g := fun t => Real.exp (-t))
-        (fun t ht => by simp [abs_of_pos ht]), hf_int_pos]
-    have hneg_eq : ∫ t in Iio (0 : ℝ), Real.exp (-|t|) = 1 := by
-      rw [setIntegral_congr_set Iio_ae_eq_Iic]
-      have hcomp := integral_comp_neg_Ioi (f := fun t : ℝ => Real.exp (-|t|)) 0
-      simp only [neg_zero, abs_neg] at hcomp
-      rw [← hcomp, hpos_eq]
-    rw [hneg_eq, hpos_eq]; norm_num
   have hsup_bound : ∀ y : Fin m → ℝ,
       supportFn K (∑ i, (c i * y i) • u i) ≤ ∑ i, c i * |y i| := fun y => by
     rw [supportFn_le_iff]
@@ -785,138 +901,25 @@ theorem barthe_polar_volume_of_john_position_symmetric [Nontrivial E]
         ← Real.exp_sum, Finset.sum_neg_distrib]
     rw [hlhs]
     exact ENNReal.ofReal_le_ofReal (Real.exp_le_exp.mpr (neg_le_neg (hsup_bound y)))
-  have hf_lint_val : ∀ i, ∫⁻ t : ℝ, ENNReal.ofReal (f i t) = ENNReal.ofReal 2 := fun i => by
-    have hnn : ∀ t : ℝ, 0 ≤ f i t := fun t => (hf_pos i t trivial).le
-    rw [← ofReal_integral_eq_lintegral_ofReal (integrableOn_univ.mp hf_int_on) (ae_of_all _ hnn),
-      ← setIntegral_univ, hf_int_val]
+  have hf_lint_val : ∀ i, ∫⁻ t : ℝ, ENNReal.ofReal (f i t) = ENNReal.ofReal 2 := fun _ => by
+    have hnn : ∀ t : ℝ, 0 ≤ Real.exp (-|t|) := fun _ => (Real.exp_pos _).le
+    rw [← ofReal_integral_eq_lintegral_ofReal (integrableOn_univ.mp integrableOn_exp_neg_abs_univ)
+        (ae_of_all _ hnn), ← setIntegral_univ, integral_exp_neg_abs_univ]
   have hrev := reverse_brascamp_lieb_rankOne hdecomp
     (f := fun i t => ENNReal.ofReal (f i t))
     (fun _ => (Real.continuous_exp.comp continuous_abs.neg).measurable.ennreal_ofReal) hdom
   simp_rw [hf_lint_val] at hrev
   have hlhs_2d : ∏ i : Fin m, ENNReal.ofReal 2 ^ c i = ENNReal.ofReal ((2 : ℝ) ^ d) := by
-    have hterm : ∀ i, ENNReal.ofReal 2 ^ c i = ENNReal.ofReal ((2 : ℝ) ^ c i) := fun i =>
+    have hterm : ∀ i, ENNReal.ofReal 2 ^ c i = ENNReal.ofReal ((2 : ℝ) ^ c i) := fun _ =>
       ENNReal.ofReal_rpow_of_pos zero_lt_two
     simp_rw [hterm]
     rw [← ENNReal.ofReal_prod_of_nonneg (fun _ _ => by positivity),
       ← Real.rpow_sum_of_pos zero_lt_two, hdecomp.sum_weights, Real.rpow_natCast]
   rw [hlhs_2d] at hrev
-  have hsup_nn : ∀ z : E, 0 ≤ supportFn K z := fun z => by
-    have h0K : (0 : E) ∈ (K : Set E) := hJ.1 (Metric.mem_closedBall_self zero_le_one)
-    simpa using inner_le_supportFn h0K z
-  have hexp_eq : ∀ z : E,
-      H z = ∫⁻ t in Ioi (0 : ℝ),
-        ({p : E × ℝ | supportFn K p.1 < p.2}).indicator
-          (fun p => ENNReal.ofReal (Real.exp (-p.2))) (z, t) := fun z => by
-    have hset : ∫⁻ t in Ioi (0 : ℝ),
-        ({p : E × ℝ | supportFn K p.1 < p.2}).indicator
-          (fun p => ENNReal.ofReal (Real.exp (-p.2))) (z, t) =
-        ∫⁻ t in Ioi (supportFn K z), ENNReal.ofReal (Real.exp (-t)) := by
-      rw [← lintegral_indicator measurableSet_Ioi, ← lintegral_indicator measurableSet_Ioi]
-      congr 1; ext t
-      by_cases h1 : supportFn K z < t
-      · have h0t : 0 < t := lt_of_le_of_lt (hsup_nn z) h1
-        simp [indicator_of_mem (show (z, t) ∈ {p : E × ℝ | supportFn K p.1 < p.2} from h1),
-          indicator_of_mem (mem_Ioi.mpr h0t), indicator_of_mem (mem_Ioi.mpr h1)]
-      · by_cases h0t : 0 < t
-        · simp [indicator_of_notMem (show (z, t) ∉ {p : E × ℝ | supportFn K p.1 < p.2} from h1),
-            indicator_of_mem (mem_Ioi.mpr h0t),
-              indicator_of_notMem (show t ∉ Ioi (supportFn K z) from h1)]
-        · simp [indicator_of_notMem (show t ∉ Ioi (0 : ℝ) from h0t),
-            indicator_of_notMem (show t ∉ Ioi (supportFn K z) from h1)]
-    rw [hset]
-    have h1 : ∫⁻ t in Ioi (supportFn K z), ENNReal.ofReal (Real.exp (-t)) =
-        ∫⁻ s in Ioi (0 : ℝ), ENNReal.ofReal (Real.exp (-(s + supportFn K z))) := by
-      rw [← lintegral_indicator measurableSet_Ioi, ← lintegral_indicator measurableSet_Ioi]
-      have heq := lintegral_add_right_eq_self (μ := volume)
-        (fun t : ℝ => (Ioi (supportFn K z)).indicator (fun u => ENNReal.ofReal (Real.exp (-u))) t)
-        (supportFn K z)
-      rw [← heq]
-      congr 1; ext s
-      by_cases hs : 0 < s
-      · have hs' : supportFn K z < s + supportFn K z := by linarith
-        simp [indicator_of_mem (mem_Ioi.mpr hs), indicator_of_mem (mem_Ioi.mpr hs')]
-      · have hs' : ¬ supportFn K z < s + supportFn K z := by linarith
-        simp [indicator_of_notMem (show s ∉ Ioi (0 : ℝ) from hs),
-          indicator_of_notMem (show s + supportFn K z ∉ Ioi (supportFn K z) from hs')]
-    rw [h1]
-    have hfac : ∀ s : ℝ, ENNReal.ofReal (Real.exp (-(s + supportFn K z))) =
-        ENNReal.ofReal (Real.exp (-supportFn K z)) * ENNReal.ofReal (Real.exp (-s)) := fun s => by
-      rw [← ENNReal.ofReal_mul (Real.exp_pos _).le, ← Real.exp_add]
-      congr 2; ring
-    simp_rw [hfac]
-    have hexp_meas : Measurable (fun s : ℝ => ENNReal.ofReal (Real.exp (-s))) := by fun_prop
-    rw [lintegral_const_mul _ hexp_meas,
-      ← ofReal_integral_eq_lintegral_ofReal (integrableOn_exp_neg_Ioi 0)
-        (ae_of_all _ fun _ => (Real.exp_pos _).le),
-      hf_int_pos, ENNReal.ofReal_one, mul_one]
-  have hH_le : ∫⁻ z : E,
-    H z ≤ ENNReal.ofReal (Nat.factorial d : ℝ) * volume (polarBody (K : Set E)) := by
-    let F : E → ℝ → ℝ≥0∞ := fun z t =>
-      ({p : E × ℝ | supportFn K p.1 < p.2}).indicator
-        (fun p => ENNReal.ofReal (Real.exp (-p.2))) (z, t)
-    have hmeas_ind : Measurable (Function.uncurry F) := by
-      have hopen : IsOpen {p : E × ℝ | supportFn K p.1 < p.2} :=
-        isOpen_lt ((continuous_supportFn K).comp continuous_fst) continuous_snd
-      have hfun : Measurable (fun p : E × ℝ => ENNReal.ofReal (Real.exp (-p.2))) := by fun_prop
-      exact hfun.indicator hopen.measurableSet
-    simp_rw [hexp_eq]
-    change ∫⁻ z : E, ∫⁻ t in Ioi (0 : ℝ), F z t ≤ _
-    rw [lintegral_lintegral_swap hmeas_ind.aemeasurable]
-    have hslice : ∀ t : ℝ, 0 < t →
-        ∫⁻ z : E, F z t ≤
-          ENNReal.ofReal (t ^ (d : ℝ) * Real.exp (-t)) * volume (polarBody (K : Set E)) :=
-            fun t ht => by
-      have hsub : {z : E | supportFn K z < t} ⊆ t • polarBody (K : Set E) := fun z hz => by
-        refine ⟨t⁻¹ • z, ?_, by dsimp only; rw [smul_smul, mul_inv_cancel₀ ht.ne', one_smul]⟩
-        intro x hx
-        rw [inner_smul_right, inv_mul_le_iff₀ ht, mul_one]
-        exact (inner_le_supportFn hx z).trans hz.le
-      have hopen : IsOpen {z : E | supportFn K z < t} :=
-        isOpen_lt (continuous_supportFn K) continuous_const
-      have heq_ind : ∀ z : E,
-          F z t =
-          ({z : E | supportFn K z < t}).indicator
-            (fun _ => ENNReal.ofReal (Real.exp (-t))) z := fun z => by
-        dsimp only [F]
-        by_cases hz : supportFn K z < t <;> simp [hz]
-      simp_rw [heq_ind]
-      rw [lintegral_indicator_const hopen.measurableSet]
-      calc
-        ENNReal.ofReal (Real.exp (-t)) * volume {z : E | supportFn K z < t}
-          ≤ ENNReal.ofReal (Real.exp (-t)) * volume (t • polarBody (K : Set E)) := by
-            gcongr
-        _ = ENNReal.ofReal (Real.exp (-t)) *
-              (ENNReal.ofReal (t ^ d) * volume (polarBody (K : Set E))) := by
-            rw [Measure.addHaar_smul volume t (polarBody (K : Set E)), abs_of_pos (pow_pos ht d)]
-        _ = ENNReal.ofReal (t ^ (d : ℝ) * Real.exp (-t)) * volume (polarBody (K : Set E)) := by
-            rw [← mul_assoc, ← ENNReal.ofReal_mul (Real.exp_pos _).le, mul_comm (Real.exp (-t)),
-              Real.rpow_natCast]
-    calc
-      ∫⁻ t in Ioi (0 : ℝ), ∫⁻ z : E, F z t
-        ≤ ∫⁻ t in Ioi (0 : ℝ),
-            ENNReal.ofReal (t ^ (d : ℝ) * Real.exp (-t)) * volume (polarBody (K : Set E)) :=
-          setLIntegral_mono_ae' measurableSet_Ioi (ae_of_all _ fun t ht => hslice t ht)
-      _ = (∫⁻ t in Ioi (0 : ℝ), ENNReal.ofReal (t ^ (d : ℝ) * Real.exp (-t))) *
-            volume (polarBody (K : Set E)) :=
-          lintegral_mul_const _ (by fun_prop)
-      _ = ENNReal.ofReal (Nat.factorial d : ℝ) * volume (polarBody (K : Set E)) := by
-          congr 1
-          have hint_gam : IntegrableOn (fun t : ℝ =>
-            t ^ (d : ℝ) * Real.exp (-t)) (Ioi 0) volume := by
-            have h1 := integrableOn_Ioi_rpow_mul_exp_neg_mul (q := (d : ℝ)) (b := 1)
-              (by linarith [Nat.cast_nonneg (α := ℝ) d]) zero_lt_one
-            simpa using h1
-          rw [← ofReal_integral_eq_lintegral_ofReal hint_gam]
-          · have hg := integral_rpow_mul_exp_neg_mul_rpow (p := 1) (q := (d : ℝ)) (b := 1)
-              zero_lt_one (by linarith [Nat.cast_nonneg (α := ℝ) d]) zero_lt_one
-            simp only [Real.rpow_one, one_mul, neg_mul, div_one, Real.one_rpow,
-              mul_one, Real.Gamma_nat_eq_factorial] at hg
-            rw [hg]
-          · filter_upwards [ae_restrict_mem measurableSet_Ioi] with t ht
-            exact mul_nonneg (Real.rpow_nonneg ht.le _) (Real.exp_pos _).le
+  have h0K : (0 : E) ∈ (K : Set E) := hJ.1 (Metric.mem_closedBall_self zero_le_one)
   have hcomb : ENNReal.ofReal ((2 : ℝ) ^ d) ≤
       ENNReal.ofReal (Nat.factorial d : ℝ) * volume (polarBody (K : Set E)) :=
-    hrev.trans hH_le
+    hrev.trans (lintegral_exp_neg_supportFn_le K h0K)
   have hfac_pos : (0 : ℝ) < (Nat.factorial d : ℝ) := Nat.cast_pos.mpr (Nat.factorial_pos d)
   rw [ENNReal.ofReal_div_of_pos hfac_pos, ENNReal.div_le_iff_le_mul
     (Or.inl (ENNReal.ofReal_pos.mpr hfac_pos).ne') (Or.inl ENNReal.ofReal_ne_top)]

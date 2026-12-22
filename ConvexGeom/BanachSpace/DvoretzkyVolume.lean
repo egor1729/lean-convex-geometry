@@ -64,7 +64,8 @@ private lemma isClosed_contractionOperators (K : ConvexBody E)
     simp [contractionOperators]
   rw [hEq]
   exact isClosed_iInter fun x =>
-    isClosed_le ((continuous_gauge K.convex h0).comp (ContinuousLinearMap.apply ℝ E x.1).continuous)
+    isClosed_le ((continuous_gauge K.convex h0).comp
+      (ContinuousLinearMap.apply ℝ E x.val).continuous)
       continuous_const
 
 private lemma isCompact_contractionOperators [FiniteDimensional ℝ X] [FiniteDimensional ℝ E]
@@ -332,7 +333,7 @@ theorem measure_contractionOperators_bad_le_of_cover (μ : Measure (X →L[ℝ] 
     calc
       q ^ D ≤ (Real.exp (-(3 * τ / (16 * (N : ℝ))))) ^ D :=
         pow_le_pow_left₀ hq (by dsimp only [q]; linarith) _
-      _ = _ := by rw [← Real.exp_nat_mul]; congr 1; ring
+      _ = _ := by rw [← Real.exp_natCast_mul]; congr 1; ring
   have hcoverBad : {T ∈ A | ∃ x : X, ‖x‖ = 1 ∧ gauge (K : Set E) (T x) < (1 + ε)⁻¹} ⊆
       ⋃ v ∈ S, B v := by
     rintro T ⟨hT, x, hx, hlt⟩
@@ -602,7 +603,7 @@ theorem dvoretzky_theorem_polynomial {E : Type*} [NormedAddCommGroup E] [NormedS
   refine ⟨F, T, T.finrank_eq.symm.trans hkX,
     fun w => ⟨hlower w, contractionOperators_apply_le hL w⟩, ?_, ?_⟩
   · rintro _ ⟨w, hw, rfl⟩
-    refine ⟨?_, (T w).2⟩
+    refine ⟨?_, (T w).property⟩
     rw [← K.isClosed.closure_eq]
     exact (gauge_le_one_iff_mem_closure K.convex hnhds).mp
       ((contractionOperators_apply_le hL w).trans (mem_closedBall_zero_iff.mp hw))

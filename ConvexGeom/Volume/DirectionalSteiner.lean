@@ -420,129 +420,92 @@ private lemma integral_sq_Icc_sub_symm {a b : ℝ} (hab : a ≤ b) :
   rw [h1, h2]
   ring
 
-/-- **Strict Decrease of Second Moment under Non-Trivial Steiner Symmetrization:**
-if `K : ConvexBody E` has nonempty interior and is not symmetric across `u⊥`, then
-`secondMoment (bodySteinerSymmDir hu K) < secondMoment K`. -/
-theorem secondMoment_bodySteinerSymmDir_lt {u : E} (hu : ‖u‖ = 1) {K : ConvexBody E}
-    (hne : (interior (K : Set E)).Nonempty) (hnsym : reflectBody hu K ≠ K) :
-    secondMoment (bodySteinerSymmDir hu K) < secondMoment K := by
-  classical
-  let H := orthoHyperplane u
+/-- Rewrite `secondMoment A` as an integral over `ℝ × orthoHyperplane u`. -/
+private lemma secondMoment_eq_integral_orthoSplitProd {u : E} (hu : ‖u‖ = 1) (A : ConvexBody E) :
+    secondMoment A = ∫ p : ℝ × orthoHyperplane u,
+      (orthoSplitProd hu '' (A : Set E)).indicator (fun q => q.1 ^ 2 + ‖q.2‖ ^ 2) p := by
   let Φ := orthoSplitProd hu
-  have hmp : MeasurePreserving Φ (volume : Measure E) (volume : Measure (ℝ × H)) :=
+  have hmp : MeasurePreserving Φ (volume : Measure E) (volume : Measure (ℝ × orthoHyperplane u)) :=
     measurePreserving_orthoSplitProd hu
   have hemb : MeasurableEmbedding Φ := measurableEmbedding_orthoSplitProd hu
-  let K' : Set (ℝ × H) := Φ '' (K : Set E)
-  let S' : Set (ℝ × H) := steinerSymm K'
-  have hK'c : IsCompact K' := K.isCompact.image (continuous_orthoSplitProd hu)
-  have hK'conv : Convex ℝ K' := K.convex.linear_image Φ.toLinearMap
-  have hS'c : IsCompact S' := isCompact_steinerSymm hK'c
-  -- Rewrite both second moments as integrals on `ℝ × H`.
-  have hsec_eq : ∀ (A : ConvexBody E),
-      secondMoment A = ∫ p : ℝ × H,
-        (Φ '' (A : Set E)).indicator (fun q => q.1 ^ 2 + ‖q.2‖ ^ 2) p := by
-    intro A
-    rw [secondMoment, ← integral_indicator A.isClosed.measurableSet,
-      ← hmp.integral_comp hemb]
-    refine integral_congr_ae (ae_of_all _ fun x => ?_)
-    have hmem : x ∈ (A : Set E) ↔ Φ x ∈ Φ '' (A : Set E) :=
-      ⟨fun h => ⟨x, h, rfl⟩, fun ⟨z, hz, hzx⟩ => Φ.injective hzx ▸ hz⟩
-    dsimp only
-    by_cases hx : x ∈ (A : Set E)
-    · rw [indicator_of_mem hx, indicator_of_mem (hmem.mp hx)]
-      exact orthoSplitProd_norm_sq hu x
-    · rw [indicator_of_notMem hx, indicator_of_notMem (mt hmem.mpr hx)]
-  have hK_sec : secondMoment K = ∫ p : ℝ × H, K'.indicator (fun q => q.1 ^ 2 + ‖q.2‖ ^ 2) p :=
-    hsec_eq K
-  have hS_sec : secondMoment (bodySteinerSymmDir hu K) =
-      ∫ p : ℝ × H, S'.indicator (fun q => q.1 ^ 2 + ‖q.2‖ ^ 2) p := by
-    rw [hsec_eq (bodySteinerSymmDir hu K), coe_bodySteinerSymmDir, image_steinerSymmDir]
-  have hint_K' : Integrable (K'.indicator fun q : ℝ × H => q.1 ^ 2 + ‖q.2‖ ^ 2)
-      ((volume : Measure ℝ).prod (volume : Measure H)) := by
-    have hcont : Continuous (fun q : ℝ × H => q.1 ^ 2 + ‖q.2‖ ^ 2) :=
-      (continuous_fst.pow 2).add (continuous_snd.norm.pow 2)
-    rw [← Measure.volume_eq_prod]
-    exact (integrable_indicator_iff hK'c.isClosed.measurableSet).mpr
-      (hcont.continuousOn.integrableOn_compact hK'c)
-  have hint_S' : Integrable (S'.indicator fun q : ℝ × H => q.1 ^ 2 + ‖q.2‖ ^ 2)
-      ((volume : Measure ℝ).prod (volume : Measure H)) := by
-    have hcont : Continuous (fun q : ℝ × H => q.1 ^ 2 + ‖q.2‖ ^ 2) :=
-      (continuous_fst.pow 2).add (continuous_snd.norm.pow 2)
-    rw [← Measure.volume_eq_prod]
-    exact (integrable_indicator_iff hS'c.isClosed.measurableSet).mpr
-      (hcont.continuousOn.integrableOn_compact hS'c)
-  -- Apply Fubini (`integral_prod_symm`) to compute the difference fiber by fiber.
-  have hdiff_fib : secondMoment K - secondMoment (bodySteinerSymmDir hu K) =
-      ∫ y : H, ((∫ t : ℝ, K'.indicator (fun q => q.1 ^ 2 + ‖q.2‖ ^ 2) (t, y)) -
-        (∫ t : ℝ, S'.indicator (fun q => q.1 ^ 2 + ‖q.2‖ ^ 2) (t, y))) := by
-    rw [hK_sec, hS_sec, Measure.volume_eq_prod,
-      integral_prod_symm _ hint_K', integral_prod_symm _ hint_S',
-      ← integral_sub hint_K'.integral_prod_right hint_S'.integral_prod_right]
-  -- Evaluate each fiber difference explicitly: `(b - a) * ((a + b) / 2)²` when nonempty, `0` when
-  -- empty.
-  have hfib_val : ∀ y : H,
-      (∫ t : ℝ, K'.indicator (fun q => q.1 ^ 2 + ‖q.2‖ ^ 2) (t, y)) -
-        (∫ t : ℝ, S'.indicator (fun q => q.1 ^ 2 + ‖q.2‖ ^ 2) (t, y)) =
-      if (steinerFiber K' y).Nonempty then
-        (steinerUpper K' y - steinerLower K' y) *
-          ((steinerLower K' y + steinerUpper K' y) / 2) ^ 2
-      else 0 := fun y => by
-    by_cases hne_y : (steinerFiber K' y).Nonempty
-    · simp only [hne_y, ite_true]
-      set a := steinerLower K' y
-      set b := steinerUpper K' y
-      have hfc := isCompact_steinerFiber hK'c y
-      have hab : a ≤ b := csInf_le hfc.bddBelow (hfc.sSup_mem hne_y)
-      have hfibK := steinerFiber_eq_Icc hK'conv hK'c hne_y
-      have hfibS : {t : ℝ | (t, y) ∈ S'} = Icc (-((b - a) / 2)) ((b - a) / 2) := by
-        ext t; simp [S', steinerSymm, hne_y, a, b, abs_le]
-      have h1 : (∫ t : ℝ, K'.indicator (fun q => q.1 ^ 2 + ‖q.2‖ ^ 2) (t, y)) =
-          (∫ t in Icc a b, t ^ 2) + (b - a) * ‖y‖ ^ 2 := by
-        have hind : (fun t : ℝ => K'.indicator (fun q => q.1 ^ 2 + ‖q.2‖ ^ 2) (t, y)) =
-            (Icc a b).indicator (fun t : ℝ => t ^ 2 + ‖y‖ ^ 2) := by
-          ext t
-          have ht : (t, y) ∈ K' ↔ t ∈ Icc a b := by
-            change t ∈ steinerFiber K' y ↔ _; rw [hfibK]
-          by_cases h : (t, y) ∈ K'
-          · rw [indicator_of_mem h, indicator_of_mem (ht.mp h)]
-          · rw [indicator_of_notMem h, indicator_of_notMem (mt ht.mpr h)]
-        rw [hind, integral_indicator measurableSet_Icc,
-          integral_add ((continuous_pow 2).continuousOn.integrableOn_compact isCompact_Icc)
-            (integrableOn_const (by simp)),
-          setIntegral_const, smul_eq_mul, Real.volume_real_Icc_of_le hab]
-      have h2 : (∫ t : ℝ, S'.indicator (fun q => q.1 ^ 2 + ‖q.2‖ ^ 2) (t, y)) =
-          (∫ t in Icc (-((b - a) / 2)) ((b - a) / 2), t ^ 2) + (b - a) * ‖y‖ ^ 2 := by
-        have hind : (fun t : ℝ => S'.indicator (fun q => q.1 ^ 2 + ‖q.2‖ ^ 2) (t, y)) =
-            (Icc (-((b - a) / 2)) ((b - a) / 2)).indicator (fun t : ℝ => t ^ 2 + ‖y‖ ^ 2) := by
-          ext t
-          have ht : (t, y) ∈ S' ↔ t ∈ Icc (-((b - a) / 2)) ((b - a) / 2) := by
-            have := Set.ext_iff.mp hfibS t; simpa using this
-          by_cases h : (t, y) ∈ S'
-          · rw [indicator_of_mem h, indicator_of_mem (ht.mp h)]
-          · rw [indicator_of_notMem h, indicator_of_notMem (mt ht.mpr h)]
-        rw [hind, integral_indicator measurableSet_Icc,
-          integral_add ((continuous_pow 2).continuousOn.integrableOn_compact isCompact_Icc)
-            (integrableOn_const (by simp)),
-          setIntegral_const, smul_eq_mul, Real.volume_real_Icc_of_le (by linarith)]
-        congr 1; ring
-      rw [h1, h2]
-      linarith [integral_sq_Icc_sub_symm hab]
-    · simp only [hne_y, ite_false]
-      have h1 : ∀ t : ℝ, K'.indicator (fun q => q.1 ^ 2 + ‖q.2‖ ^ 2) (t, y) = 0 := fun t =>
-        indicator_of_notMem (s := K') (fun h => hne_y ⟨t, h⟩) _
-      have h2 : ∀ t : ℝ, S'.indicator (fun q => q.1 ^ 2 + ‖q.2‖ ^ 2) (t, y) = 0 := fun t =>
-        indicator_of_notMem (s := S') (fun h => hne_y h.1) _
-      simp only [h1, h2, integral_zero, sub_self]
-  have hfib_nn : ∀ y : H,
-      0 ≤ (∫ t : ℝ, K'.indicator (fun q => q.1 ^ 2 + ‖q.2‖ ^ 2) (t, y)) -
-        (∫ t : ℝ, S'.indicator (fun q => q.1 ^ 2 + ‖q.2‖ ^ 2) (t, y)) := fun y => by
-    rw [hfib_val y]
-    split_ifs with hne_y
-    · have hfc := isCompact_steinerFiber hK'c y
-      have hab : steinerLower K' y ≤ steinerUpper K' y := csInf_le hfc.bddBelow (hfc.sSup_mem hne_y)
-      exact mul_nonneg (sub_nonneg.mpr hab) (sq_nonneg _)
-    · exact le_rfl
-  -- Find a point `p' ∈ interior K` whose reflection lies outside `K`.
+  rw [secondMoment, ← integral_indicator A.isClosed.measurableSet, ← hmp.integral_comp hemb]
+  refine integral_congr_ae (ae_of_all _ fun x => ?_)
+  have hmem : x ∈ (A : Set E) ↔ Φ x ∈ Φ '' (A : Set E) :=
+    ⟨fun h => ⟨x, h, rfl⟩, fun ⟨z, hz, hzx⟩ => Φ.injective hzx ▸ hz⟩
+  dsimp only
+  by_cases hx : x ∈ (A : Set E)
+  · rw [indicator_of_mem hx, indicator_of_mem (hmem.mp hx)]
+    exact orthoSplitProd_norm_sq hu x
+  · rw [indicator_of_notMem hx, indicator_of_notMem (mt hmem.mpr hx)]
+
+/-- Exact fiber-wise difference of second moments between a compact convex set `K'` and its
+Steiner symmetrization `steinerSymm K'`. -/
+private lemma fiber_secondMoment_diff_eq {H : Type*} [NormedAddCommGroup H] [NormedSpace ℝ H]
+    {K' : Set (ℝ × H)} (hK'c : IsCompact K') (hK'conv : Convex ℝ K') (y : H)
+    [Decidable (steinerFiber K' y).Nonempty] :
+    (∫ t : ℝ, K'.indicator (fun q : ℝ × H => q.1 ^ 2 + ‖q.2‖ ^ 2) (t, y)) -
+      (∫ t : ℝ, (steinerSymm K').indicator (fun q : ℝ × H => q.1 ^ 2 + ‖q.2‖ ^ 2) (t, y)) =
+    if (steinerFiber K' y).Nonempty then
+      (steinerUpper K' y - steinerLower K' y) *
+        ((steinerLower K' y + steinerUpper K' y) / 2) ^ 2
+    else 0 := by
+  set S' : Set (ℝ × H) := steinerSymm K'
+  by_cases hne_y : (steinerFiber K' y).Nonempty
+  · simp only [hne_y, ite_true]
+    set a := steinerLower K' y
+    set b := steinerUpper K' y
+    have hfc := isCompact_steinerFiber hK'c y
+    have hab : a ≤ b := csInf_le hfc.bddBelow (hfc.sSup_mem hne_y)
+    have hfibK := steinerFiber_eq_Icc hK'conv hK'c hne_y
+    have hfibS : {t : ℝ | (t, y) ∈ S'} = Icc (-((b - a) / 2)) ((b - a) / 2) := by
+      ext t; simp [S', steinerSymm, hne_y, a, b, abs_le]
+    have h1 : (∫ t : ℝ, K'.indicator (fun q => q.1 ^ 2 + ‖q.2‖ ^ 2) (t, y)) =
+        (∫ t in Icc a b, t ^ 2) + (b - a) * ‖y‖ ^ 2 := by
+      have hind : (fun t : ℝ => K'.indicator (fun q => q.1 ^ 2 + ‖q.2‖ ^ 2) (t, y)) =
+          (Icc a b).indicator (fun t : ℝ => t ^ 2 + ‖y‖ ^ 2) := by
+        ext t
+        have ht : (t, y) ∈ K' ↔ t ∈ Icc a b := by
+          change t ∈ steinerFiber K' y ↔ _; rw [hfibK]
+        by_cases h : (t, y) ∈ K'
+        · rw [indicator_of_mem h, indicator_of_mem (ht.mp h)]
+        · rw [indicator_of_notMem h, indicator_of_notMem (mt ht.mpr h)]
+      rw [hind, integral_indicator measurableSet_Icc,
+        integral_add ((continuous_pow 2).continuousOn.integrableOn_compact isCompact_Icc)
+          (integrableOn_const (by simp)),
+        setIntegral_const, smul_eq_mul, Real.volume_real_Icc_of_le hab]
+    have h2 : (∫ t : ℝ, S'.indicator (fun q => q.1 ^ 2 + ‖q.2‖ ^ 2) (t, y)) =
+        (∫ t in Icc (-((b - a) / 2)) ((b - a) / 2), t ^ 2) + (b - a) * ‖y‖ ^ 2 := by
+      have hind : (fun t : ℝ => S'.indicator (fun q => q.1 ^ 2 + ‖q.2‖ ^ 2) (t, y)) =
+          (Icc (-((b - a) / 2)) ((b - a) / 2)).indicator (fun t : ℝ => t ^ 2 + ‖y‖ ^ 2) := by
+        ext t
+        have ht : (t, y) ∈ S' ↔ t ∈ Icc (-((b - a) / 2)) ((b - a) / 2) := by
+          have := Set.ext_iff.mp hfibS t; simpa using this
+        by_cases h : (t, y) ∈ S'
+        · rw [indicator_of_mem h, indicator_of_mem (ht.mp h)]
+        · rw [indicator_of_notMem h, indicator_of_notMem (mt ht.mpr h)]
+      rw [hind, integral_indicator measurableSet_Icc,
+        integral_add ((continuous_pow 2).continuousOn.integrableOn_compact isCompact_Icc)
+          (integrableOn_const (by simp)),
+        setIntegral_const, smul_eq_mul, Real.volume_real_Icc_of_le (by linarith)]
+      congr 1; ring
+    rw [h1, h2]
+    linarith [integral_sq_Icc_sub_symm hab]
+  · simp only [hne_y, ite_false]
+    have h1 : ∀ t : ℝ, K'.indicator (fun q => q.1 ^ 2 + ‖q.2‖ ^ 2) (t, y) = 0 := fun t =>
+      indicator_of_notMem (s := K') (fun h => hne_y ⟨t, h⟩) _
+    have h2 : ∀ t : ℝ, S'.indicator (fun q => q.1 ^ 2 + ‖q.2‖ ^ 2) (t, y) = 0 := fun t =>
+      indicator_of_notMem (s := S') (fun h => hne_y h.1) _
+    simp only [h1, h2, integral_zero, sub_self]
+
+omit [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E] in
+/-- If a convex body `K` with nonempty interior is not symmetric across `u⊥`, there exists an
+interior point `p'` and radius `δ > 0` with `ball p' δ ⊆ K` and
+`ball (reflectHyperplane hu p') δ ⊆ Kᶜ`. -/
+private lemma exists_asym_balls_of_reflectBody_ne {u : E} (hu : ‖u‖ = 1) {K : ConvexBody E}
+    (hne : (interior (K : Set E)).Nonempty) (hnsym : reflectBody hu K ≠ K) :
+    ∃ (p' : E) (δ : ℝ), 0 < δ ∧
+      ball p' δ ⊆ (K : Set E) ∧
+      ball (reflectHyperplane hu p') δ ⊆ (K : Set E)ᶜ := by
   have hexists_asym : ∃ p : E, p ∈ (K : Set E) ∧ reflectHyperplane hu p ∉ (K : Set E) := by
     by_contra hall
     push Not at hall
@@ -579,11 +542,67 @@ theorem secondMoment_bodySteinerSymmDir_lt {u : E} (hu : ‖u‖ = 1) {K : Conve
   obtain ⟨δ₁, hδ₁_pos, hball_in⟩ := Metric.mem_nhds_iff.mp (mem_interior_iff_mem_nhds.mp hp'_int)
   obtain ⟨δ₂, hδ₂_pos, hball_out⟩ := Metric.mem_nhds_iff.mp
     (K.isClosed.isOpen_compl.mem_nhds hp'_out)
-  set δ : ℝ := min δ₁ δ₂
-  have hδ_pos : 0 < δ := lt_min hδ₁_pos hδ₂_pos
-  have hbin : ball p' δ ⊆ (K : Set E) := (ball_subset_ball (min_le_left _ _)).trans hball_in
-  have hbout : ball (reflectHyperplane hu p') δ ⊆ (K : Set E)ᶜ :=
-    (ball_subset_ball (min_le_right _ _)).trans hball_out
+  refine ⟨p', min δ₁ δ₂, lt_min hδ₁_pos hδ₂_pos,
+    (ball_subset_ball (min_le_left _ _)).trans hball_in,
+    (ball_subset_ball (min_le_right _ _)).trans hball_out⟩
+
+/-- **Strict Decrease of Second Moment under Non-Trivial Steiner Symmetrization:**
+if `K : ConvexBody E` has nonempty interior and is not symmetric across `u⊥`, then
+`secondMoment (bodySteinerSymmDir hu K) < secondMoment K`. -/
+theorem secondMoment_bodySteinerSymmDir_lt {u : E} (hu : ‖u‖ = 1) {K : ConvexBody E}
+    (hne : (interior (K : Set E)).Nonempty) (hnsym : reflectBody hu K ≠ K) :
+    secondMoment (bodySteinerSymmDir hu K) < secondMoment K := by
+  classical
+  let H := orthoHyperplane u
+  let Φ := orthoSplitProd hu
+  let K' : Set (ℝ × H) := Φ '' (K : Set E)
+  let S' : Set (ℝ × H) := steinerSymm K'
+  have hK'c : IsCompact K' := K.isCompact.image (continuous_orthoSplitProd hu)
+  have hK'conv : Convex ℝ K' := K.convex.linear_image Φ.toLinearMap
+  have hS'c : IsCompact S' := isCompact_steinerSymm hK'c
+  have hK_sec : secondMoment K = ∫ p : ℝ × H, K'.indicator (fun q => q.1 ^ 2 + ‖q.2‖ ^ 2) p :=
+    secondMoment_eq_integral_orthoSplitProd hu K
+  have hS_sec : secondMoment (bodySteinerSymmDir hu K) =
+      ∫ p : ℝ × H, S'.indicator (fun q => q.1 ^ 2 + ‖q.2‖ ^ 2) p := by
+    rw [secondMoment_eq_integral_orthoSplitProd hu (bodySteinerSymmDir hu K),
+      coe_bodySteinerSymmDir, image_steinerSymmDir]
+  have hint_K' : Integrable (K'.indicator fun q : ℝ × H => q.1 ^ 2 + ‖q.2‖ ^ 2)
+      ((volume : Measure ℝ).prod (volume : Measure H)) := by
+    have hcont : Continuous (fun q : ℝ × H => q.1 ^ 2 + ‖q.2‖ ^ 2) :=
+      (continuous_fst.pow 2).add (continuous_snd.norm.pow 2)
+    rw [← Measure.volume_eq_prod]
+    exact (integrable_indicator_iff hK'c.isClosed.measurableSet).mpr
+      (hcont.continuousOn.integrableOn_compact hK'c)
+  have hint_S' : Integrable (S'.indicator fun q : ℝ × H => q.1 ^ 2 + ‖q.2‖ ^ 2)
+      ((volume : Measure ℝ).prod (volume : Measure H)) := by
+    have hcont : Continuous (fun q : ℝ × H => q.1 ^ 2 + ‖q.2‖ ^ 2) :=
+      (continuous_fst.pow 2).add (continuous_snd.norm.pow 2)
+    rw [← Measure.volume_eq_prod]
+    exact (integrable_indicator_iff hS'c.isClosed.measurableSet).mpr
+      (hcont.continuousOn.integrableOn_compact hS'c)
+  have hdiff_fib : secondMoment K - secondMoment (bodySteinerSymmDir hu K) =
+      ∫ y : H, ((∫ t : ℝ, K'.indicator (fun q => q.1 ^ 2 + ‖q.2‖ ^ 2) (t, y)) -
+        (∫ t : ℝ, S'.indicator (fun q => q.1 ^ 2 + ‖q.2‖ ^ 2) (t, y))) := by
+    rw [hK_sec, hS_sec, Measure.volume_eq_prod,
+      integral_prod_symm _ hint_K', integral_prod_symm _ hint_S',
+      ← integral_sub hint_K'.integral_prod_right hint_S'.integral_prod_right]
+  have hfib_val : ∀ y : H,
+      (∫ t : ℝ, K'.indicator (fun q => q.1 ^ 2 + ‖q.2‖ ^ 2) (t, y)) -
+        (∫ t : ℝ, S'.indicator (fun q => q.1 ^ 2 + ‖q.2‖ ^ 2) (t, y)) =
+      if (steinerFiber K' y).Nonempty then
+        (steinerUpper K' y - steinerLower K' y) *
+          ((steinerLower K' y + steinerUpper K' y) / 2) ^ 2
+      else 0 := fun y => fiber_secondMoment_diff_eq hK'c hK'conv y
+  have hfib_nn : ∀ y : H,
+      0 ≤ (∫ t : ℝ, K'.indicator (fun q => q.1 ^ 2 + ‖q.2‖ ^ 2) (t, y)) -
+        (∫ t : ℝ, S'.indicator (fun q => q.1 ^ 2 + ‖q.2‖ ^ 2) (t, y)) := fun y => by
+    rw [hfib_val y]
+    split_ifs with hne_y
+    · have hfc := isCompact_steinerFiber hK'c y
+      have hab : steinerLower K' y ≤ steinerUpper K' y := csInf_le hfc.bddBelow (hfc.sSup_mem hne_y)
+      exact mul_nonneg (sub_nonneg.mpr hab) (sq_nonneg _)
+    · exact le_rfl
+  obtain ⟨p', δ, hδ_pos, hbin, hbout⟩ := exists_asym_balls_of_reflectBody_ne hu hne hnsym
   set t₀ : ℝ := (Φ p').1
   set y₀ : H := (Φ p').2
   have hpos_on_ball : ∀ y ∈ ball y₀ (δ / 2),
@@ -606,7 +625,6 @@ theorem secondMoment_bodySteinerSymmDir_lt {u : E} (hu : ‖u‖ = 1) {K : Conve
       exact lt_of_pow_lt_pow_left₀ 2 hδ_pos.le hsq
     have hmem_out : (-t₀, y) ∉ K' := by
       rintro ⟨z, hzK, hzp⟩
-      have hz_eq : z = Φ.symm (-t₀, y) := by rw [← hzp, Φ.symm_apply_apply]
       have hdist_lt : ‖z - reflectHyperplane hu p'‖ < δ := by
         have hsq : ‖z - reflectHyperplane hu p'‖ ^ 2 < δ ^ 2 := by
           rw [orthoSplitProd_norm_sq hu (z - reflectHyperplane hu p')]
